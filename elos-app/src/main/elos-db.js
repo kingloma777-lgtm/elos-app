@@ -305,6 +305,11 @@ function asResponse(err) {
     const body = { error: err.message, code: err.code, details: err.details };
     // عقد التكرار عندهم حقول علوية ({ok:false,duplicate,existing_id,
     // existing_time,error}) تقرأها الشاشة مباشرة — لا تُدفن في details.
+    if (err.details && err.details.archived_part_id !== undefined) {
+      // M205 archived-barcode 409: fields are top-level in the original.
+      body.archived_part_id = err.details.archived_part_id;
+      body.archived_part_name = err.details.archived_part_name;
+    }
     if (err.details && err.details.duplicate) {
       body.ok = false;
       body.duplicate = true;
@@ -769,7 +774,7 @@ const ROUTES = {
       const p = await readBody(request);
       return json(ctx.repairParts.bulkImport(p, {
         userId: ctx.session ? ctx.session.userId : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
+        branchId: currentBranchId(ctx.app.db),
       }));
     },
   },
@@ -781,11 +786,18 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.repairParts.averagePrices(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
-      }));
+      try {
+        return json(ctx.repairParts.averagePrices(p, {
+          userId: ctx.session ? ctx.session.userId : null,
+          username: ctx.session ? ctx.session.username : null,
+          branchId: currentBranchId(ctx.app.db),
+        }));
+      } catch (e) {
+        // Original quirk: json({success:false,error}, 400) — second arg is
+        // modifiedTable there, so validation errors return HTTP 200.
+        if (e instanceof BackendError) return json({ success: false, error: e.message });
+        return fail(e && e.message ? e.message : String(e), 500);
+      }
     },
   },
 
@@ -879,7 +891,11 @@ const ROUTES = {
   // GET /repair-parts-pos-sales — db.js:27816
   'repair-parts-pos-sales': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.repairPartsPosSales(url)); },
+    async run(ctx, _request, url) {
+      const r = ctx.views.repairPartsPosSales(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
   },
 
   // GET /repairs — db.js:34405 (والفرع الخفيف `?action=changestamp`)
@@ -983,8 +999,8 @@ const ROUTES = {
   // من دفتر المورد (توريد بلا مورد = نقدي كامل).
   'repair-parts-movements': {
     method: 'GET',
-    async run(ctx) {
-      return json(ctx.repairParts.listMovements(ctx.session ? ctx.session.branchId : 1));
+    async run(ctx, _request, url) {
+      return json(ctx.repairParts.listMovements(currentBranchId(ctx.app.db), url));
     },
   },
 
@@ -995,7 +1011,8 @@ const ROUTES = {
     async run(ctx, _request, url) {
       return json(ctx.repairParts.salesFeed(
         Object.fromEntries(url.searchParams.entries()),
-        ctx.session ? ctx.session.branchId : 1
+        ctx.session ? ctx.session.branchId : 1,
+        (alias) => ctx.views.scope(alias, url)
       ));
     },
   },
@@ -1074,7 +1091,7 @@ const ROUTES = {
         const body = await qrSvg(text, url.searchParams.get('size'));
         return new Response(body, {
           status: 200,
-          headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' },
+          headers: { 'content-type': 'application/json, image/svg+xml; charset=utf-8', 'cache-control': 'no-store' },
         });
       } catch (e) {
         return fail(`فشل توليد QR: ${e.message || e}`, 500);
@@ -1339,10 +1356,14 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.topClients(url)); },
   },
 
-  // GET /repairs/kpis — db.js:33999
+  // GET /repairs/kpis — db.js:34054
   'repairs/kpis': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.repairsKpis(url)); },
+    async run(ctx, _request, url) {
+      const r = ctx.views.repairsKpis(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
   },
 
   // PUT /users/update-login — db.js:23251 · يكتب `last_login` للمستخدم الحالي
@@ -1695,7 +1716,11 @@ const ROUTES = {
   // GET /repair-parts-sales — db.js:40533 · مصفوفة صفوف
   'repair-parts-sales': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.repairPartsSales(url)); },
+    async run(ctx, _request, url) {
+      const r = ctx.views.repairPartsSales(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
   },
 
   // GET /repairs/damaged-parts — db.js:34216
@@ -2429,6 +2454,25 @@ const ROUTES_METHOD = {
     method: 'PATCH',
     async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
   },
+  // repair-parts-purchase-returns بلا فحص فعل عندهم (db.js:10272): أي فعل
+  // يردّ القائمة نفسها. البوابة المركزية تفرض repairs بفعل الطلب أولًا
+  // (DELETE يحتاج delete) فلا قدرة كتابة تُمنح من هنا.
+  'POST repair-parts-purchase-returns': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
+  },
+  'PUT repair-parts-purchase-returns': {
+    method: 'PUT',
+    async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
+  },
+  'DELETE repair-parts-purchase-returns': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
+  },
+  'PATCH repair-parts-purchase-returns': {
+    method: 'PATCH',
+    async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
+  },
   // POST /stocktakes — db.js:41862 · إنشاء جرد (مدير). هنا لا في `ROUTES` لأن
   // `stocktakes` مسجَّل بفعل GET (قائمة)، وهذا فعل ثانٍ على المسار نفسه.
   'POST stocktakes': {
@@ -2496,7 +2540,7 @@ const ROUTES_METHOD = {
       const p = await readBody(request);
       return json(ctx.repairParts.create(p, {
         userId: ctx.session ? ctx.session.userId : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
+        branchId: currentBranchId(ctx.app.db),
       }));
     },
   },
@@ -2511,7 +2555,7 @@ const ROUTES_METHOD = {
         userId: ctx.session ? ctx.session.userId : null,
         username: ctx.session ? ctx.session.username : null,
         role: ctx.session ? ctx.session.role : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
+        branchId: currentBranchId(ctx.app.db),
       }));
     },
   },
@@ -3761,7 +3805,7 @@ const DYNAMIC = [
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
   { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
   { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
-  { re: /^repair-part-history\/(\d+)$/, method: 'GET', key: 'repair-part-history' },
+  { re: /^repair-part-history\/([^/]+)$/, method: 'GET', key: 'repair-part-history', raw: true },
   { re: /^invoice\/([^/]+)$/, method: 'GET', key: 'invoice', raw: true },
   // ── الإكسسوارات بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ──────
   // `GET /accessories/:id` **يستثني** `/movements` عندهم صراحةً
@@ -3800,8 +3844,9 @@ const DYNAMIC = [
   // ويرجّع 200 كأنه نجح (db.js:24062).
   { re: /^settings\/([^/]+)$/, method: 'PUT', key: 'settings-update', raw: true },
   // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ──────────────
-  { re: /^repair-parts\/(\d+)$/, method: 'PUT', key: 'repair-part-update' },
-  { re: /^repair-parts\/(\d+)$/, method: 'DELETE', key: 'repair-part-delete' },
+  { re: /^repair-parts\/(\d+)\/restore$/, method: 'POST', key: 'repair-part-restore' },
+  { re: /^repair-parts\/([^/]+)$/, method: 'PUT', key: 'repair-part-update', raw: true },
+  { re: /^repair-parts\/([^/]+)$/, method: 'DELETE', key: 'repair-part-delete', raw: true },
   { re: /^repair-parts\/(\d+)\/adjust$/, method: 'POST', key: 'repair-part-adjust' },
   { re: /^repair-parts\/(\d+)\/damage$/, method: 'POST', key: 'repair-part-damage' },
   { re: /^repair-parts-movements\/(\d+)$/, method: 'DELETE', key: 'repair-part-movement-delete' },
@@ -3853,7 +3898,7 @@ const DYNAMIC = [
   { re: /^repairs\/(\d+)\/total_cost$/, method: 'PUT', key: 'repair-total-cost' },
   { re: /^repairs\/(\d+)$/, method: 'PUT', key: 'repair-update' },
   { re: /^repairs\/(\d+)$/, method: 'DELETE', key: 'repair-delete' },
-  { re: /^repairs\/by-barcode\/([^/]+)$/, method: 'GET', key: 'repair-by-barcode', raw: true },
+  { re: /^repairs\/by-barcode(?:\/(.*))?$/, method: 'GET', key: 'repair-by-barcode', raw: true },
   { re: /^repairs\/day-locked\/([^/]+)$/, method: 'GET', key: 'repair-day-locked', raw: true },
   { re: /^repairs\/invoices\/([^/]+)$/, method: 'GET', key: 'repair-invoice-detail', raw: true },
   { re: /^repairs\/(\d+)\/adjustments$/, method: 'GET', key: 'repair-adjustments' },
@@ -4156,6 +4201,25 @@ const DYNAMIC_ROUTES = {
     },
   },
 
+  // POST /repair-parts/:id/restore — db.js:40577 (NEW 4.3.1 M205).
+  // Central gate already enforced repairs/write (POST); handler additionally
+  // requires repairs/delete permission + admin role, as the original does.
+  'repair-part-restore': {
+    method: 'POST',
+    async run(ctx) {
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null,
+        `repair-parts/${ctx.params.id}/restore`, 'DELETE');
+      if (denial) return fail(denial.error, denial.status);
+      const admin = adminOnly(ctx);
+      if (admin) return admin;
+      return json(ctx.repairParts.restore(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+        role: ctx.session ? ctx.session.role : null,
+        branchId: currentBranchId(ctx.app.db),
+      }));
+    },
+  },
+
   // POST /repair-parts/:id/adjust — db.js:40440 · فرق مُوقَّع، والكمية لا تسلب
   'repair-part-adjust': {
     method: 'POST',
@@ -4163,7 +4227,7 @@ const DYNAMIC_ROUTES = {
       const p = await readBody(request);
       return json(ctx.repairParts.adjust(ctx.params.id, p, {
         userId: ctx.session ? ctx.session.userId : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
+        branchId: currentBranchId(ctx.app.db),
       }));
     },
   },
@@ -4976,8 +5040,50 @@ function createElosDb(deps) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
       // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
-      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number)(\/|$)/.test(route)) {
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number)(\/|$)/.test(route)
+        || /^repair-parts(\/|$)/.test(route)
+        || /^repair-parts-(bulk-import|movements)(\/|$)/.test(route)
+        || /^repair-part-history(\/|$)/.test(route)
+        || ['repair-parts-purchases', 'repair-parts-purchase-return',
+          'repair-parts-pos-sales', 'repair-parts-sales',
+          'repair-parts-sales-feed'].includes(route)) {
         counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
+      // Batch 9 tickets: wrong method on implemented repair routes falls
+      // through to 404 in the original, except repairs/invoices +
+      // repairs/attachments with GET/PUT/DELETE, which hit repairs/:id
+      // first and throw posInt's raw 400 Response.
+      if (['repairs', 'repairs-batch', 'repairs-customer-suggest',
+        'repairs-warranty-check', 'qr'].includes(route)
+        || /^repairs\/by-barcode(\/|$)/.test(route)
+        || ((route === 'repairs/invoices' || route === 'repairs/attachments')
+          && !['GET', 'PUT', 'DELETE'].includes(method))) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
+      if ((route === 'repairs/invoices' || route === 'repairs/attachments')
+        && ['GET', 'PUT', 'DELETE'].includes(method)) {
+        counter(route, method, 'implemented');
+        return new Response('معرف التذكرة غير صحيح', { status: 400 });
+      }
+      // Batch 9 shift-cash: wrong method falls to repairs/:id handlers
+      // (GET/PUT/DELETE -> posInt 400) or end of db.js (POST/PATCH -> 404).
+      if (/^repairs\/(open-day|close-day|day-report|shift-cash|shift-details|shift-fund|shift-expense|shift-suppliers|shift-supplier-payment|client-batch-payment)$/.test(route)) {
+        counter(route, method, 'implemented');
+        if (method === 'GET' || method === 'PUT' || method === 'DELETE') {
+          return fail('معرف التذكرة غير صحيح', 400);
+        }
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
+      // Batch 9 commissions: PUT/DELETE (and GET pay-tech-commission)
+      // fall to repairs/:id posInt 400; POST/PATCH -> 404.
+      if (/^repairs\/(pending-commissions|pay-tech-commission|kpis|stats|damaged-parts)$/.test(route)) {
+        counter(route, method, 'implemented');
+        if (method === 'PUT' || method === 'DELETE'
+          || (method === 'GET' && route === 'repairs/pay-tech-commission')) {
+          return fail('معرف التذكرة غير صحيح', 400);
+        }
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
