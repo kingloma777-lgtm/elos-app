@@ -1,0 +1,219 @@
+'use strict';
+
+/**
+ * خدمة الهب في العملية الرئيسية: نسخة احتياطية مشفرة + مزامنة فروع + نبض.
+ *
+ * القواعد:
+ *  - السيرفر يرى نصًا مشفرًا فقط. مفتاح النسخة = الترخيص + سر الجهاز،
+ *    ومفتاح المزامنة = سر مشترك بين فروع الحساب. لا استرجاع من الدعم:
+ *    ضياع السر = ضياع النسخ، لذلك السر قابل للتصدير/الاستيراد صراحة
+ *    (نسخة استرجاع عند التاجر) ولا يصل أبدًا للواجهة أو السجلات أو الهب.
+ *  - لا نجاح مزيّف: كل فشل يُسجَّل في حالة الهب ويظهر، ولا يوقف البيع.
+ *  - الرفع من ملف نسخة محلية مكتملة (أرشيف .temo اليومي)، لا من قاعدة حية.
+ *  - المزامنة: collectPending من محرك المزامنة المحلي ← مغلّفات مشفرة
+ *    للهب، والوارد يُطبَّق بـ applyRemote (idempotent بالتصميم).
+ */
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { HubClient, HubError } = require('./hub-client');
+const syncEngine = require('../sync/engine');
+
+const SECRET_FILE = 'hub-secret.json';
+const STATE_FILE = 'hub-state.json';
+const STATUS_FILE = 'hub-status.json';
+
+/**
+ * سر الهب: يُولَّد مرة واحدة ويُحفظ مشفرًا بـ safeStorage إن توفر
+ * (DPAPI على ويندوز)، وإلا ملف 0600 مع علم صريح في الحالة.
+ * safeStorage يُحقن من main حتى يبقى هذا الملف قابلًا للاختبار بلا Electron.
+ */
+function loadOrCreateSecret({ dataDir, safeStorage = null }) {
+  const file = path.join(dataDir, SECRET_FILE);
+  if (fs.existsSync(file)) {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (parsed.enc && safeStorage && safeStorage.isEncryptionAvailable()) {
+      return { secret: safeStorage.decryptString(Buffer.from(parsed.enc, 'base64')), encryptedAtRest: true, created: false };
+    }
+    if (parsed.plain) return { secret: parsed.plain, encryptedAtRest: false, created: false };
+    throw new HubError('validation', 'hub secret file exists but cannot be decrypted on this machine; import the recovery secret');
+  }
+  const secret = crypto.randomBytes(32).toString('base64url');
+  fs.mkdirSync(dataDir, { recursive: true });
+  let stored;
+  let encryptedAtRest = false;
+  if (safeStorage && safeStorage.isEncryptionAvailable()) {
+    stored = { v: 1, enc: safeStorage.encryptString(secret).toString('base64') };
+    encryptedAtRest = true;
+  } else {
+    stored = { v: 1, plain: secret };
+  }
+  fs.writeFileSync(file, JSON.stringify(stored), { mode: 0o600 });
+  return { secret, encryptedAtRest, created: true };
+}
+
+function importSecret({ dataDir, safeStorage = null, secret }) {
+  if (!secret || typeof secret !== 'string' || secret.length < 32) {
+    throw new HubError('validation', 'recovery secret looks too short');
+  }
+  const file = path.join(dataDir, SECRET_FILE);
+  fs.mkdirSync(dataDir, { recursive: true });
+  let stored;
+  if (safeStorage && safeStorage.isEncryptionAvailable()) {
+    stored = { v: 1, enc: safeStorage.encryptString(secret).toString('base64') };
+  } else {
+    stored = { v: 1, plain: secret };
+  }
+  fs.writeFileSync(file, JSON.stringify(stored), { mode: 0o600 });
+  return { imported: true };
+}
+
+/**
+ * @param {{backend:Function, dataDir:string, safeStorage?:object,
+ *          appVersion?:string, fetchImpl?:Function}} deps
+ * backend() يعيد { app, licence } كما في main.js.
+ */
+function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fetchImpl = null }) {
+  let status = { lastBackup: null, lastSync: null, lastHeartbeat: null, lastError: null, secretEncryptedAtRest: null };
+  try {
+    status = { ...status, ...JSON.parse(fs.readFileSync(path.join(dataDir, STATUS_FILE), 'utf8')) };
+  } catch (_err) { /* أول تشغيل */ }
+
+  function saveStatus(patch) {
+    status = { ...status, ...patch };
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(path.join(dataDir, STATUS_FILE), JSON.stringify(status, null, 2), { mode: 0o600 });
+    } catch (_err) { /* الحالة عرض، ليست شرط بيع */ }
+    return status;
+  }
+
+  function client() {
+    const ctx = backend();
+    const gate = ctx.licence.client.status();
+    const identity = ctx.licence.identity();
+    if (!gate.licenceKey) {
+      throw new HubError('validation', 'no licence key yet: activate or start a trial before using the hub');
+    }
+    const { secret, encryptedAtRest } = loadOrCreateSecret({ dataDir, safeStorage });
+    saveStatus({ secretEncryptedAtRest: encryptedAtRest });
+    return new HubClient({
+      baseUrl: ctx.licence.baseUrl,
+      licenceKey: gate.licenceKey,
+      deviceFingerprint: identity.fingerprint,
+      deviceSecret: secret,
+      syncSecret: secret,
+      appVersion,
+      statePath: path.join(dataDir, STATE_FILE),
+      fetchImpl: fetchImpl || undefined,
+    });
+  }
+
+  /** رفع ملف نسخة محلية مكتملة. الفشل يظهر في الحالة ولا يُخفى. */
+  async function uploadBackupFile(file, { label = null } = {}) {
+    try {
+      const out = await client().uploadBackup(file, { label });
+      saveStatus({ lastBackup: { at: new Date().toISOString(), id: out.id, sha256: out.ciphertext_sha256, ok: true }, lastError: null });
+      return out;
+    } catch (err) {
+      saveStatus({ lastBackup: { at: new Date().toISOString(), ok: false, error: err.code || err.kind || 'error' }, lastError: err.message });
+      throw err;
+    }
+  }
+
+  async function listBackups() { return client().listBackups(); }
+  async function deleteBackup(id) { return client().deleteBackup(id); }
+
+  /** استرجاع لملف مرحلي فقط؛ الاستبدال الفعلي قرار المستدعي بعد إغلاق القاعدة. */
+  async function downloadBackup(id, destPath, opts) { return client().downloadBackup(id, destPath, opts); }
+
+  /**
+   * مزامنة واحدة: ادفع المعلّق من صندوق الصادر، ثم اسحب وطبّق.
+   * التعليم sent_at بعد تأكيد الهب فقط؛ الفشل يبقي القيود معلّقة.
+   */
+  async function syncOnce() {
+    const ctx = backend();
+    const db = ctx.app.db;
+    const hub = client();
+    try {
+      const pending = syncEngine.collectPending(db);
+      if (pending.dropped && pending.dropped.length) syncEngine.markDropped(db, pending.dropped);
+      let pushed = 0;
+      if (pending.changes.length) {
+        hub.enqueueEnvelopes([{ type: 'sync.changes', payload: { branchId: pending.branchId, changes: pending.changes } }]);
+        const flush = await hub.flushQueue();
+        if (flush.error) throw flush.error;
+        syncEngine.markSent(db, pending.marks);
+        pushed = pending.changes.length;
+      } else {
+        const flush = await hub.flushQueue();
+        if (flush.error) throw flush.error;
+      }
+      let applied = 0;
+      // صفحات حتى تنتهي؛ المؤشر لا يتقدم إلا بعد تطبيق الصفحة كلها.
+      for (;;) {
+        const page = await hub.pullAndApply(async (env) => {
+          if (env.type === 'sync.changes' && env.payload && Array.isArray(env.payload.changes)) {
+            const r = syncEngine.applyRemote(db, env.payload.changes);
+            applied += r.applied + r.deleted;
+          }
+        }, { limit: 100 });
+        if (page.applied === 0) break;
+      }
+      saveStatus({ lastSync: { at: new Date().toISOString(), pushed, applied, ok: true }, lastError: null });
+      return { pushed, applied, queued: hub.queuedCount, cursor: hub.cursor };
+    } catch (err) {
+      saveStatus({ lastSync: { at: new Date().toISOString(), ok: false, error: err.code || err.kind || 'error' }, lastError: err.message });
+      throw err;
+    }
+  }
+
+  async function heartbeat() {
+    const ctx = backend();
+    try {
+      const out = await client().heartbeat({
+        last_sync_seq: syncEngine.pendingCount(ctx.app.db),
+      });
+      saveStatus({ lastHeartbeat: { at: new Date().toISOString(), ok: true } });
+      return out;
+    } catch (err) {
+      saveStatus({ lastHeartbeat: { at: new Date().toISOString(), ok: false, error: err.code || err.kind || 'error' } });
+      throw err;
+    }
+  }
+
+  function getStatus() {
+    let queued = null;
+    let cursor = null;
+    try {
+      const hub = client();
+      queued = hub.queuedCount;
+      cursor = hub.cursor;
+    } catch (_err) { /* بلا ترخيص بعد */ }
+    return { ...status, queued, cursor };
+  }
+
+  /** تصدير سر الاسترجاع — نداء صريح من العملية الرئيسية فقط، لا IPC عام. */
+  function exportRecoverySecret() {
+    return loadOrCreateSecret({ dataDir, safeStorage }).secret;
+  }
+
+  function startTimers({ syncMs = 5 * 60 * 1000, heartbeatMs = 15 * 60 * 1000 } = {}) {
+    const run = (fn, label) => () => { fn().catch((err) => console.error(`[hub] ${label}:`, err.message)); };
+    const t1 = setInterval(run(syncOnce, 'sync'), syncMs);
+    const t2 = setInterval(run(heartbeat, 'heartbeat'), heartbeatMs);
+    if (t1.unref) t1.unref();
+    if (t2.unref) t2.unref();
+    return { stop() { clearInterval(t1); clearInterval(t2); } };
+  }
+
+  return {
+    uploadBackupFile, listBackups, deleteBackup, downloadBackup,
+    syncOnce, heartbeat, getStatus, exportRecoverySecret, startTimers,
+    importRecoverySecret: (secret) => importSecret({ dataDir, safeStorage, secret }),
+  };
+}
+
+module.exports = { createHub, loadOrCreateSecret, importSecret, SECRET_FILE, STATE_FILE, STATUS_FILE };

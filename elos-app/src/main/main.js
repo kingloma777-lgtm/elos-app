@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, session, shell, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, protocol, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -51,6 +51,7 @@ const { createViews } = require('./db-views');
 const { createAuth, seedDemoUsers } = require('./auth');
 const { createLicence } = require('./licence');
 const backupSchedule = require('./backup-schedule');
+const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
 const { createDeviceMode } = require('../device-mode');
 const { createLanRegistry } = require('../lan-registry');
@@ -360,6 +361,7 @@ let repairsDb = null;
 let views = null;
 let auth = null;
 let licence = null;
+let hub = null;
 
 function openDatabase() {
   const { dbPath, metaPath } = dbPaths();
@@ -457,6 +459,7 @@ function backend() {
   // الترخيص: عميل واحد لكل عملية، فوق نفس القاعدة. رقم التنصيب يعيش في
   // مجلد البيانات نفسه — `<dataDir>/device.json` — لا في مجلد التثبيت.
   if (!licence) licence = createLicence({ app: appDb, dataDir: dataDir() });
+  if (!hub) hub = createHub({ backend, dataDir: dataDir(), safeStorage, appVersion: app.getVersion() });
   return {
     app: appDb, slice: sliceDb, returns: returnsDb,
     devices: devicesDb, clients: clientsDb, inventory: inventoryDb,
@@ -464,7 +467,7 @@ function backend() {
     settings: settingsDb, sku: skuDb, purchaseReturns: purchaseReturnsDb,
     accessoryReturn: accessoryReturnDb, warehouses: warehousesDb, branches: branchesDb, branchRequests: branchRequestsDb, branchTransfers: branchTransfersDb, suppliers: suppliersDb,
     employees: employeesDb, stocktakes: stocktakesDb, debtors: debtorsDb, safe: safeDb, paymentWallets: paymentWalletsDb, safeReport: safeReportDb, shiftClose: shiftCloseDb, drawer: drawerDb, partners: partnersDb, installments: installmentsDb, expenses: expensesDb, purchases: purchasesDb, transfers: transfersDb, salesOps: salesOpsDb, reportsOps: reportsOpsDb, miscOps: miscOpsDb, salesLedger: salesLedgerDb, held: heldDb, heldPurchases: heldPurchasesDb, posCheckout: posCheckoutDb, repairs: repairsDb,
-    views, auth, licence,
+    views, auth, licence, hub,
   };
 }
 
@@ -879,7 +882,13 @@ app.whenReady().then(() => {
       dataDir: dataDir(),
       keep: 7,
       appVersion: app.getVersion(),
+      // رفع مشفر للهب بعد النسخة المحلية؛ الفشل يظهر في حالة الهب ولا يُخفى.
+      onCreated: (file) => {
+        backend().hub.uploadBackupFile(file, { label: 'daily' })
+          .catch((err) => console.error('[hub] backup upload:', err.message));
+      },
     });
+    backend().hub.startTimers();
   } catch (err) {
     console.error('[backup] scheduler not started:', err.message);
   }

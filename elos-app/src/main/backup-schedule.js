@@ -90,12 +90,15 @@ function runOnce({ backend, dataDir, keep = 7, now = Date.now(), appVersion = nu
  *
  * @returns {{stop: Function, check: Function}}
  */
-function startDaily({ backend, dataDir, keep = 7, intervalMs = 60 * 60 * 1000, appVersion = null }) {
+function startDaily({ backend, dataDir, keep = 7, intervalMs = 60 * 60 * 1000, appVersion = null, onCreated = null }) {
   let lastResult = null;
 
   const check = () => {
     try {
       lastResult = runOnce({ backend, dataDir, keep, appVersion });
+      if (lastResult.created && onCreated) {
+        try { onCreated(lastResult.file); } catch (_err) { /* الرفع لا يُسقط الجدولة */ }
+      }
     } catch (err) {
       lastResult = { created: false, reason: `failed: ${err.message}` };
     }
