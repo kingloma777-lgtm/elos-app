@@ -18,6 +18,7 @@ const {
 // تشخيص المرتجعات القديمة: القراءة والكتابة على تعريف واحد
 // (`RETURN_REFS`) وفرع واحد، فلا تعدّ الشاشة ما لا يُصلحه الزر.
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
+const loyalty = require('../backend/loyalty');
 
 
 /**
@@ -1815,40 +1816,27 @@ function createViews({ app }) {
    * الإعدادات من `settings` (مفاتيحهم)، والرصيد مجموع `loyalty_transactions`.
    */
   function loyaltySummary(url) {
-    const clientId = url.searchParams.get('client_id') ? Number(url.searchParams.get('client_id')) : null;
-    const num = (v, d) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : d;
-    };
-
-    const enabled = String(readSetting('loyalty_enabled') || '0') === '1';
-    const pointValue = num(readSetting('loyalty_point_value'), 0);
-    const maxRedeem = num(readSetting('loyalty_max_redeem_percent'), 0);
-    const minPoints = num(readSetting('loyalty_min_redeem_points'), 0);
-
-    const ratesRaw = readSetting('loyalty_rates');
-    let rates = {};
-    try { rates = ratesRaw ? JSON.parse(ratesRaw) : {}; } catch (_e) { rates = {}; }
-
-    const balance = clientId
-      ? (conn.prepare(
-          'SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_transactions WHERE client_id = ?'
-        ).get(clientId).p || 0)
-      : 0;
-
-    const hasActivity = Boolean(conn.prepare(
-      `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
-    ).get());
-
+    // db.js:13329 حرفًا: الإعدادات من loyalty.getLoyaltyConfig (مفاتيح
+    // loyaltyEnabled/loyaltyPointValueEgp/… وافتراضياتها)، لا مفاتيح مخترعة.
+    const cfg = loyalty.getLoyaltyConfig(conn);
+    const clientIdParam = url.searchParams.get('client_id');
+    const clientId = clientIdParam ? Number(clientIdParam) : null;
+    const balance = clientId ? loyalty.getBalance(conn, clientId) : 0;
+    let hasActivity = false;
+    try {
+      hasActivity = Boolean(conn.prepare(
+        `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
+      ).get());
+    } catch (_e) { hasActivity = false; }
     return {
-      enabled,
-      point_value: pointValue,
-      max_redeem_percent: maxRedeem,
-      min_redeem_points: minPoints,
-      rates,
+      enabled: cfg.enabled,
+      point_value: cfg.pointValue,
+      max_redeem_percent: cfg.maxRedeemPct,
+      min_redeem_points: cfg.minRedeemPoints,
+      rates: cfg.rates,
       client_id: clientId,
       balance,
-      can_redeem: enabled && balance >= minPoints,
+      can_redeem: cfg.enabled && balance >= cfg.minRedeemPoints,
       has_activity: hasActivity,
     };
   }
@@ -2154,8 +2142,7 @@ function createViews({ app }) {
    * والعميل بلا أي شراء يُستبعد كما عندهم (لا نملأ القائمة أصفارًا).
    */
   function topClients(url) {
-    const raw = Number(url.searchParams.get('limit'));
-    const limit = raw >= 1 && raw <= 20 ? raw : 5;
+    const limit = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 5));
 
     const TOTAL_SQL = `(
       COALESCE((SELECT SUM(s.sell_price - s.discount + COALESCE(s.extra_fees, 0))

@@ -159,14 +159,14 @@ class PaymentWalletBackend {
       ).get();
       if (existing) {
         throw new ValidationError(
-          'wallets',
+          'wallets', 'type',
           'محفظة الكاش السائل موجودة بالفعل. لا يمكن إضافة أكثر من محفظة كاش.'
         );
       }
     }
 
     if (type === 'bank' && !bankId) {
-      throw new ValidationError('wallets', 'يجب تحديد حساب بنكي للمحفظة من نوع بنكي');
+      throw new ValidationError('wallets', 'bank_id', 'يجب تحديد حساب بنكي للمحفظة من نوع بنكي');
     }
 
     return this._tx(() => {

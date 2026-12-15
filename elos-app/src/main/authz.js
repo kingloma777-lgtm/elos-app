@@ -159,9 +159,9 @@ function check(permissions, route, method) {
 
   return {
     status: 403,
-    error: info.resource === 'unknown'
-      ? 'ليس لديك صلاحية هذه الخدمة'
-      : `ليس لديك صلاحية ${LABEL[info.action] || info.action} لـ ${info.resource}`,
+    // `denied()` عندهم (middleware.js:765): المورد المجهول يُستبدل بـ«هذه
+    // الخدمة» ويبقى فعل الصلاحية في النص — لا يُحذف.
+    error: `ليس لديك صلاحية ${LABEL[info.action] || info.action} لـ ${info.resource === 'unknown' ? 'هذه الخدمة' : info.resource}`,
   };
 }
 

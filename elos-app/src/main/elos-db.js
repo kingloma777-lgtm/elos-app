@@ -130,6 +130,41 @@ const ledgerActor = (ctx) => ({
 });
 
 /**
+ * كشف حساب العميل — db.js:13859 بلا شرط طريقة: أي فعل يصل للمعالج نفسه
+ * (الصلاحية المركزية تشتق الفعل من الطريقة: POST = clients/write).
+ * البيانات من `backend/client-statement.js` (منقول بالحرف).
+ */
+const clientStatementRun = async (ctx, _request, url) => {
+  const r = clientStatementData(ctx.app.db, url.searchParams.get('id'), {
+    from: url.searchParams.get('from'),
+    to: url.searchParams.get('to'),
+  }, {
+    clientBalanceSQL: ctx.views.clientBalanceSQL,
+    dateRangeSargable,
+  });
+  if (r.error) return fail(r.error, r.status);
+  return json(r);
+};
+
+/**
+ * `requireAccountPermission` عندهم (db/middleware.js:820): البوابة المركزية
+ * تقبل `clients` أو `suppliers` لأنها لا ترى جسم الطلب؛ بعد قراءة
+ * `account_type` يُفحص مورد الطرف نفسه. نوع غير صالح يُترك للمعالج
+ * ليردّ «نوع الحساب غير صحيح» كما عندهم (الفحص بعد التطهير لا قبله).
+ * الرفض هنا لا يُسجَّل PERMISSION_DENIED — عندهم التسجيل في البوابة فقط.
+ */
+const accountTypeDenied = (ctx, payload, action) => {
+  const raw = payload && payload.account_type;
+  const accountType = raw ? String(raw).trim().toLowerCase() : '';
+  if (accountType !== 'client' && accountType !== 'supplier') return null;
+  const resource = accountType === 'supplier' ? 'suppliers' : 'clients';
+  const permissions = ctx.session ? ctx.session.permissions : null;
+  if (authz.hasPermission(permissions, resource, action)) return null;
+  const label = action === 'delete' ? 'الحذف' : 'التعديل';
+  return fail(`ليس لديك صلاحية ${label} لـ ${resource}`, 403);
+};
+
+/**
  * مسار محجوب على خدمة لا نملكها: 503 مع اسم الخدمة.
  * ليس `[]` وليس `{ok:true}`: قيمة محايدة تُقرأ «صفر»، وهذه تُقرأ «غير متاح».
  */
@@ -442,15 +477,15 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const created = ctx.clients.create({
-        name: p.name,
-        phone: p.phone || null,
-        address: p.address || null,
-        notes: p.notes || null,
-        category: p.category || 'regular',
-        clientType: p.client_type || 'sales',
-      });
-      return json({ ok: true, id: created.clientId });
+      try {
+        return json(ctx.clients.addRoute(p, actorOf(ctx)));
+      } catch (e) {
+        // شكل الأصل حرفًا (db.js:12938): code + existing_client في الأعلى.
+        if (e && e.code === 'PHONE_EXISTS') {
+          return json({ error: e.message, code: 'PHONE_EXISTS', existing_client: e.details.existing_client }, 400);
+        }
+        throw e;
+      }
     },
   },
 
@@ -1161,7 +1196,7 @@ const ROUTES = {
   'loyalty-transactions': {
     method: 'GET',
     async run(ctx, _request, url) {
-      return json(ctx.clients.loyaltyTransactions(Object.fromEntries(url.searchParams.entries())));
+      return json(ctx.clients.loyaltyTransactions(Object.fromEntries(url.searchParams.entries()), ctx.views.scope('', url)));
     },
   },
 
@@ -1186,17 +1221,7 @@ const ROUTES = {
   // الذي يبني منه تذكير المديونية الكشف عندهم، فالرقم واحد في الشاشتين.
   'client-statement': {
     method: 'GET',
-    async run(ctx, _request, url) {
-      const r = clientStatementData(ctx.app.db, url.searchParams.get('id'), {
-        from: url.searchParams.get('from'),
-        to: url.searchParams.get('to'),
-      }, {
-        clientBalanceSQL: ctx.views.clientBalanceSQL,
-        dateRangeSargable,
-      });
-      if (r.error) return fail(r.error, r.status);
-      return json(r);
-    },
+    run: clientStatementRun,
   },
 
   // GET /account-adjustments — db.js:13774 · القيود اليدوية على حساب عميل/مورد
@@ -2411,6 +2436,20 @@ const ROUTES_METHOD = {
   // `accessories` في `authz.gen.json`) — نفس ما يفعله الأصل نصًّا:
   // `requirePermission(session, route, 'POST')` ← `accessories.write`.
   // الحقول والقواعد في `AccessoryBackend.create` لا هنا: هذا الملف جسر.
+  // client-recent بلا فحص طريقة عندهم (db.js:13870) — POST/PUT/DELETE تصل نفس المعالج.
+  'POST client-recent': {
+    method: 'POST',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+  'PUT client-recent': {
+    method: 'PUT',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+  'DELETE client-recent': {
+    method: 'DELETE',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+
   // POST /blacklist — db.js:23754 · 409 إن كان الـIMEI نشطًا في القائمة.
   // في `ROUTES_METHOD` لأن `blacklist` مسجَّل بفعل GET (قائمة).
   'POST blacklist': {
@@ -2649,7 +2688,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.clients.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.clients.remove(p, actorOf(ctx)));
     },
   },
 
@@ -2658,9 +2697,15 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.clients.bulkImport(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.clients.bulkImport(p, actorOf(ctx)));
     },
   },
+
+  // client-statement بأي طريقة — db.js:13859 بلا شرط طريقة (انظر clientStatementRun)
+  'POST client-statement': { method: 'POST', run: clientStatementRun },
+  'PUT client-statement': { method: 'PUT', run: clientStatementRun },
+  'PATCH client-statement': { method: 'PATCH', run: clientStatementRun },
+  'DELETE client-statement': { method: 'DELETE', run: clientStatementRun },
 
   // POST /clients-payment — db.js:13185 · تحصيل من عميل (خزنة أو درج POS)
   'POST clients-payment': {
@@ -2703,6 +2748,9 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
+      // db.js:13731 — صلاحية الطرف نفسه فوق بوابة clients|suppliers
+      const denied = accountTypeDenied(ctx, p, 'write');
+      if (denied) return denied;
       return json(ctx.clients.adjustmentAdd(p, actorOf(ctx)));
     },
   },
@@ -2712,6 +2760,9 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
+      // db.js:13827 — حذف قيد = delete على مورد الطرف نفسه
+      const denied = accountTypeDenied(ctx, p, 'delete');
+      if (denied) return denied;
       return json(ctx.clients.adjustmentDelete(p, actorOf(ctx)));
     },
   },
@@ -3702,8 +3753,8 @@ const DYNAMIC = [
   // `check-imei` بلا معرّف مرفوض في المعالج نفسه (طول < 10)، فلا نمط بلا
   // معرّف — والأصل كذلك: شرطه `route.startsWith('check-imei/')`.
   { re: /^check-imei\/([^/]+)$/, method: 'GET', key: 'check-imei', raw: true },
-  { re: /^blacklist\/(\d+)$/, method: 'PUT', key: 'blacklist-update' },
-  { re: /^blacklist\/(\d+)$/, method: 'DELETE', key: 'blacklist-delete' },
+  { re: /^blacklist\/(.*)$/, method: 'PUT', key: 'blacklist-update', raw: true },
+  { re: /^blacklist\/(.*)$/, method: 'DELETE', key: 'blacklist-delete', raw: true },
   // ── الجهاز بمعرّف — db.js:5420 · 5430 ──────────────────────────────
   // الأصل يقرأ `route.match(/^devices\/\d+$/)` للفعلين، فالنمط واحد والمفتاح
   // يختلف بالفعل. و`/scrap` لا يطابق `(\d+)$` فلا يتعارض معه.
@@ -4838,10 +4889,32 @@ function createElosDb(deps) {
       session = auth.session(request.headers.get('x-session-id'));
       if (!session) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
 
+      // صفّ مرآة في `users` لمستخدم الجلسة: `audit_log.user_id` مفتاح خارجي
+      // إليه، وبلا الصفّ تسقط نسبة التدقيق لغير المدير (user_id=NULL).
+      try {
+        const uid = Number(session.userId);
+        if (Number.isInteger(uid) && uid > 0) {
+          ctx.app.db.prepare(
+            `INSERT OR IGNORE INTO users (id, username, password_hash, role, is_active)
+             VALUES (?, ?, '!', ?, 1)`
+          ).run(uid, String(session.username || ('user' + uid)),
+            ['admin', 'cashier', 'viewer'].includes(session.role) ? session.role : 'cashier');
+        }
+      } catch (_e) { /* المرآة لا تمنع الطلب */ }
+
       // إعفاءات الأصل الصريحة (db.js:4179-4187) — انظر `AUTHZ_SKIP`.
       if (!AUTHZ_SKIP.has(route) && !route.startsWith('setup/')) {
         const denial = authz.check(session.permissions, route, method);
-        if (denial) return fail(denial.error, denial.status);
+        if (denial) {
+          // db.js:4193 — الرفض نفسه يُدقَّق.
+          try {
+            ctx.app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+              .run('PERMISSION_DENIED',
+                JSON.stringify({ username: session.username, route, method }),
+                Number.isInteger(Number(session.userId)) && Number(session.userId) > 0 ? Number(session.userId) : null);
+          } catch (_e) { /* السجل لا يغيّر الرفض */ }
+          return fail(denial.error, denial.status);
+        }
       }
     }
 
@@ -4855,7 +4928,23 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
+      // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
+      // فيردّ `404 Route not found: <route>` (db.js:42750).
+      if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|payment-wallets)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
+      if (/^installment-(due|breakdown|pay|settle|update|delete|create|plans|stats)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       counter(route, method, 'stub');
+      // مسارات العملاء/البلاك ليست المنفَّذة بطريقة أخرى: الأصل يسقط لآخر
+      // المعالج فيردّ 404 Route not found (db.js:42753) لا 501.
+      if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist'].includes(route)
+        || route.startsWith('blacklist/')) {
+        return fail(`Route not found: ${route}`, 404);
+      }
       return notImplemented(route);
     }
 
