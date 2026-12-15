@@ -2487,8 +2487,19 @@ function createViews({ app }) {
   // ── supplier-transactions — db.js:14608 ───────────────────────
   function supplierTransactions(url) {
     const supplierId = url.searchParams.get('supplier_id');
-    const from = url.searchParams.get('from');
-    const to = url.searchParams.get('to');
+    // `dateParam` عندهم (db/context.js:228): شكل غير YYYY-MM-DD[THH:MM[:SS]]
+    // يرجّع 400 قبل أي SQL — كان يمرّ هنا فيرجّع قائمة فارغة بصمت.
+    const dateParam = (v) => {
+      if (v === null || v === undefined) return null;
+      const t = String(v).trim();
+      if (!t) return null;
+      return /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/.test(t) ? t : false;
+    };
+    const from = dateParam(url.searchParams.get('from'));
+    const to = dateParam(url.searchParams.get('to'));
+    if (from === false || to === false) {
+      return { __status: 400, error: 'صيغة التاريخ غير صحيحة (المتوقع YYYY-MM-DD)' };
+    }
 
     if (!supplierId) {
       const args = [];
@@ -2527,7 +2538,7 @@ function createViews({ app }) {
       ORDER BY created_at DESC
     `).all(Number(supplierId), ...a2);
 
-    const all = [...oldPurchases, ...tx].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    const all = [...oldPurchases, ...tx].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
     // الملخص — نفس الأرقام التي يحسبها معالجهم، في SQL على نفس الصفوف.
     const summary = conn.prepare(`
@@ -2545,7 +2556,9 @@ function createViews({ app }) {
         (SELECT COALESCE(SUM(ABS(amount)),0) FROM t WHERE type = 'payment') AS total_payments,
         (SELECT COALESCE(SUM(ABS(amount)),0) FROM t WHERE type = 'return') AS total_returns,
         (SELECT COALESCE(SUM(amount),0) FROM t WHERE type = 'adjustment') AS total_adjustments,
-        ROUND(${supplierBalanceSQL('s')}, ${dp()}) AS current_balance,
+        -- عندهم current_balance هو المخزّن نفسه (parseFloat(supplier.balance))،
+        -- لا المشتق: المشتق بلا نطاق فرع فيعدّ قيود فرع آخر على نفس المورد.
+        COALESCE(s.balance, 0) AS current_balance,
         COALESCE(s.opening_balance, 0) AS opening_balance
       FROM suppliers s WHERE s.id = ?
     `).get(Number(supplierId), ...a2, Number(supplierId), ...a1, Number(supplierId));
@@ -2687,8 +2700,9 @@ function createViews({ app }) {
       SELECT am.id, am.accessory_id AS purchase_id, 'accessory' AS item_type,
              COALESCE(am.reason, am.notes) AS return_reason,
              ABS(am.total_price) AS refund_amount, 'completed' AS status, am.created_at,
-             a.name AS accessory_name, a.category, '' AS imei1,
-             ABS(am.quantity) AS quantity, am.unit_price, s.name AS supplier_name
+             a.name AS accessory_name, a.name AS device_type, a.category AS device_model,
+             s.name AS supplier_name, am.supplier_id, '' AS party_name, '' AS imei1,
+             ABS(am.quantity) AS quantity, am.unit_price
       FROM accessory_movements am
       LEFT JOIN accessories a ON a.id = am.accessory_id
       LEFT JOIN suppliers s ON s.id = am.supplier_id
@@ -2745,7 +2759,12 @@ function createViews({ app }) {
     } else if (type === 'repair_parts') {
       w += ` AND EXISTS (SELECT 1 FROM purchase_invoice_items pii WHERE pii.invoice_id = pi.id AND pii.part_id IS NOT NULL)`;
     }
-    w += dateWhere('pi.invoice_date', url.searchParams.get('from'), url.searchParams.get('to'), args);
+    // الأصل يقارن النص الخام بلا date() حول المعامل (db.js:30430):
+    // date(pi.invoice_date) >= ? — فتاريخ بوقت أو غير صالح يتصرّف نصيًا.
+    const piFrom = url.searchParams.get('from');
+    const piTo = url.searchParams.get('to');
+    if (piFrom) { w += ' AND date(pi.invoice_date) >= ?'; args.push(piFrom); }
+    if (piTo) { w += ' AND date(pi.invoice_date) <= ?'; args.push(piTo); }
     const sup = url.searchParams.get('supplier_id');
     if (sup) { w += ' AND pi.supplier_id = ?'; args.push(sup); }
 
