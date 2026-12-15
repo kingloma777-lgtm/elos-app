@@ -621,17 +621,47 @@ function createAuth({ app, gen, clock }) {
     LEFT JOIN employees e ON e.id = u.employee_id
   `;
 
-  function listUsers() {
+  /**
+   * Batch19 cluster C — نطاق قائمة المستخدمين كما `usersVisibleCond`
+   * (db.js:1695) مع تشديد أمني معلن: جهاز غير رئيسي = فرع الجهاز فقط
+   * (كما الأصل)، وجهاز رئيسي بلا ربط = `IN (0, target)` أو الكل مع
+   * `branch_scope=all` (كما الأصل حرفًا، إشراف HQ). أما المدير المربوط
+   * بفرع فالأصل يعامله بفرع الجهاز فيرى حسابات الشركة/الرئيسي — عندنا
+   * فرعه وحده فقط (PARTIAL-security معلن)، ولا يوسّعه `branch_scope`.
+   */
+  function listUsers(actor = {}, url = null) {
     provision();
-    return conn.prepare(`${USER_ROW} ORDER BY u.id`).all();
+    // كما الأصل (db.js:23224): من لا last_login له يُملأ من created_at.
+    conn.prepare('UPDATE auth_users SET last_login_at = created_at WHERE last_login_at IS NULL').run();
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0) {
+      return conn.prepare(`${USER_ROW} WHERE COALESCE(u.branch_id, 0) = ? ORDER BY u.id`).all(bound);
+    }
+    const me = deviceBranch();
+    if (!isHqDevice()) {
+      return conn.prepare(`${USER_ROW} WHERE COALESCE(u.branch_id, 0) = ? ORDER BY u.id`).all(me);
+    }
+    const raw = String(
+      (url && url.searchParams && url.searchParams.get('branch_scope'))
+      || (url && url.__scope) || ''
+    );
+    if (raw === 'all') return conn.prepare(`${USER_ROW} ORDER BY u.id`).all();
+    const target = /^\d+$/.test(raw) ? Number(raw) : me;
+    return conn.prepare(
+      `${USER_ROW} WHERE COALESCE(u.branch_id, 0) IN (0, ?) ORDER BY u.id`
+    ).all(target);
   }
 
   /** إنشاء من شاشة المستخدمين — الدور يُحلّ من `auth_roles` لا من قائمة هنا. */
-  function adminCreateUser({ username, password, displayName, role, employeeId, workBranchId }) {
+  function adminCreateUser({ username, password, displayName, role, employeeId, workBranchId, actor }) {
     provision();
-    const name = String(username || '').trim();
+    // كما الأصل (db.js:23257): الاسم يُخزَّن بحروف كبيرة.
+    const name = String(username || '').trim().toUpperCase();
     if (!name) return { ok: false, status: 400, error: 'اسم المستخدم مطلوب' };
-    if (!password || String(password).length < 4) {
+    if (!password || !String(password).trim()) {
+      return { ok: false, status: 400, error: 'كلمة المرور مطلوبة' };
+    }
+    if (String(password).length < 4) {
       return { ok: false, status: 400, error: 'كلمة المرور مطلوبة (4 أحرف على الأقل)' };
     }
     const roleRow = roleByName(role || 'cashier');
@@ -640,16 +670,34 @@ function createAuth({ app, gen, clock }) {
     const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name);
     if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
 
+    // فرع العمل كما الأصل (db.js:23267): صريح إن حُدّد، وإلا الأدمن =
+    // كل الفروع (0) وغيره = فرع الجهاز (على HQ = 1)؛ وجهاز الفرع يفرض
+    // فرعه دائمًا. تشديد معلن (PARTIAL-security): المدير المربوط بفرع
+    // يُفرض فرعه هو مهما طلب — لا حساب «كل الفروع» ولا فرع آخر منه،
+    // حتى وهو على جهاز HQ (الأصل يسمح له بذلك من جهاز HQ).
+    const newRole = role || 'cashier';
+    let workBranch = workBranchId !== undefined && workBranchId !== null && workBranchId !== ''
+      ? Math.max(0, parseInt(workBranchId, 10) || 0)
+      : (newRole === 'admin' ? 0 : deviceBranch());
+    if (!isHqDevice()) workBranch = deviceBranch();
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0) workBranch = bound;
+
     const { hash, salt } = hashPassword(password);
+    const linkedEmployeeId = employeeId === undefined || employeeId === null || employeeId === ''
+      ? null : Number(employeeId);
     const info = conn.prepare(`
       INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active, base_role)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
     `).run(
       name, hash, salt, displayName || name, roleRow.id,
-      Number(workBranchId) || 0,
-      employeeId === undefined || employeeId === null || employeeId === '' ? null : Number(employeeId),
+      workBranch,
+      linkedEmployeeId,
       BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier'
     );
+    // كما الأصل (db.js:23281): USER_CREATED بفاعل الإنشاء.
+    logAudit('USER_CREATED', { username: name, role: newRole, employee_id: linkedEmployeeId },
+      actor && actor.userId);
     return { ok: true, id: Number(info.lastInsertRowid), role: roleRow.name };
   }
 

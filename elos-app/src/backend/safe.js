@@ -378,7 +378,8 @@ class SafeBackend {
     if (sameWallet) throw new ValidationError('safe', 'to_wallet_id', 'لا يمكن التحويل لنفس المحفظة');
 
     const desc = (p.description || '').trim();
-    const createdBy = (p.created_by || '').trim() || (actor.username ? String(actor.username) : 'system');
+    // الأصل (db.js:18773): created_by من الجسم أو 'system' — لا اسم الفاعل.
+    const createdBy = (p.created_by || '').trim() || 'system';
     const skipDup = !!p.skip_duplicate_check;
     const dp = this._dp();
 

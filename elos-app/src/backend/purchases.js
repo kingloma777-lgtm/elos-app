@@ -711,6 +711,17 @@ class PurchasesBackend {
 
     const purchase = conn.prepare('SELECT * FROM purchases WHERE id = ?').get(purchaseId);
     if (!purchase) throw new BackendError(CODES.NOT_FOUND, 'التوريد غير موجود');
+    // Batch19 cluster C (PARTIAL-security): الأصل يرجّع توريد أي فرع من
+    // أي جهاز/حساب (db.js:11917 بلا نطاق) — مرتجع مربوط بفرع لتوريد
+    // فرع آخر كان يحرّك مال المورد/الخزنة عبر الفروع. عندنا: المربوط
+    // وجهاز الفرع = فرعهما فقط و404 كالمجهول قبل أي كتابة؛ إدارة جهاز
+    // HQ ترجّع أي فرع كما الأصل (إشراف).
+    const actorBranch = Number(actor && actor.branchId) || 0;
+    if ((actorBranch > 0 && Number(purchase.branch_id) !== actorBranch)
+        || (this.views && typeof this.views.canAccessBranch === 'function'
+          && !this.views.canAccessBranch(purchase.branch_id))) {
+      throw new BackendError(CODES.NOT_FOUND, 'التوريد غير موجود');
+    }
 
     if (purchase.device_id) {
       const device = conn.prepare('SELECT * FROM devices WHERE id = ?').get(purchase.device_id);

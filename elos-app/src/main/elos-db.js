@@ -820,9 +820,10 @@ const ROUTES = {
   // شاشتهم تنادي هذا المسار لقائمة الأجهزة المتاحة في نقطة البيع.
   'devices': {
     method: 'GET',
-    async run(ctx) {
-      const ids = ctx.devices.listInStock().map((d) => d.deviceId);
-      return json(readDevices(ctx, ids));
+    async run(ctx, _request, url) {
+      // db.js:5606 — full rows id DESC + short_code/getLastShortCode,
+      // branch-scoped in views (bound session clamped to own branch).
+      return json(ctx.views.devicesList(url));
     },
   },
 
@@ -1067,7 +1068,8 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.paymentWallets(url)); },
   },
 
-  // GET /accessories — db.js:5623 · SELECT *, last_movement_at
+  // GET /accessories — db.js:5643 · كل الأوضاع في db-views (POST في
+  // ROUTES_METHOD، وفعل خاطئ آخر يسقط لـ404 Route not found لا 501).
   'accessories': {
     method: 'GET',
     async run(ctx, _request, url) { return json(ctx.views.accessories(url)); },
@@ -1162,9 +1164,10 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.repairParts(url)); },
   },
 
-  // GET /sales — db.js:5923 · نفس أعمدة SALES_FROM
+  // /sales — db.js:5943 · بلا فحص فعل عندهم: أي فعل يردّ القائمة
+  // (الصلاحية في البوابة حسب الفعل: POST = sales/write).
   'sales': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.sales(url)); },
   },
 
@@ -1248,9 +1251,9 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.repairs(url)); },
   },
 
-  // GET /purchases — db.js:10296 (مصفوفة، أو صفحة، أو ملخص)
+  // /purchases — db.js:10327 · بلا فحص فعل عندهم: أي فعل يردّ القائمة.
   'purchases': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.purchases(url)); },
   },
 
@@ -1744,9 +1747,9 @@ const ROUTES = {
   // لأن مفتاح `ROUTES` هو المسار وحده وفعله الافتراضي واحد.
   'users': {
     method: 'GET',
-    async run(ctx) {
+    async run(ctx, _request, url) {
       const no = adminOnly(ctx); if (no) return no;
-      return json(ctx.auth.listUsers());
+      return json(ctx.auth.listUsers(actorOf(ctx), url));
     },
   },
 
@@ -1910,9 +1913,9 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.dashboardExtraProfits(url)); },
   },
 
-  // GET /suppliers — db.js:14104 · مصفوفة، أو `{data, pagination, stats}` مع `page`
+  // suppliers — db.js:14135 بلا فحص فعل: أي طريقة ترجع القائمة/التفصيل.
   'suppliers': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.suppliers(url)); },
   },
 
@@ -2482,9 +2485,9 @@ const ROUTES = {
     async run(ctx, _request, url) { return employeeJson(() => ctx.employees.basic(url)); },
   },
 
-  /** GET /employees — db.js:21209 · `?id=` صفّ واحد، وإلا القائمة بنطاق الفرع. */
+  /** employees — db.js:21248 بلا فحص فعل: أي طريقة ترجع القائمة/التفصيل. */
   'employees': {
-    method: 'GET',
+    method: '*',
     async run(ctx, request, url) { return json(ctx.employees.list(url)); },
   },
 
@@ -3025,12 +3028,20 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const r = ctx.accessories.create(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
-      });
-      return json(r);
+      try {
+        const r = ctx.accessories.create(p, {
+          userId: ctx.session ? ctx.session.userId : null,
+          username: ctx.session ? ctx.session.username : null,
+          branchId: ctx.session ? ctx.session.branchId : 0,
+        });
+        return json(r);
+      } catch (e) {
+        // db.js:26322 catch: err(error.message, 500) — واسم مفقود يرمي
+        // Response بلا message فيخرج {} بحالة 500 كما الأصل حرفًا.
+        // تكرار الباركود وحده 400 {error} عندهم.
+        if (e instanceof BackendError) return fail(e.message, 400);
+        return json({ error: e && e.message }, 500);
+      }
     },
   },
 
@@ -3739,6 +3750,7 @@ const ROUTES_METHOD = {
         role: p.role,
         employeeId: p.employee_id,
         workBranchId: p.work_branch_id,
+        actor: actorOf(ctx),
       });
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true, id: r.id });
@@ -4310,7 +4322,7 @@ const DYNAMIC = [
   { re: /^accessory-movements\/(\d+)$/, method: 'DELETE', key: 'accessory-movement-delete' },
   { re: /^device-history\/([^/]+)$/, method: 'GET', key: 'device-history', raw: true },
   { re: /^repair-part-history\/([^/]+)$/, method: 'GET', key: 'repair-part-history', raw: true },
-  { re: /^invoice\/([^/]+)$/, method: 'GET', key: 'invoice', raw: true },
+  { re: /^invoice\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice', raw: true },
   // ── الإكسسوارات بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ──────
   // `GET /accessories/:id` **يستثني** `/movements` عندهم صراحةً
   // (`!route.includes('/movements')`) لأن له معالجه المستقل؛ والنمط هنا
@@ -4438,7 +4450,7 @@ const DYNAMIC = [
   { re: /^return-lookup\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'return-lookup', raw: true },
   { re: /^invoice-by-code\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-by-code', raw: true },
   // ── حذف جهاز مؤرشف — db.js:10068 · `device/:id` (مفرد، غير `devices/:id`) ──
-  { re: /^device\/(\d+)$/, method: 'DELETE', key: 'device-delete' },
+  { re: /^device\/([^/]+)(?:\/.*)?$/, method: 'DELETE', key: 'device-delete', raw: true },
 ];
 
 /** أفعال المسارات الديناميكية — تُسجَّل في نفس خريطة المسارات. */
@@ -5471,7 +5483,7 @@ function createElosDb(deps) {
   // مسارات يقرأ الأصل معاملها من المسار الخام (حالة الحروف محفوظة):
   // return-lookup/invoice-by-code (db.js:8175/8224) وsettings/:key
   // (db.js:24102). التوجيه نفسه على المسار المصغَّر كما عندهم (db.js:2354).
-  const PRESERVE_CASE = new Set(['return-lookup', 'invoice-by-code', 'settings-update']);
+  const PRESERVE_CASE = new Set(['return-lookup', 'invoice-by-code', 'settings-update', 'invoice']);
   function resolve(route, method, originalRoute) {
     const name = ALIASES.get(route) || route;
     const byMethod = ROUTES_METHOD[`${method} ${name}`];
@@ -5661,6 +5673,12 @@ function createElosDb(deps) {
       // to end of db.js -> 404 Route not found, not 501.
       // Batch18: wrong method on implemented dashboard/reports/purchase
       // families -> 404 Route not found (union of cluster lists).
+      // Batch19 cluster A: accessories فعل خاطئ (PUT/DELETE/PATCH) و
+      // sales/purchases بمقطع زائد يسقطان لآخر db.js فيردّان 404 لا 501.
+      if (route === 'accessories' || route.startsWith('sales/') || route.startsWith('purchases/')) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (['sales-general-stats', 'export-csv',
         'purchase-add', 'purchase-attachments', 'purchase-edit',
         'purchase-orders', 'purchase-orders-save', 'purchase-orders-mark-sent',
@@ -5674,6 +5692,13 @@ function createElosDb(deps) {
         'vat-report', 'zakat-business-snapshot', 'sales-return-fees',
         'inventory-cost-changes'].includes(route)
         || /^repair-day-closings\//.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
+      // Batch19 cluster B: devices/device/:id/invoice/:number wrong
+      // method, bare device/invoice -> 404 Route not found (ref falls
+      // through), not 501. Hyphenated siblings are not matched.
+      if (/^(devices|device|invoice)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
@@ -5824,7 +5849,10 @@ function createElosDb(deps) {
         // Batch 12 delta-money: wrong method falls to end of db.js -> 404
         'transfers-daily-report', 'shift-close',
         // Batch 14 cluster C: partner monthly draws wrong method -> 404
-        'partner-monthly-draw-set', 'partner-draws-due', 'partner-draw-pay'].includes(route)
+        'partner-monthly-draw-set', 'partner-draws-due', 'partner-draw-pay',
+        // Batch19 cluster C: users DELETE/PATCH and purchase-return
+        // non-POST fall to end of db.js -> 404 Route not found.
+        'users', 'purchase-return'].includes(route)
         || route.startsWith('blacklist/')
         || route.startsWith('check-imei/')
         || route.startsWith('device-history/')
