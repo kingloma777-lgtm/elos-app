@@ -53,6 +53,15 @@ class InstallmentBackend {
 
   _tx(fn) { return withTransaction(this.conn, fn); }
 
+  /**
+   * أخطاء المعاملة عند الأصل تُغلَّف برسالة العملية وحالة 500
+   * (`err('فشل في …: ' + error.message, 500)`) — لا رسالة SQLite الخام.
+   * خطأ عادي (لا BackendError) حتى يترجمه الموزِّع إلى 500 بنفس النص.
+   */
+  _txWrapped(prefix, fn) {
+    try { return this._tx(fn); } catch (e) { throw new Error(prefix + (e && e.message ? e.message : String(e))); }
+  }
+
   _dp() { return moneyDp(this.conn); }
 
   _r(v) { return roundMoney(v, this._dp()); }
@@ -144,7 +153,7 @@ class InstallmentBackend {
     const remainingAmount = Math.max(0, totalAmount - downPayment);
     const installmentAmount = r(remainingAmount / installmentsCount);
 
-    const planId = this._tx(() => {
+    const planId = this._txWrapped('فشل في إنشاء خطة الأقساط: ', () => {
       const planResult = this.conn.prepare(`
         INSERT INTO installment_plans
           (sale_id, sale_type, client_id, total_amount, down_payment, remaining_amount,
@@ -355,7 +364,7 @@ class InstallmentBackend {
     const totalPrincipal = r(principal + carryExtra);
     const totalCollected = r(totalPrincipal + lateFee);
 
-    this._tx(() => {
+    this._txWrapped('فشل في سداد القسط: ', () => {
       // 1) سطر مستقل لكل عملية تحصيل
       this.conn.prepare(`
         INSERT INTO installment_collections
@@ -518,7 +527,7 @@ class InstallmentBackend {
       schedule = { months, startDate, payable, monthly };
     }
 
-    this._tx(() => {
+    this._txWrapped('فشل في تعديل العقد: ', () => {
       const sets = []; const args = [];
       const strField = (key, col, max) => {
         if (p[key] === undefined) return;
@@ -610,7 +619,7 @@ class InstallmentBackend {
     const dp = this._dp();
     const r = (v) => roundMoney(v, dp);
 
-    this._tx(() => {
+    this._txWrapped('فشل في مسح العقد: ', () => {
       // 1) الجدول + التذكيرات + tombstones
       for (const pay of payments) {
         if (pay.reminder_id) this.conn.prepare('DELETE FROM reminders WHERE id = ?').run(pay.reminder_id);
@@ -645,9 +654,10 @@ class InstallmentBackend {
           });
         } catch (_) { /* لا يُفشل الحذف */ }
         try {
+          // الأصل لا يمرّر userId/username هنا — سطر العكس بلا فاعل (db.js:24643).
           loyalty.reverseForSaleRef(this.conn, {
             refType: 'sale', refId: sale.id, fraction: 1,
-            note: `عكس نقاط - حذف عقد تقسيط #${planId}`, userId: session.userId, username: session.username,
+            note: `عكس نقاط - حذف عقد تقسيط #${planId}`,
           });
         } catch (_) { /* لا يُفشل الحذف */ }
         deleteWithTombstones(this.conn, 'sales', 'id = ?', sale.id);
@@ -807,7 +817,7 @@ class InstallmentBackend {
         ).get(idemKey);
         if (existing) return { ok: true, id: existing.id, duplicate: true };
       }
-      throw error;
+      throw new Error('فشل في إنشاء العقد: ' + (error && error.message ? error.message : String(error)));
     }
 
     return {
@@ -854,7 +864,7 @@ class InstallmentBackend {
       : Math.min(rebateAuto, unpaidSum);
     const settlementCash = r(unpaidSum - rebate);
 
-    this._tx(() => {
+    this._txWrapped('فشل في التسوية المبكرة: ', () => {
       const insColl = this.conn.prepare(`
         INSERT INTO installment_collections
           (plan_id, payment_id, amount, late_fee, payment_method, wallet_type, wallet_id, user_id, username, notes)

@@ -20,7 +20,7 @@
  *     والحذف حقيقي (لا ناعم) لأن السجل بيان عن جهاز لا صنف مخزون.
  */
 
-const { BackendError, ValidationError, NotFoundError, CODES } = require('./errors');
+const { BackendError, ValidationError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
 const { num } = require('./text');
 
@@ -153,7 +153,9 @@ class DeviceGuardBackend {
    */
   add(payload = {}, actor = {}) {
     const p = payload || {};
-    const imei = String(p.imei === null || p.imei === undefined ? '' : p.imei).trim();
+    // الأصل يمرّر القيمة خامًا: رقم IMEI عددي بلا length فيمرّ ويُخزَّن كما
+    // يحوّله SQLite، والمسافات حوله تبقى. لا trim ولا تحويل نصّي.
+    const imei = p.imei;
     if (!imei || imei.length < 10) {
       throw new ValidationError('blacklist', 'imei', 'رقم IMEI مطلوب ويجب أن يكون صحيحاً');
     }
@@ -186,16 +188,11 @@ class DeviceGuardBackend {
     });
   }
 
-  /** PUT /blacklist/:id — db.js:23792 · تحديث جزئي، والسجل غير الموجود 404. */
+  /** PUT /blacklist/:id — db.js:23792 · تحديث جزئي؛ غير الموجود/غير الرقمي نجاح صامت كما عندهم (لا فحص وجود، والتدقيق يُكتب). */
   update(id, payload = {}, actor = {}) {
-    const rowId = Number(id);
-    if (!Number.isInteger(rowId) || rowId <= 0) throw new ValidationError('blacklist', 'id', 'رقم السجل غير صحيح');
+    const rowId = parseInt(id, 10);
     const p = payload || {};
-
     return this._tx(() => {
-      const row = this.conn.prepare('SELECT id FROM device_blacklist WHERE id = ?').get(rowId);
-      if (!row) throw new NotFoundError('blacklist', `السجل #${rowId}`);
-
       const fields = ['device_name', 'owner_name', 'owner_phone', 'reason', 'notes', 'status'];
       const updates = [];
       const args = [];
@@ -204,26 +201,22 @@ class DeviceGuardBackend {
         updates.push(`${key} = ?`);
         args.push(p[key]);
       }
-
       if (updates.length > 0) {
         updates.push("updated_at = datetime('now', 'localtime')");
         args.push(rowId);
         this.conn.prepare(`UPDATE device_blacklist SET ${updates.join(', ')} WHERE id = ?`).run(...args);
         this._audit('BLACKLIST_UPDATED', { id: rowId, updates: p }, actor.userId);
       }
-
       return { success: true };
     });
   }
 
   /** DELETE /blacklist/:id — db.js:23821 · حذف حقيقي، وغير الموجود 404. */
   remove(id, actor = {}) {
-    const rowId = Number(id);
-    if (!Number.isInteger(rowId) || rowId <= 0) throw new ValidationError('blacklist', 'id', 'رقم السجل غير صحيح');
-
+    const rowId = parseInt(id, 10);
     return this._tx(() => {
       const entry = this.conn.prepare('SELECT imei, device_name FROM device_blacklist WHERE id = ?').get(rowId);
-      if (!entry) throw new NotFoundError('blacklist', `السجل #${rowId}`);
+      if (!entry) throw new BackendError(CODES.NOT_FOUND, 'السجل غير موجود');
 
       this.conn.prepare('DELETE FROM device_blacklist WHERE id = ?').run(rowId);
       this._audit('BLACKLIST_DELETED', { id: rowId, imei: entry.imei, device_name: entry.device_name }, actor.userId);
