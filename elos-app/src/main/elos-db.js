@@ -39,6 +39,8 @@ const { fixOldReturns } = require('../backend/old-returns');
 const { currentBranchId } = require('../backend/settings');
 const { HeldInvoicesBackend, errorResponse: heldErrorResponse } = require('../backend/held-invoices');
 const { HeldPurchasesBackend } = require('../backend/held-purchases');
+const { StoreBackend } = require('../backend/store');
+const { StoreRequestsBackend } = require('../backend/store-requests');
 
 const APP_VERSION = (() => {
   try { return require('../../package.json').version; } catch (_err) { return null; }
@@ -98,6 +100,62 @@ const heldJsonAsync = async (fn) => {
 };
 
 /**
+ * ستور المحل (db/store.js:772-810 عندهم): أخطاؤه StoreError بشكل
+ * `{error}` وبحالتها (400/403/404/409) — نفس `ctx.err` عندهم.
+ * البناء كسول كما heldOf: لا اعتماد على ترتيب إقلاع main.
+ */
+const storeOf = (ctx) => ctx.store || (ctx.store = new StoreBackend({ db: ctx.app }));
+const storeJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e && e.name === 'Error' && Number.isInteger(e.status)) return fail(e.message, e.status);
+    throw e;
+  }
+};
+const storeJsonAsync = async (fn) => {
+  try { return json(await fn()); } catch (e) {
+    if (e && e.name === 'Error' && Number.isInteger(e.status)) return fail(e.message, e.status);
+    throw e;
+  }
+};
+
+
+/**
+ * طلبات حجز الستور S3 (db/store-requests.js handle:469-498 عندهم):
+ * أخطاؤها StoreRequestError بشكل `{error, error_code, ...details}`
+ * (التفاصيل علوية لا مدفونة) وبحالتها؛ وأخطاء الفاتورة المعلّقة
+ * HeldError بشكلها المعتاد `{error, error_code, details}`.
+ * البناء كسول كما storeOf، ويشارك heldOf نفسه.
+ */
+const storeRequestsOf = (ctx) => ctx.storeRequests
+  || (ctx.storeRequests = new StoreRequestsBackend({ db: ctx.app, held: heldOf(ctx) }));
+/**
+ * طلبات الفروع (db.js:16051-16146): أخطاؤهم `{error}` فقط بحالتها،
+ * وposInt يرمي نصًّا خامًا 400 — لا code/details.
+ */
+const branchReqJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e && e.name === 'BranchRequestError') {
+      return e.raw ? new Response(e.message, { status: e.status || 400 })
+        : json({ error: e.message }, e.status || 400);
+    }
+    throw e;
+  }
+};
+
+const storeReqJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e && e.name === 'StoreRequestError') {
+      return json(Object.assign({ error: e.message, error_code: e.code }, e.details || {}), e.status || 409);
+    }
+    if (e && e.name === 'HeldError') {
+      const r = heldErrorResponse(e);
+      return json(r.body, r.status);
+    }
+    throw e;
+  }
+};
+
+/**
  * `requireAdmin` عندهم (db/middleware.js:835): **الدور لا الصلاحية**.
  *
  * بعض المسارات تُفحص مرتين عندهم: الصلاحية في البوابة، ثم الدور في المعالج.
@@ -116,6 +174,75 @@ const adminOnly = (ctx) => (
  * الفاعل كما تحتاجه وحدات الـBackend: `{userId, username, branchId, role}`.
  * لا شيء غير موجود في الجلسة يُختلق — الجلسة بلا مستخدم تعطي `null`.
  */
+/** أخطاء الفروع بشكل الأصل: {error} فقط، وposInt نصّ خام 400 (context.js:99). */
+const branchJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.raw) return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    return fail(e && e.message ? e.message : String(e), 500);
+  }
+};
+
+/**
+ * Batch 13 branch-transfers: original errors are bare `{error}` (err()),
+ * posInt throws a raw-text 400 Response, held-guard 409 is
+ * `{error,error_code,details}`. Translate BackendError accordingly for
+ * this family only; other families keep asResponse envelope.
+ */
+const branchTransferJson = (fn) => {
+  try {
+    return json(fn());
+  } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      if (e.details && e.details.error_code) return json(e.details, 409);
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    throw e;
+  }
+};
+
+/** Batch14 partners: original errors bare {error}; input helpers raw-text 400. */
+const partnerJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    return fail(e && e.message ? e.message : String(e), 500);
+  }
+};
+const partnerDistJson = partnerJson;
+/**
+ * Batch 14 cluster C partner monthly draws: as partnerJson, but
+ * non-Backend errors (null-body TypeError 500) keep generic path.
+ */
+const partnerDrawJson = (fn) => {
+  try {
+    return json(fn());
+  } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    throw e;
+  }
+};
+
 const actorOf = (ctx) => ({
   userId: ctx.session ? ctx.session.userId : null,
   username: ctx.session ? ctx.session.username : null,
@@ -500,12 +627,12 @@ const ROUTES = {
   // ونُسقط الباقي — بدل أن نُرسل إكسسوارًا فيُعرض بطاقةَ جهاز كما حدث
   // أول مرة (سبعة صفوف، سبع بطاقات «جهاز»).
   'inventory': {
-    // db.js:4642 has no method check — POST/PUT/DELETE return the list too.
-    method: '*',
+    method: 'GET',
     async run(ctx, request, url) {
-      if (ctx.views && typeof ctx.views.inventoryList === 'function') {
-        return json(ctx.views.inventoryList(url));
-      }
+      // شاشة التقارير تطلب شكلين لا قائمة: `report_summary=true` و`page`.
+      // نُجيبها من طبقة القراءة؛ وما عدا ذلك يبقى على شريحتنا كما كان.
+      // الحرس على وجود الطبقة: مجموعة اختبار الجسر (t75) تبني `ctx` بلا
+      // `views`، وسقوط النداء هناك كان سيحوّل مسارًا يعمل إلى خطأ 500.
       const report = ctx.views && typeof ctx.views.inventoryReport === 'function'
         ? ctx.views.inventoryReport(url)
         : null;
@@ -614,6 +741,84 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.settings(url)); },
   },
 
+  // 🛍️ ستور المحل S1 — db/store.js:772-810 (4.3.1). الصلاحيات في
+  // authz.gen.json (middleware.js:467-475 + بادئة store/ ‏:560)؛
+  // حفظ الإعدادات POST/PUT في ROUTES_METHOD + canEditSettings داخليًا.
+  'store/settings': {
+    method: 'GET',
+    async run(ctx) { return storeJson(() => ({ ok: true, ...storeOf(ctx).getSettings() })); },
+  },
+  'store/summary': {
+    method: 'GET',
+    async run(ctx) { return storeJson(() => ({ ok: true, ...storeOf(ctx).summary() })); },
+  },
+  'store/items': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeJson(() => ({ ok: true, ...storeOf(ctx).listItems(Object.fromEntries(url.searchParams.entries())) }));
+    },
+  },
+  'store/listing': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeJson(() => storeOf(ctx).setListing(p, ctx.session));
+    },
+  },
+  'store/listings-bulk': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeJson(() => storeOf(ctx).bulkPublish(p, ctx.session));
+    },
+  },
+  'store/photos': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeJson(() => ({
+        ok: true,
+        ...storeOf(ctx).getPhotos(String(url.searchParams.get('kind') || ''), url.searchParams.get('key')),
+      }));
+    },
+  },
+
+  // 🛍️ طلبات حجز الستور S3 — db/store-requests.js:469-498 (4.3.1).
+  // الصلاحيات في authz.gen.json (middleware.js:478-482: قراية sales.read
+  // فيها اسم ورقم الزائر، قبول/رفض sales.write؛ بادئة store-requests/
+  // :561 تفرض sales بفعل الطريقة على أي مسار فرعي غير مسجّل).
+  // القبول فاتورة معلّقة 24 ساعة؛ القرار يُعلَّم push_pending فقط —
+  // الرفع للـproxy مع مزامن S4، لا نجاح كاذب للزائر.
+  'store-requests': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeReqJson(() => ({ ok: true, ...storeRequestsOf(ctx).list(Object.fromEntries(url.searchParams.entries())) }));
+    },
+  },
+  'store-requests/count': {
+    method: 'GET',
+    async run(ctx) { return storeReqJson(() => storeRequestsOf(ctx).count()); },
+  },
+  'store-requests/candidates': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeReqJson(() => storeRequestsOf(ctx).candidates(url.searchParams.get('id')));
+    },
+  },
+  'store-requests/accept': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeReqJson(() => storeRequestsOf(ctx).accept(p, ctx.session));
+    },
+  },
+  'store-requests/reject': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeReqJson(() => storeRequestsOf(ctx).reject(p, ctx.session));
+    },
+  },
+
   // GET /expense-categories — db.js:19133 · النشط افتراضيًا، `all=1` للكل
   'expense-categories': {
     method: 'GET',
@@ -668,19 +873,19 @@ const ROUTES = {
 
   'branch-transfers/incoming': {
     method: 'GET',
-    async run(ctx) { return json(ctx.branchTransfers.incoming()); },
+    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.incoming()); },
   },
 
   'branch-transfers/in-transit': {
     method: 'GET',
-    async run(ctx) { return json(ctx.branchTransfers.inTransit()); },
+    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.inTransit()); },
   },
 
   'branch-transfers/send': {
     method: 'POST',
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
-      return json(ctx.branchTransfers.send(await readBody(request), actorOf(ctx)));
+      const p = await readBody(request); return branchTransferJson(() => ctx.branchTransfers.send(p, actorOf(ctx)));
     },
   },
 
@@ -688,7 +893,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
-      return json(ctx.branchTransfers.sendSku(await readBody(request), actorOf(ctx)));
+      const p = await readBody(request); return branchTransferJson(() => ctx.branchTransfers.sendSku(p, actorOf(ctx)));
     },
   },
 
@@ -832,11 +1037,7 @@ const ROUTES = {
   // GET /accessory-movements — db.js:29797 · am.* + أسماء الوصلات
   'accessory-movements': {
     method: 'GET',
-    async run(ctx, _request, url) {
-      const r = ctx.views.accessoryMovements(url);
-      if (r && r.__status) return fail(r.error, r.__status);
-      return json(r);
-    },
+    async run(ctx, _request, url) { return json(ctx.views.accessoryMovements(url)); },
   },
 
   // GET /warehouses — db.js:25068 · {warehouses:[…]}
@@ -854,13 +1055,12 @@ const ROUTES = {
   // GET /device-brands — db.js:5575 · مصفوفة نصوص
   'device-brands': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.deviceBrands(url)); },
+    async run(ctx) { return json(ctx.views.deviceBrands()); },
   },
 
   // GET /inventory-stats — db.js:5035 · {count, totalCost, totalExpectedPrice}
   'inventory-stats': {
-    // الأصل بلا شرط طريقة (db.js:5052): أي فعل يردّ الإحصائيات.
-    method: '*',
+    method: 'GET',
     async run(ctx, _request, url) { return json(ctx.views.inventoryStats(url)); },
   },
 
@@ -1146,8 +1346,6 @@ const ROUTES = {
   'shortages': {
     method: 'GET',
     async run(ctx, _request, url) {
-      const kind = url.searchParams.get('kind') || 'all';
-      if (!SHORTAGE_KINDS.includes(kind)) return fail('نوع غير معروف', 400);
       const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
       return json(ctx.views.shortages(url, canCost));
     },
@@ -1314,21 +1512,21 @@ const ROUTES = {
   // GET /branch-requests/outgoing — db.js:16061 · طلبات فرعي الصادرة
   'branch-requests/outgoing': {
     method: 'GET',
-    async run(ctx) { return json(ctx.branchRequests.outgoing()); },
+    async run(ctx) { return branchReqJson(() => ctx.branchRequests.outgoing()); },
   },
 
   // GET /branch-requests/incoming — db.js:16067 · `?all=1` يشمل المردود عليه
   'branch-requests/incoming': {
     method: 'GET',
     async run(ctx, _request, url) {
-      return json(ctx.branchRequests.incoming(Object.fromEntries(url.searchParams.entries())));
+      return branchReqJson(() => ctx.branchRequests.incoming(Object.fromEntries(url.searchParams.entries())));
     },
   },
 
   // GET /branch-requests/incoming-count — db.js:16074 · شارة العدّ
   'branch-requests/incoming-count': {
     method: 'GET',
-    async run(ctx) { return json(ctx.branchRequests.incomingCount()); },
+    async run(ctx) { return branchReqJson(() => ctx.branchRequests.incomingCount()); },
   },
 
   // GET /branch-search — db.js:15957 · بحث في بضاعة الفروع التانية.
@@ -1338,6 +1536,7 @@ const ROUTES = {
     async run(ctx, _request, url) {
       return json(ctx.branches.search(Object.fromEntries(url.searchParams.entries()), {
         role: ctx.session ? ctx.session.role : null,
+        branchId: ctx.session ? ctx.session.branchId : 0,
       }));
     },
   },
@@ -1491,7 +1690,13 @@ const ROUTES = {
   // GET /transfers-daily-report — db.js:28795
   'transfers-daily-report': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.transfers.dailyReport(url)); },
+    async run(ctx, _request, url) {
+      try { return json(ctx.transfers.dailyReport(url)); }
+      catch (e) {
+        // tcFail عند الأصل (db.js:28833): TcError بحالتها، وغيرها 500 — والجسم {error} بس
+        return json({ error: e && e.message ? e.message : String(e) }, (e && e.status) || 500);
+      }
+    },
   },
   // GET /transfers-closing-preview — db.js:28808
   'transfers-closing-preview': {
@@ -1561,13 +1766,7 @@ const ROUTES = {
   // GET /warehouse-items — db.js:30302 · `{items}`
   'warehouse-items': {
     method: 'GET',
-    async run(ctx, _request, url) {
-      // الأصل يفحص inventory:read داخل المعالج فوق بوابة warehouses
-      // العامة (db.js:30355) — الصلاحيتان معًا مطلوبتان فعليًا.
-      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'inventory', 'GET');
-      if (denial) return fail(denial.error, denial.status);
-      return json(ctx.views.warehouseItems(url));
-    },
+    async run(ctx, _request, url) { return json(ctx.views.warehouseItems(url)); },
   },
 
   // GET /accessory-purchases — db.js:29748
@@ -1602,7 +1801,7 @@ const ROUTES = {
 
   // GET /partners — db.js:16417 · مصفوفة، أو صفًّا واحدًا مع `?id=`
   'partners': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.partners(url)); },
   },
 
@@ -1681,7 +1880,7 @@ const ROUTES = {
 
   // GET /partner-distributions — db.js:17480
   'partner-distributions': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.partnerDistributions(url)); },
   },
 
@@ -1703,15 +1902,15 @@ const ROUTES = {
   },
   'partner-draws-due': {
     method: 'GET',
-    async run(ctx) { return json(ctx.partners.drawsDue()); },
+    async run(ctx) { return partnerDrawJson(() => ctx.partners.drawsDue()); },
   },
   'partner-statement': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.partners.statement(url)); },
+    async run(ctx, _request, url) { return partnerJson(() => ctx.partners.statement(url)); },
   },
   'partner-transactions': {
-    method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.partners.transactions(url)); },
+    method: '*',
+    async run(ctx, _request, url) { return partnerJson(() => ctx.partners.transactions(url)); },
   },
 
   // GET /sales-general-stats — db.js:6399 · تلخيص أربعة مصادر بشظايا `statsSelect`
@@ -2367,6 +2566,22 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.salesOps.checkWalletBalance(url)); },
   },
 
+  /** GET /client-returnable-items — 4.3.1 db.js:8154 · مرتجع مجمّع، قراءة بس (sales/read). */
+  'client-returnable-items': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      try {
+        return json(ctx.salesOps.clientReturnableItems(url));
+      } catch (e) {
+        // شكل خطأ الأصل حرفًا: {error} + حالة (400 معرّف غلط · 404 عميل مجهول).
+        if (e instanceof BackendError) {
+          return fail(e.message, /NOT_FOUND/.test(e.code) ? 404 : 400);
+        }
+        throw e;
+      }
+    },
+  },
+
   /** GET /cash-in-shop — db.js:19492 · الكاش في المحل = خزنة + درج بعد آخر تقفيلة. */
   'cash-in-shop': {
     method: 'GET',
@@ -2448,6 +2663,24 @@ const notImplemented = (route) =>
  * هو المسار في كل مكان آخر (العدّاد، الصلاحيات، خريطة المسارات).
  */
 const ROUTES_METHOD = {
+  // client-returnable-items GET فقط عندهم (4.3.1 db.js:8154) — غيرها يسقط
+  // لآخر معالجهم فيردّ 404 `Route not found` لا 501.
+  'POST client-returnable-items': {
+    method: 'POST',
+    async run() { return fail('Route not found: client-returnable-items', 404); },
+  },
+  'PUT client-returnable-items': {
+    method: 'PUT',
+    async run() { return fail('Route not found: client-returnable-items', 404); },
+  },
+  'DELETE client-returnable-items': {
+    method: 'DELETE',
+    async run() { return fail('Route not found: client-returnable-items', 404); },
+  },
+  'PATCH client-returnable-items': {
+    method: 'PATCH',
+    async run() { return fail('Route not found: client-returnable-items', 404); },
+  },
   // purchase-returns بلا فحص طريقة عندهم (db.js:10140) — أي فعل يصل نفس
   // المعالج القرائي. البوابة المركزية تفرض purchases/read لأي فعل (بند
   // السجل يحمل الفعل صراحةً)، فلا كتابة ولا حذف فعلي هنا.
@@ -2629,28 +2862,12 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      try {
-        return json(ctx.warehouses.bulkTransfer(p, {
-          userId: ctx.session ? ctx.session.userId : null,
-          username: ctx.session ? ctx.session.username : null,
-          branchId: ctx.session ? ctx.session.branchId : null,
-        }));
-      } catch (e) {
-        // سلوك الأصل: posInt يرمي Response فيبتلعه catch المعالج
-        // ويردّ 500 بجسم فارغ (db.js:25868+26239) — مُبلَّغ ومُطابَق.
-        const field = e && e.details && e.details.field;
-        if ((field === 'from_warehouse_id' || field === 'to_warehouse_id')
-          && e.details.route === 'input') return json({}, 500);
-        throw e;
-      }
+      return json(ctx.warehouses.bulkTransfer(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
     },
-  },
-
-  // GET warehouse-transfers/bulk عندهم يطابق warehouse-transfers/:id
-  // فيرمي posInt('bulk') داخل catch فيردّ 500 فارغًا (db.js:26196).
-  'GET warehouse-transfers/bulk': {
-    method: 'GET',
-    async run() { return json({}, 500); },
   },
 
   // POST /accessory-purchase-return — db.js:12080 · شكلان: `movement_id`
@@ -3044,63 +3261,63 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.add(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.add(p, actorOf(ctx)));
     },
   },
   'POST partners-update': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.update(p));
+      return partnerJson(() => ctx.partners.update(p));
     },
   },
   'POST partners-delete': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.remove(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.remove(p, actorOf(ctx)));
     },
   },
   'POST partner-transaction-add': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.transactionAdd(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.transactionAdd(p, actorOf(ctx)));
     },
   },
   'POST partner-confirm-distribution': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.confirmDistribution(p));
+      return partnerDistJson(() => ctx.partners.confirmDistribution(p));
     },
   },
   'POST partner-distribution-pay': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.distributionPay(p, actorOf(ctx)));
+      return partnerDistJson(() => ctx.partners.distributionPay(p, actorOf(ctx)));
     },
   },
   'POST partner-distribution-cancel': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.distributionCancel(p));
+      return partnerDistJson(() => ctx.partners.distributionCancel(p));
     },
   },
   'POST partner-monthly-draw-set': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.monthlyDrawSet(p));
+      return partnerDrawJson(() => ctx.partners.monthlyDrawSet(p));
     },
   },
   'POST partner-draw-pay': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.drawPay(p, actorOf(ctx)));
+      return partnerDrawJson(() => ctx.partners.drawPay(p, actorOf(ctx)));
     },
   },
   'POST partner-draw-cancel': {
@@ -3116,7 +3333,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.branchRequests.create(p, {
+      return branchReqJson(() => ctx.branchRequests.create(p, {
         userId: ctx.session ? ctx.session.userId : null,
         username: ctx.session ? ctx.session.username : null,
       }));
@@ -3139,7 +3356,10 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return json(ctx.branches.update(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return branchJson(() => ctx.branches.update(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : 0,
+      }));
     },
   },
 
@@ -3149,7 +3369,10 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return json(ctx.branches.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return branchJson(() => ctx.branches.remove(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : 0,
+      }));
     },
   },
 
@@ -3166,6 +3389,31 @@ const ROUTES_METHOD = {
   // POST /settings — db.js:23987 · دفعة مفاتيح، كل مفتاح في نطاقه.
   // الصلاحية `settings/write` (authz.js prefix)، ومفاتيح `sync*` للمدير وحده
   // داخل المعالج — نفس ترتيب الأصل: الصلاحية أولًا ثم الدور.
+  // POST/PUT store/settings — db/store.js:780-792: settings/write في
+  // البوابة + canEditSettings (أدمن أو قدرة) داخل المعالج، والربط
+  // السحابي صادق offline (لا provisioning مُلفّق).
+  'POST store/settings': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeJsonAsync(async () => ({ ok: true, ...(await storeOf(ctx).saveSettings(p, ctx.session)) }));
+    },
+  },
+  'PUT store/settings': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeJsonAsync(async () => ({ ok: true, ...(await storeOf(ctx).saveSettings(p, ctx.session)) }));
+    },
+  },
+  'POST store/photos': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeJson(() => storeOf(ctx).setPhotos(p, ctx.session));
+    },
+  },
+
   'POST settings': {
     method: 'POST',
     async run(ctx, request) {
@@ -3242,25 +3490,64 @@ const ROUTES_METHOD = {
     },
   },
 
-  // POST /accessory-movements — db.js:30030 · تسجيل حركة إكسسوار بكل
-  // أنواعها (purchase بأثره المالي، sale بدرجه وخزنته، وغيرها كمية فقط).
-  // البوابة تضمن قبل الوصول: جلسة + `accessories/write` كما في الأصل.
+  // POST /accessory-movements — db.js:29982 · تسجيل حركة إكسسوار.
+  //
+  // البوابة تضمن قبل الوصول إلى هنا: جلسة، ثم `accessories` بفعل `write`
+  // (قاعدة البادئة `accessory-movements` في `authz.gen.json`) — وهو نفس ما
+  // يفعله الأصل نصًّا: `requirePermission(authCheck.session, 'accessories', 'write')`
+  // في db.js:29986. لا توسيع ولا استثناء.
+  //
+  // **الكاتب واحد**: `ctx.day.purchaseStock` هو من يحرّك الكمية ويكتب الحركة
+  // في معاملة واحدة. لا نسخة ثانية هنا تكرّر تحديث المخزون.
+  //
+  // ما لا يُنفَّذ بعد يُرفض بـ501 مسمّى: أنواع الحركة غير التوريد لها في
+  // الأصل أثر مالي مختلف (درج + خزنة + دين عميل) — db.js:30203 وما بعدها.
+  // ردّ 200 بحركة ناقصة الأثر أسوأ من 501 صريح.
   'POST accessory-movements': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      try {
-        return json(ctx.accessories.movementCreate(p, {
+      const type = String(p.type === undefined || p.type === null ? 'purchase' : p.type).trim();
+
+      if (!['purchase', 'in'].includes(type)) {
+        return json({
+          error: `نوع الحركة «${type}» غير منفّذ بعد على هذا المسار — المنفّذ: purchase وin (توريد المخزون)`,
+          code: 'NOT_IMPLEMENTED',
+          route: 'POST accessory-movements',
+          type,
+        }, 501);
+      }
+
+      const r = ctx.day.purchaseStock({
+        itemId: p.accessory_id,
+        quantity: p.quantity,
+        unitCost: p.unit_price,
+        type,
+        totalPrice: p.total_price === undefined ? null : p.total_price,
+        supplierId: p.supplier_id === undefined ? null : p.supplier_id,
+        clientId: p.client_id === undefined ? null : p.client_id,
+        paidNow: p.paid_amount === undefined ? null : p.paid_amount,
+        paymentMethod: p.payment_method,
+        walletId: p.wallet_id === undefined ? null : p.wallet_id,
+        notes: p.notes,
+        reason: p.reason,
+        referenceType: p.reference_type || 'manual',
+        referenceId: p.reference_id === undefined ? null : p.reference_id,
+        warehouseId: p.warehouse_id === undefined ? null : p.warehouse_id,
+        location: p.location,
         userId: ctx.session ? ctx.session.userId : null,
         username: ctx.session ? ctx.session.username : null,
-          branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
-        }));
-      } catch (err) {
-        // posInt/reqStr عندهم يرميان Response يلتقطه catch المعالج فيردّ
-        // 500 بجسم فارغ — نفس الشكل هنا.
-        if (err && err.message === '') return json({}, 500);
-        throw err;
-      }
+        weightedAvg: p.use_weighted_avg === true,
+        branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
+      });
+
+      return json({
+        success: true,
+        message: 'تم تسجيل الحركة بنجاح',
+        new_quantity: r.newQuantity,
+        balanceWarning: r.balanceWarning,
+        supplierDebt: r.supplierDebt,
+      });
     },
   },
 
@@ -3793,9 +4080,8 @@ const DYNAMIC = [
   // والنوع يُصغَّر (`SALE` يعمل)؛ `lower` يفعل الثاني هنا.
   { re: /^invoice-number\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-number', raw: true, lower: true },
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
-  { re: /^accessory-history\/([^/]+)$/, method: 'GET', key: 'accessory-history', raw: true },
-  { re: /^accessory-movements\/(\d+)$/, method: 'DELETE', key: 'accessory-movement-delete' },
-  { re: /^device-history\/([^/]+)$/, method: 'GET', key: 'device-history', raw: true },
+  { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
+  { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
   { re: /^repair-part-history\/([^/]+)$/, method: 'GET', key: 'repair-part-history', raw: true },
   { re: /^invoice\/([^/]+)$/, method: 'GET', key: 'invoice', raw: true },
   // ── الإكسسوارات بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ──────
@@ -3818,12 +4104,16 @@ const DYNAMIC = [
   // POST /branch-requests/:id/cancel · /decline — db.js:16084 · 16097.
   // الأصل يقرأ `route.split('/')[1]` بعد `endsWith('/cancel')`، فالنمط هنا
   // يحمل المقطع نفسه ولا يقبل `/cancel` بلا معرّف.
-  { re: /^branch-requests\/(\d+)\/cancel$/, method: 'POST', key: 'branch-request-cancel' },
-  { re: /^branch-requests\/(\d+)\/decline$/, method: 'POST', key: 'branch-request-decline' },
+  // الأصل startsWith/endsWith ويقرأ split('/')[1] (db.js:16115/16128):
+  // مقطع غير رقمي أو زائد لا يمنع الوصول، وposInt يحسم (parseInt).
+  { re: /^branch-requests\/(.+)\/cancel$/, method: 'POST', key: 'branch-request-cancel', raw: true },
+  { re: /^branch-requests\/(.+)\/decline$/, method: 'POST', key: 'branch-request-decline', raw: true },
+  { re: /^branch-requests\/(cancel)$/, method: 'POST', key: 'branch-request-cancel', raw: true },
+  { re: /^branch-requests\/(decline)$/, method: 'POST', key: 'branch-request-decline', raw: true },
   // POST /branch-transfers/:id/receive — db.js:16195 · الأصل يقرأ
   // `route.split('/')[1]` بعد `endsWith('/receive')`، فالنمط يحمل المقطع
   // نفسه ولا يقبل `/receive` بلا معرّف.
-  { re: /^branch-transfers\/(\d+)\/receive$/, method: 'POST', key: 'branch-transfer-receive' },
+  { re: /^branch-transfers\/([^/]+)(?:\/[^/]+)*\/receive$/, method: 'POST', key: 'branch-transfer-receive', raw: true },
   { re: /^devices\/(\d+)$/, method: 'GET', key: 'device-detail' },
   { re: /^devices\/(\d+)$/, method: 'PATCH', key: 'device-short-code' },
   // POST /devices/:id/scrap — db.js:5457 · تعليم تالف: خصم مخزون وسجل هالك،
@@ -3847,7 +4137,7 @@ const DYNAMIC = [
   { re: /^warehouses\/(\d+)$/, method: 'PUT', key: 'warehouse-update' },
   { re: /^warehouses\/(\d+)$/, method: 'DELETE', key: 'warehouse-delete' },
   { re: /^warehouse-transfers\/(\d+)$/, method: 'GET', key: 'warehouse-transfer-detail' },
-  { re: /^warehouse-items\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'warehouse-items-detail', raw: true },
+  { re: /^warehouse-items\/(\d+)$/, method: 'GET', key: 'warehouse-items-detail' },
   // ── الموظفون بمعرّف — db.js:21716 · 21785 · 22014 · 22306 · 22312 · 22318
   //    · 22340 · 22399 · 22457 · 22523 · 22542 · 22548 · 22557 · 22656 · 22962 ──
   //    كلها POST بمعرّف في المقطع الثاني، فالاسم هو ما يميّزها لا الفعل.
@@ -4043,7 +4333,7 @@ const DYNAMIC_ROUTES = {
   'branch-request-cancel': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.branchRequests.cancel(ctx.params.id, {
+      return branchReqJson(() => ctx.branchRequests.cancel(ctx.params.id, {
         userId: ctx.session ? ctx.session.userId : null,
       }));
     },
@@ -4054,7 +4344,7 @@ const DYNAMIC_ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.branchRequests.decline(ctx.params.id, p, {
+      return branchReqJson(() => ctx.branchRequests.decline(ctx.params.id, p, {
         userId: ctx.session ? ctx.session.userId : null,
         username: ctx.session ? ctx.session.username : null,
       }));
@@ -4068,7 +4358,7 @@ const DYNAMIC_ROUTES = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return json(ctx.branchTransfers.receive(ctx.params.id, p, actorOf(ctx)));
+      return branchTransferJson(() => ctx.branchTransfers.receive(ctx.params.id, p, actorOf(ctx)));
     },
   },
 
@@ -4163,22 +4453,6 @@ const DYNAMIC_ROUTES = {
     async run(ctx) {
       const r = ctx.views.accessoryHistory(ctx.params.id);
       if (r && r.__status) return fail(r.error, r.__status);
-      return json(r);
-    },
-  },
-
-  // DELETE /accessory-movements/:id — db.js:31576 · حذف توريد سريع بعكس
-  // كامل، للمديرين فقط (البوابة: accessories/delete، والداخل: admin).
-  'accessory-movement-delete': {
-    method: 'DELETE',
-    async run(ctx) {
-      const r = ctx.accessories.movementDelete(ctx.params.id, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-        role: ctx.session ? ctx.session.role : null,
-        branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
-      });
-      if (r && r.status && r.body) return json(r.body, r.status);
       return json(r);
     },
   },
@@ -4298,14 +4572,7 @@ const DYNAMIC_ROUTES = {
 
   'warehouse-items-detail': {
     method: 'GET',
-    async run(ctx, _request, url) {
-      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'inventory', 'GET');
-      if (denial) return fail(denial.error, denial.status);
-      const id = parseInt(ctx.params.id, 10);
-      // posInt عندهم يرمي Response يبتلعه catch فيردّ 500 فارغًا.
-      if (!Number.isFinite(id) || id <= 0) return json({}, 500);
-      return json(ctx.warehouses.warehouseItems(id, url));
-    },
+    async run(ctx) { return json(ctx.warehouses.warehouseItems(ctx.params.id)); },
   },
 
   // ── الإكسسوار بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ────────
@@ -4927,6 +5194,9 @@ function createElosDb(deps) {
     // 400 validation)، والفعل يُقرأ من المقطع الثالث وحده فالمقاطع
     // الزائدة بعده لا تمنع التنفيذ، وما عدا ذلك يسقط لآخر المعالج
     // فيردّ 404 `Route not found` لا 501.
+    if (name === 'branch-transfers/receive' && method === 'POST') {
+      return Object.assign({}, DYNAMIC_ROUTES['branch-transfer-receive'], { params: { id: 'receive' } });
+    }
     const heldPurchaseParts = name.toLowerCase().split('/');
     if (heldPurchaseParts[0] === 'held-purchases' && heldPurchaseParts.length >= 3) {
       const id = Number(heldPurchaseParts[1]);
@@ -5054,7 +5324,7 @@ function createElosDb(deps) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
       // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
-      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|stocktakes)(\/|$)/.test(route)
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|store|store-requests|branch-requests|branch-transfers)(\/|$)/.test(route)
         || /^repair-parts(\/|$)/.test(route)
         || /^repair-parts-(bulk-import|movements)(\/|$)/.test(route)
         || /^repair-part-history(\/|$)/.test(route)
@@ -5102,6 +5372,10 @@ function createElosDb(deps) {
       }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
       // فيردّ `404 Route not found: <route>` (db.js:42750).
+      if (/^(partners|partner-)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|payment-wallets)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
@@ -5114,14 +5388,18 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
-      // عائلات الإكسسوار/التجميع (batch10): فعل خاطئ يسقط لآخر db.js
-      // فيردّ 404 — إلا accessories/average-prices بغير POST فيلتقطه
-      // معالج accessories/:id فيردّ 500 بجسم فارغ (posInt يرمي Response).
-      if (route === 'accessories/average-prices') {
-        counter(route, method, 'implemented');
-        return json({}, 500);
-      }
-      if (/^(accessories-bulk-import|accessory-movements|accessory-history|inventory-groups|inventory-group-units|inventory-skus-of|inventory-locations|product-search)(\/|$)/.test(route)) {
+      // Batch 13 cluster C: wrong method / unknown branch subroute -> 404
+      // Route not found in the original, not 501 (known sync subroutes excluded).
+      if (['branches', 'branches/current', 'branches-update', 'branches-delete',
+        'branch-scope', 'branch-scopes', 'branch-search',
+        // Batch14: wrong method / unknown partner-distribution subroute -> 404
+        'partner-calculate-profits', 'partner-confirm-distribution',
+        'partner-distribution-pay', 'partner-distribution-cancel'].includes(route)
+        || /^partner-distributions\//.test(route)
+        || (/^branches\//.test(route)
+          && !['branches/current', 'branches/join-token', 'branches/set-sync-token',
+            'branches/set-device', 'branches/join', 'branches/join-code',
+            'branches/join-preview', 'branches/join-by-code'].includes(route))) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
@@ -5131,15 +5409,11 @@ function createElosDb(deps) {
       if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist',
         'purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import',
         'suppliers-update', 'suppliers-delete',
-        'inventory-add', 'inventory-bulk-add', 'archive-device', 'device-brands',
-        'devices/average-prices', 'check-imei',
-        'inventory-min-stock', 'damaged-items', 'warehouses', 'warehouse-items',
-        'shortages', 'shortages/summary', 'shortages/catalog-search',
-        'warehouse-transfers/bulk'].includes(route)
-        || route.startsWith('blacklist/')
-        || route.startsWith('check-imei/')
-        || route.startsWith('device-history/')
-        || route.startsWith('warehouse-items/')) {
+        // Batch 12 delta-money: wrong method falls to end of db.js -> 404
+        'transfers-daily-report', 'shift-close',
+        // Batch 14 cluster C: partner monthly draws wrong method -> 404
+        'partner-monthly-draw-set', 'partner-draws-due', 'partner-draw-pay'].includes(route)
+        || route.startsWith('blacklist/')) {
         return fail(`Route not found: ${route}`, 404);
       }
       return notImplemented(route);
