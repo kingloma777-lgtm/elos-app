@@ -3,16 +3,17 @@
 /**
  * قطع الصيانة — إضافة، تعديل، حذف، تعديل كمية، وحركات المخزون.
  *
- * المرجع: `D:\elos-full\db.js`
- *   POST   /repair-parts                    39559
- *   PUT    /repair-parts/:id                40300
- *   DELETE /repair-parts/:id                40382
- *   POST   /repair-parts/:id/adjust         40440
- *   POST   /repair-parts-bulk-import        39646
- *   POST   /repair-parts/average-prices     39775
- *   GET    /repair-parts-movements          39843
- *   POST   /repair-parts-movements          39941
- *   DELETE /repair-parts-movements/:id      40204
+ * المرجع: official ELOS 4.3.1 `db.js`
+ *   POST   /repair-parts                    39645
+ *   PUT    /repair-parts/:id                40401
+ *   DELETE /repair-parts/:id                40483 (M205 archive)
+ *   POST   /repair-parts/:id/restore        40577 (NEW M205)
+ *   POST   /repair-parts/:id/adjust         40601
+ *   POST   /repair-parts-bulk-import        39740
+ *   POST   /repair-parts/average-prices     39876
+ *   GET    /repair-parts-movements          39944
+ *   POST   /repair-parts-movements          40042
+ *   DELETE /repair-parts-movements/:id      40305
  *   POST   /repair-parts/:id/damage          5515
  *   GET    /repair-parts-sales-feed          6102
  *
@@ -46,10 +47,11 @@ const { withTransaction } = require('./tx');
 const { sanitizeText, sanitizeNotes, reqStr, num, posInt } = require('./text');
 const { autoSellPrice } = require('./auto-price');
 const { trackCostChange } = require('./inventory-revaluation');
-const { deleteWithTombstones } = require('./cloud-tombstones');
+const { deleteWithTombstones, queueTombstone } = require('./cloud-tombstones');
+const { normalizeLocation } = require('./item-location');
+const { heldReservedQty } = require('./held-guard');
 const { brokenImportError } = require('./import-text');
 const { roundMoney, moneyDp } = require('./money');
-const { ensureWalletId } = require('./wallets');
 const { walletAvailable, safeNegativeBlocked, insufficientMessage, WALLET_NAMES } = require('./safe-balance');
 
 /** نطاق باركود قطع الصيانة — db.js:39617 */
@@ -95,8 +97,8 @@ class RepairPartBackend {
               AND COALESCE(is_storage_only, 0) = 0 AND COALESCE(is_active, 1) = 1
             ORDER BY id ASC LIMIT 1`
         ).get(branch);
-        return row ? Number(row.id) : 1;
-      } catch (_e) { return 1; }
+        return row ? Number(row.id) : null;
+      } catch (_e) { return null; }
     };
 
     const id = Number(requested);
@@ -106,6 +108,14 @@ class RepairPartBackend {
       if (!w || Number(w.branch_id) !== branch) return fallback();
       return id;
     } catch (_e) { return fallback(); }
+  }
+
+  /** هل فرع الجهاز هو الرئيسي — HQ oversight vs non-HQ isolation. */
+  _isHq(branchId) {
+    try {
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(Number(branchId) || 1);
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return false; }
   }
 
   /** أول باركود حر في النطاق — db.js:39608، وبعده اختيار عشوائي عند النفاد. */
@@ -131,8 +141,14 @@ class RepairPartBackend {
     // التكرار داخل الفرع وحده (M155) — لا يمنع فرعًا آخر نفس الرقم.
     if (manualBarcode) {
       const dup = this.conn.prepare(
-        'SELECT id FROM repair_parts WHERE barcode = ? AND branch_id = ?'
+        'SELECT id, name, COALESCE(is_active, 1) AS is_active FROM repair_parts WHERE barcode = ? AND branch_id = ?'
       ).get(manualBarcode, branch);
+      if (dup && dup.is_active === 0) {
+        // M205: archived barcode -> 409 with restore prompt fields (db.js:39675)
+        throw new BackendError(CODES.CONFLICT,
+          `الباركود ${manualBarcode} على القطعة المؤرشفة "${dup.name}" — استرجعها من الأرشيف بدل ما تضيفها من جديد`,
+          { route: 'repair-parts', archived_part_id: dup.id, archived_part_name: dup.name });
+      }
       if (dup) throw new ValidationError('repair-parts', 'barcode', `الباركود ${manualBarcode} موجود مسبقاً`);
     }
 
@@ -165,7 +181,7 @@ class RepairPartBackend {
         this._warehouseId(p.warehouse_id, branch),
         barcode,
         p.supplier_id ? (parseInt(p.supplier_id, 10) || null) : null,
-        String(p.location || '').trim() || null,
+        normalizeLocation(p.location),
         branch
       );
       const partId = Number(info.lastInsertRowid);
@@ -196,7 +212,7 @@ class RepairPartBackend {
 
     return this._tx(() => {
       const row = this.conn.prepare('SELECT id FROM repair_parts WHERE id = ?').get(partId);
-      if (!row) throw new NotFoundError('repair-parts', `القطعة #${partId}`);
+      if (!row) throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
 
       const updates = [];
       const values = [];
@@ -215,7 +231,7 @@ class RepairPartBackend {
       }
       if (p.min_qty !== undefined) push('min_qty', num(p.min_qty, 0));
       if (p.notes !== undefined) push('notes', p.notes ? sanitizeNotes(p.notes) : null);
-      if (p.location !== undefined) push('location', String(p.location || '').trim() || null);
+      if (p.location !== undefined) push('location', normalizeLocation(p.location));
 
       if (updates.length > 0) {
         values.push(partId);
@@ -232,50 +248,104 @@ class RepairPartBackend {
   }
 
   /**
-   * DELETE /repair-parts/:id — db.js:40382.
-   *
-   * ثلاث بوابات قبل الحذف: صلاحية الحذف (في البوابة العامة)، ثم **مدير**،
-   * ثم فحص الاستخدام. الحذف يمسح `repair_parts_movements` و
-   * `repair_ticket_parts` — فلو القطعة في تذكرة سارية أو بيع POS، الحذف
-   * يكسر فاتورة قائمة، والبديل تعديل الكمية لا الحذف.
+   * DELETE /repair-parts/:id — db.js:40483 (4.3.1 M205 archiving).
+   * Admin only. A part with history (ticket / POS sale / purchase item /
+   * non-initial movement) is archived (is_active=0 + cloud tombstone) once
+   * qty is 0 and nothing is reserved/held; otherwise 409. No history ->
+   * hard delete with tombstones. Already archived -> softDeleted/alreadyArchived.
+   * Cross-branch: branch-guard triggers abort the write in both systems.
    */
   remove(id, actor = {}) {
+    if (String(actor.role || '') !== 'admin') {
+      throw new BackendError(CODES.FORBIDDEN, 'هذه العملية مخصصة للمديرين فقط', {});
+    }
     const partId = posInt(id, 'معرف القطعة غير صحيح', 'id');
 
     return this._tx(() => {
-      const part = this.conn.prepare('SELECT id, name, qty FROM repair_parts WHERE id = ?').get(partId);
-      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`);
-
-      if (String(actor.role || '') !== 'admin') {
-        throw new BackendError(CODES.FORBIDDEN, 'هذه العملية مخصصة للمديرين فقط', { partId });
+      const part = this.conn.prepare(
+        'SELECT id, name, qty, COALESCE(is_active, 1) AS is_active FROM repair_parts WHERE id = ?'
+      ).get(partId);
+      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
+      if (part.is_active === 0) {
+        return { ok: true, softDeleted: true, alreadyArchived: true, message: `القطعة "${part.name}" مؤرشفة بالفعل` };
       }
 
-      const inUse = Number(this.conn.prepare(
+      const inUseTP = Number(this.conn.prepare(
         "SELECT COUNT(*) AS c FROM repair_ticket_parts WHERE part_id = ? AND status NOT IN ('cancelled','released')"
       ).get(partId).c) || 0;
+      let soldPOS = 0; let purchased = 0;
+      try { soldPOS = Number(this.conn.prepare('SELECT COUNT(*) AS c FROM repair_parts_pos_sales WHERE part_id = ?').get(partId).c) || 0; } catch (_e) {}
+      try { purchased = Number(this.conn.prepare('SELECT COUNT(*) AS c FROM purchase_invoice_items WHERE part_id = ?').get(partId).c) || 0; } catch (_e) {}
+      const otherMoves = Number(this.conn.prepare(
+        "SELECT COUNT(*) AS c FROM repair_parts_movements WHERE part_id = ? AND type NOT IN ('initial','import','adjust')"
+      ).get(partId).c) || 0;
 
-      let soldPos = 0;
-      try {
-        soldPos = Number(this.conn.prepare(
-          'SELECT COUNT(*) AS c FROM repair_parts_pos_sales WHERE part_id = ?'
+      if (inUseTP > 0 || soldPOS > 0 || purchased > 0 || otherMoves > 0) {
+        if (Number(part.qty) !== 0) {
+          throw new BackendError(CODES.CONFLICT,
+            `لا يمكن حذف القطعة "${part.name}" — ليها تاريخ (${inUseTP} تذكرة، ${soldPOS} بيع، ${purchased} بند شراء) وكميتها ${part.qty}. صفّر الكمية الأول (جرد/تعديل كمية) وبعدين احذفها فتتأرشف.`,
+            { partId });
+        }
+        const reservedTP = Number(this.conn.prepare(
+          "SELECT COUNT(*) AS c FROM repair_ticket_parts WHERE part_id = ? AND status = 'reserved'"
         ).get(partId).c) || 0;
-      } catch (_e) { soldPos = 0; }
-
-      if (inUse > 0 || soldPos > 0) {
-        throw new BackendError(
-          CODES.CONFLICT,
-          `لا يمكن حذف القطعة "${part.name}" — مستخدمة في تذاكر صيانة أو مبيعات (${inUse} تذكرة، ${soldPos} بيع). عدّل كميتها بدل الحذف.`,
-          { partId, tickets: inUse, posSales: soldPos }
-        );
+        let heldQty = 0;
+        try { heldQty = heldReservedQty(this.conn, 'repair_part', partId) || 0; } catch (_e) {}
+        if (reservedTP > 0 || heldQty > 0) {
+          throw new BackendError(CODES.CONFLICT,
+            `لا يمكن أرشفة القطعة "${part.name}" — محجوزة (${reservedTP} تذكرة صيانة مفتوحة${heldQty > 0 ? '، وفاتورة معلّقة' : ''}). خلّص التذكرة أو فك الحجز الأول.`,
+            { partId });
+        }
+        this.conn.prepare('UPDATE repair_parts SET is_active = 0 WHERE id = ?').run(partId);
+        queueTombstone(this.conn, 'sync_repair_parts', partId);
+        this._audit('REPAIR_PART_ARCHIVED', {
+          part_id: partId, part_name: part.name,
+          tickets: inUseTP, pos_sales: soldPOS, purchase_items: purchased, movements: otherMoves,
+        }, actor.userId);
+        return {
+          ok: true,
+          softDeleted: true,
+          message: `تم أرشفة القطعة "${part.name}" — ليها تاريخ فاتشالت من المخزن وتاريخها محفوظ`,
+        };
       }
 
       this.conn.prepare('DELETE FROM repair_parts_movements WHERE part_id = ?').run(partId);
       this.conn.prepare('DELETE FROM repair_ticket_parts WHERE part_id = ?').run(partId);
-      // حذف حقيقي + شاهد سحابي — وإلا بقيت القطعة معدودة على الموبايل.
       deleteWithTombstones(this.conn, 'repair_parts', 'id = ?', partId);
+      this._audit('REPAIR_PART_DELETED', {
+        part_id: partId, part_name: part.name, qty_deleted: part.qty,
+      }, actor.userId);
+      return { ok: true, softDeleted: false, message: `تم حذف القطعة "${part.name}" بنجاح` };
+    });
+  }
 
-      this._audit('REPAIR_PART_DELETED', { part_id: partId, part_name: part.name, qty_deleted: part.qty }, actor.userId);
-      return { ok: true, message: `تم حذف القطعة "${part.name}" بنجاح` };
+  /**
+   * POST /repair-parts/:id/restore — db.js:40577 (NEW in 4.3.1, M205).
+   * Admin + repairs/delete permission (enforced in elos-db route, as the
+   * original handler does). Qty stays as-is. Restoring cancels any pending
+   * cloud-delete tombstone. Non-archived -> restored:false; missing -> 404.
+   */
+  restore(id, actor = {}) {
+    if (String(actor.role || '') !== 'admin') {
+      throw new BackendError(CODES.FORBIDDEN, 'هذه العملية مخصصة للمديرين فقط', {});
+    }
+    const partId = posInt(id, 'معرف القطعة غير صحيح', 'id');
+    return this._tx(() => {
+      const part = this.conn.prepare(
+        'SELECT id, name, COALESCE(is_active, 1) AS is_active FROM repair_parts WHERE id = ?'
+      ).get(partId);
+      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
+      if (part.is_active === 1) {
+        return { ok: true, restored: false, message: `القطعة "${part.name}" مش مؤرشفة` };
+      }
+      this.conn.prepare('UPDATE repair_parts SET is_active = 1 WHERE id = ?').run(partId);
+      try {
+        this.conn.prepare(
+          "DELETE FROM pending_supabase_deletes WHERE table_name = 'sync_repair_parts' AND local_id = ?"
+        ).run(partId);
+      } catch (_e) {}
+      this._audit('REPAIR_PART_RESTORED', { part_id: partId, part_name: part.name }, actor.userId);
+      return { ok: true, restored: true, id: partId, message: `تم استرجاع القطعة "${part.name}" من الأرشيف` };
     });
   }
 
@@ -292,7 +362,7 @@ class RepairPartBackend {
 
     return this._tx(() => {
       const part = this.conn.prepare('SELECT id, qty, unit_cost FROM repair_parts WHERE id = ?').get(partId);
-      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`);
+      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
 
       const newQty = Math.max(0, Number(part.qty) + delta);
       this.conn.prepare('UPDATE repair_parts SET qty = ? WHERE id = ?').run(newQty, partId);
@@ -319,8 +389,21 @@ class RepairPartBackend {
    * ويُشتق من دفتر المورد — وتوريد بلا مورد يُعدّ نقديًا كاملًا. الرقم يغذّي
    * مودال المرتجع، فاشتقاقه خطأ يعني مبلغًا قابلًا للإرجاع خطأ.
    */
-  listMovements(branchId) {
+  listMovements(branchId, url) {
     const branch = Number(branchId) || 1;
+    const hq = this._isHq(branch);
+    let scopeSql = `rpm.branch_id = ${branch}`;
+    if (hq && url) {
+      const raw = String(url.searchParams.get('branch_scope') || url.__scope || '');
+      if (raw === 'all') scopeSql = '1=1';
+      else if (/^\d+$/.test(raw)) scopeSql = `rpm.branch_id = ${Number(raw)}`;
+    }
+    // Security (PARTIAL, non-HQ): original joins part/supplier/ledger rows of
+    // any branch, revealing another branch's part/supplier names on an
+    // own-branch movement. HQ keeps the original joins.
+    const partGuard = hq ? '' : ' AND rp.branch_id = rpm.branch_id';
+    const ledgerGuard = hq ? '' : ' AND st.branch_id = rpm.branch_id';
+    const supGuard = hq ? '' : ' AND s.branch_id = rpm.branch_id';
     const rows = this.conn.prepare(`
       SELECT
         rpm.*,
@@ -337,14 +420,14 @@ class RepairPartBackend {
         END AS paid_amount,
         st.amount AS ledger_total
       FROM repair_parts_movements rpm
-      JOIN repair_parts rp ON rpm.part_id = rp.id
+      JOIN repair_parts rp ON rpm.part_id = rp.id${partGuard}
       LEFT JOIN supplier_transactions st ON st.reference_type = 'repair_parts_purchase'
         AND st.reference_id = rpm.id
-        AND st.type = 'purchase'
-      LEFT JOIN suppliers s ON s.id = COALESCE(rpm.supplier_id, st.supplier_id)
-      WHERE rpm.branch_id = ?
+        AND st.type = 'purchase'${ledgerGuard}
+      LEFT JOIN suppliers s ON s.id = COALESCE(rpm.supplier_id, st.supplier_id)${supGuard}
+      WHERE ${scopeSql}
       ORDER BY rpm.created_at DESC
-    `).all(branch);
+    `).all();
     return rows;
   }
 
@@ -356,9 +439,23 @@ class RepairPartBackend {
    * يعني مخزونًا بلا دين أو دينًا بلا مخزون.
    */
   createMovement(payload = {}, actor = {}) {
+    try {
+      return this._createMovement(payload, actor);
+    } catch (e) {
+      // db.js:40042 wraps every non-err() failure as 500 with this prefix;
+      // posInt/reqStr throw a Response there, so error.message is undefined.
+      if (e instanceof BackendError) throw e;
+      if (e && String(e.message).startsWith('فشل إنشاء حركة قطع الصيانة:')) throw e;
+      throw new Error('فشل إنشاء حركة قطع الصيانة: ' + (e && e.message));
+    }
+  }
+
+  _createMovement(payload = {}, actor = {}) {
     const p = payload || {};
-    const partId = posInt(p.part_id, 'معرف القطعة مطلوب', 'part_id');
-    const type = reqStr(p.type, 'نوع الحركة مطلوب', 'type');
+    const partId = parseInt(p.part_id, 10);
+    if (!Number.isFinite(partId) || partId <= 0) throw new Error('فشل إنشاء حركة قطع الصيانة: undefined');
+    const type = String(p.type || '').trim();
+    if (!type) throw new Error('فشل إنشاء حركة قطع الصيانة: undefined');
     const qty = num(p.qty, 0);
     const unitCost = num(p.unit_cost, 0);
     const totalPrice = num(p.total_price, 0);
@@ -374,13 +471,12 @@ class RepairPartBackend {
 
     // 🔗 `ticket_id` كان يُهمَل هنا رغم وجود العمود — فلم تكن هناك طريقة
     //    موثوقة لمعرفة أن القطعة اشتُريت مخصوص للتذكرة (db.js:39961).
+    // Unknown payment methods fall back to cash in the original (quirk).
     const WALLET_BY_METHOD = { cash: 'cash', mobile_wallet: 'mobile_wallet', bank: 'bank', deferred: null };
     const SAFE_METHOD = { cash: 'cash', mobile_wallet: 'transfer', bank: 'transfer', deferred: 'cash' };
-    if (!Object.prototype.hasOwnProperty.call(WALLET_BY_METHOD, paymentMethod)) {
-      throw new ValidationError('repair-parts', 'payment_method', `طريقة الدفع «${paymentMethod}» غير معروفة`);
-    }
-    const walletType = WALLET_BY_METHOD[paymentMethod];
-    const safeMethod = SAFE_METHOD[paymentMethod];
+    const walletType = Object.prototype.hasOwnProperty.call(WALLET_BY_METHOD, paymentMethod)
+      ? WALLET_BY_METHOD[paymentMethod] : 'cash';
+    const safeMethod = SAFE_METHOD[paymentMethod] || 'cash';
 
     // 🛡️ الآجل دين على مورد **بالتعريف** — بلا مورد يتبخّر الدين: البضاعة
     //    تدخل والمخزن يزيد، ولا أحد يُسجَّل عليه شيء (db.js:39978).
@@ -391,9 +487,9 @@ class RepairPartBackend {
 
     return this._tx(() => {
       const part = this.conn.prepare('SELECT id, name, qty, unit_cost FROM repair_parts WHERE id = ?').get(partId);
-      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`);
+      if (!part) throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
 
-      const warehouseId = p.warehouse_id ? this._warehouseId(p.warehouse_id, branch) : null;
+      const warehouseId = this._warehouseId(p.warehouse_id, branch);
       const dp = this.moneyDp();
 
       // 🛡️ حارس الخزنة السالبة — قبل أي كتابة، فلا حركة يتيمة.
@@ -438,8 +534,8 @@ class RepairPartBackend {
       }, runUpd);
 
       // 📍 مكان القطعة وقت التوريد (M196) — يُحدَّث للتوريد وحده.
-      if (type === 'in' && p.location) {
-        const loc = String(p.location).trim();
+      if (type === 'in') {
+        const loc = normalizeLocation(p.location);
         if (loc) this.conn.prepare('UPDATE repair_parts SET location = ? WHERE id = ?').run(loc, partId);
       }
 
@@ -456,7 +552,7 @@ class RepairPartBackend {
       let balanceWarning = null;
 
       if (type === 'in') {
-        const effectiveTotal = totalPrice > 0 ? totalPrice : roundMoney(qty * unitCost, dp);
+        const effectiveTotal = totalPrice > 0 ? totalPrice : qty * unitCost;
 
         if (paidAmount > 0 && paymentMethod !== 'deferred') {
           const avail = walletAvailable(this.conn, walletType, walletId, branch, dp);
@@ -464,7 +560,7 @@ class RepairPartBackend {
             balanceWarning = `تحذير: رصيد ${WALLET_NAMES[walletType] || 'المحفظة'} غير كافٍ! `
               + `الرصيد الحالي: ${avail.toFixed(dp)} ج.م، المطلوب: ${paidAmount.toFixed(dp)} ج.م.`;
           }
-          const wid = walletType ? ensureWalletId(this.conn, walletType, walletId) : null;
+          const wid = walletId;
           this.conn.prepare(`
             INSERT INTO safe_transactions
               (type, amount, category, description, payment_method, wallet_type, wallet_id,
@@ -477,16 +573,22 @@ class RepairPartBackend {
         }
 
         if (supplierId) {
-          const supplier = this.conn.prepare('SELECT id, name, balance FROM suppliers WHERE id = ?').get(supplierId);
-          if (!supplier) throw new NotFoundError('repair-parts', `المورد #${supplierId}`);
-
-          const balanceBefore = Number(supplier.balance) || 0;
-          const remaining = roundMoney(effectiveTotal - paidAmount, dp);
+          const supplier = this.conn.prepare('SELECT id, name, balance, branch_id FROM suppliers WHERE id = ?').get(supplierId);
+          // Cross-branch supplier: branch-guard trigger aborts the balance
+          // update in the original; mirror that message even when the
+          // remaining amount would not have touched the balance.
+          if (supplier && Number(supplier.branch_id) !== branch) {
+            throw new Error('هذا السجل يخص فرعاً آخر — التعديل غير مسموح');
+          }
+          // Missing supplier: original proceeds with balance 0 and the
+          // ledger insert then fails FK -> 500 (quirk, replicated).
+          const balanceBefore = supplier ? (Number(supplier.balance) || 0) : 0;
+          const remaining = effectiveTotal - paidAmount;
           if (remaining > 0) {
             this.conn.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, supplierId);
             supplierDebt = remaining;
           }
-          const balanceAfter = roundMoney(balanceBefore + remaining, dp);
+          const balanceAfter = balanceBefore + remaining;
 
           const stx = this.conn.prepare(`
             INSERT INTO supplier_transactions
@@ -592,7 +694,7 @@ class RepairPartBackend {
    */
   bulkImport(payload = {}, actor = {}) {
     const p = payload || {};
-    const items = Array.isArray(p.items) ? p.items : [];
+    const items = p.items || [];
     if (!items.length) throw new ValidationError('repair-parts', 'items', 'يجب إضافة صنف واحد على الأقل');
 
     const badText = brokenImportError(items);
@@ -604,9 +706,23 @@ class RepairPartBackend {
       const db = this.conn;
       const warehouseId = this._warehouseId(p.warehouse_id, branch);
 
+      // Auto-barcode generation skips every existing barcode (all branches,
+      // as the original). Manual-barcode duplicate checks are global on HQ
+      // (original) but own-branch on non-HQ (security PARTIAL: another
+      // branch's barcode must neither block nor be revealed, incl. archived
+      // part name/id).
+      const hq = this._isHq(branch);
       const used = new Set(
         db.prepare('SELECT barcode FROM repair_parts WHERE barcode IS NOT NULL').all().map((r) => r.barcode)
       );
+      const manualUsed = hq ? used : new Set(
+        db.prepare('SELECT barcode FROM repair_parts WHERE barcode IS NOT NULL AND branch_id = ?')
+          .all(branch).map((r) => r.barcode)
+      );
+      const archivedByBarcode = new Map(db.prepare(
+        `SELECT id, name, barcode FROM repair_parts
+         WHERE barcode IS NOT NULL AND COALESCE(is_active, 1) = 0${hq ? '' : ' AND branch_id = ?'}`
+      ).all(...(hq ? [] : [branch])).map((r) => [r.barcode, r]));
       let nextBarcode = CODE_MIN;
       while (used.has(String(nextBarcode)) && nextBarcode <= CODE_MAX) nextBarcode += 1;
 
@@ -627,7 +743,7 @@ class RepairPartBackend {
       const errors = [];
 
       for (let i = 0; i < items.length; i += 1) {
-        const item = items[i] || {};
+        const item = items[i]; // null item: catch below rethrows on item.name -> whole batch rolls back (original quirk)
         try {
           const name = String(item.name || '').trim();
           if (!name) { errors.push({ index: i, error: 'اسم القطعة مطلوب' }); continue; }
@@ -640,8 +756,11 @@ class RepairPartBackend {
 
           let barcode;
           if (manualBarcode) {
-            if (used.has(manualBarcode)) {
-              errors.push({ index: i, name, error: `الباركود ${manualBarcode} موجود مسبقاً` });
+            if (manualUsed.has(manualBarcode)) {
+              const arch = archivedByBarcode.get(manualBarcode);
+              errors.push(arch
+                ? { index: i, name, archived_part_id: arch.id, error: `الباركود ${manualBarcode} على القطعة المؤرشفة "${arch.name}" — استرجعها من الأرشيف` }
+                : { index: i, name, error: `الباركود ${manualBarcode} موجود مسبقاً` });
               continue;
             }
             barcode = manualBarcode;
@@ -654,6 +773,7 @@ class RepairPartBackend {
           }
           // داخل الدفعة نفسها كذلك — وإلا خرج صفّان بنفس الباركود.
           used.add(barcode);
+          manualUsed.add(barcode);
 
           const info = insPart.run(
             name,
@@ -708,21 +828,13 @@ class RepairPartBackend {
     if (!Array.isArray(itemIds) || itemIds.length < 2) {
       throw new ValidationError('repair-parts', 'item_ids', 'يجب تحديد قطعتين على الأقل');
     }
-
-    const avgPurchase = p.avg_purchase_price !== null && p.avg_purchase_price !== undefined
-      ? Number(p.avg_purchase_price) : null;
-    const avgSale = p.avg_sale_price !== null && p.avg_sale_price !== undefined
-      ? Number(p.avg_sale_price) : null;
-
+    // Original: `!== null` only, so a missing field becomes NaN and is
+    // written (JSON response shows null); both-null is the only 400 here.
+    const avgPurchase = p.avg_purchase_price !== null ? Number(p.avg_purchase_price) : null;
+    const avgSale = p.avg_sale_price !== null ? Number(p.avg_sale_price) : null;
     if (avgPurchase === null && avgSale === null) {
       throw new ValidationError('repair-parts', 'avg_purchase_price', 'يجب تحديد قيمة واحدة على الأقل للتوحيد');
     }
-    if ((avgPurchase !== null && !Number.isFinite(avgPurchase)) || (avgSale !== null && !Number.isFinite(avgSale))) {
-      throw new ValidationError('repair-parts', 'avg_purchase_price', 'قيمة التوحيد غير صحيحة');
-    }
-
-    const ids = itemIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
-    if (ids.length < 2) throw new ValidationError('repair-parts', 'item_ids', 'يجب تحديد قطعتين على الأقل');
 
     const branch = Number(actor.branchId) || 1;
     const updates = [];
@@ -731,16 +843,16 @@ class RepairPartBackend {
     if (avgSale !== null) { updates.push('sell_price = ?'); values.push(avgSale); }
 
     return this._tx(() => {
-      const placeholders = ids.map(() => '?').join(',');
+      const placeholders = itemIds.map(() => '?').join(',');
       const stmt = this.conn.prepare(
         `UPDATE repair_parts SET ${updates.join(', ')} WHERE id IN (${placeholders}) AND branch_id = ?`
       );
       const result = trackCostChange(this.conn, {
-        type: 'repair_part', ids, source: 'average', user: actor.username || 'system',
-      }, () => stmt.run(...values, ...ids, branch));
+        type: 'repair_part', ids: itemIds, source: 'average', user: actor.username || 'system',
+      }, () => stmt.run(...values, ...itemIds, branch));
 
       this._audit('REPAIR_PARTS_PRICES_AVERAGED', {
-        item_ids: ids, avg_unit_cost: avgPurchase, avg_sale_price: avgSale, updated: result.changes,
+        item_ids: itemIds, avg_unit_cost: avgPurchase, avg_sale_price: avgSale, updated: result.changes,
       }, actor.userId);
 
       return {
@@ -809,9 +921,14 @@ class RepairPartBackend {
    *    **سعر البيع**، والتكلفة الحقيقية في `cost_total`. تغييرها يكسر الترتيب
    *    والرسم في الصفحة.
    */
-  salesFeed(query = {}, branchId) {
+  salesFeed(query = {}, branchId, scopeFor) {
     const q = query || {};
     const branch = Number(branchId) || 1;
+    // نطاق العرض عندهم `branchScope(alias, url)` (db.js:6163): الرئيسي يقدر
+    // يطلب كل الفروع أو فرعًا بعينه، وغير الرئيسي محصور في فرعه — الحسم في
+    // طبقة العرض (views.scope) ويصل هنا دالةً. بلا دالة: فرعنا وحده.
+    const scopeSql = (alias) => (typeof scopeFor === 'function'
+      ? scopeFor(alias) : `${alias}.branch_id = @branch`);
     const isoDate = (v, fallback) => {
       const s = String(v === undefined || v === null ? '' : v).trim();
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : fallback;
@@ -819,7 +936,9 @@ class RepairPartBackend {
     const from = isoDate(q.from, '1970-01-01');
     const to = isoDate(q.to, '2999-12-31');
 
-    const args = { from, to, branch };
+    // وسيط مسمّى لا يظهر في الاستعلام يرفضه node:sqlite — @branch يلزم
+    // الاحتياطي وحده، ونطاق العرض يحسم الفرع في نصّه.
+    const args = typeof scopeFor === 'function' ? { from, to } : { from, to, branch };
 
     const unionSql = `
       SELECT 'pos-' || rps.id           AS id,
@@ -852,7 +971,7 @@ class RepairPartBackend {
              (SELECT n.note FROM invoice_notes n WHERE n.invoice_number = rps.invoice_number) AS invoice_note
         FROM repair_parts_pos_sales rps
         LEFT JOIN repair_parts rp ON rp.id = rps.part_id
-       WHERE rps.branch_id = @branch
+       WHERE ${scopeSql('rps')}
          AND rps.created_at >= @from || ' 00:00:00'
          AND rps.created_at <= @to || ' 23:59:59'
 
@@ -891,7 +1010,7 @@ class RepairPartBackend {
         LEFT JOIN repair_parts_movements rpm ON rpm.part_id = rii.ref_id
           AND rpm.type = 'consume'
           AND rpm.note LIKE '%تذكرة #' || rt.ticket_no || '%'
-       WHERE rii.branch_id = @branch AND rii.type = 'part'
+       WHERE ${scopeSql('rii')} AND rii.type = 'part'
          AND date(COALESCE(rt.delivered_at, ri.created_at)) BETWEEN @from AND @to
     `;
 

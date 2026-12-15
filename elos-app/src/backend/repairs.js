@@ -88,6 +88,14 @@ class RepairBackend {
     return this._own(alias);
   }
   _dp() { return moneyDp(this.conn); }
+  _country() {
+    const rows = this.conn.prepare(
+      "SELECT key, value FROM settings WHERE key IN ('country', 'currency') AND branch_id IN (0, ?) ORDER BY branch_id"
+    ).all(this._branch());
+    const settings = {};
+    for (const r of rows) settings[r.key] = r.value;
+    return country.get(settings);
+  }
   _r2(v) { return roundMoney(Number(v) || 0, this._dp()); }
   _eps() { return moneyEpsilon(this._dp()); }
   _today() {
@@ -163,11 +171,12 @@ class RepairBackend {
         )
       `).get(sinceArgs).total || 0;
 
+      // بلا تقريب كما عندهم (db.js:33767): مجاميع خام، ولو بثلاث خانات.
       return {
-        today_collections: this._r2(collections),
-        today_revenue: this._r2(collections),
-        today_repair_parts_cost: this._r2(partsCost),
-        today_repair_net_profit: this._r2(collections - partsCost),
+        today_collections: collections,
+        today_revenue: collections,
+        today_repair_parts_cost: partsCost,
+        today_repair_net_profit: collections - partsCost,
         since: lastClosingAt || null,
       };
     } catch (_e) {
@@ -354,22 +363,22 @@ class RepairBackend {
     return {
       since: sinceDateTime || null, until: this._today().t, is_admin: isAdmin,
       totals: {
-        collections: this._r2(collections), revenue: this._r2(collections),
+        collections: collections, revenue: collections,
         payments_count: payments.length, tickets_count: ticketsArr.length,
         by_wallet: walletTotals, by_kind: byKind,
-        parts_cost: this._r2(partsCost), damaged_parts_loss: this._r2(damagedLoss),
-        parts_qty: partsQty, net_profit: isAdmin ? this._r2(collections - partsCost) : 0,
+        parts_cost: partsCost, damaged_parts_loss: damagedLoss,
+        parts_qty: partsQty, net_profit: isAdmin ? collections - partsCost : 0,
         new_tickets_count: newTickets.length,
-        new_tickets_value: this._r2(newTickets.reduce((s, t) => s + (t.effective_cost || 0), 0)),
+        new_tickets_value: newTickets.reduce((s, t) => s + (t.effective_cost || 0), 0),
         delivered_count: deliveredTickets.length, cancelled_count: cancelledCount,
         deferred_count: deferredTickets.length,
-        deferred_amount: this._r2(deferredTickets.reduce((s, t) => s + t.remaining, 0)),
-        shift_expenses_total: this._r2(payoutT.expenses),
-        commissions_paid_total: this._r2(payoutT.commissions),
-        shift_funds_total: this._r2(payoutT.funds),
-        supplier_payments_total: this._r2(payoutT.supplierPayments),
-        expected_cash_in_drawer: this._r2((walletTotals.cash || 0) + payoutT.funds
-          - payoutT.expenses - payoutT.commissions - payoutT.supplierPayments),
+        deferred_amount: deferredTickets.reduce((s, t) => s + t.remaining, 0),
+        shift_expenses_total: payoutT.expenses,
+        commissions_paid_total: payoutT.commissions,
+        shift_funds_total: payoutT.funds,
+        supplier_payments_total: payoutT.supplierPayments,
+        expected_cash_in_drawer: (walletTotals.cash || 0) + payoutT.funds
+          - payoutT.expenses - payoutT.commissions - payoutT.supplierPayments,
       },
       shift_payouts: shiftPayouts,
       by_user: [...byUserMap.values()].sort((a, b) => b.amount - a.amount),
@@ -518,7 +527,7 @@ class RepairBackend {
     const digits = q.replace(/\D/g, '');
     // `country.get` يطبّع الدولة الافتراضية من الإعدادات حين يُمرَّر undefined
     // (وهو ما يفعله `getSettingsFromCache()` في الأصل قبل أول قراءة).
-    const keyLen = country.phoneMatchLen(country.get(undefined));
+    const keyLen = country.phoneMatchLen(this._country());
     const phoneKey = digits.length > keyLen ? digits.slice(-keyLen) : digits;
     const stripCol = STRIP_PHONE('customer_phone');
     let where = 'customer_name LIKE @name';
@@ -543,8 +552,10 @@ class RepairBackend {
   // 🏷️ GET /repairs/by-barcode/:code — db.js:35114
   // ═══════════════════════════════════════════════════════════════════
   byBarcode(rawInput) {
-    let raw = String(rawInput || '').trim();
+    let raw = String(rawInput || '');
     try { raw = decodeURIComponent(raw); } catch (_e) { /* keep as-is */ }
+    raw = raw.trim();
+    if (!rawInput) throw new ValidationError('repairs/by-barcode', 'code', 'معرف التذكرة غير صحيح');
     if (!raw) throw new ValidationError('repairs/by-barcode', 'code', 'الباركود مطلوب');
     const upper = raw.toUpperCase();
     const clean = upper.replace(/[-\s_]/g, '');
@@ -552,15 +563,15 @@ class RepairBackend {
     const SELECT_TICKET = `
       SELECT rt.*, c.name as client_name, c.phone as client_phone
       FROM repair_tickets rt
-      LEFT JOIN clients c ON rt.client_id = c.id
+      LEFT JOIN clients c ON rt.client_id = c.id AND c.branch_id = rt.branch_id
     `;
     const levels = [
       digits ? { sql: `${SELECT_TICKET} WHERE ${this._own('rt')} AND rt.scan_code = ? LIMIT 5`, args: [digits], how: 'scan_code' } : null,
-      { sql: `${SELECT_TICKET} WHERE UPPER(rt.ticket_no) = ? LIMIT 5`, args: [upper], how: 'ticket_no' },
-      { sql: `${SELECT_TICKET} WHERE UPPER(rt.barcode) = ? LIMIT 5`, args: [upper], how: 'barcode' },
-      { sql: `${SELECT_TICKET} WHERE UPPER(REPLACE(REPLACE(rt.barcode, '-', ''), ' ', '')) = ? LIMIT 5`, args: [clean], how: 'barcode_clean' },
-      { sql: `${SELECT_TICKET} JOIN repair_invoices ri ON ri.ticket_id = rt.id WHERE UPPER(ri.invoice_no) = ? LIMIT 5`, args: [upper], how: 'invoice_no' },
-      digits ? { sql: `${SELECT_TICKET} WHERE rt.scan_code IS NULL AND REPLACE(REPLACE(UPPER(rt.ticket_no), 'R-', ''), '-', '') = ? LIMIT 5`, args: [digits], how: 'ticket_no_digits' } : null,
+      { sql: `${SELECT_TICKET} WHERE ${this._own('rt')} AND UPPER(rt.ticket_no) = ? LIMIT 5`, args: [upper], how: 'ticket_no' },
+      { sql: `${SELECT_TICKET} WHERE ${this._own('rt')} AND UPPER(rt.barcode) = ? LIMIT 5`, args: [upper], how: 'barcode' },
+      { sql: `${SELECT_TICKET} WHERE ${this._own('rt')} AND UPPER(REPLACE(REPLACE(rt.barcode, '-', ''), ' ', '')) = ? LIMIT 5`, args: [clean], how: 'barcode_clean' },
+      { sql: `${SELECT_TICKET} JOIN repair_invoices ri ON ri.ticket_id = rt.id AND ri.branch_id = rt.branch_id WHERE ${this._own('rt')} AND UPPER(ri.invoice_no) = ? LIMIT 5`, args: [upper], how: 'invoice_no' },
+      digits ? { sql: `${SELECT_TICKET} WHERE ${this._own('rt')} AND rt.scan_code IS NULL AND REPLACE(REPLACE(UPPER(rt.ticket_no), 'R-', ''), '-', '') = ? LIMIT 5`, args: [digits], how: 'ticket_no_digits' } : null,
     ].filter(Boolean);
 
     const ambiguous = (rows, how) => ({
@@ -584,19 +595,29 @@ class RepairBackend {
     if (!ticket && digits.length >= 4) {
       const byId = new Map();
       const suffix = `%${digits}`;
-      this.conn.prepare(`${SELECT_TICKET} WHERE UPPER(rt.barcode) LIKE ? LIMIT 5`).all(suffix)
+      this.conn.prepare(`${SELECT_TICKET} WHERE ${this._own('rt')} AND UPPER(rt.barcode) LIKE ? LIMIT 5`).all(suffix)
         .forEach((r) => byId.set(r.id, r));
-      this.conn.prepare(`${SELECT_TICKET} JOIN repair_invoices ri ON ri.ticket_id = rt.id WHERE UPPER(ri.invoice_no) LIKE ? LIMIT 5`).all(suffix)
+      this.conn.prepare(`${SELECT_TICKET} JOIN repair_invoices ri ON ri.ticket_id = rt.id AND ri.branch_id = rt.branch_id WHERE ${this._own('rt')} AND UPPER(ri.invoice_no) LIKE ? LIMIT 5`).all(suffix)
         .forEach((r) => byId.set(r.id, r));
       const rows = [...byId.values()];
       if (rows.length === 1) { ticket = rows[0]; matchedBy = 'legacy_suffix'; }
       else if (rows.length > 1) return ambiguous(rows, 'legacy_suffix');
     }
-    if (!ticket) throw new NotFoundError('repairs/by-barcode', `مفيش تذكرة بالكود ${raw}`);
+    if (!ticket) throw new NotFoundError('repairs/by-barcode', raw, `مفيش تذكرة بالكود ${raw}`);
 
-    const payments = this.conn.prepare('SELECT * FROM repair_payments WHERE ticket_id = ? ORDER BY created_at ASC').all(ticket.id);
-    const statusHistory = this.conn.prepare('SELECT * FROM repair_status_history WHERE ticket_id = ? ORDER BY created_at DESC').all(ticket.id);
-    const accountPaid = allocations.ticketAllocated(this.conn, ticket.id);
+    const payments = this.conn.prepare(
+      'SELECT * FROM repair_payments WHERE ticket_id = ? AND branch_id = ? ORDER BY created_at ASC'
+    ).all(ticket.id, ticket.branch_id);
+    const statusHistory = this.conn.prepare(
+      'SELECT * FROM repair_status_history WHERE ticket_id = ? AND branch_id = ? ORDER BY created_at DESC'
+    ).all(ticket.id, ticket.branch_id);
+    const allocRow = this.conn.prepare(`
+      SELECT COALESCE(SUM(cpa.amount), 0) AS a FROM client_payment_allocations cpa
+      WHERE cpa.ticket_id = ? AND cpa.branch_id = ?
+        AND (cpa.source <> 'safe' OR EXISTS (SELECT 1 FROM safe_transactions cst
+              WHERE cst.id = cpa.source_id AND cst.deleted_at IS NULL))`
+    ).get(ticket.id, ticket.branch_id);
+    const accountPaid = roundMoney(Number(allocRow.a) || 0, this._dp());
     return {
       ...ticket, matched_by: matchedBy, scanned_code: raw,
       payments, status_history: statusHistory, account_paid: accountPaid,
@@ -734,7 +755,7 @@ class RepairBackend {
   warrantyCheck(url) {
     const imei = String(url.searchParams.get('imei') || '').trim();
     const digits = String(url.searchParams.get('phone') || '').replace(/\D/g, '');
-    const keyLen = country.phoneMatchLen(country.get(null));
+    const keyLen = country.phoneMatchLen(this._country());
     const phoneKey = digits.length > keyLen ? digits.slice(-keyLen) : digits;
     const useImei = imei.length >= 4;
     const usePhone = phoneKey.length >= Math.min(keyLen, 7);
@@ -1247,7 +1268,7 @@ class RepairBackend {
       SELECT ri.*, rt.ticket_no, rt.customer_name, rt.customer_phone,
              COALESCE(u.display_name, ri.created_by) AS created_by_name
       FROM repair_invoices ri
-      JOIN repair_tickets rt ON ri.ticket_id = rt.id
+      JOIN repair_tickets rt ON ri.ticket_id = rt.id AND rt.branch_id = ri.branch_id
       LEFT JOIN users u ON u.username = ri.created_by
       WHERE ${this._scope('ri', url)} AND 1=1
     `;
@@ -1473,7 +1494,7 @@ class RepairBackend {
         this.conn.prepare(`
           INSERT INTO repair_payments (ticket_id, kind, amount, method, wallet_type, wallet_id, note, created_by, branch_id)
           VALUES (?, 'deposit', ?, ?, ?, ?, 'عربون عند الاستلام', ?, ?)
-        `).run(id, deposit, depositType, depositType, depositWalletId, a.username, this._branch());
+        `).run(id, deposit, 'cash', depositType, depositWalletId, a.username, this._branch());
       }
       return { id };
     });
@@ -1497,6 +1518,12 @@ class RepairBackend {
 
     const clientId = p.client_id ? posInt(p.client_id, 'معرف العميل غير صحيح') : null;
     const customerPhone = p.customer_phone ? sanitizePhone(p.customer_phone) : null;
+    if (clientId) {
+      const clientRow = this.conn.prepare('SELECT branch_id FROM clients WHERE id = ?').get(clientId);
+      if (clientRow && Number(clientRow.branch_id) !== this._branch()) {
+        throw new ValidationError('repairs', 'client_id', 'معرف العميل غير صحيح');
+      }
+    }
     const ledgerDefer = (clientId && p.ledger_defer) ? 1 : 0;
     const deposit = p.deposit_amount != null ? num(p.deposit_amount, 0) : 0;
     let depositType = 'cash';
@@ -1505,6 +1532,7 @@ class RepairBackend {
       depositWalletId = parseInt(p.deposit_wallet_id, 10);
       const w = this.conn.prepare(`SELECT type FROM payment_wallets WHERE ${this._own('')} AND id = ?`).get(depositWalletId);
       if (w) depositType = sanitizeEnum(w.type, ['cash', 'mobile_wallet', 'bank'], 'cash');
+      else depositWalletId = null;
     }
 
     const seen = new Set();
@@ -1516,7 +1544,8 @@ class RepairBackend {
       }
       parents[i] = null;
       if (d.warranty_parent_id) {
-        const wp = this.conn.prepare('SELECT id, ticket_no, status FROM repair_tickets WHERE id = ? AND COALESCE(is_adjustment,0) = 0')
+        const wp = this.conn.prepare(
+          `SELECT id, ticket_no, status FROM repair_tickets WHERE ${this._own('')} AND id = ? AND COALESCE(is_adjustment,0) = 0`)
           .get(posInt(d.warranty_parent_id, `تذكرة الضمان غير صحيحة (الجهاز رقم ${i + 1})`));
         if (!wp || wp.status !== 'delivered') {
           throw new ValidationError('repairs', 'devices', `تذكرة الضمان الأصلية مش موجودة أو لسه ماتسلّمتش (الجهاز رقم ${i + 1})`);
@@ -1627,12 +1656,13 @@ class RepairBackend {
         this.conn.prepare(`
           INSERT INTO repair_payments (ticket_id, kind, amount, method, wallet_type, wallet_id, note, created_by, branch_id)
           VALUES (?, 'deposit', ?, ?, ?, ?, ?, ?, ?)
-        `).run(created[0].id, deposit, depositType, depositType, depositWalletId, `عربون مجموعة ${groupNo}`, a.username, this._branch());
+        `).run(created[0].id, deposit, 'cash', depositType, depositWalletId, `عربون مجموعة ${groupNo}`, a.username, this._branch());
       }
       return { groupNo, created };
     });
 
-    this._audit('REPAIR_BATCH_CREATED', { group_no: out.groupNo, count: out.created.length }, a.userId);
+    this._audit('REPAIR_BATCH_CREATED',
+      { group_no: out.groupNo, count: out.created.length, ticket_ids: out.created.map((t) => t.id) }, a.userId);
     return { ok: true, group_no: out.groupNo, tickets: out.created };
   }
 
@@ -1894,7 +1924,7 @@ class RepairBackend {
     let walletId = p.wallet_id ? posInt(p.wallet_id, 'معرف المحفظة غير صحيح') : null;
     if (walletId) {
       const w = this.conn.prepare(`SELECT * FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`).get(walletId);
-      if (!w) throw new NotFoundError('repairs', 'المحفظة غير موجودة أو معطلة');
+      if (!w) throw new NotFoundError('repairs', 'wallet', 'المحفظة غير موجودة أو معطلة');
       if (w.type !== walletType) throw new ValidationError('repairs', 'wallet_id', 'نوع المحفظة لا يتطابق مع طريقة الدفع');
     } else {
       const w = this._wallet(walletType);
@@ -1937,9 +1967,9 @@ class RepairBackend {
       }) || 0;
     }
     return {
-      paymentId: Number(info.lastInsertRowid), kind, total_paid: roundMoney(newPaid, dp),
-      remaining: roundMoney(Math.max(0, totalCost - newPaid), dp),
-      total_cost: roundMoney(totalCost, dp), loyaltyEarned,
+      paymentId: Number(info.lastInsertRowid), kind, total_paid: newPaid,
+      remaining: Math.max(0, totalCost - newPaid),
+      total_cost: totalCost, loyaltyEarned,
     };
   }
 
@@ -1992,13 +2022,17 @@ class RepairBackend {
         seen.add(tid);
         const amount = num(it.amount, 0);
         if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
-        const ticket = this.conn.prepare('SELECT * FROM repair_tickets WHERE id = ?').get(tid);
-        if (!ticket) throw new NotFoundError('repairs', `التذكرة ${tid} غير موجودة`);
+        // 🔒 فرع الجهاز بس: الأصل (db.js:37171) بيجيب التذكرة من غير فلتر
+        // فرع فيقدر كاشير فرع يدفع على تذكرة فرع تاني. قاعدة المستخدم:
+        // لا تسريب فلوس بين الفروع — التذكرة برّه الفرع = غير موجودة.
+        const ticket = this.conn.prepare(
+          `SELECT * FROM repair_tickets WHERE ${this._own('')} AND id = ?`).get(tid);
+        if (!ticket) throw new NotFoundError('repairs', 'ticket', `التذكرة ${tid} غير موجودة`);
         const label = ticket.ticket_no || tid;
         if (Number(ticket.client_id) !== clientId) {
           throw new ValidationError('repairs', 'client_id', `التذكرة ${label} مش تبع العميل ده`);
         }
-        if (['cancelled', 'canceled', 'refunded'].includes(ticket.status)) {
+        if (['cancelled', 'refunded'].includes(ticket.status)) {
           throw new ValidationError('repairs', 'items', `التذكرة ${label} ملغية — مينفعش تستلم عليها`);
         }
         const lock = checkRepairTicketLock(this.conn, ticket, a);
@@ -2007,7 +2041,8 @@ class RepairBackend {
         if (totalCost > 0) {
           const remaining = Math.max(0, totalCost - this._paidDirect(tid) - this._allocated(tid));
           if (amount > remaining + 0.01) {
-            throw new ValidationError('repairs', 'amount', `التذكرة ${label}: المبلغ أكبر من المتبقي`);
+            throw new ValidationError('repairs', 'amount',
+            `التذكرة ${label}: المبلغ (${amount.toFixed(this._dp())}) أكبر من المتبقي (${remaining.toFixed(this._dp())})`);
           }
         }
         const r = this._writePayment(ticket, amount, pm, a);
@@ -2100,8 +2135,9 @@ class RepairBackend {
     const a = this._actor(actor);
     const ticketId = posInt(p.ticket_id, 'معرف التذكرة غير صحيح');
     const json = sanitizeTicketAttachments(p.attachments);
-    const exists = this.conn.prepare('SELECT id FROM repair_tickets WHERE id = ?').get(ticketId);
-    if (!exists) throw new NotFoundError('repairs', 'التذكرة غير موجودة');
+    const exists = this.conn.prepare(
+      `SELECT id FROM repair_tickets WHERE ${this._own('')} AND id = ?`).get(ticketId);
+    if (!exists) throw new NotFoundError('repairs', ticketId, 'التذكرة غير موجودة');
     this.conn.prepare("UPDATE repair_tickets SET attachments = ?, updated_at = datetime('now','localtime') WHERE id = ?")
       .run(json, ticketId);
     this._audit('REPAIR_ATTACHMENTS_UPDATED', { ticket_id: ticketId, count: json ? JSON.parse(json).length : 0 }, a.userId);
@@ -2483,7 +2519,8 @@ class RepairBackend {
     for (const [name, type] of [
       ['shift_expenses_total', 'REAL DEFAULT 0'], ['commissions_paid_total', 'REAL DEFAULT 0'],
       ['shift_funds_total', 'REAL DEFAULT 0'], ['reopened_at', 'TEXT'], ['reopened_by', 'TEXT'],
-      ['reopened_reason', 'TEXT'], ['branch_id', 'INTEGER NOT NULL DEFAULT 1'],
+      ['reopened_reason', 'TEXT'], ['reopen_reason', 'TEXT'],
+      ['branch_id', 'INTEGER NOT NULL DEFAULT 1'],
     ]) {
       if (!cols.includes(name)) this.conn.exec(`ALTER TABLE repair_day_closings ADD COLUMN ${name} ${type}`);
     }
@@ -2534,7 +2571,9 @@ class RepairBackend {
     const notes = p.notes ? sanitizeNotes(p.notes) : null;
     const today = this._today().d;
 
-    const out = this._tx(() => {
+    let out;
+    try {
+      out = this._tx(() => {
       const info = this.conn.prepare(`
         INSERT INTO repair_day_closings (
           closing_date, new_tickets, delivered_tickets, cancelled_tickets, open_tickets,
@@ -2548,7 +2587,11 @@ class RepairBackend {
         payoutT.funds, notes, a.username, this._branch());
       const closingId = Number(info.lastInsertRowid);
 
-      const walletId = (t) => (this._wallet(t) || {}).id || null;
+      const walletIds = {};
+      const walletId = (t) => {
+        if (!walletIds[t]) walletIds[t] = Number(ensureLedgerWalletId(this.conn, t, null));
+        return walletIds[t];
+      };
       const post = (type, amount, wt, pm, label) => this._safeTx({
         type, amount, category: 'repair_day_close',
         description: `تقفيل يومية الصيانة ${today} - ${label}`,
@@ -2565,63 +2608,92 @@ class RepairBackend {
       else if (byWallet.bank < 0) post('withdrawal', Math.abs(byWallet.bank), 'bank', 'transfer', 'استرداد بنك');
 
       return { closingId };
-    });
+      });
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error('فشل تقفيل اليومية: ' + e.message);
+    }
 
     this._audit('REPAIR_DAY_CLOSED', { closing_id: out.closingId, date: today, since, revenue: collections, collections }, a.userId);
     return { ok: true, closing_id: out.closingId, date: today };
   }
 
-  /** POST /repairs/open-day — db.js:38774 (أدمن). */
+  /** POST /repairs/open-day — db.js:38850 (أدمن). */
   openDay(p, actor) {
     const a = this._actor(actor);
     this._requireAdmin(a, 'هذه العملية مخصصة للمديرين فقط');
     this._ensureClosingColumns();
     const date = reqStr(p.date, 'التاريخ مطلوب');
+    const reopenReason = p.reason ? sanitizeNotes(p.reason) : null;
     if (!DATE_RE.test(date)) throw new ValidationError('repairs', 'date', 'تنسيق التاريخ غير صحيح. استخدم YYYY-MM-DD');
     const reopenId = p.closing_id != null && p.closing_id !== '' ? Number(p.closing_id) : null;
     if (reopenId !== null && (!Number.isInteger(reopenId) || reopenId <= 0)) {
       throw new ValidationError('repairs', 'closing_id', 'رقم التقفيلة غير صحيح');
     }
-    const closing = reopenId !== null
-      ? this.conn.prepare(`SELECT * FROM repair_day_closings WHERE ${this._own('')} AND id = ? AND closing_date = ?`).get(reopenId, date)
-      : this.conn.prepare(`
-        SELECT * FROM repair_day_closings WHERE ${this._own('')} AND closing_date = ?
-        ORDER BY (reopened_at IS NULL OR reopened_at = '') DESC, closed_at DESC, id DESC LIMIT 1
-      `).get(date);
-    if (!closing) throw new NotFoundError('repairs', 'لم يتم تقفيل هذا اليوم. لا يمكن إعادة الفتح');
-    if (closing.reopened_at) throw new ConflictError('repairs', 'تم إعادة فتح هذا اليوم مسبقاً');
-
-    const newer = this.conn.prepare(`
-      SELECT id FROM repair_day_closings
-      WHERE ${this._own('')} AND (reopened_at IS NULL OR reopened_at = '') AND closed_at > ? LIMIT 1
-    `).get(closing.closed_at);
-    if (newer) throw new ConflictError('repairs', 'فيه تقفيلة أحدث سارية — افتح الأحدث الأول');
-
-    const txns = this.conn.prepare(`
-      SELECT * FROM safe_transactions
-      WHERE reference_type = 'repair_day_closing' AND reference_id = ? AND category = 'repair_day_close' AND deleted_at IS NULL
-    `).all(closing.id);
-    const postedNothing = (Number(closing.collections) || 0) === 0 && (Number(closing.shift_funds_total) || 0) === 0;
-    if (!txns.length && !postedNothing) {
-      throw new NotFoundError('repairs', 'لم يتم العثور على معاملات الخزنة المرتبطة بهذا التقفيل');
-    }
-
-    this._tx(() => {
-      for (const t of txns) {
-        this._safeTx({
-          type: t.type === 'deposit' ? 'withdrawal' : 'deposit',
-          amount: t.amount, category: 'repair_day_reopen',
-          description: `إعادة فتح يومية الصيانة ${date} - عكس حركة`,
-          payment_method: t.payment_method, wallet_type: t.wallet_type, wallet_id: t.wallet_id,
-          reference_type: 'repair_day_reopen', reference_id: closing.id, created_by: a.username,
-        });
+    try {
+      const closing = reopenId !== null
+        ? this.conn.prepare(
+          `SELECT id, closing_date, closed_at, reopened_at, collections, shift_funds_total
+           FROM repair_day_closings WHERE ${this._own('')} AND id = ? AND closing_date = ?`).get(reopenId, date)
+        : this.conn.prepare(`
+          SELECT id, closing_date, closed_at, reopened_at, collections, shift_funds_total
+          FROM repair_day_closings WHERE ${this._own('')} AND closing_date = ?
+          ORDER BY (reopened_at IS NULL OR reopened_at = '') DESC, closed_at DESC, id DESC LIMIT 1
+        `).get(date);
+      if (!closing) {
+        throw new NotFoundError('repairs', 'closing', 'لم يتم تقفيل هذا اليوم. لا يمكن إعادة الفتح');
       }
-      this.conn.prepare(`
-        UPDATE repair_day_closings SET reopened_at = datetime('now','localtime'), reopened_by = ?, reopened_reason = ? WHERE id = ?
-      `).run(a.username, p.reason ? sanitizeNotes(p.reason) : null, closing.id);
-    });
-    this._audit('REPAIR_DAY_REOPENED', { closing_id: closing.id, date }, a.userId);
-    return { ok: true, closing_id: closing.id, date };
+      if (closing.reopened_at) throw new ConflictError('repairs', 'تم إعادة فتح هذا اليوم مسبقاً');
+
+      // كل حركات الخزنة بتاعة التقفيلة — بلا فلتر deleted_at (db.js:38934)
+      const txns = this.conn.prepare(`
+        SELECT id, type, amount, category, description, payment_method, wallet_type, wallet_id
+        FROM safe_transactions
+        WHERE reference_type = 'repair_day_closing' AND reference_id = ? AND category = 'repair_day_close'
+      `).all(closing.id);
+      const postedNothing = (Number(closing.collections) || 0) === 0
+        && (Number(closing.shift_funds_total) || 0) === 0;
+      if (!txns.length && !postedNothing) {
+        throw new NotFoundError('repairs', 'closing-tx',
+          'لم يتم العثور على معاملات الخزنة المرتبطة بهذا التقفيل');
+      }
+      const newer = this.conn.prepare(`
+        SELECT id, closed_at FROM repair_day_closings
+        WHERE ${this._own('')} AND (reopened_at IS NULL OR reopened_at = '')
+          AND (closed_at > ? OR (closed_at = ? AND id > ?))
+        ORDER BY closed_at DESC, id DESC LIMIT 1
+      `).get(closing.closed_at, closing.closed_at, closing.id);
+      if (newer && !postedNothing) {
+        throw new ConflictError('repairs',
+          `فيه تقفيلة أحدث لسه سارية (#${newer.id} — ${newer.closed_at}). افتح الأحدث الأول`);
+      }
+
+      this._tx(() => {
+        for (const t of txns) {
+          this._safeTx({
+            type: t.type === 'withdrawal' ? 'deposit' : 'withdrawal',
+            amount: t.amount, category: 'repair_day_reopen',
+            description: `عكس تقفيل يومية الصيانة ${date}${t.wallet_type === 'cash' ? ' - نقدي' : t.wallet_type === 'mobile_wallet' ? ' - محفظة إلكترونية' : ' - بنك'}`,
+            payment_method: t.payment_method, wallet_type: t.wallet_type,
+            wallet_id: t.wallet_id || null,
+            reference_type: 'repair_day_closing', reference_id: closing.id, created_by: a.username,
+          });
+        }
+        this.conn.prepare(`
+          UPDATE repair_day_closings
+          SET reopened_at = datetime('now','localtime'), reopened_by = ?, reopen_reason = ?
+          WHERE id = ?
+        `).run(a.username, reopenReason, closing.id);
+      });
+      this._audit('REPAIR_DAY_REOPENED', {
+        closing_id: closing.id, date, reason: reopenReason,
+        reversed_transactions: txns.length,
+      }, a.userId);
+      return { ok: true, closing_id: closing.id, date, reversed_transactions: txns.length };
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error('فشل إعادة فتح اليومية: ' + e.message);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -2654,12 +2726,18 @@ class RepairBackend {
       throw new ValidationError('repairs', 'amount',
         `مفيش كاش كافي في محفظة الكاش بالخزينة الرئيسية (المتاح: ${cash.safeCash.toFixed(this._dp())} ج.م) — المحافظ الإلكترونية مش بتموّل درج كاش`);
     }
-    const info = this.conn.prepare(`
-      INSERT INTO safe_transactions
-        (type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, created_by, affects_capital, affects_profit, branch_id)
-      VALUES ('withdrawal', 'repair_shift_fund', ?, 'تمويل يومية الصيانة', ?, 'cash', 'cash', ?, 'repair_shift', ?, 0, 0, ?)
-    `).run(amount, p.notes ? sanitizeNotes(p.notes) : 'سحب من الخزينة الرئيسية لتمويل يومية الصيانة',
-      cash.wallet ? cash.wallet.id : null, a.username, this._branch());
+    let info;
+    try {
+      info = this.conn.prepare(`
+        INSERT INTO safe_transactions
+          (type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, created_by, affects_capital, affects_profit, branch_id)
+        VALUES ('withdrawal', 'repair_shift_fund', ?, 'تمويل يومية الصيانة', ?, 'cash', 'cash', ?, 'repair_shift', ?, 0, 0, ?)
+      `).run(amount, p.notes ? sanitizeNotes(p.notes) : 'سحب من الخزينة الرئيسية لتمويل يومية الصيانة',
+        cash.wallet ? cash.wallet.id : null, a.username, this._branch());
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error('فشل تمويل اليومية: ' + e.message);
+    }
     this._audit('REPAIR_SHIFT_FUNDED', { id: Number(info.lastInsertRowid), amount }, a.userId);
     return { ok: true, id: Number(info.lastInsertRowid) };
   }
@@ -2682,12 +2760,18 @@ class RepairBackend {
       throw new ValidationError('repairs', 'amount',
         `المبلغ أكبر من الكاش المتاح (خزنة + درج الصيانة): ${available.toFixed(this._dp())} ج.م`);
     }
-    const info = this.conn.prepare(`
-      INSERT INTO safe_transactions
-        (type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, created_by, affects_capital, affects_profit, branch_id)
-      VALUES ('expense', 'repair_shift_expense', ?, ?, ?, 'cash', 'cash', ?, 'repair_shift', ?, ?, ?, ?)
-    `).run(amount, sanitizeText(category, 100), description || `مصروف صيانة - ${category}`,
-      cash.wallet ? cash.wallet.id : null, a.username, isOwner ? 1 : 0, isOwner ? 0 : 1, this._branch());
+    let info;
+    try {
+      info = this.conn.prepare(`
+        INSERT INTO safe_transactions
+          (type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, created_by, affects_capital, affects_profit, branch_id)
+        VALUES ('expense', 'repair_shift_expense', ?, ?, ?, 'cash', 'cash', ?, 'repair_shift', ?, ?, ?, ?)
+      `).run(amount, sanitizeText(category, 100), description || `مصروف صيانة - ${category}`,
+        cash.wallet ? cash.wallet.id : null, a.username, isOwner ? 1 : 0, isOwner ? 0 : 1, this._branch());
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error('فشل تسجيل المصروف: ' + e.message);
+    }
     this._audit('REPAIR_SHIFT_EXPENSE', { id: Number(info.lastInsertRowid), amount, category }, a.userId);
     return { ok: true, id: Number(info.lastInsertRowid) };
   }
@@ -2701,30 +2785,37 @@ class RepairBackend {
     const cash = this._shiftCash();
     const walletId = cash.wallet ? cash.wallet.id : null;
 
-    const out = this._tx(() => {
+    let out;
+    try {
+      out = this._tx(() => {
       const supplier = this.conn.prepare(`SELECT * FROM suppliers WHERE ${this._own('')} AND id = ?`).get(supplierId);
-      if (!supplier) throw new NotFoundError('suppliers', `المورد #${supplierId}`);
+      if (!supplier) throw new NotFoundError('suppliers', 'supplier', 'المورد غير موجود');
       const before = Number(supplier.balance) || 0;
       if (before <= 0) throw new ValidationError('suppliers', 'amount', `لا يوجد رصيد مستحق لهذا المورد (الرصيد الحالي: ${before.toFixed(dp)} ج.م)`);
-      if (amount > before) throw new ValidationError('suppliers', 'amount', `المبلغ (${amount.toFixed(dp)}) أكبر من المستحق للمورد (${before.toFixed(dp)})`);
+      if (amount > before) throw new ValidationError('suppliers', 'amount', `المبلغ المدخل (${amount.toFixed(dp)} ج.م) أكبر من المستحق للمورد (${before.toFixed(dp)} ج.م)`);
       if (safeNegativeBlocked(this.conn) && amount > cash.available + 0.005) {
         throw new ValidationError('repairs', 'amount', `المبلغ أكبر من الكاش المتاح (خزنة + درج الصيانة): ${cash.available.toFixed(dp)} ج.م`);
       }
       const info = this.conn.prepare(`
         INSERT INTO safe_transactions
           (type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, reference_id, created_by, affects_capital, affects_profit, branch_id)
-        VALUES ('withdrawal', 'repair_shift_supplier_payment', ?, 'سداد موردين', ?, 'cash', 'cash', ?, 'repair_shift', ?, ?, 0, 0, ?)
-      `).run(amount, `سداد للمورد من يومية الصيانة: ${supplier.name}`, walletId, supplierId, a.username, this._branch());
+        VALUES ('withdrawal', 'repair_shift_supplier_payment', ?, 'سداد موردين', ?, 'cash', 'cash', ?, 'supplier_payment', ?, ?, 0, 0, ?)
+      `).run(amount, `سداد للمورد: ${supplier.name} — من يومية الصيانة`, walletId, supplierId, a.username, this._branch());
       this.conn.prepare(`
         INSERT INTO supplier_transactions (supplier_id, type, amount, balance_before, balance_after, payment_method, notes, created_by, branch_id)
         VALUES (?, 'payment', ?, ?, ?, 'cash', ?, ?, ?)
-      `).run(supplierId, amount, before, roundMoney(before - amount, dp),
-        p.notes ? sanitizeNotes(p.notes) : 'دفعة من يومية الصيانة', a.username, this._branch());
-      this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(roundMoney(before - amount, dp), supplierId);
+      `).run(supplierId, amount, before, before - amount,
+        p.notes ? `سداد من يومية الصيانة — ${sanitizeNotes(p.notes)}` : 'سداد من يومية الصيانة',
+        a.username, this._branch());
+      this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(before - amount, supplierId);
       return { id: Number(info.lastInsertRowid), before, name: supplier.name };
-    });
+      });
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error('فشل سداد المورد: ' + e.message);
+    }
     this._audit('REPAIR_SHIFT_SUPPLIER_PAYMENT', { id: out.id, supplier_id: supplierId, amount }, a.userId);
-    return { ok: true, id: out.id, supplier_id: supplierId, supplier_name: out.name, amount, balance_after: roundMoney(out.before - amount, dp) };
+    return { ok: true, id: out.id, supplier_id: supplierId, supplier_name: out.name, amount, balance_after: out.before - amount };
   }
 
   payTechCommission(p, actor) {
@@ -2737,7 +2828,7 @@ class RepairBackend {
 
     const out = this._tx(() => {
       const emp = this.conn.prepare(`SELECT id, name FROM employees WHERE ${this._own('')} AND id = ?`).get(employeeId);
-      if (!emp) throw new NotFoundError('repairs', 'الفني غير موجود');
+      if (!emp) throw new NotFoundError('repairs', 'الفني غير موجود', 'الفني غير موجود');
       const ph = ids.map(() => '?').join(',');
       const rows = this.conn.prepare(`
         SELECT id, commission_amount FROM technician_commissions
@@ -2746,7 +2837,8 @@ class RepairBackend {
       if (rows.length !== ids.length) {
         throw new ConflictError('repairs', 'في عمولات من المختارة اتصرفت أو اتربطت بمرتب بالفعل — حدّث القائمة وحاول تاني');
       }
-      const total = roundMoney(rows.reduce((s, r) => s + (Number(r.commission_amount) || 0), 0), dp);
+      // بلا تقريب كما عندهم (db.js:38313): الإجمالي الخام هو اللي بيتصرف وبيتسجّل.
+      const total = rows.reduce((s, r) => s + (Number(r.commission_amount) || 0), 0);
       if (!(total > 0)) throw new ValidationError('repairs', 'commission_ids', 'إجمالي العمولات المختارة صفر');
       const cash = this._shiftCash();
       if (safeNegativeBlocked(this.conn) && total > cash.available + 0.005) {
@@ -3081,11 +3173,11 @@ class RepairBackend {
              rt.imei_or_serial, rt.issue_description, rt.accessories_received,
              c.name as client_name, c.phone as client_phone, c.address
       FROM repair_invoices ri
-      JOIN repair_tickets rt ON ri.ticket_id = rt.id
-      LEFT JOIN clients c ON rt.client_id = c.id
+      JOIN repair_tickets rt ON ri.ticket_id = rt.id AND rt.branch_id = ri.branch_id
+      LEFT JOIN clients c ON rt.client_id = c.id AND c.branch_id = rt.branch_id
       WHERE ${this._scope('ri', url)} AND ri.invoice_no = ?
     `).get(invoiceNo);
-    if (!invoice) throw new NotFoundError('repairs/invoices', 'الفاتورة غير موجودة');
+    if (!invoice) throw new NotFoundError('repairs/invoices', invoiceNo, 'الفاتورة غير موجودة');
     const items = this.conn.prepare('SELECT * FROM repair_invoice_items WHERE invoice_id = ? ORDER BY type, id').all(invoice.id);
     return { invoice, items };
   }

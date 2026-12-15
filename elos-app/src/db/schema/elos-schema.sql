@@ -678,7 +678,7 @@ CREATE TABLE repair_parts (
         min_qty REAL NOT NULL DEFAULT 0,
         notes TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-      , sell_price REAL NOT NULL DEFAULT 0, warehouse_id INTEGER NULL, barcode TEXT, updated_at TEXT, wholesale_price REAL DEFAULT 0, color TEXT, branch_id INTEGER NOT NULL DEFAULT 1, supplier_id INTEGER, brand TEXT, location TEXT);
+      , sell_price REAL NOT NULL DEFAULT 0, warehouse_id INTEGER NULL, barcode TEXT, updated_at TEXT, wholesale_price REAL DEFAULT 0, color TEXT, branch_id INTEGER NOT NULL DEFAULT 1, supplier_id INTEGER, brand TEXT, location TEXT, is_active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE repair_ticket_parts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ticket_id INTEGER NOT NULL,
@@ -6237,3 +6237,14 @@ CREATE TRIGGER trg_payment_wallets_updated_at
           WHERE id = NEW.id;
         END;
 
+
+-- Migration 205 (4.3.1): repair-part archiving — stock arriving on an archived
+-- part un-archives it (and cancels its pending cloud-delete tombstone), so
+-- valuable stock is never hidden. Existing DBs get the same via
+-- ensureRepairPartsArchive() in src/db/index.js.
+CREATE TRIGGER trg_repair_parts_unarchive_on_stock AFTER UPDATE OF qty ON repair_parts
+        WHEN NEW.qty > 0 AND NEW.is_active = 0 AND COALESCE((SELECT applying FROM sync_control WHERE id = 1), 0) = 0
+        BEGIN
+          UPDATE repair_parts SET is_active = 1 WHERE id = NEW.id;
+          DELETE FROM pending_supabase_deletes WHERE table_name = 'sync_repair_parts' AND local_id = NEW.id;
+        END;
