@@ -440,9 +440,10 @@ class PurchaseReturnBackend {
             `).get(referenceId, partId).t || 0;
             const remainingQty = originalMovement.qty - returnedSoFar;
             if (quantity > remainingQty + 0.0001) {
-              throw new BackendError(CODES.INVALID_INPUT,
-                `الكمية المطلوب إرجاعها (${quantity}) أكبر من المتبقي غير المرتجع من التوريدة (${remainingQty})`,
-                { part_id: partId, requested: quantity, remaining: remainingQty });
+              // الأصل يرمي Error عاديًا داخل المعاملة (db.js:12548) فيردّ
+              // المعالج العام 500 بنصّه — لا 400. نحفظ الحالة والنص حرفيًا.
+              throw new Error(
+                `الكمية المطلوب إرجاعها (${quantity}) أكبر من المتبقي غير المرتجع من التوريدة (${remainingQty})`);
             }
           }
         }

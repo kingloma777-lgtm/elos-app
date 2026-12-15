@@ -18,7 +18,6 @@ const {
 // تشخيص المرتجعات القديمة: القراءة والكتابة على تعريف واحد
 // (`RETURN_REFS`) وفرع واحد، فلا تعدّ الشاشة ما لا يُصلحه الزر.
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
-const loyalty = require('../backend/loyalty');
 
 
 /**
@@ -165,6 +164,16 @@ function createViews({ app }) {
     if (raw === 'all') return '1=1';
     if (/^\d+$/.test(raw)) return `${col} = ${Number(raw)}`;
     return `${col} = ${me}`;
+  }
+
+  /** `mainWarehouseCond` عندهم (db.js:1890): الرئيسي بتاع الفرع المعروض. */
+  function mainWarehouseCond(col, url, type) {
+    const t = String(type || 'devices').replace(/[^a-z_]/g, '');
+    return `(${col} IS NULL OR ${col} IN (
+      SELECT id FROM warehouses
+      WHERE type = '${t}' AND COALESCE(is_storage_only, 0) = 0
+        AND COALESCE(is_active, 1) = 1 AND ${scope('', url)}
+    ))`;
   }
 
   /** حدّ النداء الافتراضي — كما `UNPAGED_CAP` عندهم. */
@@ -533,62 +542,163 @@ function createViews({ app }) {
   }
 
   /**
-   * GET /repair-parts — db.js:39358، الوضع الافتراضي.
-   * قائمة أعمدة صريحة عندهم، ومحسوبات ثلاثة: `reserved_qty` · `sales_count` ·
-   * `last_movement_at` — كلها استعلامات فرعية، لا جمع في JS.
+   * GET /repair-parts — db.js:39434 (4.3.1, M205 archiving).
+   * Modes: capital_summary / low_stock / stats / count_only / for_repair /
+   * list (all, search, warehouse_id, archived=1, with_archived=1,
+   * all_branches=1, branch_scope, limit<=500).
+   * Security (PARTIAL): capital_summary and all_branches=1 in the original
+   * ignore branch scope even on a non-HQ device (cross-branch leak); here
+   * HQ keeps the original all-branches behaviour, non-HQ is forced to its
+   * own branch. Supplier/warehouse names of another branch are likewise
+   * hidden on non-HQ. Archived parts are excluded from list/search/low_stock
+   * /capital; stats/count_only keep the original quirk of counting them.
    */
   function repairParts(url) {
-    const search = url.searchParams.get('search');
     const me = currentBranch();
+    const hq = isHq();
+    const warehouseIdStr = url.searchParams.get('warehouse_id');
+    const warehouseId = warehouseIdStr ? parseInt(warehouseIdStr, 10) : null;
+    const all = url.searchParams.get('all') === 'true';
+    const countOnly = url.searchParams.get('count_only') === 'true';
+    const searchParam = url.searchParams.get('search') || '';
+    const limitParam = url.searchParams.get('limit') ? parseInt(url.searchParams.get('limit'), 10) : null;
+    const PART_ACTIVE = (prefix = '') => `COALESCE(${prefix}is_active, 1) = 1`;
 
-    // رأس مال قطع الصيانة — db.js:39373 · `{totalItems, totalQty, totalCost}`
     if (url.searchParams.get('capital_summary') === 'true') {
-      return conn.prepare(`
+      const row = conn.prepare(`
         SELECT COUNT(*) AS totalItems,
                COALESCE(SUM(qty), 0) AS totalQty,
                COALESCE(SUM(qty * unit_cost), 0) AS totalCost
+        FROM repair_parts WHERE ${PART_ACTIVE()}${hq ? '' : ` AND branch_id = ${me}`}
+      `).get() || {};
+      return {
+        totalItems: Number(row.totalItems) || 0,
+        totalQty: Number(row.totalQty) || 0,
+        totalCost: Number(row.totalCost) || 0,
+      };
+    }
+
+    if (url.searchParams.get('low_stock') === 'true') {
+      return conn.prepare(`
+        SELECT repair_parts.id, repair_parts.name, repair_parts.category,
+               repair_parts.sku, repair_parts.barcode, repair_parts.qty,
+               repair_parts.min_qty, repair_parts.unit_cost
         FROM repair_parts
-        WHERE ${scope('', url)}
-      `).get();
+        WHERE ${scope('', url)} AND ${PART_ACTIVE()} AND min_qty > 0 AND qty <= min_qty
+        ORDER BY qty ASC, id DESC
+      `).all();
     }
 
-    // وضع العدّ — db.js:39358 يعيد `{count}` للشارة، لا مصفوفة. بلا هذا
-    // الفرع تقرأ الشارة `undefined` فتعرض 0 والأصناف موجودة.
-    if (url.searchParams.get('count_only') === 'true') {
-      const row = conn.prepare(
-        `SELECT COUNT(*) AS count FROM repair_parts WHERE branch_id = ${me}`
-      ).get();
-      return { count: row.count };
+    const warehouseCond = (col) => {
+      // returns {sql, params} for stats/count warehouse selection
+      if (all && url.searchParams.get('stats') === 'true') return { sql: '1=1', params: [] };
+      if (warehouseId) {
+        const wh = conn.prepare('SELECT id, type, is_storage_only FROM warehouses WHERE id = ?').get(warehouseId);
+        const isMain = wh && (wh.type === 'repair_parts' || wh.type === 'spare_parts') && !wh.is_storage_only;
+        return isMain
+          ? { sql: `(${col} = ? OR ${col} IS NULL)`, params: [warehouseId] }
+          : { sql: `${col} = ?`, params: [warehouseId] };
+      }
+      return { sql: mainWarehouseCond(col, url, 'repair_parts'), params: [] };
+    };
+
+    if (url.searchParams.get('stats') === 'true') {
+      const wc = warehouseCond('warehouse_id');
+      const countResult = conn.prepare(
+        `SELECT COUNT(*) as itemCount FROM repair_parts WHERE ${scope('', url)} AND ${wc.sql} AND qty > 0`
+      ).get(...wc.params);
+      const sumResult = conn.prepare(
+        `SELECT COALESCE(SUM(qty), 0) as totalQty, COALESCE(AVG(CASE WHEN qty > 0 THEN sell_price END), 0) as avgPrice FROM repair_parts WHERE ${scope('', url)} AND ${wc.sql}`
+      ).get(...wc.params);
+      return { itemCount: countResult.itemCount, totalQty: sumResult.totalQty, avgPrice: sumResult.avgPrice };
     }
 
-    let sql = `
-      SELECT rp.id, rp.name, rp.category, rp.sku, rp.color, rp.brand, rp.unit_cost,
-             rp.sell_price, rp.wholesale_price, rp.qty, rp.min_qty, rp.notes,
-             rp.warehouse_id, rp.barcode, rp.created_at, rp.location,
-             COALESCE((SELECT SUM(rtp.qty) FROM repair_ticket_parts rtp
-                        WHERE rtp.part_id = rp.id AND rtp.status = 'reserved'), 0) AS reserved_qty,
-             COALESCE((SELECT SUM(rps.quantity) FROM repair_parts_pos_sales rps
-                        WHERE rps.part_id = rp.id), 0) AS sales_count,
-             (SELECT MAX(m.created_at) FROM repair_parts_movements m
-               WHERE m.part_id = rp.id) AS last_movement_at,
-             w.name AS warehouse_name,
-             rp.supplier_id,
-             sup.name AS supplier_name,
-             rp.branch_id
-      FROM repair_parts rp
-      LEFT JOIN warehouses w ON rp.warehouse_id = w.id
-      LEFT JOIN suppliers sup ON sup.id = rp.supplier_id
-      WHERE rp.branch_id = ${me}`;
+    if (countOnly) {
+      const wc = warehouseCond('warehouse_id');
+      const result = conn.prepare(
+        `SELECT COUNT(*) as count FROM repair_parts WHERE ${scope('', url)} AND qty > 0 AND ${wc.sql}`
+      ).get(...wc.params);
+      return { count: result.count };
+    }
+
+    const joinGuard = hq ? '' : ' AND w.branch_id = repair_parts.branch_id';
+    const supGuard = hq ? '' : ' AND sup.branch_id = repair_parts.branch_id';
+    let query = `
+      SELECT repair_parts.id, repair_parts.name, repair_parts.category, repair_parts.sku, repair_parts.color, repair_parts.brand, repair_parts.unit_cost, repair_parts.sell_price, repair_parts.wholesale_price, repair_parts.qty, repair_parts.min_qty, repair_parts.notes, repair_parts.warehouse_id, repair_parts.barcode, repair_parts.created_at,
+      repair_parts.location,
+      COALESCE(repair_parts.is_active, 1) as is_active,
+      COALESCE((SELECT SUM(rtp.qty) FROM repair_ticket_parts rtp WHERE rtp.part_id = repair_parts.id AND rtp.status = 'reserved'), 0) as reserved_qty,
+      COALESCE((SELECT SUM(rps.quantity) FROM repair_parts_pos_sales rps WHERE rps.part_id = repair_parts.id), 0) as sales_count,
+      (SELECT MAX(m.created_at) FROM repair_parts_movements m WHERE m.part_id = repair_parts.id) as last_movement_at,
+      w.name as warehouse_name,
+      repair_parts.supplier_id,
+      sup.name as supplier_name,
+      repair_parts.branch_id
+      FROM repair_parts
+      LEFT JOIN warehouses w ON repair_parts.warehouse_id = w.id${joinGuard}
+      LEFT JOIN suppliers sup ON sup.id = repair_parts.supplier_id${supGuard}
+    `;
     const params = [];
+    const conditions = [];
 
-    if (search) {
-      sql += ' AND (rp.name LIKE ? OR rp.barcode LIKE ? OR rp.sku LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    if (url.searchParams.get('for_repair') === '1') {
+      const mainWh = conn.prepare(`
+        SELECT name FROM warehouses
+        WHERE branch_id = ${me} AND type = 'repair_parts' AND COALESCE(is_storage_only, 0) = 0 AND COALESCE(is_active, 1) = 1
+        ORDER BY id ASC LIMIT 1
+      `).get();
+      const repairQuery = query.replace('w.name as warehouse_name,',
+        `COALESCE(w.name, ?) as warehouse_name,
+      COALESCE(w.is_storage_only, 0) as warehouse_is_storage,`);
+      const rConds = [`repair_parts.branch_id = ${me}`, PART_ACTIVE('repair_parts.'), '(w.id IS NULL OR COALESCE(w.is_active, 1) = 1)'];
+      const rParams = [mainWh ? mainWh.name : 'المخزن الرئيسي'];
+      if (searchParam) {
+        rConds.push('(repair_parts.name LIKE ? OR repair_parts.category LIKE ? OR repair_parts.sku LIKE ? OR repair_parts.barcode LIKE ?)');
+        const like = `%${searchParam}%`;
+        rParams.push(like, like, like, like);
+      }
+      let sql = `${repairQuery} WHERE ${rConds.join(' AND ')}
+        ORDER BY repair_parts.name ASC, COALESCE(w.is_storage_only, 0) ASC, warehouse_name ASC, repair_parts.id ASC`;
+      if (limitParam && limitParam > 0) sql += ` LIMIT ${Math.min(limitParam, 500)}`;
+      return conn.prepare(sql).all(...rParams);
     }
-    sql += ' ORDER BY rp.name LIMIT ?';
-    params.push(cap(url, 500));
 
-    return conn.prepare(sql).all(...params);
+    if (!(hq && String(url.searchParams.get('all_branches') || '') === '1')) {
+      conditions.push(scope('repair_parts', url));
+    }
+    if (url.searchParams.get('with_archived') !== '1') {
+      conditions.push(url.searchParams.get('archived') === '1'
+        ? 'COALESCE(repair_parts.is_active, 1) = 0'
+        : PART_ACTIVE('repair_parts.'));
+    }
+    if (searchParam) {
+      conditions.push('(repair_parts.name LIKE ? OR repair_parts.category LIKE ? OR repair_parts.sku LIKE ? OR repair_parts.barcode LIKE ? OR repair_parts.notes LIKE ? OR repair_parts.color LIKE ? OR repair_parts.brand LIKE ? OR repair_parts.location LIKE ?)');
+      const like = `%${searchParam}%`;
+      params.push(like, like, like, like, like, like, like, like);
+    }
+
+    if (all || searchParam) {
+      query += conditions.length
+        ? ` WHERE ${conditions.join(' AND ')} ORDER BY repair_parts.name ASC`
+        : ' ORDER BY repair_parts.name ASC';
+    } else if (warehouseId) {
+      const wh = conn.prepare('SELECT id, type, is_storage_only, storage_type FROM warehouses WHERE id = ?').get(warehouseId);
+      const isMain = wh && (wh.type === 'repair_parts' || wh.type === 'spare_parts') && !wh.is_storage_only;
+      if (isMain) {
+        conditions.push('(repair_parts.warehouse_id = ? OR repair_parts.warehouse_id IS NULL)');
+        params.push(warehouseId);
+      } else {
+        conditions.push('repair_parts.warehouse_id = ?');
+        params.push(warehouseId);
+      }
+      query += ` WHERE ${conditions.join(' AND ')} ORDER BY repair_parts.name ASC`;
+    } else {
+      conditions.push(mainWarehouseCond('repair_parts.warehouse_id', url, 'repair_parts'));
+      query += ` WHERE ${conditions.join(' AND ')} ORDER BY repair_parts.name ASC`;
+    }
+
+    if (limitParam && limitParam > 0) query += ` LIMIT ${Math.min(limitParam, 500)}`;
+    return conn.prepare(query).all(...params);
   }
 
   /**
@@ -1339,20 +1449,33 @@ function createViews({ app }) {
     const to = url.searchParams.get('to');
     const clientId = url.searchParams.get('client_id');
     const search = url.searchParams.get('search');
-    const limit = cap(url, 100);
-    const offset = Number(url.searchParams.get('offset') || 0) || 0;
+    // الأصل `parseInt` حرفيًا (db.js:27871): limit=0 صفوف صفر، و-1 بلا حدّ،
+    // وabc يصل SQLite فيرمي datatype mismatch فيردّ المعالج 400 بنصّه.
+    const limit = parseInt(url.searchParams.get('limit') || '100', 10);
+    const offset = parseInt(url.searchParams.get('offset') || '0', 10);
+    if (!Number.isFinite(limit) || !Number.isFinite(offset)) {
+      return { __status: 400, error: 'فشل جلب مبيعات قطع الغيار: datatype mismatch' };
+    }
 
     const where = [scope('s', url)];
     const args = [];
     if (!includeReturned) where.push("(s.status IS NULL OR s.status != 'returned')");
     if (from) { where.push('date(s.created_at) >= date(?)'); args.push(from); }
     if (to) { where.push('date(s.created_at) <= date(?)'); args.push(to); }
-    if (clientId) { where.push('s.client_id = ?'); args.push(Number(clientId)); }
+    if (clientId) { where.push('s.client_id = ?'); args.push(clientId); }
     if (search) {
       where.push('(p.name LIKE ? OR s.client_name LIKE ? OR s.invoice_number LIKE ?)');
       const term = `%${search}%`;
       args.push(term, term, term);
     }
+    // فلترة بتاريخ الإرجاع (db.js:27906) — على القائمة فقط؛ الإجماليات عندهم
+    // لا تعرفها أصلًا فتبقى على شرط البيع وحده (غرابة محفوظة).
+    const totalsWhere = where.join(' AND ');
+    const totalsArgs = args.slice();
+    const returnedFrom = url.searchParams.get('returned_from');
+    const returnedTo = url.searchParams.get('returned_to');
+    if (returnedFrom) { where.push('date(s.returned_at) >= date(?)'); args.push(returnedFrom); }
+    if (returnedTo) { where.push('date(s.returned_at) <= date(?)'); args.push(returnedTo); }
     const w = where.join(' AND ');
 
     const sales = conn.prepare(`
@@ -1378,8 +1501,8 @@ function createViews({ app }) {
              COALESCE(SUM(quantity), 0) AS total_quantity
       FROM repair_parts_pos_sales s
       LEFT JOIN repair_parts p ON s.part_id = p.id
-      WHERE ${w}
-    `).get(...args);
+      WHERE ${totalsWhere}
+    `).get(...totalsArgs);
 
     return { sales, totals };
   }
@@ -1399,8 +1522,12 @@ function createViews({ app }) {
           (SELECT MAX(updated_at) FROM repair_tickets WHERE branch_id = ${me}) AS tup,
           (SELECT COUNT(*) FROM repair_payments WHERE branch_id = ${me}) AS pc,
           (SELECT MAX(id) FROM repair_payments WHERE branch_id = ${me}) AS pmax,
-          (SELECT COUNT(*) FROM repair_ticket_parts) AS rc,
-          (SELECT MAX(updated_at) FROM repair_ticket_parts) AS rup,
+          (SELECT COUNT(*) FROM repair_ticket_parts rtp
+             JOIN repair_tickets rt2 ON rt2.id = rtp.ticket_id
+            WHERE rtp.branch_id = ${me} AND rt2.branch_id = ${me}) AS rc,
+          (SELECT MAX(rtp.updated_at) FROM repair_ticket_parts rtp
+             JOIN repair_tickets rt2 ON rt2.id = rtp.ticket_id
+            WHERE rtp.branch_id = ${me} AND rt2.branch_id = ${me}) AS rup,
           (SELECT MAX(closed_at) FROM repair_day_closings WHERE branch_id = ${me}) AS dcl
       `).get();
       return { stamp: [s.tc, s.tmax, s.tup, s.pc, s.pmax, s.rc, s.rup, s.dcl].join('|') };
@@ -1415,8 +1542,9 @@ function createViews({ app }) {
     const dateMode = url.searchParams.get('date_mode');
     const clientId = url.searchParams.get('client_id');
     const groupNo = url.searchParams.get('group_no');
-    const limit = cap(url, 10000);
-    const offset = Number(url.searchParams.get('offset') || 0) || 0;
+    const limitParam = url.searchParams.get('limit');
+    const limit = limitParam ? parseInt(limitParam, 10) : 10000;
+    const offset = parseInt(url.searchParams.get('offset'), 10) || 0;
 
     const lastCloseRow = conn.prepare(
       `SELECT MAX(closed_at) AS m FROM repair_day_closings WHERE (reopened_at IS NULL OR reopened_at = '') AND branch_id = ${me}`
@@ -1445,33 +1573,47 @@ function createViews({ app }) {
       }
     }
 
-    return conn.prepare(`
+    const tickets = conn.prepare(`
       WITH paid AS (
         SELECT ticket_id, SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS total_paid
-        FROM repair_payments GROUP BY ticket_id
+        FROM repair_payments WHERE ${scope('repair_payments', url)} GROUP BY ticket_id
       ),
       alloc AS (
         SELECT cpa.ticket_id, SUM(cpa.amount) AS account_paid
         FROM client_payment_allocations cpa
-        WHERE cpa.source <> 'safe'
-           OR EXISTS (SELECT 1 FROM safe_transactions cst WHERE cst.id = cpa.source_id AND cst.deleted_at IS NULL)
+        WHERE ${scope('cpa', url)} AND (cpa.source <> 'safe'
+           OR EXISTS (SELECT 1 FROM safe_transactions cst WHERE cst.id = cpa.source_id AND cst.deleted_at IS NULL))
         GROUP BY cpa.ticket_id
       ),
       pcost AS (
         SELECT ticket_id, SUM(qty * unit_cost) AS parts_cost
-        FROM repair_ticket_parts WHERE status IN ('consumed','deducted','damaged') GROUP BY ticket_id
+        FROM repair_ticket_parts WHERE ${scope('repair_ticket_parts', url)}
+          AND status IN ('consumed','deducted','damaged') GROUP BY ticket_id
       ),
       prev AS (
         SELECT ticket_id, SUM(qty * COALESCE(NULLIF(unit_price, 0), unit_cost, 0)) AS parts_revenue
-        FROM repair_ticket_parts WHERE status IN ('consumed','deducted') GROUP BY ticket_id
+        FROM repair_ticket_parts WHERE ${scope('repair_ticket_parts', url)}
+          AND status IN ('consumed','deducted') GROUP BY ticket_id
       ),
       adj AS (
-        SELECT original_repair_id AS oid, COUNT(*) AS adj_count,
-               COALESCE(SUM(CASE WHEN is_adjustment = 1 THEN total_cost ELSE 0 END), 0) AS adj_total
-        FROM repair_tickets WHERE is_adjustment = 1 GROUP BY original_repair_id
+        SELECT adjt.original_repair_id AS oid, COUNT(*) AS adj_count,
+               SUM(MAX(0, COALESCE(adjt.total_cost, 0) - CASE
+                 WHEN adjt.discount_type = 'percentage'
+                   THEN COALESCE(adjt.total_cost, 0) * MIN(COALESCE(adjt.discount_value, 0), 100) / 100.0
+                 WHEN adjt.discount_type = 'fixed'
+                   THEN MIN(COALESCE(adjt.discount_value, 0), COALESCE(adjt.total_cost, 0))
+                 ELSE 0 END)) AS adj_total
+        FROM repair_tickets adjt
+        WHERE ${scope('adjt', url)} AND adjt.is_adjustment = 1
+          AND adjt.original_repair_id IS NOT NULL
+        GROUP BY adjt.original_repair_id
       )
       SELECT rt.*,
+             c.name AS client_name,
+             c.phone AS client_phone,
+             orig.ticket_no AS original_ticket_no,
              COALESCE(paid.total_paid, 0) + COALESCE(alloc.account_paid, 0) AS total_paid,
+             COALESCE(alloc.account_paid, 0) AS account_paid,
              COALESCE(pcost.parts_cost, 0) AS parts_cost,
              COALESCE(prev.parts_revenue, 0) AS parts_revenue,
              COALESCE(adj.adj_count, 0) AS adjustments_count,
@@ -1480,16 +1622,23 @@ function createViews({ app }) {
              CASE WHEN rt.delivered_at IS NOT NULL AND @lastClose IS NOT NULL
                        AND rt.delivered_at <= @lastClose THEN 1 ELSE 0 END AS is_financially_closed
       FROM repair_tickets rt
-      LEFT JOIN clients c ON rt.client_id = c.id
-      LEFT JOIN repair_tickets orig ON rt.original_repair_id = orig.id
+      LEFT JOIN clients c ON rt.client_id = c.id AND c.branch_id = rt.branch_id
+      LEFT JOIN repair_tickets orig ON rt.original_repair_id = orig.id AND orig.branch_id = rt.branch_id
       LEFT JOIN paid ON paid.ticket_id = rt.id
       LEFT JOIN alloc ON alloc.ticket_id = rt.id
       LEFT JOIN pcost ON pcost.ticket_id = rt.id
       LEFT JOIN prev ON prev.ticket_id = rt.id
       LEFT JOIN adj ON adj.oid = rt.id
       WHERE ${where.join(' AND ')}
-      ORDER BY rt.created_at DESC LIMIT @limit OFFSET @offset
+      ORDER BY rt.created_at DESC, rt.id ASC LIMIT @limit OFFSET @offset
     `).all(Object.assign({ limit, offset }, args));
+    tickets.forEach((ticket) => {
+      if (ticket.accessories_received) {
+        try { ticket.accessories_received = JSON.parse(ticket.accessories_received); }
+        catch (_e) { ticket.accessories_received = null; }
+      }
+    });
+    return tickets;
   }
 
   /**
@@ -1816,27 +1965,40 @@ function createViews({ app }) {
    * الإعدادات من `settings` (مفاتيحهم)، والرصيد مجموع `loyalty_transactions`.
    */
   function loyaltySummary(url) {
-    // db.js:13329 حرفًا: الإعدادات من loyalty.getLoyaltyConfig (مفاتيح
-    // loyaltyEnabled/loyaltyPointValueEgp/… وافتراضياتها)، لا مفاتيح مخترعة.
-    const cfg = loyalty.getLoyaltyConfig(conn);
-    const clientIdParam = url.searchParams.get('client_id');
-    const clientId = clientIdParam ? Number(clientIdParam) : null;
-    const balance = clientId ? loyalty.getBalance(conn, clientId) : 0;
-    let hasActivity = false;
-    try {
-      hasActivity = Boolean(conn.prepare(
-        `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
-      ).get());
-    } catch (_e) { hasActivity = false; }
+    const clientId = url.searchParams.get('client_id') ? Number(url.searchParams.get('client_id')) : null;
+    const num = (v, d) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : d;
+    };
+
+    const enabled = String(readSetting('loyalty_enabled') || '0') === '1';
+    const pointValue = num(readSetting('loyalty_point_value'), 0);
+    const maxRedeem = num(readSetting('loyalty_max_redeem_percent'), 0);
+    const minPoints = num(readSetting('loyalty_min_redeem_points'), 0);
+
+    const ratesRaw = readSetting('loyalty_rates');
+    let rates = {};
+    try { rates = ratesRaw ? JSON.parse(ratesRaw) : {}; } catch (_e) { rates = {}; }
+
+    const balance = clientId
+      ? (conn.prepare(
+          'SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_transactions WHERE client_id = ?'
+        ).get(clientId).p || 0)
+      : 0;
+
+    const hasActivity = Boolean(conn.prepare(
+      `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
+    ).get());
+
     return {
-      enabled: cfg.enabled,
-      point_value: cfg.pointValue,
-      max_redeem_percent: cfg.maxRedeemPct,
-      min_redeem_points: cfg.minRedeemPoints,
-      rates: cfg.rates,
+      enabled,
+      point_value: pointValue,
+      max_redeem_percent: maxRedeem,
+      min_redeem_points: minPoints,
+      rates,
       client_id: clientId,
       balance,
-      can_redeem: cfg.enabled && balance >= cfg.minRedeemPoints,
+      can_redeem: enabled && balance >= minPoints,
       has_activity: hasActivity,
     };
   }
@@ -2142,7 +2304,8 @@ function createViews({ app }) {
    * والعميل بلا أي شراء يُستبعد كما عندهم (لا نملأ القائمة أصفارًا).
    */
   function topClients(url) {
-    const limit = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 5));
+    const raw = Number(url.searchParams.get('limit'));
+    const limit = raw >= 1 && raw <= 20 ? raw : 5;
 
     const TOTAL_SQL = `(
       COALESCE((SELECT SUM(s.sell_price - s.discount + COALESCE(s.extra_fees, 0))
@@ -2192,9 +2355,18 @@ function createViews({ app }) {
    * `net_profit` و`net_after_expenses` كانا طرحًا في JS عندهم؛ هنا في SQL.
    */
   function repairsKpis(url) {
+    // تحقق الشكل فقط كما عندهم (db.js:34058): تاريخ مستحيل مثل 2026-02-30 يمرّ.
+    const fromParam = url.searchParams.get('from');
+    const toParam = url.searchParams.get('to');
+    if (fromParam && !/^\d{4}-\d{2}-\d{2}$/.test(fromParam)) {
+      return { __status: 400, error: 'تنسيق تاريخ البداية غير صحيح. استخدم YYYY-MM-DD' };
+    }
+    if (toParam && !/^\d{4}-\d{2}-\d{2}$/.test(toParam)) {
+      return { __status: 400, error: 'تنسيق تاريخ النهاية غير صحيح. استخدم YYYY-MM-DD' };
+    }
     const today = conn.prepare("SELECT date('now','localtime') AS d").get().d;
-    const fromDay = url.searchParams.get('from') || today;
-    const toDay = url.searchParams.get('to') || today;
+    const fromDay = fromParam || today;
+    const toDay = toParam || today;
     const toNext = conn.prepare("SELECT date(?, '+1 day') AS d").get(toDay).d;
     const args = { fromDay, toNext };
 
@@ -2239,6 +2411,27 @@ function createViews({ app }) {
         ready.n AS ready_tickets
       FROM parts, opex, tickets, ready
     `).get(args);
+
+    // 🔍 detail=1 — صفوف لكل تذكرة (db.js:34145)، بنفس نطاق الدفعات.
+    if (url.searchParams.get('detail') === '1') {
+      row.tickets = conn.prepare(`
+        SELECT rt.id, rt.ticket_no, rt.customer_name, rt.status,
+               rt.device_brand, rt.device_model, rt.device_category,
+               COALESCE(SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END), 0) as collected,
+               COUNT(rp.id) as payments_count,
+               COALESCE((SELECT SUM(rtp.qty * rtp.unit_cost) FROM repair_ticket_parts rtp
+                         WHERE rtp.ticket_id = rt.id AND rtp.status IN ('consumed','deducted','damaged')), 0) as parts_cost
+        FROM repair_payments rp
+        JOIN repair_tickets rt ON rt.id = rp.ticket_id
+        WHERE ${scope('rp', url)} AND rp.created_at >= @fromDay AND rp.created_at < @toNext
+        GROUP BY rt.id
+        ORDER BY collected DESC
+      `).all(args).map((r) => ({
+        ...r,
+        device: [r.device_brand, r.device_model].filter(Boolean).join(' ') || r.device_category || '',
+        profit: (r.collected || 0) - (r.parts_cost || 0),
+      }));
+    }
 
     return row;
   }
@@ -2983,13 +3176,84 @@ function createViews({ app }) {
   // ── repair-parts-sales — db.js:40533 ──────────────────────────
   // الشكل: مصفوفة صفوف؛ خصم التذكرة موزَّع على السطر بنسبته، محسوبًا في SQL.
   function repairPartsSales(url) {
+    // ── التلخيص server-side (db.js:40706): مصدرا الصفحة (POS + تذكرة)
+    //    بشظية statsSelect نفسها، وfinalize/mergeStats عندهم حرفيًا
+    //    (تقريب JS بـMath.round — لا ROUND في SQL، فالسالب يطابق).
+    if (url.searchParams.get('stats') === 'true') {
+      try {
+        const sFrom = isoDay(url.searchParams.get('from'), '1970-01-01');
+        const sTo = isoDay(url.searchParams.get('to'), '2999-12-31');
+        const source = url.searchParams.get('source') || '';
+        const cat = url.searchParams.get('category') || '';
+        const term = (url.searchParams.get('search') || '').trim();
+        const like = '%' + term + '%';
+        const scale = 10 ** dp();
+        const r2 = (v) => Math.round((Number(v) || 0) * scale) / scale;
+        const finalize = (row) => {
+          const revenue = r2(row && row.revenue);
+          const cost = r2(row && row.cost);
+          const count = Number((row && row.count) || 0);
+          return {
+            count, qty: r2(row && row.qty), revenue, cost,
+            profit: r2(revenue - cost),
+            avg: count ? r2(revenue / count) : 0,
+            returned_count: Number((row && row.returned_count) || 0),
+            returned_value: r2(row && row.returned_value),
+            return_fees: r2(row && row.return_fees),
+          };
+        };
+        const posArgs = [sFrom, sTo];
+        let posSql = `
+          SELECT ${statsSelect('repair_parts_pos')}
+          FROM repair_parts_pos_sales rps
+          LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+          WHERE ${scope('rps', url)} AND date(rps.created_at) BETWEEN ? AND ?`;
+        if (cat) { posSql += ` AND COALESCE(rp.category,'') = ?`; posArgs.push(cat); }
+        if (term) {
+          posSql += ` AND (COALESCE(rp.name,'') LIKE ? OR COALESCE(rp.category,'') LIKE ?
+                           OR COALESCE(rp.sku,'') LIKE ? OR COALESCE(rps.invoice_number,'') LIKE ?)`;
+          posArgs.push(like, like, like, like);
+        }
+        const ticketArgs = [sFrom, sTo];
+        let ticketSql = `
+          SELECT ${statsSelect('repair_parts_ticket')}
+          FROM repair_invoice_items rii
+          JOIN repair_invoices ri ON rii.invoice_id = ri.id
+          JOIN repair_tickets rt ON ri.ticket_id = rt.id
+          LEFT JOIN repair_parts rp ON rp.id = rii.ref_id
+          LEFT JOIN repair_parts_movements rpm ON rpm.part_id = rii.ref_id
+            AND rpm.type = 'consume'
+            AND rpm.note LIKE '%تذكرة #' || rt.ticket_no || '%'
+          WHERE ${scope('rii', url)} AND rii.type = 'part'
+            AND date(COALESCE(rt.delivered_at, ri.created_at)) BETWEEN ? AND ?`;
+        if (cat) { ticketSql += ` AND COALESCE(rp.category,'') = ?`; ticketArgs.push(cat); }
+        if (term) {
+          ticketSql += ` AND (COALESCE(rii.name,'') LIKE ? OR COALESCE(rp.category,'') LIKE ?
+                              OR COALESCE(rp.sku,'') LIKE ? OR COALESCE(rt.customer_name,'') LIKE ?
+                              OR COALESCE(rt.ticket_no,'') LIKE ?)`;
+          ticketArgs.push(like, like, like, like, like);
+        }
+        const pos = finalize(conn.prepare(posSql).get(...posArgs));
+        const ticket = finalize(conn.prepare(ticketSql).get(...ticketArgs));
+        const picked = source === 'pos' ? [pos] : source === 'ticket' ? [ticket] : [pos, ticket];
+        const merged = { count: 0, qty: 0, revenue: 0, cost: 0, returned_count: 0, returned_value: 0, return_fees: 0 };
+        for (const x of picked) {
+          merged.count += x.count; merged.qty += x.qty; merged.revenue += x.revenue;
+          merged.cost += x.cost; merged.returned_count += x.returned_count;
+          merged.returned_value += x.returned_value; merged.return_fees += x.return_fees;
+        }
+        return Object.assign(finalize(merged), { by_source: { pos, ticket } });
+      } catch (e) {
+        return { __status: 500, error: 'تعذّر حساب تلخيص مبيعات قطع الغيار: ' + e.message };
+      }
+    }
     const from = url.searchParams.get('from');
     const to = url.searchParams.get('to');
 
     const SUB = 'COALESCE(ri.subtotal_labor, 0) + COALESCE(ri.subtotal_parts, 0)';
     const DISC = `CASE
       WHEN COALESCE(rii.line_total, 0) <= 0 THEN 0
-      WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0
+      WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0 AND ${SUB} > 0
         THEN ROUND(rii.line_total * MIN(rt.discount_value, 100) / 100.0, ${dp()})
       WHEN rt.discount_type = 'fixed' AND COALESCE(rt.discount_value, 0) > 0 AND ${SUB} > 0
         THEN ROUND(rii.line_total * MIN(rt.discount_value, ${SUB}) / NULLIF(${SUB}, 0), ${dp()})
@@ -3019,7 +3283,7 @@ function createViews({ app }) {
         b.status, b.created_at, b.updated_at, b.part_name, b.part_category, b.part_sku,
         b.ticket_no, b.customer_name, b.customer_phone, b.ticket_status, b.ticket_created_at,
         b.delivered_at, b.discount,
-        ROUND(b.line_total - b.discount, ${dp()}) AS total_price
+        CASE WHEN b.discount > 0 THEN ROUND(b.line_total - b.discount, ${dp()}) ELSE b.line_total END AS total_price
       FROM (${inner}${where}) b
       ORDER BY COALESCE(b.delivered_at, b.created_at) DESC`).all(...args);
   }
@@ -3254,10 +3518,18 @@ function createViews({ app }) {
   // ── repair-part-history/:id — db.js:10781 ─────────────────────
   // الشكل: {part, movements, source, warehouse_name}. المصدر = أول حركة دخول.
   function repairPartHistory(id) {
-    const partId = Number(id);
-    if (!partId) return { __status: 400, error: 'رقم القطعة غير صحيح' };
+    const partId = parseInt(id, 10);
+    if (!Number.isFinite(partId) || partId <= 0) return { __status: 400, error: 'رقم القطعة غير صحيح' };
     const part = conn.prepare('SELECT * FROM repair_parts WHERE id = ?').get(partId);
-    if (!part) return { __status: 404, error: 'القطعة غير موجودة' };
+    // Security (PARTIAL): original returns any branch's part history; on a
+    // non-HQ device another branch's part is treated as missing. HQ keeps
+    // the original oversight behaviour.
+    if (!part || (!isHq() && Number(part.branch_id) !== currentBranch())) {
+      return { __status: 404, error: 'القطعة غير موجودة' };
+    }
+    const joinBranch = isHq() ? '' : ' AND s.branch_id = m.branch_id';
+    const ticketBranch = isHq() ? '' : ' AND rt.branch_id = m.branch_id';
+    const invoiceBranch = isHq() ? '' : ' AND pi.branch_id = m.branch_id';
 
     const movements = conn.prepare(`
       SELECT m.id, m.type, m.qty, m.unit_cost, m.note, m.created_at, m.ticket_id,
@@ -3265,9 +3537,9 @@ function createViews({ app }) {
              s.name AS supplier_name, rt.ticket_no,
              CASE WHEN m.reference_type = 'invoice' THEN pi.invoice_number ELSE NULL END AS invoice_number
       FROM repair_parts_movements m
-      LEFT JOIN suppliers s ON s.id = m.supplier_id
-      LEFT JOIN repair_tickets rt ON rt.id = m.ticket_id
-      LEFT JOIN purchase_invoices pi ON m.reference_type = 'invoice' AND pi.id = m.reference_id
+      LEFT JOIN suppliers s ON s.id = m.supplier_id${joinBranch}
+      LEFT JOIN repair_tickets rt ON rt.id = m.ticket_id${ticketBranch}
+      LEFT JOIN purchase_invoices pi ON m.reference_type = 'invoice' AND pi.id = m.reference_id${invoiceBranch}
       WHERE m.part_id = ?
       ORDER BY m.created_at ASC, m.id ASC
     `).all(partId);
@@ -3276,7 +3548,8 @@ function createViews({ app }) {
     const firstIn = movements.find((m) => m.qty > 0 && IN_KINDS.includes(String(m.type)))
       || movements.find((m) => m.qty > 0) || null;
     const partSupplier = part.supplier_id
-      ? conn.prepare('SELECT name FROM suppliers WHERE id = ?').get(part.supplier_id)
+      ? conn.prepare(`SELECT name FROM suppliers WHERE id = ?${isHq() ? '' : ' AND branch_id = ?'}`)
+        .get(...(isHq() ? [part.supplier_id] : [part.supplier_id, part.branch_id]))
       : null;
     const source = firstIn ? {
       type: firstIn.type,
@@ -3291,7 +3564,8 @@ function createViews({ app }) {
     };
 
     const wh = part.warehouse_id
-      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(part.warehouse_id)
+      ? conn.prepare(`SELECT name FROM warehouses WHERE id = ?${isHq() ? '' : ' AND branch_id = ?'}`)
+        .get(...(isHq() ? [part.warehouse_id] : [part.warehouse_id, part.branch_id]))
       : null;
 
     return {
