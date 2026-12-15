@@ -546,7 +546,17 @@ class EmployeeBackend {
     const id = url.searchParams.get('id');
     const cols = `e.*, (SELECT COUNT(*) FROM auth_users u WHERE u.employee_id = e.id AND u.is_active = 1) AS linked_users_count`;
     if (id) {
-      return this.conn.prepare(`SELECT ${cols} FROM employees e WHERE e.id = ?`).get(Number(id)) || null;
+      const row = this.conn.prepare(`SELECT ${cols} FROM employees e WHERE e.id = ?`).get(Number(id)) || null;
+      // Batch19 cluster C (PARTIAL-security): الأصل يقرأ أي موظف بالمعرّف
+      // من أي فرع (db.js:21257). عندنا: المربوط بفرع وجهاز الفرع لا يريان
+      // إلا فرعهما (غياب كالمجهول، بلا كشف وجود)؛ إدارة جهاز HQ ترى أي
+      // فرع كما الأصل (إشراف). canAccessBranch يفرّق المربوط بالرئيسي عن
+      // إدارة HQ غير المربوطة.
+      if (row && this.views && typeof this.views.canAccessBranch === 'function'
+          && !this.views.canAccessBranch(row.branch_id)) return null;
+      if (row && !(this.views && typeof this.views.canAccessBranch === 'function')
+          && Number(row.branch_id) !== this._branch() && !this._isHq()) return null;
+      return row;
     }
     let sql = `SELECT ${cols} FROM employees e WHERE ${this._scope('e', url)} AND 1=1`;
     const args = {};

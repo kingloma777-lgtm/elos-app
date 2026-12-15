@@ -632,6 +632,15 @@ class MiscOpsBackend {
     const id = posInt(idRaw, 'invalid_id');
     const dev = this.conn.prepare('SELECT * FROM devices WHERE id=?').get(id);
     if (!dev) throw this._fail('device_not_found', 404);
+    // Branch guard (PARTIAL-security, Batch19): a branch-bound actor
+    // cannot delete another branch's device — hidden as not-found.
+    // Ref deletes unscoped (bound admin on HQ device removes branch-1
+    // rows). Unbound/HQ actors keep ref behaviour exactly, including
+    // the cross-branch delete failing in the sync guard (500).
+    const boundBranch = Number(actor && actor.branchId) || 0;
+    if (boundBranch && Number(dev.branch_id) !== boundBranch) {
+      throw this._fail('device_not_found', 404);
+    }
     if (dev.status !== 'archived') throw this._fail('only_archived_can_be_deleted', 400);
 
     const salesRefs = this.conn.prepare('SELECT COUNT(*) c FROM sales WHERE device_id = ?').get(id).c || 0;

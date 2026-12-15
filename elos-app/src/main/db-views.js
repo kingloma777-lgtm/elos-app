@@ -12,7 +12,7 @@ const { clientBalanceSQL: clientBalanceSQLFrom, clientInvoiceCountSQL, clientInv
 // النواقص: تعريف النقص و«آخر شراء» في وحدة واحدة — الكارت والقائمة والبحث
 // الثلاثة يقرأون منها، فلا يفترق رقم عن رقم (db.js:1937 و2064 و29460).
 const {
-  ACC_SHORT_BASE, ACC_OUT, ACC_LOW, PART_ACTIVE, PART_OUT, PART_LOW,
+  ACC_SHORT_BASE, ACC_OUT, ACC_LOW, PART_OUT, PART_LOW,
   shortageItems, deviceStockStatus, phoneOk, stripCosts,
 } = require('../backend/shortages');
 // تشخيص المرتجعات القديمة: القراءة والكتابة على تعريف واحد
@@ -20,9 +20,9 @@ const {
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
 const loyalty = require('../backend/loyalty');
 const { isSensitiveSettingKey } = require('../backend/settings');
-const { registerSqlFunctions } = require('../backend/device-sku');
 const partnerDraws = require('../backend/partner-draws');
 const { roundMoney, moneyDp } = require('../backend/money');
+const { registerSqlFunctions } = require('../backend/device-sku');
 const { deviceMinStockMap } = require('../backend/shortages');
 
 
@@ -119,10 +119,8 @@ const coerce = (v) => (v === 'true' ? true : v === 'false' ? false : v);
 function createViews({ app }) {
   const db = app.db;
   const conn = db.conn || db;
-  // inventory rows carry elos_sku_key/elos_sku_model (db.js:4642) and
-  // dashboard-alerts device min-stock needs elos_sku_key even when no
-  // inventory backend was constructed first — register here so the read
-  // layer does not depend on another backend's construction.
+  // Batch18: dashboard-alerts device min-stock needs elos_sku_key even when
+  // no inventory backend was constructed first (was 500 in that posture).
   try { registerSqlFunctions(conn); } catch (_e) {}
 
   /**
@@ -166,6 +164,11 @@ function createViews({ app }) {
   function scope(alias, url) {
     const col = alias ? `${alias}.branch_id` : 'branch_id';
     const me = currentBranch();
+    // Batch19 cluster A (security): a branch-bound user is clamped to their
+    // own branch even when bound to HQ — scope params/session scope must
+    // never widen a bound user to other branches. Unbound HQ oversight
+    // (branch_scope=all/numeric) is unchanged, as in the original.
+    if (branchOverride) return `${col} = ${branchOverride}`;
     if (!isHq()) return `${col} = ${me}`;
     const raw = String(
       (url && url.searchParams.get('branch_scope'))
@@ -175,6 +178,54 @@ function createViews({ app }) {
     if (raw === 'all') return '1=1';
     if (/^\d+$/.test(raw)) return `${col} = ${Number(raw)}`;
     return `${col} = ${me}`;
+  }
+
+  /** `paginate` عندهم (db/context.js:239): page>=1, pageSize in [10,200]. */
+  function paginateRef(page, pageSize) {
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const ps = Math.min(200, Math.max(10, parseInt(pageSize, 10) || 50));
+    return { page: pg, pageSize: ps, offset: (pg - 1) * ps };
+  }
+
+  /** `paginatedJson` عندهم (db/context.js:246) — الشكل حرفًا. */
+  function paginatedRef(data, total, page, pageSize) {
+    return {
+      data,
+      pagination: {
+        page, pageSize, total,
+        totalPages: Math.ceil(total / pageSize),
+        hasNext: page * pageSize < total,
+        hasPrev: page > 1,
+      },
+    };
+  }
+
+  /** `stats.finalize` عندهم (db/stats.js) — نفس الحقول والتقريب. */
+  function finalizeStats(row) {
+    const dp = moneyDp(conn);
+    const r2 = (v) => roundMoney(Number(v) || 0, dp);
+    const revenue = r2(row && row.revenue);
+    const cost = r2(row && row.cost);
+    const count = Number((row && row.count) || 0);
+    return {
+      count,
+      qty: r2(row && row.qty),
+      revenue,
+      cost,
+      profit: r2(revenue - cost),
+      avg: count ? r2(revenue / count) : 0,
+      returned_count: Number((row && row.returned_count) || 0),
+      returned_value: r2(row && row.returned_value),
+      return_fees: r2(row && row.return_fees),
+    };
+  }
+
+  /** `dateRangeSargable` عندهم (db.js:52). */
+  function dateRangeSargable(col, fromParam, toParam) {
+    const parts = [];
+    if (fromParam) parts.push(`${col} >= date(${fromParam})`);
+    if (toParam) parts.push(`${col} < date(${toParam}, '+1 day')`);
+    return parts.length ? parts.join(' AND ') : '1=1';
   }
 
   /**
@@ -337,291 +388,294 @@ function createViews({ app }) {
   }
 
   /**
-   * GET /accessories — db.js:5623، الوضع الافتراضي.
-   * `SELECT *, last_movement_at` مع استبعاد مخزن الأصول الثابتة.
-   *
-   * ⚠️ شرطهم الأخير فيه `OR` مفقود القوس (`… AND ${BRANCH} OR …`) فيُسرّب
-   * صفوفًا خارج الفرع. نحن نكتب `AND` صحيحة — فرقٌ في الترشيح لا في الشكل.
+   * GET /accessories — db.js:5643 (4.3.1), نقل حرفي لكل الأوضاع:
+   * getLastShortCode · pos-stats · count_only · report_summary · low_stock ·
+   * page · search · limit · default (all-active, id DESC).
+   * النطاق scope(url): إدارة الرئيسي branch_scope=all/رقم كما الأصل؛
+   * المربوط بفرع يُقصر على فرعه (PARTIAL-security معلَن — الأصل نطاقه
+   * بفرع الجهاز فقط فيقرأ المربوط فرع الجهاز/الكل).
+   * getLastShortCode بلا نطاق عندهم (MAX عالمي) — للمربوط يُقصر على فرعه
+   * هنا (تسريب آخر كود فرع آخر)، وهو من الفروق المعلنة.
    */
   function accessories(url) {
-    const search = url.searchParams.get('search');
-    const countOnly = url.searchParams.get('count_only') === 'true';
-    const posStats = url.searchParams.get('action') === 'pos-stats';
-    const me = currentBranch();
+    const action = url.searchParams.get('action');
+    const BRANCH_SCOPE_ACC = scope('', url);
 
-    const where = `a.is_active = 1 AND a.branch_id = ${me}
-      AND (a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`;
-
-    if (countOnly) {
-      const row = conn.prepare(`SELECT COUNT(*) AS count FROM accessories a WHERE ${where} AND a.quantity > 0`).get();
-      return { count: row.count };
+    const _reqWhId = url.searchParams.get('warehouse_id');
+    let _reqIsFixedAssets = false;
+    if (_reqWhId) {
+      const _winfo = conn.prepare('SELECT type FROM warehouses WHERE id = ?').get(parseInt(_reqWhId, 10));
+      _reqIsFixedAssets = !!(_winfo && _winfo.type === 'fixed_assets');
     }
+    const EXCLUDE_FIXED_ASSETS = _reqIsFixedAssets
+      ? '1=1'
+      : '(warehouse_id IS NULL OR warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = \'fixed_assets\'))';
 
-    if (posStats) {
-      return conn.prepare(`
-        SELECT COUNT(CASE WHEN a.quantity > 0 THEN 1 END) AS itemCount,
-               COALESCE(SUM(a.quantity), 0) AS totalQty,
-               COALESCE(AVG(CASE WHEN a.quantity > 0 THEN COALESCE(NULLIF(a.sell_price, 0), a.sale_price, 0) END), 0) AS avgPrice
-        FROM accessories a WHERE ${where}
+    if (action === 'getLastShortCode') {
+      const lastCode = conn.prepare(`
+        SELECT MAX(CAST(short_code AS INTEGER)) as lastCode
+        FROM accessories
+        WHERE short_code IS NOT NULL AND short_code != ''
+        AND CAST(short_code AS INTEGER) >= 500000
+        AND CAST(short_code AS INTEGER) < 900000
+        ${branchOverride ? `AND branch_id = ${branchOverride}` : ''}
       `).get();
+      return { lastCode: (lastCode && lastCode.lastCode) || null };
     }
 
-    // ── ملخّص التقارير — db.js:5697 ──
-    // `stockValue` عندهم معلَن صفرًا ولا يُجمع في حلقتهم (capitalCost وحده
-    // يُجمع). نُخرجه من نفس تعبير capitalCost فلا يبقى حقلًا ميتًا يُظهر
-    // «0 قيمة» فوق مخزون قيمته معروفة. الفرق مسجَّل في docs/route-map.md.
-    if (url.searchParams.get('report_summary') === 'true') {
-      const rawThreshold = parseInt(url.searchParams.get('threshold'), 10) || 5;
-      const threshold = rawThreshold < 1 ? 1 : rawThreshold;
-      const live = `a.is_active = 1 AND a.branch_id = ${me}
-        AND (a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`;
-      const totals = conn.prepare(`
-        SELECT COUNT(*) AS total,
-               COALESCE(SUM(a.quantity), 0) AS totalQty,
-               COALESCE(SUM(a.quantity * COALESCE(a.purchase_price, 0)), 0) AS stockValue,
-               COALESCE(SUM(CASE WHEN a.quantity <= COALESCE(NULLIF(a.min_stock, 0), @threshold)
-                                 THEN 1 ELSE 0 END), 0) AS lowStock
-        FROM accessories a WHERE ${live}`).get({ threshold });
-      const categoryQty = {};
-      for (const r of conn.prepare(
-        `SELECT COALESCE(a.category, 'other') AS category, COALESCE(SUM(a.quantity), 0) AS qty
-         FROM accessories a WHERE ${live} GROUP BY category`).all()) {
-        categoryQty[r.category] = r.qty;
+    if (action === 'pos-stats') {
+      const warehouseIdParam = url.searchParams.get('warehouse_id');
+      let whereClause = 'is_active = 1';
+      const statsParams = [];
+      if (warehouseIdParam) {
+        whereClause += ' AND (warehouse_id = ? OR warehouse_id IS NULL)';
+        statsParams.push(parseInt(warehouseIdParam, 10));
       }
+      whereClause += ` AND ${EXCLUDE_FIXED_ASSETS}`;
+      const countResult = conn.prepare(`SELECT COUNT(*) as itemCount FROM accessories WHERE ${scope('', url)} AND ${whereClause} AND quantity > 0`).get(...statsParams);
+      const sumResult = conn.prepare(`SELECT COALESCE(SUM(quantity), 0) as totalQty, COALESCE(AVG(CASE WHEN quantity > 0 THEN COALESCE(NULLIF(sell_price, 0), sale_price, 0) END), 0) as avgPrice FROM accessories WHERE ${scope('', url)} AND ${whereClause}`).get(...statsParams);
       return {
-        total: totals.total,
-        totalQty: totals.totalQty,
-        stockValue: totals.stockValue,
-        capitalCost: totals.stockValue,
-        lowStock: totals.lowStock,
-        categoryQty,
+        itemCount: countResult.itemCount,
+        totalQty: sumResult.totalQty,
+        avgPrice: sumResult.avgPrice,
       };
     }
 
-    // ── الوضع المُصفَّح — db.js:5743 · `{rows, total, page, pageSize}` ──
-    // لاحظ: بلا شرط `quantity > 0`، لأن فلتر «نفذ» يحتاج الصفوف الصفرية.
-    if (url.searchParams.get('page')) {
-      const rawPage = parseInt(url.searchParams.get('page'), 10) || 1;
-      const page = rawPage < 1 ? 1 : rawPage;
-      const rawSize = parseInt(url.searchParams.get('pageSize'), 10) || 50;
-      const pageSize = rawSize < 10 ? 10 : (rawSize > 200 ? 200 : rawSize);
-      const rawThreshold = parseInt(url.searchParams.get('threshold'), 10) || 5;
-      const threshold = rawThreshold < 1 ? 1 : rawThreshold;
-
-      const conds = [`a.is_active = 1`, `a.branch_id = ${me}`,
-        `(a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`];
-      const filters = {};
-      const search = String(url.searchParams.get('search') || '').trim();
-      const category = String(url.searchParams.get('category') || '').trim();
-      const stock = String(url.searchParams.get('stock') || '').trim();
-      if (search) { conds.push('(a.name LIKE @search OR a.location LIKE @search)'); filters.search = `%${search}%`; }
-      if (category) { conds.push('a.category = @category'); filters.category = category; }
-      if (stock === 'low') { conds.push('a.quantity > 0 AND a.quantity <= COALESCE(NULLIF(a.min_stock, 0), @threshold)'); filters.threshold = threshold; }
-      else if (stock === 'out') conds.push('a.quantity = 0');
-      else if (stock === 'available') { conds.push('a.quantity > COALESCE(NULLIF(a.min_stock, 0), @threshold)'); filters.threshold = threshold; }
-      const pageWhere = conds.join(' AND ');
-
-      const stat = conn.prepare(`SELECT COUNT(*) AS total FROM accessories a WHERE ${pageWhere}`).get(filters);
-      const rows = conn.prepare(`
-        SELECT a.*,
-               (SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = a.id) AS last_movement_at,
-               COALESCE((SELECT SUM(am.quantity) FROM accessory_movements am
-                          WHERE am.accessory_id = a.id AND am.type = 'sale'), 0) AS sales_count
-        FROM accessories a
-        WHERE ${pageWhere}
-        ORDER BY a.id DESC LIMIT @limit OFFSET @offset`)
-        .all(Object.assign({}, filters, { limit: pageSize, offset: (page - 1) * pageSize }));
-
-      return { rows, total: stat.total, page, pageSize };
+    const countOnly = url.searchParams.get('count_only') === 'true';
+    if (countOnly) {
+      const warehouseIdParam = url.searchParams.get('warehouse_id');
+      let countQuery = `SELECT COUNT(*) as count FROM accessories WHERE ${scope('', url)} AND is_active = 1 AND quantity > 0`;
+      const countParams = [];
+      if (warehouseIdParam) {
+        countQuery += ' AND (warehouse_id = ? OR warehouse_id IS NULL)';
+        countParams.push(parseInt(warehouseIdParam, 10));
+      }
+      countQuery += ` AND ${EXCLUDE_FIXED_ASSETS}`;
+      const result = conn.prepare(countQuery).get(...countParams);
+      return { count: result.count };
     }
 
-    let sql = `
-      SELECT a.*,
-             (SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = a.id) AS last_movement_at
-      FROM accessories a
-      WHERE ${where} AND a.quantity > 0`;
-    const params = [];
-
-    if (search) {
-      sql += ' AND (a.name LIKE ? OR a.barcode LIKE ? OR a.sku LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
-    }
-    sql += ' ORDER BY a.name LIMIT ?';
-    params.push(cap(url, 500));
-
-    return conn.prepare(sql).all(...params);
-  }
-
-  /**
-   * GET /inventory — db.js:4642 (4.3.1). All three shapes: plain list,
-   * report_summary=true, page/pageSize. Exact columns/filters/order/limit.
-   * Non-HQ: branch forced own (scope) and other-branch supplier/warehouse/
-   * client join names hidden (security fix; HQ oversight unchanged).
-   */
-  function inventoryList(url) {
-    const q = Object.fromEntries(url.searchParams.entries());
-    if (q.report_summary === 'true') {
+    const reportThreshold = Math.max(1, parseInt(url.searchParams.get('threshold'), 10) || 5);
+    if (url.searchParams.get('report_summary') === 'true') {
       const rows = conn.prepare(`
-        SELECT d.type, d.model, d.status, d.purchase_cost,
-          (SELECT s.sell_price FROM sales s WHERE s.device_id=d.id AND s.status='completed' ORDER BY s.id DESC LIMIT 1) AS sell_price,
-          (SELECT s.discount FROM sales s WHERE s.device_id=d.id AND s.status='completed' ORDER BY s.id DESC LIMIT 1) AS discount
-        FROM devices d
-        WHERE ${scope('d', url)}
+        SELECT category, quantity, min_stock, purchase_price
+        FROM accessories
+        WHERE ${scope('', url)} AND is_active = 1 AND ${EXCLUDE_FIXED_ASSETS}
       `).all();
-      const summary = { total: rows.length, stockValue: 0, soldValue: 0, soldCost: 0, statusCounts: {}, brandCounts: {} };
+      const summary = { total: rows.length, totalQty: 0, stockValue: 0, capitalCost: 0, lowStock: 0, categoryQty: {} };
       for (const row of rows) {
-        summary.statusCounts[row.status] = (summary.statusCounts[row.status] || 0) + 1;
-        if (row.status === 'in_stock') summary.stockValue += Number(row.purchase_cost) || 0;
-        if (row.status === 'sold') {
-          summary.soldValue += Number(row.sell_price) || 0;
-          summary.soldCost += Number(row.purchase_cost) || 0;
-        }
-        let brand = row.type || 'أخرى';
-        if (brand === 'iPhone') brand = 'Apple';
-        else if (brand === 'Android') {
-          const model = (row.model || '').toLowerCase();
-          if (model.includes('samsung') || model.includes('galaxy')) brand = 'Samsung';
-          else if (model.includes('oppo')) brand = 'Oppo';
-          else if (model.includes('realme')) brand = 'Realme';
-          else if (model.includes('vivo')) brand = 'Vivo';
-          else if (model.includes('xiaomi') || model.includes('redmi') || model.includes('poco')) brand = 'Xiaomi';
-          else if (model.includes('huawei')) brand = 'Huawei';
-          else if (model.includes('honor')) brand = 'Honor';
-          else if (model.includes('nokia')) brand = 'Nokia';
-          else brand = 'أخرى';
-        }
-        summary.brandCounts[brand] = (summary.brandCounts[brand] || 0) + 1;
+        const qty = Number(row.quantity) || 0;
+        const minStock = Number(row.min_stock) || reportThreshold;
+        summary.totalQty += qty;
+        // stockValue عندهم يبقى 0 (cost_price leg ميتة) وcapitalCost وحده يُجمع — حرفيًا.
+        summary.capitalCost += qty * (Number(row.purchase_price) || 0);
+        if (qty <= minStock) summary.lowStock += 1;
+        const category = row.category || 'other';
+        summary.categoryQty[category] = (summary.categoryQty[category] || 0) + qty;
       }
       return summary;
     }
 
-    const hq = isHq();
-    const me = currentBranch();
-    // Join-name guards: only bite on non-HQ when the joined row is another
-    // branch's; on HQ they are constant-true (original behaviour).
-    const supOk = hq ? '1=1' : `COALESCE(sp.branch_id, ${me}) = ${me}`;
-    const whOk = hq ? '1=1' : `COALESCE(w.branch_id, ${me}) = ${me}`;
-    const clOk = hq ? '1=1' : `COALESCE(lcl.branch_id, ${me}) = ${me}`;
-    let sql = `
-    SELECT
-      d.id, d.type, d.model, d.storage, d.color, d.ram, d.condition,
-      d.imei1, d.imei2, d.purchase_cost, d.expected_price, d.wholesale_price,
-      d.ntra_tax, d.status, d.battery_health, d.battery_cycles, d.has_box,
-      d.source, d.source_name, d.supplier_id,
-      CASE WHEN ${supOk} THEN sp.name END AS supplier_name,
-      CASE WHEN ${supOk} THEN sp.phone END AS supplier_phone,
-      d.notes, d.warehouse_id, d.short_code, d.location,
-      d.created_at, d.updated_at,
-      d.machine_category, d.thread_count, d.power_type, d.needle_type, d.motor_condition,
-      CASE WHEN ${whOk} THEN w.name END as warehouse_name,
-      CASE WHEN ${whOk} THEN w.icon END as warehouse_icon,
-      d.branch_id,
-      elos_sku_key(d.type, d.model, d.storage, d.ram, d.condition) AS sku_key,
-      COALESCE(dsk.model, elos_sku_model(d.type, d.model)) AS sku_model,
-      CASE
-        WHEN d.warehouse_id IS NULL THEN 'مخزن الأجهزة الرئيسي'
-        ELSE COALESCE(CASE WHEN ${whOk} THEN w.name END, 'مخزن غير معروف')
-      END as warehouse_display_name,
-      lc.sell_price AS sell_price,
-      lc.vat_amount AS vat_amount,
-      lc.created_at AS sale_date,
-      la.invoice_number AS invoice_number,
-      la.discount AS discount,
-      la.paid_now AS paid_now,
-      la.payment_method AS payment_method,
-      CASE WHEN COALESCE(la.status, '') != 'returned' THEN la.client_id END AS client_id,
-      COALESCE(NULLIF(la.customer_name, ''),
-        CASE WHEN COALESCE(la.status, '') != 'returned' AND ${clOk}
-          THEN lcl.name END) AS customer_name,
-      COALESCE(NULLIF(la.customer_phone, ''),
-        CASE WHEN COALESCE(la.status, '') != 'returned' AND ${clOk}
-          THEN lcl.phone END) AS customer_phone,
-      CASE WHEN COALESCE(la.status, '') != 'returned' THEN COALESCE(la.seller_employee_name,
-        lus.display_name, la.username) END AS seller_name
-        FROM devices d
-        LEFT JOIN warehouses w ON w.id = d.warehouse_id
-        LEFT JOIN device_skus dsk ON dsk.sku_key = elos_sku_key(d.type, d.model, d.storage, d.ram, d.condition)
-        LEFT JOIN suppliers sp ON sp.id = d.supplier_id
-        LEFT JOIN sales lc ON lc.id = (SELECT s.id FROM sales s WHERE s.device_id = d.id AND s.status = 'completed' ORDER BY s.id DESC LIMIT 1)
-        LEFT JOIN sales la ON la.id = (SELECT s.id FROM sales s WHERE s.device_id = d.id ORDER BY s.id DESC LIMIT 1)
-        LEFT JOIN clients lcl ON lcl.id = la.client_id
-        LEFT JOIN users lus ON lus.username = la.username
-        WHERE 1=1
-      `;
-    const args = {};
-    sql += ` AND ${scope('d', url)}`;
-    if (q.short_code) { sql += ' AND d.short_code = @short_code'; args.short_code = String(q.short_code).trim(); }
-    if (q.imei) {
-      const full = String(q.imei).trim();
-      const words = full.split(/\s+/).filter(Boolean).slice(0, 8);
-      const parts = words.map((w, i) => {
-        args['qw' + i] = `%${w}%`;
-        return `(d.imei1 LIKE @qw${i} OR d.imei2 LIKE @qw${i} OR d.model LIKE @qw${i} OR d.short_code LIKE @qw${i}
-                 OR d.type LIKE @qw${i} OR d.storage LIKE @qw${i} OR d.ram LIKE @qw${i} OR d.location LIKE @qw${i})`;
-      });
-      args.imeiSq = `%${full.replace(/\s+/g, '')}%`;
-      sql += ` AND ((${parts.join(' AND ') || '1=1'}) OR REPLACE(COALESCE(d.type,'') || COALESCE(d.model,''), ' ', '') LIKE @imeiSq OR REPLACE(COALESCE(d.model,''), ' ', '') LIKE @imeiSq)`;
+    if (url.searchParams.get('low_stock') === 'true') {
+      return conn.prepare(`
+        SELECT * FROM accessories
+        WHERE ${scope('', url)} AND is_active = 1 AND ${EXCLUDE_FIXED_ASSETS}
+          AND quantity <= COALESCE(NULLIF(min_stock, 0), @threshold)
+        ORDER BY quantity ASC, id DESC
+      `).all({ threshold: reportThreshold });
     }
-    if (q.type) { sql += ' AND (d.type = @type OR d.type LIKE @typeLike OR d.model LIKE @typeLike)'; args.type = q.type; args.typeLike = `%${q.type}%`; }
-    if (q.condition) { sql += ' AND d.condition = @cond'; args.cond = q.condition; }
-    if (q.status) {
-      const ALLOWED = ['in_stock', 'sold', 'reserved', 'returned', 'scrapped', 'archived'];
-      const wanted = String(q.status).split(',').map((x) => x.trim()).filter((x) => ALLOWED.includes(x));
-      if (wanted.length === 1) { sql += ' AND d.status = @st'; args.st = wanted[0]; }
-      else if (wanted.length > 1) { sql += ` AND d.status IN (${wanted.map((x) => `'${x}'`).join(',')})`; }
-      else { sql += ' AND 1=0'; }
-    }
-    const soldDateExpr = `(SELECT MAX(s2.created_at) FROM sales s2
-                           WHERE s2.device_id = d.id AND COALESCE(s2.status,'') != 'returned')`;
-    if (q.sold_from) { sql += ` AND date(${soldDateExpr}) >= date(@sold_from)`; args.sold_from = String(q.sold_from); }
-    if (q.sold_to) { sql += ` AND date(${soldDateExpr}) <= date(@sold_to)`; args.sold_to = String(q.sold_to); }
-    if (q.purchased_from) { sql += ' AND date(COALESCE(d.purchase_date, d.created_at)) >= date(@pf)'; args.pf = String(q.purchased_from); }
-    if (q.purchased_to) { sql += ' AND date(COALESCE(d.purchase_date, d.created_at)) <= date(@pt)'; args.pt = String(q.purchased_to); }
-    if (q.warehouse_id !== undefined && q.warehouse_id !== null && q.warehouse_id !== '') {
-      const warehouseId = parseInt(q.warehouse_id, 10);
-      if (!Number.isNaN(warehouseId)) {
-        sql += ' AND d.warehouse_id = @warehouse_id';
-        args.warehouse_id = warehouseId;
-      } else if (q.warehouse_id === 'null' || q.warehouse_id === 'NULL') {
-        sql += ` AND (d.warehouse_id IS NULL OR d.warehouse_id IN (
-          SELECT id FROM warehouses
-          WHERE type = 'devices' AND COALESCE(is_storage_only, 0) = 0
-            AND COALESCE(is_active, 1) = 1 AND ${scope('', url)}
-        ))`;
-      }
-    }
-    if (q.page) {
-      const page = Math.max(1, parseInt(q.page, 10) || 1);
-      const pageSize = Math.min(200, Math.max(10, parseInt(q.pageSize || 50, 10) || 50));
+
+    if (url.searchParams.get('page')) {
+      const page = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1);
+      const pageSize = Math.min(200, Math.max(1, parseInt(url.searchParams.get('pageSize'), 10) || 50));
       const offset = (page - 1) * pageSize;
-      const mainFrom = sql.lastIndexOf('FROM devices d');
-      const countSql = `SELECT COUNT(*) as total ${sql.slice(mainFrom)}`;
-      const total = (conn.prepare(countSql).get(args) || {}).total || 0;
-      sql += ' ORDER BY d.id DESC LIMIT @limit OFFSET @offset';
-      args.limit = pageSize;
-      args.offset = offset;
-      const data = conn.prepare(sql).all(args);
-      return {
-        data,
-        pagination: {
-          page, pageSize, total,
-          totalPages: Math.ceil(total / pageSize),
-          hasNext: page * pageSize < total,
-          hasPrev: page > 1,
-        },
-      };
+      const conditions = ['is_active = 1', EXCLUDE_FIXED_ASSETS];
+      if (url.searchParams.get('all_branches') === '1'
+          && !url.searchParams.get('branch_scope')) {
+        url.__scope = 'all';
+      }
+      const args = { limit: pageSize, offset };
+      const search = (url.searchParams.get('search') || '').trim();
+      const category = (url.searchParams.get('category') || '').trim();
+      const stock = (url.searchParams.get('stock') || '').trim();
+      if (search) { conditions.push('(name LIKE @search OR location LIKE @search)'); args.search = `%${search}%`; }
+      if (category) { conditions.push('category = @category'); args.category = category; }
+      if (stock === 'low') conditions.push('quantity > 0 AND quantity <= COALESCE(NULLIF(min_stock, 0), @threshold)');
+      else if (stock === 'out') conditions.push('quantity = 0');
+      else if (stock === 'available') conditions.push('quantity > COALESCE(NULLIF(min_stock, 0), @threshold)');
+      // الأصل يضع threshold دائمًا وbetter-sqlite3 يتجاهل الزائد؛
+      // node:sqlite يرمي Unknown named parameter — نضعه عند استعماله فقط.
+      if (stock === 'low' || stock === 'available') args.threshold = reportThreshold;
+      const where = conditions.join(' AND ');
+      const countArgs = Object.assign({}, args);
+      delete countArgs.limit; delete countArgs.offset;
+      const total = (conn.prepare(`SELECT COUNT(*) AS total FROM accessories WHERE ${scope('', url)} AND ${where}`).get(countArgs) || {}).total || 0;
+      const rows = conn.prepare(`
+        SELECT *,
+          (SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = accessories.id) AS last_movement_at,
+          COALESCE((SELECT SUM(am.quantity) FROM accessory_movements am WHERE am.accessory_id = accessories.id AND am.type = 'sale'), 0) AS sales_count
+        FROM accessories
+        WHERE ${scope('', url)} AND ${where}
+        ORDER BY id DESC LIMIT @limit OFFSET @offset
+      `).all(args);
+      return { rows, total, page, pageSize };
     }
-    const invSorted = (q.sold_from || q.sold_to) ? `${soldDateExpr} DESC, d.id DESC` : 'd.id DESC';
-    const invLimit = Math.min(100000, Math.max(1, parseInt(q.limit, 10) || 500));
-    sql += ` ORDER BY ${invSorted} LIMIT ${invLimit}`;
-    return conn.prepare(sql).all(args);
+
+    const searchParam = url.searchParams.get('search');
+    const warehouseIdParam = url.searchParams.get('warehouse_id');
+    if (searchParam) {
+      let searchQuery = `
+        SELECT a.*, a.code as code, a.condition as condition,
+        a.purchase_price as cost_price,
+        COALESCE(NULLIF(a.sell_price, 0), a.sale_price, 0) as sell_price,
+        COALESCE((SELECT SUM(am.quantity) FROM accessory_movements am WHERE am.accessory_id = a.id AND am.type = 'sale'), 0) as sales_count
+        FROM accessories a
+        WHERE ${scope('a', url)} AND a.is_active = 1 AND a.quantity > 0
+        AND (a.name LIKE ? OR a.code LIKE ? OR a.barcode LIKE ? OR a.short_code LIKE ? OR a.category LIKE ? OR a.sku LIKE ?)
+      `;
+      const searchLike = `%${searchParam}%`;
+      const searchParams = [searchLike, searchLike, searchLike, searchLike, searchLike, searchLike];
+      if (warehouseIdParam) {
+        searchQuery += ' AND (a.warehouse_id = ? OR a.warehouse_id IS NULL)';
+        searchParams.push(parseInt(warehouseIdParam, 10));
+      }
+      searchQuery += ` AND ${EXCLUDE_FIXED_ASSETS}`;
+      searchQuery += ' ORDER BY sales_count DESC LIMIT 50';
+      return conn.prepare(searchQuery).all(...searchParams);
+    }
+
+    const limitParam = url.searchParams.get('limit') ? parseInt(url.searchParams.get('limit'), 10) : null;
+    const LAST_MOVEMENT = '(SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = accessories.id) as last_movement_at';
+    if (limitParam && limitParam > 0) {
+      return conn.prepare(`SELECT *, ${LAST_MOVEMENT} FROM accessories WHERE is_active = 1 AND quantity > 0 AND ${EXCLUDE_FIXED_ASSETS} AND ${BRANCH_SCOPE_ACC} ORDER BY id DESC LIMIT ?`).all(Math.min(limitParam, 500));
+    }
+    return conn.prepare(`SELECT *, ${LAST_MOVEMENT} FROM accessories WHERE is_active = 1 AND ${EXCLUDE_FIXED_ASSETS} AND ${BRANCH_SCOPE_ACC} ORDER BY id DESC`).all();
   }
 
-  /** Back-compat name: report shapes only were served here before batch10. */
+  /**
+   * GET /inventory — الشكلان اللذان تطلبهما شاشة التقارير فقط.
+   *
+   * `db.js:4629` (`report_summary=true`) و`db.js:4850` (`page`). القائمة
+   * العادية (مصفوفة أجهزة) تبقى على شريحتنا في `elos-db.js`، فلا تمسّ هذه
+   * الدالة شاشة المخزون ولا نقطة البيع. ترجع `null` حين لا يكون الطلب
+   * واحدًا من الشكلين، والجسر يقع على سلوكه القديم.
+   *
+   * الجمع كله في SQL: `stockValue` و`soldValue` و`soldCost` مبالغ، ولا
+   * تُجمع في JS (t94). وعدّ الحالات والماركات `GROUP BY` لا حلقة.
+   */
   function inventoryReport(url) {
     const q = url.searchParams;
-    if (q.get('report_summary') !== 'true' && !(q.get('page') !== null && q.get('page') !== '')) return null;
-    return inventoryList(url);
+    const wantSummary = q.get('report_summary') === 'true';
+    const wantPage = q.get('page') !== null && q.get('page') !== '';
+    if (!wantSummary && !wantPage) return null;
+
+    // آخر بيعة مكتملة لكل جهاز — نفس استعلامهم الفرعي في الفرعين.
+    const src = `
+      FROM (SELECT d.id, d.type, d.model, d.imei1, d.imei2, d.status, d.purchase_cost,
+                   d.purchase_date, d.created_at,
+                   (SELECT s.sell_price FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sell_price,
+                   (SELECT s.discount FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sale_discount,
+                   COALESCE(w.name, 'مخزن الأجهزة الرئيسي') AS warehouse_display_name
+            FROM devices d
+            LEFT JOIN warehouses w ON w.id = d.warehouse_id
+            WHERE ${scope('d', url)}) dv`;
+
+    if (wantSummary) {
+      const totals = conn.prepare(`
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN dv.status = 'in_stock' THEN dv.purchase_cost ELSE 0 END), 0) AS stockValue,
+               COALESCE(SUM(CASE WHEN dv.status = 'sold' THEN dv.sell_price ELSE 0 END), 0) AS soldValue,
+               COALESCE(SUM(CASE WHEN dv.status = 'sold' THEN dv.purchase_cost ELSE 0 END), 0) AS soldCost
+        ${src}`).get();
+
+      const statusCounts = {};
+      for (const r of conn.prepare(
+        `SELECT dv.status AS status, COUNT(*) AS n ${src} GROUP BY dv.status`
+      ).all()) statusCounts[r.status] = r.n;
+
+      // تطبيع الماركة كما في حلقتهم: iPhone→Apple، وAndroid تُقرأ من الموديل.
+      const brandCounts = {};
+      for (const r of conn.prepare(`
+        SELECT CASE
+                 WHEN dv.type = 'iPhone' THEN 'Apple'
+                 WHEN dv.type = 'Android' AND (LOWER(COALESCE(dv.model, '')) LIKE '%samsung%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%galaxy%') THEN 'Samsung'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%oppo%' THEN 'Oppo'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%realme%' THEN 'Realme'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%vivo%' THEN 'Vivo'
+                 WHEN dv.type = 'Android' AND (LOWER(COALESCE(dv.model, '')) LIKE '%xiaomi%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%redmi%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%poco%') THEN 'Xiaomi'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%huawei%' THEN 'Huawei'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%honor%' THEN 'Honor'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%nokia%' THEN 'Nokia'
+                 WHEN dv.type = 'Android' THEN 'أخرى'
+                 ELSE COALESCE(NULLIF(dv.type, ''), 'أخرى')
+               END AS brand,
+               COUNT(*) AS n
+        ${src} GROUP BY brand`).all()) brandCounts[r.brand] = r.n;
+
+      return {
+        total: totals.total,
+        stockValue: totals.stockValue,
+        soldValue: totals.soldValue,
+        soldCost: totals.soldCost,
+        statusCounts,
+        brandCounts,
+      };
+    }
+
+    // ── الوضع المُصفَّح: `{data, pagination}` كما `paginatedJson` عندهم ──
+    const rawPage = parseInt(q.get('page'), 10) || 1;
+    const page = rawPage < 1 ? 1 : rawPage;
+    const rawSize = parseInt(q.get('pageSize'), 10) || 50;
+    const pageSize = rawSize < 10 ? 10 : (rawSize > 200 ? 200 : rawSize);
+    const offset = (page - 1) * pageSize;
+
+    const conds = [];
+    const filters = {};
+    const status = String(q.get('status') || '').trim();
+    const ALLOWED = ['in_stock', 'sold', 'reserved', 'returned', 'scrapped', 'archived'];
+    if (status) {
+      const wanted = status.split(',').map((s) => s.trim()).filter((s) => ALLOWED.includes(s));
+      if (wanted.length === 1) { conds.push('dv.status = @st'); filters.st = wanted[0]; }
+      else if (wanted.length > 1) conds.push(`dv.status IN (${wanted.map((s) => `'${s}'`).join(',')})`);
+      else conds.push('1 = 0');
+    }
+    const type = String(q.get('type') || '').trim();
+    if (type) { conds.push('(dv.type = @ty OR dv.type LIKE @tyLike OR dv.model LIKE @tyLike)'); filters.ty = type; filters.tyLike = `%${type}%`; }
+    const imei = String(q.get('imei') || '').trim();
+    if (imei) { conds.push('(dv.imei1 LIKE @imei OR dv.imei2 LIKE @imei OR dv.model LIKE @imei)'); filters.imei = `%${imei}%`; }
+    const where = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
+
+    const stat = conn.prepare(`
+      SELECT COUNT(*) AS total,
+             CAST((COUNT(*) + @pageSize - 1) / @pageSize AS INTEGER) AS totalPages
+      ${src}${where}`).get(Object.assign({}, filters, { pageSize }));
+
+    const data = conn.prepare(`
+      SELECT dv.id, dv.type, dv.model, dv.imei1, dv.imei2, dv.status, dv.purchase_cost,
+             dv.sell_price, dv.sale_discount AS discount,
+             dv.purchase_date, dv.created_at, dv.warehouse_display_name
+      ${src}${where}
+      ORDER BY dv.id DESC LIMIT @limit OFFSET @offset`)
+      .all(Object.assign({}, filters, { limit: pageSize, offset }));
+
+    return {
+      data,
+      pagination: {
+        page,
+        pageSize,
+        total: stat.total,
+        totalPages: stat.totalPages,
+        hasNext: page < stat.totalPages,
+        hasPrev: page > 1,
+      },
+    };
   }
 
   /**
@@ -784,324 +838,155 @@ function createViews({ app }) {
     return conn.prepare(query).all(...params);
   }
 
-  /**
-   * شرط `sales` المشترك — نفس الفلاتر للقائمة والتلخيص.
-   * سبب وجودها دالة واحدة: لو كتبنا الشرط مرتين، اختلف الرقم عن الجدول
-   * بصمت، وهذا بالضبط ما حذّرت منه Phase 5 عندهم (db.js:6013).
-   */
-  function salesFilter(url) {
-    const q = url.searchParams;
-    const me = currentBranch();
-    const scoped = isHq() && q.get('branch_scope') === 'all' ? '1=1' : `s.branch_id = ${me}`;
-
-    let where = `WHERE ${scoped}`;
-    const args = [];
-
-    if (q.get('include_returned') !== 'true') where += " AND (s.status IS NULL OR s.status != 'returned')";
-    if (q.get('status') === 'returned') where += " AND s.status = 'returned'";
-    else if (q.get('status') === 'completed') where += " AND COALESCE(s.status, '') != 'returned'";
-    if (q.get('client_id')) { where += ' AND s.client_id = ?'; args.push(q.get('client_id')); }
-    if (q.get('device_type')) { where += ' AND d.type = ?'; args.push(q.get('device_type')); }
-    if (q.get('warehouse_id')) { where += ' AND (d.warehouse_id IS NULL OR d.warehouse_id = ?)'; args.push(q.get('warehouse_id')); }
-    if (q.get('from')) { where += ' AND date(s.created_at) >= date(?)'; args.push(q.get('from')); }
-    if (q.get('to')) { where += ' AND date(s.created_at) <= date(?)'; args.push(q.get('to')); }
-
-    const search = (q.get('search') || '').trim();
-    if (search) {
-      if (/^\d+$/.test(search)) {
-        where += ' AND (s.id = ? OR d.imei1 = ? OR d.imei2 = ?)';
-        args.push(search, search, search);
-      } else {
-        where += ` AND (s.customer_name LIKE ? OR s.customer_phone LIKE ? OR c.name LIKE ?
-                  OR c.phone LIKE ? OR d.model LIKE ? OR d.imei1 LIKE ? OR d.imei2 LIKE ?)`;
-        const like = `%${search}%`;
-        args.push(like, like, like, like, like, like, like);
-      }
-    }
-
-    return { where, args };
-  }
-
   const SALES_FROM = `FROM sales s
       LEFT JOIN clients c ON c.id = s.client_id
       LEFT JOIN devices d ON d.id = s.device_id
       LEFT JOIN users us ON us.username = s.username`;
 
   /**
-   * GET /sales?stats=true — db.js:6050.
-   * الرئيسية والشاشة تقرآن: count · revenue · profit · avg · returned_count
-   * و`by_day`/`by_type` للتفكيك. كلها SQL على **نفس** شرط القائمة.
-   */
-  function salesStats(url) {
-    const { where, args } = salesFilter(url);
-
-    const row = conn.prepare(`
-      SELECT COUNT(*) AS count,
-             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
-             COALESCE(SUM(s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount), 0) AS profit,
-             CASE WHEN COUNT(*) > 0
-                  THEN COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) * 1.0 / COUNT(*) ELSE 0 END AS avg
-      ${SALES_FROM} ${where}
-    `).get(...args);
-
-    const returned = conn.prepare(`
-      SELECT COUNT(*) AS c ${SALES_FROM} ${where} AND s.status = 'returned'
-    `).get(...args);
-
-    const byDay = conn.prepare(`
-      SELECT date(s.created_at) AS day,
-             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
-             COALESCE(SUM(s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount), 0) AS profit,
-             COUNT(*) AS count
-      ${SALES_FROM} ${where} GROUP BY date(s.created_at) ORDER BY day
-    `).all(...args);
-
-    const byType = conn.prepare(`
-      SELECT COALESCE(NULLIF(TRIM(d.type), ''), 'غير محدد') AS type,
-             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
-             COUNT(*) AS count
-      ${SALES_FROM} ${where} GROUP BY type ORDER BY revenue DESC
-    `).all(...args);
-
-    return {
-      count: row.count,
-      revenue: row.revenue,
-      profit: row.profit,
-      avg: row.avg,
-      returned_count: returned.c,
-      by_day: byDay,
-      by_type: byType,
-    };
-  }
-
-  /** GET /sales?facets=true — db.js:6044: `{types:[…]}` بلا فلتر النوع نفسه. */
-  function salesFacets(url) {
-    const { where, args } = salesFilter(url);
-    const rows = conn.prepare(
-      `SELECT DISTINCT COALESCE(NULLIF(TRIM(d.type), ''), '') AS type ${SALES_FROM} ${where} ORDER BY type`
-    ).all(...args);
-    return { types: rows.map((r) => r.type).filter(Boolean) };
-  }
-
-  /**
-   * GET /sales — db.js:5923، الوضع الافتراضي (بلا `page` ولا `stats`).
-   * نفس قائمة أعمدة `SALES_FROM` عندهم (db.js:5935-5970).
-   *
-   * `sku_key` يُحسب هنا في JS لأنه دالة SQLite مسجّلة عندهم؛ الحساب نصّي بحت.
+   * GET /sales — db.js:5943 (4.3.1), نقل حرفي (بلا فحص فعل عندهم:
+   * أي فعل يردّ القائمة — التوجيه method:'*' في elos-db).
+   * الترتيب created_at DESC,id DESC · branch_scope=all/رقم لإدارة
+   * الرئيسي · returned_from/to · user_id · stats/facets على نفس
+   * الفلاتر · paginate أرضية 10 وشكل paginatedJson.
+   * المربوط بفرع يُقصر على فرعه (PARTIAL-security معلَن).
    */
   function sales(url) {
-    const q = url.searchParams;
-    if (q.get('stats') === 'true') return salesStats(url);
-    if (q.get('facets') === 'true') return salesFacets(url);
+    const q = Object.fromEntries(url.searchParams.entries());
+    let sql = `SELECT s.id,s.sell_price,s.paid_now,s.customer_name,s.customer_phone,s.created_at,s.status,
+                      s.refund_amount,s.return_reason,s.returned_at,s.device_id,s.discount,s.extra_fees,
+                      s.client_id,c.name as client_name,s.invoice_number,
+                      s.return_invoice_number,
+                      elos_sku_key(d.type, d.model, d.storage, d.ram, d.condition) AS sku_key,
+                      s.cost_at_sale, s.branch_id,
+                      s.vat_amount, s.vat_rate,
+                      d.type,d.model,d.storage,d.color,d.imei1,d.imei2,
+                      d.ram,
+                      d.purchase_cost,d.expected_price,d.warehouse_id,
+                      d.condition,d.battery_health,d.battery_cycles,
+                      d.status as device_status,
+                      d.type as device_type,d.model as device_model,d.storage as device_storage,d.color as device_color,
+                      COALESCE(s.payment_method, 'cash') as payment_method,
+                      s.payment_methods,
+                      s.user_id, s.username,
+                      COALESCE(s.seller_employee_name, us.display_name, s.username) AS seller_name,
+                      (SELECT n.note FROM invoice_notes n WHERE n.invoice_number = s.invoice_number) AS invoice_note,
+                      (SELECT b.name FROM branches b WHERE b.id = s.branch_id) AS branch_name
+               ` + SALES_FROM + ' WHERE 1=1';
+    const args = {};
+    sql += ` AND ${scope('s', url)}`;
+    if (q.include_returned !== 'true') {
+      sql += " AND (s.status IS NULL OR s.status != 'returned')";
+    }
+    const salesDateCol = q.status === 'returned' ? 'COALESCE(s.returned_at, s.created_at)' : 's.created_at';
+    if (q.from) { sql += ` AND ${dateRangeSargable(salesDateCol, '@from', null)}`; args.from = q.from; }
+    if (q.to) { sql += ` AND ${dateRangeSargable(salesDateCol, null, '@to')}`; args.to = q.to; }
+    if (q.returned_from) { sql += ` AND ${dateRangeSargable('s.returned_at', '@returned_from', null)}`; args.returned_from = q.returned_from; }
+    if (q.returned_to) { sql += ` AND ${dateRangeSargable('s.returned_at', null, '@returned_to')}`; args.returned_to = q.returned_to; }
+    if (q.user_id) {
+      sql += ' AND s.user_id = @user_id';
+      args.user_id = Number(q.user_id);
+    }
+    if (q.search) {
+      const searchTerm = q.search.trim();
+      if (/^\d+$/.test(searchTerm)) {
+        sql += ' AND (s.id = @exactId OR d.imei1 = @search OR d.imei2 = @search)';
+        args.exactId = parseInt(searchTerm, 10);
+        args.search = searchTerm;
+      } else {
+        sql += ` AND (
+          s.customer_name LIKE @search OR
+          s.customer_phone LIKE @search OR
+          c.name LIKE @search OR
+          c.phone LIKE @search OR
+          d.model LIKE @search OR
+          d.imei1 LIKE @search OR
+          d.imei2 LIKE @search
+        )`;
+        args.search = `%${searchTerm}%`;
+      }
+    }
+    if (q.client_id) {
+      sql += ' AND s.client_id = @client_id';
+      args.client_id = Number(q.client_id);
+    }
+    if (q.device_type) { sql += ' AND d.type = @device_type'; args.device_type = q.device_type; }
+    if (q.status === 'returned') { sql += " AND s.status = 'returned'"; }
+    else if (q.status === 'completed') { sql += " AND COALESCE(s.status, '') != 'returned'"; }
+    if (q.warehouse_id) { sql += ' AND (d.warehouse_id IS NULL OR d.warehouse_id = @warehouse_id)'; args.warehouse_id = Number(q.warehouse_id); }
 
-    const { where, args } = salesFilter(url);
-
-    let sql = `
-      SELECT s.id, s.sell_price, s.paid_now, s.customer_name, s.customer_phone, s.created_at,
-             s.status, s.refund_amount, s.return_reason, s.returned_at, s.device_id,
-             s.discount, s.extra_fees, s.client_id, c.name AS client_name, s.invoice_number,
-             s.return_invoice_number, s.cost_at_sale, s.branch_id, s.vat_amount, s.vat_rate,
-             d.type, d.model, d.storage, d.color, d.imei1, d.imei2, d.ram,
-             d.purchase_cost, d.expected_price, d.warehouse_id, d.condition,
-             d.battery_health, d.battery_cycles, d.status AS device_status,
-             d.type AS device_type, d.model AS device_model,
-             d.storage AS device_storage, d.color AS device_color,
-             COALESCE(s.payment_method, 'cash') AS payment_method, s.payment_methods,
-             s.user_id, s.username,
-             COALESCE(s.seller_employee_name, us.display_name, s.username) AS seller_name,
-             (SELECT n.note FROM invoice_notes n WHERE n.invoice_number = s.invoice_number) AS invoice_note,
-             (SELECT b.name FROM branches b WHERE b.id = s.branch_id) AS branch_name
-      ${SALES_FROM} ${where} ORDER BY s.id DESC`;
-
-    // الترقيم كما يطلبه صفحتهم: `{data, pagination}` — والغلاف يُقرأ في
-    // sales.js:309. بلا `page` يبقى الشكل مصفوفة كما في db.js:5923.
-    const rawPage = String(q.get('page') || '');
-    if (/^\d+$/.test(rawPage) && Number(rawPage) > 0) {
-      const page = Number(rawPage);
-      const rawSize = String(q.get('pageSize') || '');
-      const pageSize = /^\d+$/.test(rawSize) && Number(rawSize) > 0 && Number(rawSize) <= 200 ? Number(rawSize) : 50;
-      const total = conn.prepare(`SELECT COUNT(*) AS c ${SALES_FROM} ${where}`).get(...args).c;
-      const data = conn.prepare(`${sql} LIMIT ? OFFSET ?`).all(...args, pageSize, (page - 1) * pageSize);
-      return {
-        data: data.map((r) => ({ ...r, sku_key: skuKey(r.type, r.model, r.storage, r.ram, r.condition) })),
-        pagination: { total, page, pageSize },
-      };
+    if (q.facets === 'true') {
+      const facetWhere = sql.slice(sql.indexOf(SALES_FROM) + SALES_FROM.length)
+        .replace(' AND d.type = @device_type', '');
+      const fargs = Object.assign({}, args);
+      delete fargs.device_type;
+      const types = conn.prepare(
+        `SELECT DISTINCT COALESCE(NULLIF(TRIM(d.type), ''), '') AS type ${SALES_FROM}${facetWhere} ORDER BY type`
+      ).all(fargs).map((r) => r.type).filter(Boolean);
+      return { types };
     }
 
-    return conn.prepare(`${sql} LIMIT ?`).all(...args, cap(url, 500)).map((r) => ({
-      ...r,
-      sku_key: skuKey(r.type, r.model, r.storage, r.ram, r.condition),
-    }));
+    if (q.stats === 'true') {
+      const statsBase = sql.replace(" AND (s.status IS NULL OR s.status != 'returned')", '');
+      const statsWhere = statsBase.slice(statsBase.indexOf(SALES_FROM) + SALES_FROM.length);
+      const statsSql = `SELECT ${statsSelect('devices')} ${SALES_FROM} ${statsWhere}`;
+      const out = finalizeStats(conn.prepare(statsSql).get(args));
+      const grouped = (expr, label) => conn.prepare(
+        `SELECT ${expr} AS ${label}, ${statsSelect('devices')} ${SALES_FROM} ${statsWhere} GROUP BY ${expr}`
+      ).all(args).map((r) => Object.assign({ [label]: r[label] }, finalizeStats(r)));
+      out.by_day = grouped('date(s.created_at)', 'day').sort((a, b) => b.revenue - a.revenue);
+      out.by_type = grouped("COALESCE(NULLIF(TRIM(d.type), ''), 'غير محدد')", 'type').sort((a, b) => b.revenue - a.revenue);
+      return out;
+    }
+
+    if (q.page) {
+      const { page, pageSize, offset } = paginateRef(q.page, q.pageSize || 50);
+      const total = (conn.prepare(`SELECT COUNT(*) as total FROM (${sql})`).get(args) || {}).total || 0;
+      sql += ' ORDER BY s.created_at DESC, s.id DESC LIMIT @limit OFFSET @offset';
+      args.limit = pageSize;
+      args.offset = offset;
+      const data = conn.prepare(sql).all(args);
+      return paginatedRef(data, total, page, pageSize);
+    }
+
+    sql += ' ORDER BY s.created_at DESC, s.id DESC LIMIT 500';
+    return conn.prepare(sql).all(args);
   }
 
   /**
-   * GET /accessory-movements — db.js:29845. كل الفلاتر والتلخيص والترقيم
-   * كما في الأصل: النوع (sale يستبعد المرتجع إلا بـinclude_returned)،
-   * التاريخ، تاريخ الإرجاع، الحالة، العميل، المستخدم، الفئة، المخزن،
-   * البحث، facets، stats (على حركات البيع دائمًا)، page/limit.
-   * أمنيًا (PARTIAL، غير الرئيسي): وصلات الصنف/العميل/المورد مقيّدة
-   * بفرع الحركة فلا تظهر أسماء فرع آخر على حركة فرعنا.
+   * GET /accessory-movements — db.js:29797، الوضع الافتراضي.
+   * `am.*` + اسم البائع + ملاحظة الفاتورة + بيانات الصنف والعميل والمورد.
    */
   function accessoryMovements(url) {
     const q = url.searchParams;
-    const hq = isHq();
-    const guard = (alias) => (hq ? '' : ` AND ${alias}.branch_id = am.branch_id`);
-    try {
-      const from = q.get('from');
-      const to = q.get('to');
-      const type = q.get('type');
-      const clientId = q.get('client_id');
-      const filterUserId = q.get('user_id');
+    const me = currentBranch();
 
-      let sql = `
-        SELECT am.*,
-               COALESCE(am.seller_employee_name, ua.display_name, am.username) AS seller_name,
-               (SELECT n.note FROM invoice_notes n
-                 WHERE am.type = 'sale' AND n.invoice_number = am.invoice_number) AS invoice_note,
-               a.name AS accessory_name, a.category, a.barcode, a.purchase_price,
-               COALESCE(am.client_name, c.name) AS client_name,
-               COALESCE(am.client_phone, c.phone) AS client_phone,
-               s.name AS supplier_name
-        FROM accessory_movements am
-        LEFT JOIN users ua ON ua.username = am.username
-        LEFT JOIN accessories a ON am.accessory_id = a.id${guard('a')}
-        LEFT JOIN clients c ON am.client_id = c.id${guard('c')}
-        LEFT JOIN suppliers s ON am.supplier_id = s.id${guard('s')}
-        WHERE ${scope('am', url)} AND 1=1`;
-      const params = [];
+    let sql = `
+      SELECT am.*,
+             COALESCE(am.seller_employee_name, ua.display_name, am.username) AS seller_name,
+             (SELECT n.note FROM invoice_notes n
+               WHERE am.type = 'sale' AND n.invoice_number = am.invoice_number) AS invoice_note,
+             a.name AS accessory_name, a.category, a.barcode, a.purchase_price,
+             COALESCE(am.client_name, c.name) AS client_name,
+             COALESCE(am.client_phone, c.phone) AS client_phone,
+             s.name AS supplier_name
+      FROM accessory_movements am
+      LEFT JOIN users ua ON ua.username = am.username
+      LEFT JOIN accessories a ON am.accessory_id = a.id
+      LEFT JOIN clients c ON am.client_id = c.id
+      LEFT JOIN suppliers s ON am.supplier_id = s.id
+      WHERE am.branch_id = ${me}`;
+    const args = [];
 
-      if (clientId) { sql += ' AND am.client_id = ?'; params.push(Number(clientId)); }
-      if (filterUserId) { sql += ' AND am.user_id = ?'; params.push(Number(filterUserId)); }
-      if (from) { sql += ' AND date(am.created_at) >= ?'; params.push(from); }
-      if (to) { sql += ' AND date(am.created_at) <= ?'; params.push(to); }
-      const returnedFrom = q.get('returned_from');
-      const returnedTo = q.get('returned_to');
-      if (returnedFrom) { sql += ' AND date(am.returned_at) >= ?'; params.push(returnedFrom); }
-      if (returnedTo) { sql += ' AND date(am.returned_at) <= ?'; params.push(returnedTo); }
-      const statusFilter = q.get('status');
-      if (statusFilter) { sql += " AND COALESCE(am.status, '') = ?"; params.push(statusFilter); }
-      const category = q.get('category');
-      if (category) { sql += " AND COALESCE(a.category,'') = ?"; params.push(category); }
-      const whId = q.get('warehouse_id');
-      if (whId) { sql += ' AND (a.warehouse_id IS NULL OR a.warehouse_id = ?)'; params.push(Number(whId)); }
-      const term = (q.get('search') || '').trim();
-      if (term) {
-        sql += ` AND (COALESCE(a.name,'') LIKE ? OR COALESCE(a.category,'') LIKE ?
-                      OR COALESCE(am.client_name, c.name, '') LIKE ? OR COALESCE(s.name,'') LIKE ?
-                      OR COALESCE(am.notes,'') LIKE ? OR COALESCE(am.invoice_number,'') LIKE ?
-                      OR COALESCE(a.barcode,'') LIKE ?)`;
-        for (let i = 0; i < 7; i += 1) params.push('%' + term + '%');
-      }
-      const includeReturned = q.get('include_returned');
-      if (type && type !== 'all') {
-        if (type === 'sale') {
-          sql += " AND am.type = 'sale'";
-          if (includeReturned !== 'true') sql += " AND (am.status IS NULL OR am.status != 'returned')";
-        } else if (type === 'purchase') {
-          sql += " AND am.type = 'purchase'";
-        } else if (type === 'return') {
-          sql += " AND am.type = 'return'";
-        } else if (type === 'sales_and_returns') {
-          sql += " AND (am.type = 'sale' OR am.type = 'return')";
-        } else if (type === 'adjustment') {
-          sql += " AND (am.type = 'adjustment_increase' OR am.type = 'adjustment_decrease' OR am.type = 'adjustment')";
-        }
-      }
+    if (q.get('client_id')) { sql += ' AND am.client_id = ?'; args.push(Number(q.get('client_id'))); }
+    if (q.get('type')) { sql += ' AND am.type = ?'; args.push(q.get('type')); }
+    if (q.get('from')) { sql += ' AND date(am.created_at) >= date(?)'; args.push(q.get('from')); }
+    if (q.get('to')) { sql += ' AND date(am.created_at) <= date(?)'; args.push(q.get('to')); }
 
-      // `replaceSelectList` — db.js:340: أول FROM على عمق صفر.
-      const replaceSelectList = (text, newList) => {
-        let depth = 0;
-        for (let i = 0; i < text.length; i += 1) {
-          const ch = text[i];
-          if (ch === '(') { depth += 1; continue; }
-          if (ch === ')') { depth -= 1; continue; }
-          if (depth === 0 && (ch === 'F' || ch === 'f') && /^FROM\b/i.test(text.slice(i, i + 5))) {
-            return `SELECT ${newList} ` + text.slice(i);
-          }
-        }
-        return text;
-      };
+    sql += ' ORDER BY am.id DESC LIMIT ?';
+    args.push(cap(url, 500));
 
-      if (q.get('facets') === 'true') {
-        const fparams = params.slice();
-        let facetSql = sql;
-        if (category) {
-          facetSql = facetSql.replace(" AND COALESCE(a.category,'') = ?", '');
-          const idx = fparams.indexOf(category);
-          if (idx >= 0) fparams.splice(idx, 1);
-        }
-        facetSql = replaceSelectList(facetSql, "DISTINCT COALESCE(NULLIF(TRIM(a.category), ''), '') AS category");
-        const cats = conn.prepare(facetSql + ' ORDER BY 1').all(...fparams)
-          .map((r) => r.category).filter(Boolean);
-        return { categories: cats };
-      }
-
-      if (q.get('stats') === 'true') {
-        let statsBase = sql.replace(" AND (am.status IS NULL OR am.status != 'returned')", '')
-          .replace(" AND (am.type = 'sale' OR am.type = 'return')", " AND am.type = 'sale'")
-          .replace(" AND am.type = 'return'", " AND am.type = 'sale'");
-        if (!/am\.type = 'sale'/.test(statsBase)) statsBase += " AND am.type = 'sale'";
-        const sel = (extra) => replaceSelectList(statsBase,
-          (extra ? extra + ', ' : '') + statsSelect('accessories'));
-        // `finalize` — db/stats.js:142: تقريب كل رقم، والربح من المقرَّب.
-        const moneyDpVal = Number(readSetting('decimal_places') || 2);
-        const r2 = (v) => {
-          const f = 10 ** moneyDpVal;
-          return Math.round(((Number(v) || 0) + Number.EPSILON) * f) / f;
-        };
-        const finalize = (row) => {
-          const revenue = r2(row && row.revenue);
-          const cost = r2(row && row.cost);
-          const count = Number((row && row.count) || 0);
-          return {
-            count,
-            qty: r2(row && row.qty),
-            revenue,
-            cost,
-            profit: r2(revenue - cost),
-            avg: count ? r2(revenue / count) : 0,
-            returned_count: Number((row && row.returned_count) || 0),
-            returned_value: r2(row && row.returned_value),
-            return_fees: r2(row && row.return_fees),
-          };
-        };
-        const out = finalize(conn.prepare(sel('')).get(...params));
-        const catExpr = "COALESCE(NULLIF(TRIM(a.category), ''), 'بدون فئة')";
-        out.by_category = conn.prepare(sel(`${catExpr} AS category`) + ` GROUP BY ${catExpr}`)
-          .all(...params).map((r) => Object.assign({ category: r.category }, finalize(r)))
-          .sort((a, b) => b.revenue - a.revenue);
-        return out;
-      }
-
-      sql += ' ORDER BY am.created_at DESC, am.id DESC';
-
-      const pageParam = q.get('page');
-      if (pageParam) {
-        const pageSize = Math.min(Math.max(parseInt(q.get('pageSize') || '50', 10) || 50, 1), 500);
-        const page = Math.max(parseInt(pageParam, 10) || 1, 1);
-        const total = conn.prepare(`SELECT COUNT(*) AS total FROM (${sql})`).get(...params)?.total || 0;
-        const rows = conn.prepare(sql + ' LIMIT ? OFFSET ?').all(...params, pageSize, (page - 1) * pageSize);
-        return {
-          data: rows,
-          pagination: {
-            page, pageSize, total,
-            totalPages: Math.ceil(total / pageSize),
-            hasNext: page * pageSize < total,
-            hasPrev: page > 1,
-          },
-        };
-      }
-
-      const limitParam = parseInt(q.get('limit') || '', 10);
-      if (Number.isFinite(limitParam) && limitParam > 0) {
-        const capped = Math.min(limitParam, 500);
-        return conn.prepare(sql + ' LIMIT ?').all(...params, capped);
-      }
-
-      return conn.prepare(sql).all(...params);
-    } catch (error) {
-      return { __status: 400, error: 'فشل جلب حركات الإكسسوار: ' + error.message };
-    }
+    return conn.prepare(sql).all(...args);
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -1109,167 +994,59 @@ function createViews({ app }) {
   // ══════════════════════════════════════════════════════════════════
 
   /**
-   * GET /warehouses — db.js:25113 (4.3.1).
-   * `{warehouses:[…]}`: `w.*` + branch_name + إحصائيات حسب نوع المخزن
-   * (الأجهزة/الإكسسوار/القطع من جداولها، والمخصص من warehouse_items)
-   * + شارتا نقص (out/low) بنفس تعريفات النواقص — القطع المؤرشفة
-   * (M205) خارج الشارات، لكنها داخلة في إحصائيات القيمة لو qty>0
-   * كما في الأصل (لا فلتر is_active هناك — سلوك مُبلَّغ لا مُصلَح).
-   * 🔒 فرق أمني مقصود: إحصائيات المخازن التخزينية/الأصول عندهم بلا
-   * شرط فرع، فصفّ فرع آخر داخل مخزننا كان يُحسب؛ هنا branch_id =
-   * فرع المخزن نفسه دائمًا.
+   * GET /warehouses — db.js:25068.
+   * `{warehouses:[…]}`، وكل صفّ `w.*` + ثلاثة محسوبات + `branch_name`.
    */
   function warehouses(url) {
     const rows = conn.prepare(`
       SELECT w.*,
              (SELECT COUNT(*) FROM warehouse_items wi
-               WHERE wi.warehouse_id = w.id AND wi.is_active = 1 AND wi.branch_id = w.branch_id) AS items_count,
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS items_count,
              (SELECT COALESCE(SUM(wi.quantity * wi.sell_price), 0) FROM warehouse_items wi
-               WHERE wi.warehouse_id = w.id AND wi.is_active = 1 AND wi.branch_id = w.branch_id) AS total_value,
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS total_value,
              (SELECT COALESCE(SUM(wi.quantity), 0) FROM warehouse_items wi
-               WHERE wi.warehouse_id = w.id AND wi.is_active = 1 AND wi.branch_id = w.branch_id) AS total_quantity,
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS total_quantity,
              (SELECT b.name FROM branches b WHERE b.id = w.branch_id) AS branch_name
       FROM warehouses w
       WHERE w.is_active = 1 AND ${scope('w', url)}
       ORDER BY w.branch_id, w.created_at
     `).all();
 
-    const deviceStats = (w, main) => conn.prepare(`
-      SELECT COUNT(*) AS count,
-             COALESCE(SUM(CASE WHEN quantity IS NOT NULL THEN quantity ELSE 1 END), 0) AS total_quantity,
-             COALESCE(SUM((CASE WHEN quantity IS NOT NULL THEN quantity ELSE 1 END)
-               * COALESCE(purchase_cost, 0)), 0) AS value
-      FROM devices
-      WHERE branch_id = ? AND status IN ('available', 'in_stock', 'متاح')
-        AND ${main ? '(warehouse_id = ? OR warehouse_id IS NULL)' : 'warehouse_id = ?'}
-    `).get(Number(w.branch_id) || 1, w.id);
-    const accStats = (w, main, qtyPositive) => conn.prepare(`
-      SELECT COUNT(*) AS count,
-             COALESCE(SUM(quantity), 0) AS total_quantity,
-             COALESCE(SUM(quantity * COALESCE(purchase_price, 0)), 0) AS value
-      FROM accessories
-      WHERE is_active = 1 ${qtyPositive ? 'AND quantity > 0' : ''}
-        AND branch_id = ?
-        AND ${main ? '(warehouse_id = ? OR warehouse_id IS NULL)' : 'warehouse_id = ?'}
-    `).get(Number(w.branch_id) || 1, w.id);
-    const partStats = (w, main) => conn.prepare(`
-      SELECT COUNT(*) AS count,
-             COALESCE(SUM(qty), 0) AS total_quantity,
-             COALESCE(SUM(qty * COALESCE(unit_cost, 0)), 0) AS value
-      FROM repair_parts
-      WHERE qty > 0 AND branch_id = ?
-        AND ${main ? '(warehouse_id = ? OR warehouse_id IS NULL)' : 'warehouse_id = ?'}
-    `).get(Number(w.branch_id) || 1, w.id);
-    const apply = (w, stats) => {
-      w.items_count = stats.count || 0;
-      w.total_quantity = stats.total_quantity || 0;
-      w.total_value = stats.value || 0;
-    };
-
-    for (const w of rows) {
-      if (w.type === 'devices') {
-        apply(w, deviceStats(w, w.is_storage_only !== 1));
-      } else if (w.type === 'accessories') {
-        apply(w, accStats(w, w.is_storage_only !== 1, true));
-      } else if (w.type === 'repair_parts') {
-        // الأصل هنا لا يفرّق تخزيني/رئيسي: دائمًا (المخزن أو NULL)
-        apply(w, partStats(w, true));
-      } else if (w.is_storage_only === 1 && w.storage_type === 'devices') {
-        apply(w, deviceStats(w, false));
-      } else if (w.is_storage_only === 1 && w.storage_type === 'spare_parts') {
-        apply(w, partStats(w, false));
-      } else if (w.is_storage_only === 1 && (w.storage_type === 'accessories' || w.storage_type === 'mixed')) {
-        apply(w, accStats(w, false, true));
-      } else if (w.type === 'fixed_assets') {
-        apply(w, accStats(w, false, false));
-      }
-
-      const isMain = ['devices', 'accessories', 'repair_parts'].includes(w.type) && w.is_storage_only !== 1;
-      const whScope = isMain
-        ? { sql: ' AND (warehouse_id = ? OR warehouse_id IS NULL)', params: [w.id] }
-        : { sql: ' AND warehouse_id = ?', params: [w.id] };
-      const kind = w.type === 'repair_parts' || w.storage_type === 'spare_parts' || w.storage_type === 'repair_parts'
-        ? 'parts'
-        : (w.type === 'devices' || w.storage_type === 'devices' ? 'devices' : 'accessories');
-      if (kind === 'parts') {
-        const c = conn.prepare(`
-          SELECT COUNT(CASE WHEN ${PART_OUT()} THEN 1 END) AS out_count,
-                 COUNT(CASE WHEN ${PART_LOW()} THEN 1 END) AS low_count
-          FROM repair_parts
-          WHERE ${scope('', url)} AND ${PART_ACTIVE()} ${whScope.sql}
-        `).get(...whScope.params) || {};
-        w.out_of_stock_count = c.out_count || 0;
-        w.low_stock_count = c.low_count || 0;
-      } else if (kind === 'accessories' && w.type !== 'fixed_assets') {
-        const c = conn.prepare(`
-          SELECT COUNT(CASE WHEN ${ACC_OUT()} THEN 1 END) AS out_count,
-                 COUNT(CASE WHEN ${ACC_LOW()} THEN 1 END) AS low_count
-          FROM accessories
-          WHERE ${scope('', url)} AND ${ACC_SHORT_BASE()} ${whScope.sql}
-        `).get(...whScope.params) || {};
-        w.out_of_stock_count = c.out_count || 0;
-        w.low_stock_count = c.low_count || 0;
-      } else {
-        w.out_of_stock_count = 0;
-        w.low_stock_count = 0;
-      }
-    }
     return { warehouses: rows };
   }
 
-  /** GET /device-brands — db.js:5592 (4.3.1: in_stock=1 + branch scope). */
-  function deviceBrands(url) {
-    const inStockOnly = url && url.searchParams.get('in_stock') === '1' ? "AND status = 'in_stock'" : '';
-    const rows = conn.prepare(`
-      SELECT TRIM(type) AS brand FROM devices
-      WHERE ${scope('', url)} AND type IS NOT NULL AND TRIM(type) != '' ${inStockOnly}
-      GROUP BY LOWER(TRIM(type))
-      ORDER BY brand COLLATE NOCASE
-    `).all();
-    return rows.map((r) => r.brand);
+  /** GET /device-brands — db.js:5575: مصفوفة نصوص، لا كائنات. */
+  function deviceBrands() {
+    return conn.prepare(`
+      SELECT DISTINCT TRIM(type) AS brand FROM devices
+      WHERE TRIM(COALESCE(type, '')) <> ''
+      ORDER BY brand
+    `).all().map((r) => r.brand);
   }
 
-  /** GET /inventory-stats — db.js:5052 (4.3.1، أي طريقة): عدّ وتكلفة وقيمة
-   *  متوقّعة، بفلاتر imei/condition/status/warehouse_id كما في الأصل
-   *  (status يُضاف فوق in_stock، فـstatus=sold يردّ صفرًا — سلوكهم). */
+  /** GET /inventory-stats — db.js:5035: عدّ وتكلفة وقيمة متوقّعة للمتاح. */
   function inventoryStats(url) {
-    const q = Object.fromEntries(url.searchParams.entries());
-    let where = `WHERE ${scope('', url)} AND status = 'in_stock'`;
-    const args = [];
-    if (q.imei) { where += ' AND (imei1 LIKE ? OR imei2 LIKE ? OR model LIKE ?)'; args.push(`%${q.imei}%`, `%${q.imei}%`, `%${q.imei}%`); }
-    if (q.condition) { where += ' AND condition = ?'; args.push(q.condition); }
-    if (q.status) { where += ' AND status = ?'; args.push(q.status); }
-    if (q.warehouse_id !== undefined && q.warehouse_id !== null && q.warehouse_id !== '') {
-      const warehouseId = parseInt(q.warehouse_id, 10);
-      if (!Number.isNaN(warehouseId)) { where += ' AND warehouse_id = ?'; args.push(warehouseId); }
-      else if (q.warehouse_id === 'null' || q.warehouse_id === 'NULL') {
-        where += ` AND (warehouse_id IS NULL OR warehouse_id IN (
-          SELECT id FROM warehouses
-          WHERE type = 'devices' AND COALESCE(is_storage_only, 0) = 0
-            AND COALESCE(is_active, 1) = 1 AND ${scope('', url)}))`;
-      }
-    }
     const stats = conn.prepare(`
       SELECT COUNT(*) AS count,
              COALESCE(SUM(purchase_cost), 0) AS totalCost,
              COALESCE(SUM(expected_price), 0) AS totalExpectedPrice
-      FROM devices ${where}
-    `).get(...args);
+      FROM devices
+      WHERE ${scope('', url)} AND status = 'in_stock'
+    `).get();
 
-    if (q.report_summary !== 'true') return stats;
+    // ── ملخّص التقارير — db.js:5073 ──
+    // فوقه: `soldCount` · `soldValue` · `soldCost` · `products[]` · `clients[]`.
+    // الحسابات كلها في SQL، والتجميع بـGROUP BY لا بحلقة — إلا بناء المصفوفة.
+    if (url.searchParams.get('report_summary') !== 'true') return stats;
 
     const sold = conn.prepare(`
       SELECT COUNT(*) AS soldCount,
              COALESCE(SUM(sv.sell_price), 0) AS soldValue,
-             COALESCE(SUM(sv.purchase_cost), 0) AS soldCost,
-             COALESCE(MAX(sv.sale_date), '') AS lastDate
+             COALESCE(SUM(sv.purchase_cost), 0) AS soldCost
       FROM (SELECT d.id, d.purchase_cost,
                    (SELECT s.sell_price FROM sales s
                      WHERE s.device_id = d.id AND s.status = 'completed'
-                     ORDER BY s.id DESC LIMIT 1) AS sell_price,
-                   (SELECT s.created_at FROM sales s
-                     WHERE s.device_id = d.id AND s.status = 'completed'
-                     ORDER BY s.id DESC LIMIT 1) AS sale_date
+                     ORDER BY s.id DESC LIMIT 1) AS sell_price
             FROM devices d
             WHERE ${scope('d', url)} AND d.status = 'sold') sv`).get();
 
@@ -1277,17 +1054,18 @@ function createViews({ app }) {
       SELECT COALESCE(sv.model, 'غير محدد') AS name,
              COUNT(*) AS qty,
              COALESCE(SUM(sv.sell_price), 0) AS revenue
-      FROM (SELECT d.id, d.model,
+      FROM (SELECT d.model,
                    (SELECT s.sell_price FROM sales s
                      WHERE s.device_id = d.id AND s.status = 'completed'
                      ORDER BY s.id DESC LIMIT 1) AS sell_price
             FROM devices d
             WHERE ${scope('d', url)} AND d.status = 'sold') sv
-      GROUP BY name ORDER BY MIN(sv.id)`).all()
+      GROUP BY name ORDER BY revenue DESC`).all()
       .map((r) => ({ name: r.name, type: 'جهاز', qty: r.qty, revenue: r.revenue }));
 
+    // تجميعهم القديم يضع مبيعات الأجهزة كلها تحت «نقدي» — نبقي الدلالة كما هي.
     const clients = sold.soldCount
-      ? [{ name: 'نقدي', count: sold.soldCount, total: sold.soldValue, lastDate: sold.lastDate }]
+      ? [{ name: 'نقدي', count: sold.soldCount, total: sold.soldValue, lastDate: '' }]
       : [];
 
     return Object.assign({}, stats, {
@@ -1984,13 +1762,9 @@ function createViews({ app }) {
              p.device_type, p.device_model, p.device_color, p.device_storage,
              p.device_condition, p.imei1, p.imei2, p.battery_health, p.battery_cycles, p.has_box,
              p.ntra_tax, p.expected_price, p.purchase_type, p.supplier_id,
-             -- انحراف مسمّى: جدول purchase_attachments ينشئه
-             -- db/purchase-attachments.js عندهم خارج schema.js، وليس في
-             -- مخططنا (112 جدولًا مجمَّدة). فلا نستعلم عنه: صفرٌ صادق لأننا
-             -- لا نخزّن مرفقات توريد أصلًا. الاختيار بين صفر صادق ورمي.
              COALESCE((SELECT g.photo_count FROM device_purchase_attachment_links l
-               JOIN device_purchase_attachments g ON g.id = l.attachment_id
-               WHERE l.purchase_id = p.id), 0) AS attachments_count,
+                         JOIN device_purchase_attachments g ON g.id = l.attachment_id
+                        WHERE l.purchase_id = p.id), 0) AS attachments_count,
              s.name AS supplier_name,
              d.type AS dev_type, d.model AS dev_model, d.color AS dev_color,
              d.storage AS dev_storage, d.condition AS dev_condition,
@@ -2018,51 +1792,36 @@ function createViews({ app }) {
     });
 
     if (q.stats === 'true') {
-      const base = conn.prepare(`
-        SELECT COUNT(CASE WHEN (CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) > 0 THEN 1 END) AS count,
-               COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue,
-               COALESCE(SUM(COALESCE(p.total_cost, 0)), 0) AS total_cost,
-               COALESCE(SUM(p.paid_now), 0) AS paid_now
-        ${from} WHERE ${w}
-      `).get(args);
-
+      // db.js:10393 — statsSelect('purchases') + finalize على نفس شرط القائمة،
+      // + devices_in_stock بنفس النطاق + month_revenue + by_supplier كامل الشكل.
+      const statsSql = `SELECT ${statsSelect('purchases')} ${from} WHERE ${w}`;
+      const base = finalizeStats(conn.prepare(statsSql).get(args));
       const inStock = conn.prepare(
         `SELECT COUNT(*) AS c FROM devices WHERE ${scope('', url)} AND (status = 'in_stock' OR status IS NULL)`
       ).get().c || 0;
-
       const monthPrefix = conn.prepare("SELECT strftime('%Y-%m', 'now', 'localtime') AS m").get().m;
-      const month = conn.prepare(`
-        SELECT COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue
-        ${from} WHERE ${w} AND strftime('%Y-%m', p.created_at) = @monthPrefix
-      `).get(Object.assign({ monthPrefix }, args));
-
-      const supExpr = `COALESCE(NULLIF(TRIM(COALESCE(p.party_name, s.name)), ''), 'بدون مورد')`;
-      const bySupplier = conn.prepare(`
-        SELECT ${supExpr} AS name,
-               COUNT(CASE WHEN (CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) > 0 THEN 1 END) AS count,
-               COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue
-        ${from} WHERE ${w} GROUP BY ${supExpr} ORDER BY revenue DESC
-      `).all(args);
-
-      return Object.assign({}, base, {
+      const monthRow = finalizeStats(conn.prepare(
+        `${statsSql} AND strftime('%Y-%m', p.created_at) = @monthPrefix`
+      ).get(Object.assign({ monthPrefix }, args)));
+      const supExpr = "COALESCE(NULLIF(TRIM(COALESCE(p.party_name, s.name)), ''), 'بدون مورد')";
+      const bySupplier = conn.prepare(
+        `SELECT ${supExpr} AS name, ${statsSelect('purchases')} ${from} WHERE ${w} GROUP BY ${supExpr}`
+      ).all(args).map((r) => Object.assign({ name: r.name }, finalizeStats(r)))
+        .sort((a, b) => b.revenue - a.revenue);
+      return Object.assign(base, {
         devices_in_stock: inStock,
-        month_revenue: month.revenue,
+        month_revenue: monthRow.revenue,
         by_supplier: bySupplier,
       });
     }
 
     if (q.page) {
-      const pageRaw = Number(q.page);
-      const page = pageRaw > 0 ? pageRaw : 1;
-      const sizeRaw = Number(q.pageSize) || 50;
-      const pageSize = sizeRaw > 0 && sizeRaw <= 200 ? sizeRaw : 50;
-      const offset = (page - 1) * pageSize;
-      const total = conn.prepare(`SELECT COUNT(*) AS total FROM (${listSql})`).get(args).total || 0;
+      const { page, pageSize, offset } = paginateRef(q.page, q.pageSize || 50);
+      const total = (conn.prepare(`SELECT COUNT(*) AS total FROM (${listSql})`).get(args) || {}).total || 0;
       const data = conn.prepare(`${listSql} ORDER BY p.id DESC LIMIT @limit OFFSET @offset`)
         .all(Object.assign({ limit: pageSize, offset }, args))
         .map(mapRow);
-      const totalPages = ((total + pageSize - 1) / pageSize) | 0;
-      return { data, pagination: { page, pageSize, total, totalPages } };
+      return paginatedRef(data, total, page, pageSize);
     }
 
     return conn.prepare(`${listSql} ORDER BY p.created_at DESC, p.id DESC LIMIT 1000`).all(args).map(mapRow);
@@ -2852,8 +2611,8 @@ function createViews({ app }) {
       SELECT
         (SELECT COUNT(*) FROM accessories WHERE branch_id = @me AND ${ACC_SHORT_BASE()} AND ${ACC_OUT()}) AS acc_out,
         (SELECT COUNT(*) FROM accessories WHERE branch_id = @me AND ${ACC_SHORT_BASE()} AND ${ACC_LOW()}) AS acc_low,
-        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_ACTIVE()} AND ${PART_OUT()}) AS part_out,
-        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_ACTIVE()} AND ${PART_LOW()}) AS part_low
+        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_OUT()}) AS part_out,
+        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_LOW()}) AS part_low
     `).get({ me });
 
     // الأجهزة من `deviceStockStatus` لا من عمود كمية غير موجود: «نقص الجهاز»
@@ -3220,7 +2979,12 @@ function createViews({ app }) {
     if (id) {
       // المعرّف يُحوَّل خارج سطر الاستعلام: السطر الذي يسمّي `balance` لا يحوّل أرقامًا.
       const sid = Number(id);
-      return conn.prepare(`SELECT s.*, ${SB} AS balance FROM suppliers s WHERE s.id = ?`).get(sid) || null;
+      const row = conn.prepare(`SELECT s.*, ${SB} AS balance FROM suppliers s WHERE s.id = ?`).get(sid) || null;
+      // Batch19 cluster C (PARTIAL-security): الأصل يقرأ أي مورد بالمعرّف
+      // من أي فرع (db.js:14145). عندنا: المربوط/جهاز الفرع = فرعه فقط
+      // (غياب كالمجهول)؛ إدارة جهاز HQ ترى أي فرع كما الأصل (إشراف).
+      if (row && !canAccessBranch(row.branch_id)) return null;
+      return row;
     }
 
     const q = String(url.searchParams.get('q') || '').trim();
@@ -3261,12 +3025,11 @@ function createViews({ app }) {
     const sortDir = String(url.searchParams.get('dir') || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
     const page = url.searchParams.get('page');
-    if (!page) return conn.prepare(`${sql} ORDER BY ${sortCol} ${sortDir}`).all(args);
+    if (!page) return conn.prepare(`${sql} ORDER BY ${sortCol} ${sortDir} LIMIT 500`).all(args);
 
-    const pageSizeRaw = Number(url.searchParams.get('pageSize'));
-    const pageSize = pageSizeRaw > 0 ? pageSizeRaw : 50;
-    const pageNoRaw = Number(page);
-    const pageNo = pageNoRaw > 0 ? pageNoRaw : 1;
+    // `paginate` عندهم (db/context.js:239): pageSize بين 10 و200 حتمًا.
+    const pageSize = Math.min(200, Math.max(10, parseInt(url.searchParams.get('pageSize'), 10) || 50));
+    const pageNo = Math.max(1, parseInt(page, 10) || 1);
 
     // العدّ والإجماليات من نفس الشرط — وعدد الصفحات يُحسب في SQL لا في JS.
     // `args` هنا بلا limit/offset لأن `node:sqlite` يرفض وسيطًا مسمّى زائدًا.
@@ -3384,7 +3147,7 @@ function createViews({ app }) {
   // ── product-search — db.js:10748 ──────────────────────────────
   function productSearch(url) {
     const q = String(url.searchParams.get('q') || '').trim();
-    if (q.length < 2) return { devices: [], accessories: [] };
+    if (q.length < 2) return { devices: [], accessories: [], repair_parts: [] };
     const like = `%${q}%`;
     return {
       devices: conn.prepare(`
@@ -3421,40 +3184,37 @@ function createViews({ app }) {
     const items = conn.prepare(`
       SELECT d.*, w2.name AS warehouse_name
       FROM damaged_items d
-      LEFT JOIN warehouses w2 ON w2.id = d.warehouse_id AND ${scope('w2', url)}
+      LEFT JOIN warehouses w2 ON w2.id = d.warehouse_id
       ${w}
       ORDER BY d.created_at DESC
     `).all(...args);
 
-    // المجاميع في SQL على نفس الشرط — لا جمع في JS. by_type عندهم
-    // ديناميكي: أي item_type غريب يظهر بمفتاحه (db.js:5583).
+    // المجاميع في SQL على نفس الشرط — لا جمع في JS.
     const totals = conn.prepare(`
       SELECT COUNT(*) AS count,
              COALESCE(SUM(d.qty), 0) AS total_qty,
-             COALESCE(SUM(d.total_loss), 0) AS total_loss
+             COALESCE(SUM(d.total_loss), 0) AS total_loss,
+             COALESCE(SUM(CASE WHEN d.item_type = 'device' THEN d.total_loss ELSE 0 END), 0) AS device,
+             COALESCE(SUM(CASE WHEN d.item_type = 'accessory' THEN d.total_loss ELSE 0 END), 0) AS accessory,
+             COALESCE(SUM(CASE WHEN d.item_type = 'repair_part' THEN d.total_loss ELSE 0 END), 0) AS repair_part
       FROM damaged_items d ${w}
     `).get(...args);
-    const byType = { device: 0, accessory: 0, repair_part: 0 };
-    for (const r of conn.prepare(`
-      SELECT d.item_type AS t, COALESCE(SUM(d.total_loss), 0) AS v
-      FROM damaged_items d ${w} GROUP BY d.item_type`).all(...args)) {
-      byType[r.t] = r.v;
-    }
 
     return {
       items,
       total_loss: totals.total_loss,
-      by_type: byType,
+      by_type: { device: totals.device, accessory: totals.accessory, repair_part: totals.repair_part },
       count: totals.count,
       total_qty: totals.total_qty,
     };
   }
 
-  // ── warehouse-items — db.js:30350 (4.3.1) ─────────────────────
-  // الأصل يتجاهل ?warehouse_id هنا (الفلترة بالمسار /:id فقط).
-  // 🔒 أسماء المخزن/المورد مربوطة بنطاق الرؤية: صفّنا بمخزن أو مورد
-  // فرع آخر لا يكشف اسمه (الأصل يكشفه — PARTIAL أمني مقصود).
+  // ── warehouse-items — db.js:30302 ─────────────────────────────
   function warehouseItems(url) {
+    const wid = url.searchParams.get('warehouse_id');
+    const args = [];
+    let w = `WHERE ${scope('wi', url)} AND wi.is_active = 1`;
+    if (wid) { w += ' AND wi.warehouse_id = ?'; args.push(Number(wid)); }
     return {
       items: conn.prepare(`
         SELECT wi.*, w2.name AS warehouse_name, s.name AS supplier_name,
@@ -3464,11 +3224,11 @@ function createViews({ app }) {
           (wi.sell_price - wi.purchase_price) AS profit_per_unit,
           (wi.quantity * wi.sell_price) AS total_value
         FROM warehouse_items wi
-        LEFT JOIN warehouses w2 ON wi.warehouse_id = w2.id AND ${scope('w2', url)}
-        LEFT JOIN suppliers s ON wi.supplier_id = s.id AND ${scope('s', url)}
-        WHERE ${scope('wi', url)} AND wi.is_active = 1
+        LEFT JOIN warehouses w2 ON wi.warehouse_id = w2.id
+        LEFT JOIN suppliers s ON wi.supplier_id = s.id
+        ${w}
         ORDER BY wi.created_at DESC
-      `).all(),
+      `).all(...args),
     };
   }
 
@@ -4093,15 +3853,10 @@ function createViews({ app }) {
   // الشكل: {accessory, movements, warehouse_name}. السجل كامل بلا سقف:
   // هو «تاريخ منتج» يُقرأ كاملًا لا صفحة.
   function accessoryHistory(id) {
-    const accId = parseInt(id, 10);
-    if (!Number.isFinite(accId) || accId <= 0) return { __status: 400, error: 'رقم الصنف غير صحيح' };
+    const accId = Number(id);
+    if (!accId) return { __status: 400, error: 'رقم الصنف غير صحيح' };
     const acc = conn.prepare('SELECT * FROM accessories WHERE id = ?').get(accId);
-    // أمنيًا (PARTIAL): غير الرئيسي لا يرى تاريخ صنف فرع آخر أصلًا.
-    if (!acc || (!isHq() && Number(acc.branch_id) !== currentBranch())) {
-      return { __status: 404, error: 'الصنف غير موجود' };
-    }
-    const joinGuard = isHq() ? '' : ' AND c.branch_id = am.branch_id';
-    const supGuard = isHq() ? '' : ' AND s.branch_id = am.branch_id';
+    if (!acc) return { __status: 404, error: 'الصنف غير موجود' };
 
     // ⚠️ عندهم `LEFT JOIN users u` — جدول المستخدمين الفعلي عندنا `auth_users`
     // (المرحلة 13). `users` يبقى فارغًا، فالربط به كان يُرجع اسمًا فارغًا دائمًا.
@@ -4112,18 +3867,15 @@ function createViews({ app }) {
              am.invoice_number, c.name AS client_full_name, s.name AS supplier_name,
              au.username
       FROM accessory_movements am
-      LEFT JOIN clients c ON c.id = am.client_id${joinGuard}
-      LEFT JOIN suppliers s ON s.id = am.supplier_id${supGuard}
+      LEFT JOIN clients c ON c.id = am.client_id
+      LEFT JOIN suppliers s ON s.id = am.supplier_id
       LEFT JOIN auth_users au ON au.id = am.user_id
       WHERE am.accessory_id = ?
       ORDER BY am.created_at ASC, am.id ASC
     `).all(accId);
 
     const wh = acc.warehouse_id
-      ? conn.prepare(isHq()
-        ? 'SELECT name FROM warehouses WHERE id = ?'
-        : 'SELECT name FROM warehouses WHERE id = ? AND branch_id = ?')
-        .get(...(isHq() ? [acc.warehouse_id] : [acc.warehouse_id, currentBranch()]))
+      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(acc.warehouse_id)
       : null;
 
     return {
@@ -4142,25 +3894,17 @@ function createViews({ app }) {
   // الشكل: {device_id, purchase, sale, transfers, damaged, supplier, source,
   //         source_name, warehouse_name}.
   function deviceHistory(id) {
-    const devId = parseInt(id, 10);
-    if (!Number.isFinite(devId) || devId <= 0) return { __status: 400, error: 'رقم الجهاز غير صحيح' };
+    const devId = Number(id);
+    if (!devId) return { __status: 400, error: 'رقم الجهاز غير صحيح' };
     const device = conn.prepare('SELECT * FROM devices WHERE id = ?').get(devId);
-    // Security: non-HQ must not read another branch's device history (404,
-    // as if absent). HQ oversight unchanged (db.js:10899 has no scope).
-    if (!device || (!isHq() && Number(device.branch_id) !== currentBranch())) {
-      return { __status: 404, error: 'الجهاز غير موجود' };
-    }
-    const me = currentBranch();
-    const hq = isHq();
+    if (!device) return { __status: 404, error: 'الجهاز غير موجود' };
 
     const purchase = conn.prepare(`
       SELECT p.id, p.created_at, p.total_cost, p.paid_now, p.payment_method,
              p.source_type, p.party_name, p.party_phone, p.purchase_type,
              p.ntra_tax, p.notes, p.supplier_id,
              s.name AS supplier_name, s.phone AS supplier_phone,
-             COALESCE((SELECT g.photo_count FROM device_purchase_attachment_links l
-               JOIN device_purchase_attachments g ON g.id = l.attachment_id
-               WHERE l.purchase_id = p.id), 0) AS attachments_count
+             0 AS attachments_count
       FROM purchases p
       LEFT JOIN suppliers s ON s.id = p.supplier_id
       WHERE p.device_id = ?
@@ -4194,24 +3938,12 @@ function createViews({ app }) {
       ORDER BY id DESC LIMIT 1
     `).get(devId) || null;
 
-    const whRow = device.warehouse_id
-      ? conn.prepare('SELECT name, branch_id FROM warehouses WHERE id = ?').get(device.warehouse_id)
+    const wh = device.warehouse_id
+      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(device.warehouse_id)
       : null;
-    const wh = whRow && (hq || Number(whRow.branch_id) === me) ? whRow : null;
-    const supRow = device.supplier_id
-      ? conn.prepare('SELECT id, name, phone, branch_id FROM suppliers WHERE id = ?').get(device.supplier_id)
+    const supplier = device.supplier_id
+      ? conn.prepare('SELECT id, name, phone FROM suppliers WHERE id = ?').get(device.supplier_id)
       : null;
-    const supplier = supRow && (hq || Number(supRow.branch_id) === me)
-      ? { id: supRow.id, name: supRow.name, phone: supRow.phone } : null;
-    if (!hq && purchase && purchase.supplier_id) {
-      const ps = conn.prepare('SELECT branch_id FROM suppliers WHERE id = ?').get(purchase.supplier_id);
-      if (ps && Number(ps.branch_id) !== me) { purchase.supplier_name = null; purchase.supplier_phone = null; }
-    }
-    for (const t of transfers) {
-      if (!hq && t.__fb !== null && t.__fb !== undefined && Number(t.__fb) !== me) t.from_warehouse = null;
-      if (!hq && t.__tb !== null && t.__tb !== undefined && Number(t.__tb) !== me) t.to_warehouse = null;
-      delete t.__fb; delete t.__tb;
-    }
 
     return {
       device_id: devId,
@@ -4291,56 +4023,99 @@ function createViews({ app }) {
     };
   }
 
-  // ── invoice/:number — db.js:8234 ──────────────────────────────
-  // الشكل: مستند واحد بأصنافه وإجمالياته. رقم `RET-…` مستند **مرتجع**
-  // مستقل، لا الفاتورة الأصلية.
-  //
-  // ⚠️ الإجماليات كلها `SUM` في SQL على نفس الاتحاد الذي يُنتج الأصناف —
-  // عندهم تُجمع في JS.
-  const INVOICE_ITEM_COLS = `sale_id, item_type, item_id, item_name, type, model, storage, ram, color,
-    condition, imei1, imei2, battery_health, battery_cycles, has_box, ntra_tax,
-    cost, price, discount, extra_fees, vat_amount, vat_rate, payment_methods, paid_now,
-    username, seller_name, status, refund_amount, return_reason, returned_at,
-    return_invoice_number, customer_name, customer_phone, client_id, buyer_supplier_id,
-    client_name, created_at, payment_method, quantity, unit_price`;
+  // ── devices — db.js:5606 (4.3.1) ─────────────────────────────
+  // Full rows (SELECT *), id DESC, every status. short_code = single
+  // in-stock row or null; action=getLastShortCode = global max numeric
+  // code in [100000,500000) exactly as ref (unscoped). Branch scope:
+  // HQ device follows branch_scope/session scope (ref branchScope);
+  // a branch-bound session is clamped to its own branch even on the
+  // HQ device (PARTIAL-security: ref scopes by device only).
+  function devicesList(url) {
+    const cond = branchOverride ? `branch_id = ${branchOverride}` : scope('', url);
+    const shortCode = url.searchParams.get('short_code');
+    if (shortCode) {
+      const device = conn.prepare(`
+        SELECT * FROM devices
+        WHERE ${cond} AND short_code = ? AND status = 'in_stock'
+        LIMIT 1
+      `).get(shortCode);
+      return device || null;
+    }
+    if (url.searchParams.get('action') === 'getLastShortCode') {
+      const lastCode = conn.prepare(`
+        SELECT MAX(CAST(short_code AS INTEGER)) as lastCode
+        FROM devices
+        WHERE short_code IS NOT NULL AND short_code != ''
+        AND CAST(short_code AS INTEGER) >= 100000
+        AND CAST(short_code AS INTEGER) < 500000
+      `).get();
+      return { lastCode: (lastCode && lastCode.lastCode) || null };
+    }
+    return conn.prepare(`SELECT * FROM devices WHERE ${cond} ORDER BY id DESC`).all();
+  }
 
+  // ── invoice/:number — db.js:8265 (4.3.1) ─────────────────────
+  // One document with its items/totals; a RET-… number is a separate
+  // return document. Item shapes are ref-exact per source (device:
+  // device_id+sku_key, no unit_price; accessory: accessory_id+
+  // returned_quantity; repair_part: part_id+returned_quantity, cost
+  // from rps.cost_price). Seller name joins auth_users.full_name
+  // (our login table) where ref joins users.display_name.
+  // Branch guard (PARTIAL-security): a branch-bound session only sees
+  // its own branch's items — an other-branch invoice is 404, where
+  // ref returns it unscoped. Unbound/HQ reads are ref-identical.
   function invoiceByNumber(number) {
-    const num = String(number || '').trim();
+    const num = String(number || '');
     if (!num) return { __status: 400, error: 'رقم الفاتورة مطلوب' };
+    const bound = branchOverride || 0;
+    const bCond = (alias) => (bound ? ` AND ${alias}.branch_id = ${bound}` : '');
 
-    // ── مستند مرتجع: أصنافه هي الصفوف التي تحمل `return_invoice_number` ──
-    const retCount = conn.prepare('SELECT COUNT(*) AS n FROM sales WHERE return_invoice_number = ?').get(num).n;
-    if (retCount > 0) {
+    const retRows = conn.prepare(
+      `SELECT id, invoice_number FROM sales WHERE return_invoice_number = ?${bCond('sales')}`
+    ).all(num);
+    // Return number exists only in another branch: hide it entirely
+    // rather than falling through to a same-numbered normal invoice.
+    if (!retRows.length && bound) {
+      const elsewhere = conn.prepare(
+        'SELECT COUNT(*) AS n FROM sales WHERE return_invoice_number = ?'
+      ).get(num).n;
+      if (elsewhere) return { __status: 404, error: 'الفاتورة غير موجودة' };
+    }
+
+    if (retRows.length) {
+      const ids = retRows.map((r) => r.id);
+      const ph = ids.map(() => '?').join(',');
       const items = conn.prepare(`
-        SELECT s.id AS sale_id, 'device' AS item_type, s.device_id AS item_id,
-               d.type || ' ' || d.model AS item_name, d.type, d.model, d.storage, d.color,
-               d.ram, d.battery_health, d.battery_cycles, d.condition, d.has_box, d.ntra_tax,
-               d.imei1, d.imei2, d.purchase_cost AS cost,
-               s.refund_amount AS price, s.sell_price AS original_price,
-               0 AS discount, 0 AS extra_fees,
-               s.payment_methods, s.paid_now, s.status,
-               s.refund_amount, s.return_reason, s.returned_at,
-               s.return_invoice_number, s.invoice_number AS source_invoice_number,
-               s.customer_name, s.customer_phone, s.client_id, s.buyer_supplier_id,
-               c.name AS client_name, s.created_at, s.payment_method, 1 AS quantity
+        SELECT
+          s.id AS sale_id, 'device' AS item_type, s.device_id,
+          d.type || ' ' || d.model AS item_name,
+          d.type, d.model, d.storage, d.color, d.ram, d.battery_health, d.battery_cycles,
+          d.condition, d.has_box, d.imei1, d.imei2,
+          d.purchase_cost AS cost,
+          s.refund_amount AS price,
+          s.sell_price AS original_price,
+          0 AS discount, 0 AS extra_fees,
+          s.payment_methods, s.paid_now, s.status,
+          s.refund_amount, s.return_reason, s.returned_at,
+          s.return_invoice_number, s.invoice_number AS source_invoice_number,
+          s.customer_name, s.customer_phone, s.client_id, s.buyer_supplier_id,
+          c.name AS client_name, s.created_at, s.payment_method,
+          1 AS quantity
         FROM sales s
         LEFT JOIN devices d ON s.device_id = d.id
         LEFT JOIN clients c ON s.client_id = c.id
-        WHERE s.return_invoice_number = ?
-        ORDER BY s.id
-      `).all(num);
+        WHERE s.id IN (${ph})
+      `).all(...ids);
 
       const f = items[0] || {};
-      const totals = conn.prepare(`
-        SELECT COALESCE(SUM(s.refund_amount), 0) AS total_refund
-        FROM sales s WHERE s.return_invoice_number = ?`).get(num) || {};
-
+      const totalRefund = items.reduce((sum, i) => sum + Number(i.refund_amount || 0), 0);
       return {
         invoice_number: num,
         is_return: true,
         return_invoice_number: num,
         source_invoice_number: f.source_invoice_number || null,
-        customer_name: f.customer_name || f.client_name || (f.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
+        customer_name: f.customer_name || f.client_name
+          || (f.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
         is_supplier: Boolean(f.buyer_supplier_id),
         customer_phone: f.customer_phone || '',
         client_id: f.client_id,
@@ -4351,12 +4126,12 @@ function createViews({ app }) {
         payment_method: f.payment_method,
         payment_methods: f.payment_methods,
         items,
-        total_amount: totals.total_refund,
+        total_amount: totalRefund,
         total_paid: 0,
         total_discount: 0,
         total_extra_fees: 0,
         total_vat: 0,
-        total_refunded: totals.total_refund,
+        total_refunded: totalRefund,
         devices_count: items.length,
         accessories_count: 0,
         repair_parts_count: 0,
@@ -4364,112 +4139,113 @@ function createViews({ app }) {
       };
     }
 
-    // ── الفاتورة: ثلاث مصادر بأعمدة واحدة ────────────────────────
-    const deviceSql = `SELECT s.id AS sale_id, 'device' AS item_type, s.device_id AS item_id,
-        d.type || ' ' || d.model AS item_name, d.type, d.model, d.storage, d.color,
-        d.ram, d.battery_health, d.battery_cycles, d.condition, d.has_box, d.ntra_tax,
-        d.imei1, d.imei2, d.purchase_cost AS cost, s.sell_price AS price, s.discount,
-        COALESCE(s.extra_fees, 0) AS extra_fees, COALESCE(s.vat_amount, 0) AS vat_amount,
-        COALESCE(s.vat_rate, 0) AS vat_rate, s.payment_methods, s.paid_now, s.username,
+    const deviceItems = conn.prepare(`
+      SELECT
+        s.id as sale_id, 'device' as item_type, s.device_id,
+        d.type || ' ' || d.model as item_name,
+        d.type, d.model, d.storage, d.color, d.ram, d.battery_health,
+        d.battery_cycles, d.condition, d.has_box, d.ntra_tax, d.imei1, d.imei2,
+        d.purchase_cost as cost, s.sell_price as price, s.discount,
+        COALESCE(s.extra_fees, 0) as extra_fees,
+        COALESCE(s.vat_amount, 0) as vat_amount,
+        COALESCE(s.vat_rate, 0) as vat_rate,
+        s.payment_methods, s.paid_now, s.username,
         COALESCE(s.seller_employee_name, au.full_name, s.username) AS seller_name,
-        s.status, s.refund_amount, s.return_reason, s.returned_at, s.return_invoice_number,
-        s.customer_name, s.customer_phone, s.client_id, s.buyer_supplier_id, c.name AS client_name,
-        s.created_at, s.payment_method, 1 AS quantity, s.sell_price AS unit_price
+        s.status, s.refund_amount, s.return_reason, s.returned_at,
+        s.return_invoice_number, s.customer_name, s.customer_phone,
+        s.client_id, s.buyer_supplier_id, c.name as client_name,
+        s.created_at, s.payment_method,
+        elos_sku_key(d.type, d.model, d.storage, d.ram, d.condition) AS sku_key,
+        1 as quantity
       FROM sales s
       LEFT JOIN auth_users au ON au.username = s.username
-      LEFT JOIN devices d ON d.id = s.device_id
-      LEFT JOIN clients c ON c.id = s.client_id
-      WHERE s.invoice_number = ?`;
+      LEFT JOIN devices d ON s.device_id = d.id
+      LEFT JOIN clients c ON s.client_id = c.id
+      WHERE s.invoice_number = ?${bCond('s')}
+    `).all(num);
 
-    const accessorySql = `SELECT am.id AS sale_id, 'accessory' AS item_type, am.accessory_id AS item_id,
-        a.name AS item_name, a.category AS type, a.name AS model, NULL AS storage, NULL AS color,
-        NULL AS ram, NULL AS battery_health, NULL AS battery_cycles, NULL AS condition,
-        NULL AS has_box, NULL AS ntra_tax, NULL AS imei1, NULL AS imei2,
-        a.purchase_price AS cost, am.total_price AS price, COALESCE(am.discount, 0) AS discount,
-        COALESCE(am.extra_fees, 0) AS extra_fees, COALESCE(am.vat_amount, 0) AS vat_amount,
-        COALESCE(am.vat_rate, 0) AS vat_rate, am.payment_methods, am.paid_amount AS paid_now, am.username,
+    const accessoryItems = conn.prepare(`
+      SELECT
+        am.id as sale_id, 'accessory' as item_type, am.accessory_id,
+        a.name as item_name, a.category as type, a.name as model,
+        NULL as storage, NULL as color, NULL as imei1, NULL as imei2,
+        a.purchase_price as cost, am.total_price as price,
+        COALESCE(am.discount, 0) as discount,
+        COALESCE(am.extra_fees, 0) as extra_fees,
+        COALESCE(am.vat_amount, 0) as vat_amount,
+        COALESCE(am.vat_rate, 0) as vat_rate,
+        am.payment_methods, am.paid_amount as paid_now,
         COALESCE(am.seller_employee_name, au.full_name, am.username) AS seller_name,
-        COALESCE(am.status, 'completed') AS status, am.refund_amount, am.return_reason, am.returned_at,
-        NULL AS return_invoice_number, NULL AS customer_name, NULL AS customer_phone,
-        am.client_id, NULL AS buyer_supplier_id, c.name AS client_name,
-        am.created_at, am.payment_method, ABS(am.quantity) AS quantity, am.unit_price
+        COALESCE(am.status, 'completed') as status,
+        am.refund_amount, am.return_reason, am.returned_at,
+        NULL as customer_name, NULL as customer_phone,
+        am.client_id, c.name as client_name,
+        am.created_at, am.payment_method, am.unit_price,
+        ABS(am.quantity) as quantity,
+        COALESCE(am.returned_quantity, 0) as returned_quantity
       FROM accessory_movements am
       LEFT JOIN auth_users au ON au.username = am.username
-      LEFT JOIN accessories a ON a.id = am.accessory_id
-      LEFT JOIN clients c ON c.id = am.client_id
-      WHERE am.type = 'sale' AND am.invoice_number = ?`;
+      LEFT JOIN accessories a ON am.accessory_id = a.id
+      LEFT JOIN clients c ON am.client_id = c.id
+      WHERE am.type = 'sale' AND am.invoice_number = ?${bCond('am')}
+    `).all(num);
 
-    const partSql = `SELECT rps.id AS sale_id, 'repair_part' AS item_type, rps.part_id AS item_id,
-        rp.name AS item_name, rp.category AS type, rp.name AS model, NULL AS storage, NULL AS color,
-        NULL AS ram, NULL AS battery_health, NULL AS battery_cycles, NULL AS condition,
-        NULL AS has_box, NULL AS ntra_tax, NULL AS imei1, NULL AS imei2,
-        rp.unit_cost AS cost, rps.total_price AS price, COALESCE(rps.discount, 0) AS discount,
-        COALESCE(rps.extra_fees, 0) AS extra_fees, COALESCE(rps.vat_amount, 0) AS vat_amount,
-        COALESCE(rps.vat_rate, 0) AS vat_rate, rps.payment_methods, rps.paid_amount AS paid_now, rps.username,
+    const repairPartItems = conn.prepare(`
+      SELECT
+        rps.id as sale_id, 'repair_part' as item_type, rps.part_id,
+        rp.name as item_name, rp.category as type, rp.name as model,
+        NULL as storage, NULL as color, NULL as imei1, NULL as imei2,
+        rps.cost_price as cost, rps.total_price as price,
+        COALESCE(rps.discount, 0) as discount,
+        COALESCE(rps.extra_fees, 0) as extra_fees,
+        COALESCE(rps.vat_amount, 0) as vat_amount,
+        COALESCE(rps.vat_rate, 0) as vat_rate,
+        rps.payment_methods, rps.paid_amount as paid_now,
         COALESCE(rps.seller_employee_name, au.full_name, rps.username) AS seller_name,
-        COALESCE(rps.status, 'completed') AS status, rps.refund_amount, rps.return_reason, rps.returned_at,
-        NULL AS return_invoice_number, NULL AS customer_name, NULL AS customer_phone,
-        rps.client_id, NULL AS buyer_supplier_id, c.name AS client_name,
-        rps.created_at, rps.payment_method, ABS(rps.quantity) AS quantity, rps.unit_price
+        COALESCE(rps.status, 'completed') as status,
+        COALESCE(rps.refund_amount, 0) as refund_amount,
+        rps.return_reason, rps.returned_at,
+        rps.client_name as customer_name, rps.client_phone as customer_phone,
+        rps.client_id, c.name as client_name,
+        rps.created_at, rps.payment_method, rps.unit_price, rps.quantity,
+        COALESCE(rps.returned_quantity, 0) as returned_quantity
       FROM repair_parts_pos_sales rps
       LEFT JOIN auth_users au ON au.username = rps.username
-      LEFT JOIN repair_parts rp ON rp.id = rps.part_id
-      LEFT JOIN clients c ON c.id = rps.client_id
-      WHERE rps.invoice_number = ?`;
+      LEFT JOIN repair_parts rp ON rps.part_id = rp.id
+      LEFT JOIN clients c ON rps.client_id = c.id
+      WHERE rps.invoice_number = ?${bCond('rps')}
+    `).all(num);
 
-    const union = `${deviceSql} UNION ALL ${accessorySql} UNION ALL ${partSql}`;
-    // ترتيبهم عندهم: الأجهزة ثم الإكسسوار ثم قطع الغيار (`[...deviceItems, ...]`)،
-    // و`first` هو صفّ الجهاز — وهو مصدر اسم العميل والبائع في المستند.
-    const items = conn.prepare(`
-      SELECT ${INVOICE_ITEM_COLS} FROM (${union})
-      ORDER BY CASE item_type WHEN 'device' THEN 1 WHEN 'accessory' THEN 2 ELSE 3 END, created_at, sale_id
-    `).all(num, num, num);
-    if (!items.length) return { __status: 404, error: 'الفاتورة غير موجودة' };
+    const allItems = [...deviceItems, ...accessoryItems, ...repairPartItems];
+    if (!allItems.length) return { __status: 404, error: 'الفاتورة غير موجودة' };
 
-    const totals = conn.prepare(`
-      SELECT COALESCE(SUM(price), 0) AS total_amount,
-             COALESCE(SUM(paid_now), 0) AS total_paid,
-             COALESCE(SUM(discount), 0) AS total_discount,
-             COALESCE(SUM(extra_fees), 0) AS total_extra_fees,
-             COALESCE(SUM(vat_amount), 0) AS total_vat,
-             COALESCE(SUM(refund_amount), 0) AS total_refunded,
-             COUNT(CASE WHEN item_type = 'device' THEN 1 END) AS devices_count,
-             COALESCE(SUM(CASE WHEN item_type = 'accessory' THEN quantity ELSE 0 END), 0) AS accessories_count,
-             COALESCE(SUM(CASE WHEN item_type = 'repair_part' THEN quantity ELSE 0 END), 0) AS repair_parts_count,
-             COUNT(CASE WHEN COALESCE(status, 'completed') = 'returned' THEN 1 END) AS returned_items,
-             COUNT(*) AS all_items
-      FROM (${union})`).get(num, num, num) || {};
-
-    const note = conn.prepare('SELECT note FROM invoice_notes WHERE invoice_number = ?').get(num);
-    const first = items[0];
-    const vatItem = items.find((i) => i.vat_amount > 0);
-
+    const firstItem = allItems[0];
     return {
       invoice_number: num,
-      customer_name: first.customer_name || first.client_name
-        || (first.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
-      is_supplier: Boolean(first.buyer_supplier_id),
-      customer_phone: first.customer_phone || '',
-      client_id: first.client_id,
-      client_name: first.client_name,
-      seller_name: first.seller_name || first.username || null,
-      invoice_note: (note && note.note) || null,
-      created_at: first.created_at,
-      payment_method: first.payment_method,
-      payment_methods: first.payment_methods,
-      items,
-      total_amount: totals.total_amount,
-      total_paid: totals.total_paid,
-      total_discount: totals.total_discount,
-      total_extra_fees: totals.total_extra_fees,
-      total_vat: totals.total_vat,
-      vat_rate: vatItem ? vatItem.vat_rate : 0,
-      total_refunded: totals.total_refunded,
-      devices_count: totals.devices_count,
-      accessories_count: totals.accessories_count,
-      repair_parts_count: totals.repair_parts_count,
-      status: totals.all_items > 0 && totals.returned_items === totals.all_items ? 'returned'
-        : totals.returned_items > 0 ? 'partially_returned' : 'completed',
+      customer_name: firstItem.customer_name || firstItem.client_name
+        || (firstItem.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
+      is_supplier: Boolean(firstItem.buyer_supplier_id),
+      customer_phone: firstItem.customer_phone || '',
+      client_id: firstItem.client_id,
+      client_name: firstItem.client_name,
+      seller_name: firstItem.seller_name || firstItem.username || null,
+      invoice_note: (conn.prepare('SELECT note FROM invoice_notes WHERE invoice_number = ?').get(num) || {}).note || null,
+      created_at: firstItem.created_at,
+      payment_method: firstItem.payment_method,
+      payment_methods: firstItem.payment_methods,
+      items: allItems,
+      total_amount: allItems.reduce((sum, i) => sum + Number(i.price || 0), 0),
+      total_paid: allItems.reduce((sum, i) => sum + Number(i.paid_now || 0), 0),
+      total_discount: allItems.reduce((sum, i) => sum + Number(i.discount || 0), 0),
+      total_extra_fees: allItems.reduce((sum, i) => sum + Number(i.extra_fees || 0), 0),
+      total_vat: allItems.reduce((sum, i) => sum + Number(i.vat_amount || 0), 0),
+      vat_rate: Number((allItems.find((i) => Number(i.vat_amount || 0) > 0) || {}).vat_rate || 0),
+      total_refunded: allItems.reduce((sum, i) => sum + Number(i.refund_amount || 0), 0),
+      devices_count: deviceItems.length,
+      accessories_count: accessoryItems.reduce((sum, i) => sum + Number(i.quantity || 1), 0),
+      repair_parts_count: repairPartItems.reduce((sum, i) => sum + Number(i.quantity || 1), 0),
+      status: allItems.every((i) => i.status === 'returned') ? 'returned'
+        : allItems.some((i) => i.status === 'returned') ? 'partially_returned' : 'completed',
     };
   }
 
@@ -5952,7 +5728,6 @@ function createViews({ app }) {
     deviceBrands,
     inventoryStats,
     inventoryReport,
-    inventoryList,
     safeBalance,
     safeTransactions,
     dashboardTimeseries,
@@ -6009,6 +5784,7 @@ function createViews({ app }) {
     deviceHistory,
     repairPartHistory,
     invoiceByNumber,
+    devicesList,
     cashInShopView,
     generalAccountsSummary,
     partnerCalculateProfits,
