@@ -18,6 +18,7 @@ const {
 // تشخيص المرتجعات القديمة: القراءة والكتابة على تعريف واحد
 // (`RETURN_REFS`) وفرع واحد، فلا تعدّ الشاشة ما لا يُصلحه الزر.
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
+const loyalty = require('../backend/loyalty');
 
 
 /**
@@ -971,7 +972,7 @@ function createViews({ app }) {
         FROM (${sql})
         GROUP BY COALESCE(type, 'cash')
         HAVING ABS(SUM(balance)) > 0.001
-        ORDER BY balance DESC
+        ORDER BY wallet ASC
       `).all();
 
       result.today_by_category = conn.prepare(`
@@ -1020,12 +1021,21 @@ function createViews({ app }) {
     if (q.get('from')) { where += ' AND date(st.created_at) >= date(@from)'; args.from = q.get('from'); }
     if (q.get('to')) { where += ' AND date(st.created_at) <= date(@to)'; args.to = q.get('to'); }
     if (q.get('type')) { where += ' AND st.type = @type'; args.type = q.get('type'); }
+    if (q.get('reference_type')) { where += ' AND st.reference_type = @refType'; args.refType = q.get('reference_type'); }
+    if (q.get('reference_id')) { where += ' AND st.reference_id = @refId'; args.refId = q.get('reference_id'); }
+    if (q.get('wallet_type')) { where += ' AND st.wallet_type = @walletType'; args.walletType = q.get('wallet_type'); }
+    if (q.get('wallet_id')) { where += ' AND st.wallet_id = @walletId'; args.walletId = Number(q.get('wallet_id')); }
+    if (q.get('search')) {
+      where += ' AND (CAST(st.amount AS TEXT) LIKE @search OR st.description LIKE @search OR st.category LIKE @search)';
+      args.search = '%' + q.get('search') + '%';
+    }
 
     if (q.get('page')) {
       const rawPage = String(q.get('page') || '');
       const rawLimit = String(q.get('limit') || '');
       const page = /^\d+$/.test(rawPage) && Number(rawPage) > 0 ? Number(rawPage) : 1;
-      const limit = /^\d+$/.test(rawLimit) && Number(rawLimit) > 0 ? Number(rawLimit) : 50;
+      const parsedLimit = /^\d+$/.test(rawLimit) && Number(rawLimit) > 0 ? Number(rawLimit) : 50;
+      const limit = parsedLimit > 200 ? 200 : parsedLimit;
       const total = conn.prepare(`SELECT COUNT(*) AS c FROM safe_transactions st ${where}`).get(args).c;
       // عدد الصفحات بحساب صحيح بلا `Math`: العدّ ليس مالًا، لكن الملف كله
       // بلا `Math.` حتى لا يختلط عدّ الصفحات بحساب مبلغ.
@@ -1047,7 +1057,7 @@ function createViews({ app }) {
     }
 
     return conn.prepare(
-      `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT ${cap(url, 200)}`
+      `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT 1000`
     ).all(args);
   }
 
@@ -1754,7 +1764,7 @@ function createViews({ app }) {
         ), 0) AS sales
       FROM payment_wallets w
       WHERE w.branch_id = ${currentBranch()} AND w.is_active = 1
-      ORDER BY w.type, w.is_default DESC, w.name
+      ORDER BY w.id
     `).all(args);
 
     const byType = conn.prepare(`
@@ -1806,40 +1816,27 @@ function createViews({ app }) {
    * الإعدادات من `settings` (مفاتيحهم)، والرصيد مجموع `loyalty_transactions`.
    */
   function loyaltySummary(url) {
-    const clientId = url.searchParams.get('client_id') ? Number(url.searchParams.get('client_id')) : null;
-    const num = (v, d) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? n : d;
-    };
-
-    const enabled = String(readSetting('loyalty_enabled') || '0') === '1';
-    const pointValue = num(readSetting('loyalty_point_value'), 0);
-    const maxRedeem = num(readSetting('loyalty_max_redeem_percent'), 0);
-    const minPoints = num(readSetting('loyalty_min_redeem_points'), 0);
-
-    const ratesRaw = readSetting('loyalty_rates');
-    let rates = {};
-    try { rates = ratesRaw ? JSON.parse(ratesRaw) : {}; } catch (_e) { rates = {}; }
-
-    const balance = clientId
-      ? (conn.prepare(
-          'SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_transactions WHERE client_id = ?'
-        ).get(clientId).p || 0)
-      : 0;
-
-    const hasActivity = Boolean(conn.prepare(
-      `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
-    ).get());
-
+    // db.js:13329 حرفًا: الإعدادات من loyalty.getLoyaltyConfig (مفاتيح
+    // loyaltyEnabled/loyaltyPointValueEgp/… وافتراضياتها)، لا مفاتيح مخترعة.
+    const cfg = loyalty.getLoyaltyConfig(conn);
+    const clientIdParam = url.searchParams.get('client_id');
+    const clientId = clientIdParam ? Number(clientIdParam) : null;
+    const balance = clientId ? loyalty.getBalance(conn, clientId) : 0;
+    let hasActivity = false;
+    try {
+      hasActivity = Boolean(conn.prepare(
+        `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
+      ).get());
+    } catch (_e) { hasActivity = false; }
     return {
-      enabled,
-      point_value: pointValue,
-      max_redeem_percent: maxRedeem,
-      min_redeem_points: minPoints,
-      rates,
+      enabled: cfg.enabled,
+      point_value: cfg.pointValue,
+      max_redeem_percent: cfg.maxRedeemPct,
+      min_redeem_points: cfg.minRedeemPoints,
+      rates: cfg.rates,
       client_id: clientId,
       balance,
-      can_redeem: enabled && balance >= minPoints,
+      can_redeem: cfg.enabled && balance >= cfg.minRedeemPoints,
       has_activity: hasActivity,
     };
   }
@@ -2145,8 +2142,7 @@ function createViews({ app }) {
    * والعميل بلا أي شراء يُستبعد كما عندهم (لا نملأ القائمة أصفارًا).
    */
   function topClients(url) {
-    const raw = Number(url.searchParams.get('limit'));
-    const limit = raw >= 1 && raw <= 20 ? raw : 5;
+    const limit = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 5));
 
     const TOTAL_SQL = `(
       COALESCE((SELECT SUM(s.sell_price - s.discount + COALESCE(s.extra_fees, 0))
@@ -2271,6 +2267,26 @@ function createViews({ app }) {
   // الشكل: {balance, deposits, withdrawals, expenses, netFlow, expense_keys,
   //         owner_withdrawal_keys, today:{in,out,expenses,net,count}, wallets}
   function safeBalanceFull(url) {
+    // الأصل (db.js:19511-19534) ينشئ المحافظ الافتراضية الناقصة لفرع
+    // الجهاز عند قراءة الرصيد — قراءة تكتب، لكنها عقد الشاشة عند فرع جديد.
+    try {
+      const defaults = [
+        ['cash', 'كاش سائل - افتراضي'],
+        ['mobile_wallet', 'محفظة إلكترونية - افتراضي'],
+        ['bank', 'حساب بنكي - افتراضي'],
+      ];
+      for (const [type, name] of defaults) {
+        const exists = conn.prepare(
+          'SELECT id FROM payment_wallets WHERE type = ? AND is_default = 1 AND branch_id = ?'
+        ).get(type, currentBranch());
+        if (!exists) {
+          conn.prepare(
+            'INSERT INTO payment_wallets (name, type, is_default, is_active, branch_id) VALUES (?, ?, 1, 1, ?)'
+          ).run(name, type, currentBranch());
+        }
+      }
+    } catch (_e) { /* كما عندهم: فشل الإنشاء لا يمنع قراءة الرصيد */ }
+
     const row = conn.prepare(`
       SELECT ${safeFlowSelect('st')}
       FROM safe_transactions st
@@ -2310,22 +2326,22 @@ function createViews({ app }) {
 
     if (target != null) {
       const last = conn.prepare(
-        `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)} AND user_id = ?`
-      ).get(target);
+        'SELECT MAX(closed_at) AS t FROM shift_closings WHERE branch_id = ? AND user_id = ?'
+      ).get(currentBranch(), target);
       let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
-               FROM cash_ledger WHERE ${scope('', url)} AND user_id = ?`;
-      const args = [target];
+               FROM cash_ledger WHERE branch_id = ? AND user_id = ?`;
+      const args = [currentBranch(), target];
       if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
       const r = conn.prepare(q).get(...args) || {};
       return { balance: r.balance || 0, scope: 'user', user_id: target };
     }
 
     const last = conn.prepare(
-      `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)}`
-    ).get();
+      'SELECT MAX(closed_at) AS t FROM shift_closings WHERE branch_id = ?'
+    ).get(currentBranch());
     let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
-             FROM cash_ledger WHERE ${scope('', url)}`;
-    const args = [];
+             FROM cash_ledger WHERE branch_id = ?`;
+    const args = [currentBranch()];
     if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
     const r = conn.prepare(q).get(...args) || {};
     return { balance: r.balance || 0, scope: 'system' };
@@ -4072,259 +4088,529 @@ function createViews({ app }) {
   // ══════════════════════════════════════════════════════════════════
 
   /**
-   * يكتب سطر تدقيق — `logAudit` عندهم.
+   * يكتب سطر تدقيق — `logAudit` عندهم (db/middleware.js:916): الفشل
+   * يُبتلع ولا يُسقط العملية، و`user_id` هو مستخدم الجلسة.
    *
-   * `user_id` يبقى NULL دائمًا: العمود مربوط بمفتاح خارجي إلى جدولهم
-   * `users` وهو فاضي عندنا (المستخدمون في `auth_users`). كتابة معرّف
-   * هناك كانت سترمي FOREIGN KEY. فالفاعل يُسجَّل في `details` بالاسم.
+   * عندنا المستخدمون في `auth_users` وجدولهم `users` قد يكون فارغًا،
+   * والعمود مربوط به بمفتاح خارجي: نكتب المعرّف إن وُجد صفّه في
+   * `users` (كما في قواعد مُرحَّلة/مبذورة)، وإلا NULL بدل رمي FOREIGN
+   * KEY — الاسم محفوظ في `details` على أي حال.
    */
-  function auditWrite(action, details) {
-    conn.prepare('INSERT INTO audit_log (action, details) VALUES (?, ?)')
-      .run(action, JSON.stringify(details));
+  function auditWrite(action, details, userId) {
+    try {
+      const uid = userId != null
+        && conn.prepare('SELECT id FROM users WHERE id = ?').get(userId)
+        ? userId : null;
+      conn.prepare('INSERT INTO audit_log (action, details, user_id) VALUES (?, ?, ?)')
+        .run(action, JSON.stringify(details), uid);
+    } catch (_e) { /* logAudit عندهم يبتلع الخطأ */ }
   }
 
-  /** الآجل على صفّ = الإجمالي − المدفوع (ولا سالب) — في SQL. */
-  function dueOf(gross, off, paid) {
-    return conn.prepare('SELECT MAX(@g - @o - MAX(@p, 0), 0) AS due').get({ g: gross, o: off, p: paid }).due;
+  /** فرع الجهاز — `ownBranchOnly` عندهم (db.js:381): حارس لا عرض. */
+  function ownBranch() {
+    const row = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+    return row && row.branch_id ? Number(row.branch_id) : 1;
+  }
+
+  /** تقريب مال لخانات العملة — `roundMoney` عندهم (db/money.js:41). */
+  function roundMoneySql(dp, value) {
+    return conn.prepare('SELECT ROUND(@v, @dp) AS v').get({ v: value, dp }).v;
   }
 
   /**
-   * فرق الآجل على دفتر المورد — `supplierSaleEditAdjust` (db.js:1838).
-   * قيد فرق واحد فقط؛ قيد البيع الأصلي لا يُلمس.
+   * الآجل على صف بيعة جهاز — `supplierDueOfSaleRow` (db.js:1819):
+   * السعر − الخصم + الرسوم الإضافية − المدفوع، ولا سالب، مقرَّبًا.
+   * الرسوم جزء من الآجل كما وقت البيع، وإلا بقي فرق على دفتر المورد.
    */
-  function supplierEditAdjust(supplierId, oldDue, newDue, invoiceNumber, refId, user) {
+  function supplierDueDevice(dp, row, sell, off, settled) {
+    if (!row.buyer_supplier_id) return 0;
+    return conn.prepare(
+      'SELECT MAX(ROUND(@sell - @off + @fees - MAX(@paid, 0), @dp), 0) AS due',
+    ).get({ sell, off, fees: Number(row.extra_fees) || 0, paid: settled, dp }).due;
+  }
+
+  /** الآجل على صف إكسسوار/قطعة: الإجمالي − المدفوع، ولا سالب (بلا تقريب). */
+  function supplierDueTotal(total, paid) {
+    return conn.prepare('SELECT MAX(@total - MAX(@paid, 0), 0) AS due')
+      .get({ total, paid }).due;
+  }
+
+  /**
+   * فرق الآجل على دفتر المورد — `supplierSaleEditAdjust` (db.js:1834)
+   * فوق `supplierSaleLedger` (db.js:1792): قيد فرق واحد فقط (قيد البيع
+   * الأصلي لا يُلمس)، ورصيد المورد المخزَّن يتحرّك معه، والقيد يحمل
+   * `balance_before/after` وملحوظة `(الآجل old → new)`. الآجل زاد →
+   * قيد `sale` بالفرق (يقلّل ما ندين به)، قلّ → `sale_return`.
+   * مورد محذوف → `supplier_not_found` كما عندهم (يُترجم 500 في الأعلى).
+   */
+  function supplierEditAdjust(dp, supplierId, oldDue, newDue, invoiceNumber, refId, user) {
     if (!supplierId) return;
-    const row = conn.prepare(`
-      SELECT ROUND(@new - @old, 2) AS diff,
-             ABS(ROUND(@new - @old, 2)) AS abs_diff,
-             ABS(ROUND(@new - @old, 2)) >= 0.005 AS moves`).get({ new: newDue, old: oldDue });
-    if (!row.moves) return;
+    const diff = conn.prepare('SELECT ROUND(@new - @old, @dp) AS diff')
+      .get({ new: newDue, old: oldDue, dp }).diff;
+    if (Math.abs(diff) < 0.005) return;
+    const amt = roundMoneySql(dp, Math.abs(diff));
+    if (!(amt > 0)) return;
+    const sup = conn.prepare('SELECT id, name, balance FROM suppliers WHERE id = ?').get(supplierId);
+    if (!sup) throw new Error('supplier_not_found');
+    const reverse = diff < 0;
+    const before = roundMoneySql(dp, Number(sup.balance) || 0);
+    const after = conn.prepare('SELECT ROUND(@before + @delta, @dp) AS v')
+      .get({ before, delta: reverse ? amt : -amt, dp }).v;
+    conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(after, supplierId);
     conn.prepare(`
-      INSERT INTO supplier_transactions (supplier_id, type, amount, reference_type, reference_id, notes, created_by)
-      VALUES (?, ?, ?, 'pos_sale_edit', ?, ?, ?)`)
-      .run(supplierId, row.diff < 0 ? 'sale_return' : 'sale', row.abs_diff, refId,
-        `تعديل فاتورة بيعة للمورد${invoiceNumber ? ' - فاتورة ' + invoiceNumber : ''} (${user})`, user);
+      INSERT INTO supplier_transactions (supplier_id, type, amount, balance_before, balance_after,
+        reference_type, reference_id, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, 'pos_sale_edit', ?, ?, ?)`)
+      .run(supplierId, reverse ? 'sale_return' : 'sale', amt, before, after, refId,
+        'تعديل فاتورة بيعة للمورد'
+          + (invoiceNumber ? ' - فاتورة ' + invoiceNumber : '')
+          + ` (الآجل ${oldDue} → ${newDue})`,
+        user || 'system');
   }
 
   /**
-   * كلمة مرور مدير نشِط — `checkPassword` عندهم، على جدولنا `auth_users`
-   * (جدولهم `users` فاضي عندنا). الدور يُقرأ من `auth_roles` بالربط.
+   * المدير الذي طابقت كلمة المرور — عندهم أي صف نشط بدور
+   * `admin|manager` في `users` (db.js:9275)؛ عندنا `auth_users` +
+   * `auth_roles` (جدولهم `users` فارغ). الترتيب بالمعرّف كما قراءة
+   * جدولهم بلا ORDER BY. الاسم المُعاد هو من تُنسب إليه الملحوظات
+   * والتدقيق (`edited_by`)، لا مستخدم الجلسة بالضرورة.
    */
-  function adminPasswordOk(password) {
+  function verifiedAdminFor(password) {
     const rows = conn.prepare(`
-      SELECT u.password_hash, u.password_salt FROM auth_users u
-      JOIN auth_roles r ON r.id = u.role_id
-      WHERE u.is_active = 1 AND r.name IN ('admin', 'manager')`).all();
-    return rows.some((u) => verifyPassword(password, u.password_hash, u.password_salt));
+      SELECT u.id, u.username, u.password_hash, u.password_salt, r.name AS role
+      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE u.is_active = 1 AND r.name IN ('admin', 'manager')
+      ORDER BY u.id`).all();
+    for (const u of rows) {
+      if (verifyPassword(password, u.password_hash, u.password_salt)) {
+        return { id: u.id, username: u.username, role: u.role };
+      }
+    }
+    return null;
   }
 
-  function editInvoiceItem(body, session) {
-    const dp = Number(readSetting('decimal_places') || 2);
-    const num = (v) => Number(v);
-    const saleId = num(body.sale_id);
-    const itemType = String(body.item_type || '').trim();
-    const invoiceNumber = String(body.invoice_number || '').trim();
-    const editReason = String(body.edit_reason || '').trim();
-    const sell = num(body.new_sell_price);
-    const off = num(body.new_discount);
-    const settled = num(body.new_paid_amount);
-    const actor = session && session.username ? session.username : null;
-    const actorId = session && session.userId ? session.userId : null;
+  function adminPasswordOk(password) {
+    return verifiedAdminFor(password) !== null;
+  }
 
+  /**
+   * قفل اعتماد المدير — عندهم على كائن الجلسة نفسه
+   * (`adminVerifyFailedAttempts/LockedUntil`، db.js:9260): خمس محاولات
+   * فاشلة → قفل 30 دقيقة، ويزول بنجاح أو بانقضاء المدة أو بجلسة جديدة.
+   * جلستنا تُبنى من `auth_sessions` كل طلب، فالحالة هنا خريطة بمعرّف
+   * الجلسة داخل العملية — نفس عمر حالة الأصل (ذاكرة العملية) ونفس
+   * النطاق (الجلسة لا المستخدم). نكتب الحقلين على كائن الجلسة أيضًا
+   * كما عندهم، لمن يقرأهما من الكائن نفسه.
+   */
+  const adminVerifyState = new Map();
+  function verifyStateOf(session) {
+    const key = session && session.id != null
+      ? `s:${session.id}`
+      : `u:${session ? session.userId : ''}:${session ? session.username : ''}`;
+    let st = adminVerifyState.get(key);
+    if (!st) {
+      st = {
+        failed: Number(session && session.adminVerifyFailedAttempts) || 0,
+        lockedUntil: Number(session && session.adminVerifyLockedUntil) || 0,
+      };
+      adminVerifyState.set(key, st);
+    }
+    return st;
+  }
+  function syncVerifyState(session, st) {
+    if (session) {
+      session.adminVerifyFailedAttempts = st.failed;
+      session.adminVerifyLockedUntil = st.lockedUntil;
+    }
+  }
+
+  /**
+   * PUT /edit-invoice-item — db.js:9234-9705 حرفًا في الترتيب والرسائل:
+   * دور `admin` وحده (`requireAdmin`، المدير مرفوض) قبل قراءة الحقول،
+   * ثم تحقق الحقول والمبالغ، ثم كلمة مرور المدير أخيرًا مع القفل.
+   * الموزِّع (`elos-db.js`) يمرّر الجسم والجلسة فقط؛ كل البوابات هنا
+   * حتى لا ينعكس ترتيب التحقق بين طبقتين.
+   */
+  function editInvoiceItem(body, session) {
+    if (!session) return { __status: 401, error: 'غير مصرح - يرجى تسجيل الدخول' };
+    if (String(session.role || '') !== 'admin') {
+      return { __status: 403, error: 'هذه العملية مخصصة للمديرين فقط' };
+    }
+
+    const p = body || {};
+    const saleId = Number(p.sale_id);
+    const itemType = (p.item_type || '').trim(); // device, accessory, repair_part
+    const invoiceNumber = (p.invoice_number || '').trim();
+    const adminPassword = (p.admin_password || '').trim();
+    const editReason = (p.edit_reason || '').trim();
+
+    const newSellPrice = Number(p.new_sell_price);
+    const newDiscount = Number(p.new_discount);
+    const newPaidAmount = Number(p.new_paid_amount);
+
+    // تغيير طريقة الدفع (اختياري): القيد الجديد على المحفظة الجديدة،
+    // والعكس يرجع للقديمة فالرصيدان يتظبطان.
+    const newWalletType = ['cash', 'mobile_wallet', 'bank'].includes(p.new_wallet_type)
+      ? p.new_wallet_type : null;
+    const newWalletIdRaw = p.new_wallet_id ? parseInt(p.new_wallet_id, 10) : null;
+
+    // ✅ Validations — بنفس ترتيب الأصل، وكلها قبل كلمة المرور
     if (!saleId || !itemType || !invoiceNumber) return { __status: 400, error: 'بيانات ناقصة' };
+    if (!adminPassword) return { __status: 400, error: 'كلمة مرور المدير مطلوبة' };
     if (!editReason) return { __status: 400, error: 'سبب التعديل مطلوب' };
     if (!['device', 'accessory', 'repair_part'].includes(itemType)) {
       return { __status: 400, error: 'نوع العنصر غير صحيح' };
     }
-    const bad = [sell, off, settled].some((v) => !Number.isFinite(v) || v < 0);
-    if (bad) return { __status: 400, error: 'القيم الجديدة غير صحيحة' };
+    if (Number.isNaN(newSellPrice) || newSellPrice < 0) return { __status: 400, error: 'سعر البيع غير صحيح' };
+    if (Number.isNaN(newDiscount) || newDiscount < 0) return { __status: 400, error: 'الخصم غير صحيح' };
+    if (Number.isNaN(newPaidAmount) || newPaidAmount < 0) return { __status: 400, error: 'المبلغ المدفوع غير صحيح' };
 
-    if (itemType === 'device') {
-      const row = conn.prepare('SELECT * FROM sales WHERE id = ? AND invoice_number = ?').get(saleId, invoiceNumber);
-      if (!row) return { __status: 404, error: 'عملية البيع غير موجودة' };
-      if (row.status === 'returned') return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
-
-      const chk = conn.prepare(`
-        SELECT ROUND(@sell - @off, @dp) AS net,
-               @off > @sell AS off_over,
-               @settled > (@sell - @off) AS settled_over`).get({ sell, off, settled, dp });
-      if (chk.off_over) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز السعر' };
-      if (chk.settled_over) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
-
-      // حدّ الائتمان — يُحسب على الصفوف الأخرى + الآجل الجديد، في SQL.
-      if (row.client_id) {
-        const credit = conn.prepare(`
-          SELECT c.credit_limit AS lim,
-                 COALESCE((SELECT SUM(CASE WHEN s2.status = 'completed'
-                             THEN (s2.sell_price - COALESCE(s2.discount, 0) - COALESCE(s2.paid_now, 0))
-                             ELSE 0 END)
-                           FROM sales s2 WHERE s2.client_id = c.id AND s2.id <> @id), 0)
-                 + (@sell - @off - @settled) AS projected
-          FROM clients c WHERE c.id = @cid`).get({ id: saleId, cid: row.client_id, sell, off, settled });
-        if (credit && credit.lim > 0 && credit.projected > credit.lim) {
-          return { __status: 400, error: `تجاوز حد الائتمان (${credit.lim})` };
-        }
-      }
-
-      const oldEntries = conn.prepare(`
-        SELECT * FROM cash_ledger
-        WHERE ref = 'sale' AND kind = 'in' AND (note LIKE ? OR note LIKE ?)`)
-        .all(`sale#${saleId}%`, `%فاتورة#${saleId}%`);
-
-      withTransaction(conn, () => {
-        conn.prepare(`
-          UPDATE sales
-             SET sell_price = @sell, discount = @off, paid_now = @settled,
-                 vat_amount = ROUND((@sell - @off) - (@sell - @off) / (1 + COALESCE(vat_rate, 0) / 100.0), @dp)
-           WHERE id = @id`).run({ sell, off, settled, dp, id: saleId });
-
-        for (const e of oldEntries) {
-          conn.prepare(`
-            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, category)
-            VALUES ('out', ?, 'sale_edit_reversal', ?, ?, ?, ?, ?, ?, 'sale_edit:device')`)
-            .run(e.amount, `عكس: ${e.note} (تعديل بواسطة ${actor || '—'})`,
-              e.wallet_type || 'cash', e.wallet_id,
-              e.user_id != null ? e.user_id : actorId,
-              e.username != null ? e.username : actor,
-              e.shift_id != null ? e.shift_id : null);
-        }
-
-        if (settled > 0) {
-          const primary = oldEntries[0] || null;
-          const device = conn.prepare('SELECT type, model, storage, color FROM devices WHERE id = ?').get(row.device_id);
-          const label = device ? [device.type, device.model, device.storage, device.color].filter(Boolean).join(' - ') : 'جهاز';
-          conn.prepare(`
-            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id)
-            VALUES ('in', ?, 'sale', ?, ?, ?, ?, ?, ?)`)
-            .run(settled, `بيع ${label} (معدّل بواسطة ${actor || '—'}) - فاتورة#${saleId}`,
-              primary ? (primary.wallet_type || 'cash') : 'cash',
-              primary ? primary.wallet_id : null,
-              primary && primary.user_id != null ? primary.user_id : (row.user_id != null ? row.user_id : actorId),
-              primary && primary.username != null ? primary.username : actor,
-              primary && primary.shift_id != null ? primary.shift_id : null);
-          conn.prepare('UPDATE sales SET payment_methods = ? WHERE id = ?')
-            .run(JSON.stringify([{ method: primary ? (primary.wallet_type || 'cash') : 'cash', amount: settled }]), saleId);
-        } else {
-          conn.prepare('UPDATE sales SET payment_methods = NULL WHERE id = ?').run(saleId);
-        }
-
-        supplierEditAdjust(row.buyer_supplier_id,
-          dueOf(row.sell_price, 0, row.paid_now || 0),
-          dueOf(sell, off, settled), invoiceNumber, saleId, actor);
-      });
-
-      const after = conn.prepare('SELECT sell_price, discount, paid_now, vat_amount FROM sales WHERE id = ?').get(saleId);
-      auditWrite('INVOICE_ITEM_EDITED', {
-        invoice_number: invoiceNumber, sale_id: saleId, item_type: itemType,
-        old_values: { sell_price: row.sell_price, discount: row.discount || 0, paid_now: row.paid_now || 0 },
-        new_values: after, edit_reason: editReason, edited_by: actor,
-      });
-      return {
-        ok: true,
+    // ✅ Verify admin password — قفل خمس محاولات/30 دقيقة على الجلسة
+    const st = verifyStateOf(session);
+    if (st.lockedUntil > Date.now()) {
+      const remainingMin = Math.ceil((st.lockedUntil - Date.now()) / 60000);
+      auditWrite('INVOICE_EDIT_FAILED', {
+        reason: 'admin_verify_rate_limited',
+        invoice_number: invoiceNumber,
         sale_id: saleId,
         item_type: itemType,
-        old_values: { sell_price: row.sell_price, discount: row.discount || 0, paid_now: row.paid_now || 0 },
-        new_values: { sell_price: after.sell_price, discount: after.discount, paid_now: after.paid_now },
+        requester_username: session.username,
+      }, session.userId);
+      return {
+        __status: 429,
+        error: `تم إيقاف محاولات اعتماد المدير مؤقتاً. حاول بعد ${remainingMin} دقيقة`,
       };
     }
+    if (st.lockedUntil) {
+      st.failed = 0;
+      st.lockedUntil = 0;
+      syncVerifyState(session, st);
+    }
 
-    // ── الإكسسوار وقطعة الصيانة: نفس القاعدة، والفرق عمود الربح ──
-    const table = itemType === 'accessory' ? 'accessory_movements' : 'repair_parts_pos_sales';
-    const paidColumn = itemType === 'accessory' ? 'paid_amount' : 'paid_amount';
-    const row = conn.prepare(`SELECT * FROM ${table} WHERE id = ? AND invoice_number = ?`).get(saleId, invoiceNumber);
-    if (!row) return { __status: 404, error: 'عملية البيع غير موجودة' };
-    if (row.status === 'returned') return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
+    const verifiedAdmin = verifiedAdminFor(adminPassword);
+    if (!verifiedAdmin) {
+      st.failed += 1;
+      if (st.failed >= 5) st.lockedUntil = Date.now() + (30 * 60 * 1000);
+      syncVerifyState(session, st);
+      auditWrite('INVOICE_EDIT_FAILED', {
+        reason: 'invalid_admin_password',
+        invoice_number: invoiceNumber,
+        sale_id: saleId,
+        item_type: itemType,
+        requester_username: session.username,
+        failed_attempts: st.failed,
+      }, session.userId);
+      if (st.failed >= 5) {
+        return {
+          __status: 403,
+          error: 'تم إيقاف محاولات اعتماد المدير لمدة 30 دقيقة بسبب المحاولات الفاشلة',
+        };
+      }
+      return { __status: 401, error: 'كلمة مرور المدير غير صحيحة' };
+    }
+    st.failed = 0;
+    st.lockedUntil = 0;
+    syncVerifyState(session, st);
 
-    // net = سعر الوحدة × الكمية − الخصم · total = net + الرسوم + الضريبة
-    const calc = `
-      SELECT ROUND(@sell * ABS(COALESCE(quantity, 1)) - @off, @dp) AS net,
-             ROUND(@off - @sell * ABS(COALESCE(quantity, 1)), @dp) AS over,
-             ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
-                   + COALESCE(extra_fees, 0)
-                   + ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
-                           * COALESCE(vat_rate, 0) / 100.0, @dp), @dp) AS gross
-      FROM ${table} WHERE id = @id`;
-    const chk = conn.prepare(calc).get({ sell, off, dp, id: saleId });
-    if (chk.over > 0) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز إجمالي السعر' };
-    if (settled > chk.gross) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
+    const dp = Number(readSetting('decimal_places') || 2);
+    const { ensureWalletId } = require('../backend/wallet-guard');
 
-    const ref = itemType === 'accessory'
-      ? `accessory_sale_${saleId}`
-      : `repair_part_sale_${row.movement_id}`;
-    const oldEntries = conn.prepare("SELECT * FROM cash_ledger WHERE ref = ? AND kind = 'in'").all(ref);
-    const category = itemType === 'accessory' ? 'sale_edit:accessory' : 'sale_edit:repair_part';
-    const label = itemType === 'accessory'
-      ? (conn.prepare('SELECT name FROM accessories WHERE id = ?').get(row.accessory_id) || {}).name || 'إكسسوار'
-      : (conn.prepare('SELECT name FROM repair_parts WHERE id = ?').get(row.part_id) || {}).name || 'قطعة';
+    /**
+     * عكس القيود القديمة وكتابة القيد الجديد — النمط المشترك للأنواع
+     * الثلاثة (db.js:9345/9475/9595): العكس يُنسب لصاحب البيعة الأصلية
+     * (user/shift القيد الأصلي، وإلا مستخدم الجلسة) وبـ`category`
+     * سلّة النوع؛ والقيد الجديد على محفظة التبديل إن طُلبت وإلا محفظة
+     * أول قيد قديم، محلولة بـ`ensureWalletId` (افتراضية النوع عند
+     * الغياب)، ومنسوبًا للأصلي أيضًا. `payment_methods` تُزامَن مع
+     * المدفوع الجديد شاملة `wallet_id`، أو NULL إن صار صفرًا.
+     * `onWalletSwitch(editWalletId)` يحدّث صف البيعة نفسه عند التبديل.
+     */
+    function reverseAndRebook({ oldEntries, category, newRef, newNote, table, onWalletSwitch }) {
+      for (const entry of oldEntries) {
+        conn.prepare(`
+          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, category, created_at)
+          VALUES ('out', ?, 'sale_edit_reversal', ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`)
+          .run(entry.amount,
+            `عكس: ${entry.note} (تعديل بواسطة ${verifiedAdmin.username})`,
+            entry.wallet_type || 'cash',
+            entry.wallet_id,
+            entry.user_id != null ? entry.user_id : session.userId,
+            entry.username != null ? entry.username : session.username,
+            entry.shift_id != null ? entry.shift_id : null,
+            category);
+      }
 
-    const oldValues = itemType === 'accessory'
-      ? { unit_price: row.unit_price, total_price: row.total_price, discount: row.discount || 0, paid_amount: row.paid_amount || 0 }
-      : { unit_price: row.unit_price, total_price: row.total_price, discount: row.discount || 0, paid_amount: row.paid_amount || 0, profit: row.profit || 0 };
+      if (newPaidAmount > 0) {
+        const primaryWallet = oldEntries.length > 0 ? oldEntries[0] : null;
+        const editWalletType = newWalletType || (primaryWallet && primaryWallet.wallet_type) || 'cash';
+        const editWalletId = ensureWalletId(conn, editWalletType,
+          newWalletType ? newWalletIdRaw : (primaryWallet && primaryWallet.wallet_id));
+        if (newWalletType && onWalletSwitch) onWalletSwitch(editWalletType, editWalletId);
+        return { primaryWallet, editWalletType, editWalletId };
+      }
+      conn.prepare(`UPDATE ${table} SET payment_methods = NULL WHERE id = ?`).run(saleId);
+      return null;
+    }
 
-    withTransaction(conn, () => {
-      const profitSet = itemType === 'repair_part'
-        ? `, profit = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off) + COALESCE(extra_fees, 0)
-                            - COALESCE(cost_price, 0) * ABS(COALESCE(quantity, 1)), @dp)`
-        : '';
+    function bookNewEntry({ booked, row, ref, note }) {
+      const { primaryWallet, editWalletType, editWalletId } = booked;
+      const origUserId = primaryWallet && primaryWallet.user_id != null
+        ? primaryWallet.user_id
+        : (row.user_id != null ? row.user_id : session.userId);
+      const origUsername = primaryWallet && primaryWallet.username != null
+        ? primaryWallet.username : session.username;
+      const origShiftId = primaryWallet && primaryWallet.shift_id != null
+        ? primaryWallet.shift_id : null;
       conn.prepare(`
-        UPDATE ${table}
-           SET unit_price = @sell,
-               discount = @off,
-               ${paidColumn} = @settled,
-               vat_amount = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
-                                  * COALESCE(vat_rate, 0) / 100.0, @dp),
-               total_price = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
-                                   + COALESCE(extra_fees, 0)
-                                   + ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
-                                           * COALESCE(vat_rate, 0) / 100.0, @dp), @dp)
-               ${profitSet}
-         WHERE id = @id`).run({ sell, off, settled, dp, id: saleId });
+        INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, created_at)
+        VALUES ('in', ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', 'localtime'))`)
+        .run(newPaidAmount, ref, note, editWalletType, editWalletId,
+          origUserId, origUsername, origShiftId);
+    }
 
-      for (const e of oldEntries) {
-        conn.prepare(`
-          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, category)
-          VALUES ('out', ?, 'sale_edit_reversal', ?, ?, ?, ?, ?, ?, ?)`)
-          .run(e.amount, `عكس: ${e.note} (تعديل بواسطة ${actor || '—'})`,
-            e.wallet_type || 'cash', e.wallet_id,
-            e.user_id != null ? e.user_id : actorId,
-            e.username != null ? e.username : actor,
-            e.shift_id != null ? e.shift_id : null, category);
-      }
+    try {
+      let result;
 
-      if (settled > 0) {
-        const primary = oldEntries[0] || null;
-        conn.prepare(`
-          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id)
-          VALUES ('in', ?, ?, ?, ?, ?, ?, ?, ?)`)
-          .run(settled, ref, `بيع ${label} (معدّل بواسطة ${actor || '—'})`,
-            primary ? (primary.wallet_type || 'cash') : 'cash',
-            primary ? primary.wallet_id : null,
-            primary && primary.user_id != null ? primary.user_id : (row.user_id != null ? row.user_id : actorId),
-            primary && primary.username != null ? primary.username : actor,
-            primary && primary.shift_id != null ? primary.shift_id : null);
-        conn.prepare(`UPDATE ${table} SET payment_methods = ? WHERE id = ?`)
-          .run(JSON.stringify([{ method: primary ? (primary.wallet_type || 'cash') : 'cash', amount: settled }]), saleId);
+      if (itemType === 'device') {
+        // ═══ تعديل بيع جهاز ═══
+        const sale = conn.prepare('SELECT * FROM sales WHERE id = ? AND invoice_number = ?')
+          .get(saleId, invoiceNumber);
+        if (!sale) return { __status: 404, error: 'عملية البيع غير موجودة' };
+        if (sale.status === 'returned') return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
+
+        // السعر شامل الضريبة — تُعاد نسبتها المحفوظة من داخل الإجمالي
+        // (`vatInsideGross` db.js:486؛ لا نسبة أو لا إجمالي = لا ضريبة).
+        const chk = conn.prepare(`
+          SELECT @sell - @off AS net,
+                 CASE WHEN COALESCE(@rate, 0) > 0 AND (@sell - @off) > 0
+                      THEN ROUND((@sell - @off) - (@sell - @off) / (1 + @rate / 100.0), @dp)
+                      ELSE 0 END AS vat`).get({
+          sell: newSellPrice, off: newDiscount, rate: sale.vat_rate, dp,
+        });
+        if (newDiscount > newSellPrice) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز سعر البيع' };
+        if (newPaidAmount > chk.net) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
+
+        // حد الائتمان: آجل البيعات المكتملة الأخرى على فرع الجهاز وحده
+        // (`ownBranchOnly`) + الآجل الجديد، وفقط إن بقي آجل جديد.
+        if (sale.client_id && newPaidAmount < chk.net) {
+          const client = conn.prepare('SELECT * FROM clients WHERE id = ?').get(sale.client_id);
+          if (client && client.credit_limit > 0) {
+            const otherBalance = conn.prepare(`
+              SELECT COALESCE(SUM(
+                CASE WHEN status = 'completed'
+                     THEN (sell_price - COALESCE(discount, 0) - COALESCE(paid_now, 0))
+                     ELSE 0 END), 0) AS bal
+              FROM sales WHERE branch_id = ? AND client_id = ? AND id != ?`)
+              .get(ownBranch(), sale.client_id, saleId).bal || 0;
+            const projected = conn.prepare('SELECT @other + (@net - @paid) AS v')
+              .get({ other: otherBalance, net: chk.net, paid: newPaidAmount }).v;
+            if (projected > client.credit_limit) {
+              return { __status: 400, error: `تجاوز حد الائتمان (${client.credit_limit} ج.م)` };
+            }
+          }
+        }
+
+        const oldValues = {
+          sell_price: sale.sell_price,
+          discount: sale.discount || 0,
+          paid_now: sale.paid_now || 0,
+        };
+
+        withTransaction(conn, () => {
+          conn.prepare(`
+            UPDATE sales SET sell_price = ?, discount = ?, paid_now = ?, vat_amount = ? WHERE id = ?`)
+            .run(newSellPrice, newDiscount, newPaidAmount, chk.vat, saleId);
+
+          supplierEditAdjust(dp, sale.buyer_supplier_id,
+            supplierDueDevice(dp, sale, sale.sell_price, sale.discount || 0, sale.paid_now || 0),
+            supplierDueDevice(dp, sale, newSellPrice, newDiscount, newPaidAmount),
+            invoiceNumber, saleId, verifiedAdmin.username);
+
+          const oldEntries = conn.prepare(`
+            SELECT * FROM cash_ledger
+            WHERE ref = 'sale' AND (note LIKE ? OR note LIKE ?) AND kind = 'in'`)
+            .all(`sale#${saleId}%`, `%فاتورة#${saleId}%`);
+
+          const booked = reverseAndRebook({
+            oldEntries,
+            category: 'sale_edit:device',
+            table: 'sales',
+            onWalletSwitch: (walletType, walletId) => {
+              // كما عندهم حرفًا (db.js:9413) — عمود `sales.wallet_id`
+              // غير موجود في مخطط القاعدة الطازجة عند الطرفين، فالتبديل
+              // على جهاز مدفوع يرمي هنا ويُترجم 500 بعد التراجع الكامل.
+              conn.prepare('UPDATE sales SET payment_method = ?, wallet_id = ? WHERE id = ?')
+                .run(walletType, walletId, saleId);
+            },
+          });
+          if (booked) {
+            const dev = conn.prepare('SELECT type, model, storage, color FROM devices WHERE id = ?')
+              .get(sale.device_id);
+            const label = dev
+              ? [dev.type, dev.model, dev.storage, dev.color].filter(Boolean).join(' - ')
+              : 'جهاز';
+            bookNewEntry({
+              booked,
+              row: sale,
+              ref: 'sale',
+              note: `بيع ${label} (معدّل بواسطة ${verifiedAdmin.username}) - فاتورة#${saleId}`,
+            });
+            conn.prepare('UPDATE sales SET payment_methods = ? WHERE id = ?')
+              .run(JSON.stringify([{
+                method: booked.editWalletType, amount: newPaidAmount, wallet_id: booked.editWalletId,
+              }]), saleId);
+          }
+        });
+
+        result = {
+          old_values: oldValues,
+          new_values: { sell_price: newSellPrice, discount: newDiscount, paid_now: newPaidAmount },
+        };
       } else {
-        conn.prepare(`UPDATE ${table} SET payment_methods = NULL WHERE id = ?`).run(saleId);
+        // ═══ تعديل بيع إكسسوار / قطعة غيار ═══
+        // الإكسسوار: بحثه مقيّد بـ`type='sale'` ومرتجعه 409. القطعة:
+        // لا فحص مرتجع عندهم أصلًا — المرتجعة تُعدَّل (db.js:9538).
+        const isAcc = itemType === 'accessory';
+        const table = isAcc ? 'accessory_movements' : 'repair_parts_pos_sales';
+        const sale = isAcc
+          ? conn.prepare(`SELECT * FROM accessory_movements
+                          WHERE id = ? AND invoice_number = ? AND type = 'sale'`)
+            .get(saleId, invoiceNumber)
+          : conn.prepare('SELECT * FROM repair_parts_pos_sales WHERE id = ? AND invoice_number = ?')
+            .get(saleId, invoiceNumber);
+        if (!sale) return { __status: 404, error: 'عملية البيع غير موجودة' };
+        if (isAcc && sale.status === 'returned') {
+          return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
+        }
+
+        // سعر الوحدة صافي من الضريبة؛ الإجمالي = الصافي + الرسوم
+        // المحفوظة + ضريبة على الصافي (`vatOnNet` db.js:491).
+        // كمية الإكسسوار مطلقة القيمة، والقطعة كما هي (db.js:9449/9542).
+        const quantity = isAcc ? Math.abs(sale.quantity || 1) : (sale.quantity || 1);
+        const chk = conn.prepare(`
+          SELECT @sell * @qty - @off AS net,
+                 CASE WHEN COALESCE(@rate, 0) > 0 AND (@sell * @qty - @off) > 0
+                      THEN ROUND((@sell * @qty - @off) * @rate / 100.0, @dp)
+                      ELSE 0 END AS vat
+          `).get({ sell: newSellPrice, qty: quantity, off: newDiscount, rate: sale.vat_rate, dp });
+        const keptExtraFees = Number(sale.extra_fees) || 0;
+        const totals = conn.prepare(`
+          SELECT @net + @fees + @vat AS total,
+                 @net + @fees - COALESCE(@cost, 0) * @qty AS profit`)
+          .get({ net: chk.net, fees: keptExtraFees, vat: chk.vat, cost: sale.cost_price == null ? null : sale.cost_price, qty: quantity });
+        if (newDiscount > newSellPrice * quantity) {
+          return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز إجمالي السعر' };
+        }
+        if (newPaidAmount > totals.total) {
+          return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
+        }
+
+        const oldValues = isAcc
+          ? {
+            unit_price: sale.unit_price,
+            total_price: sale.total_price,
+            discount: sale.discount || 0,
+            paid_amount: sale.paid_amount || 0,
+          }
+          : {
+            unit_price: sale.unit_price,
+            total_price: sale.total_price,
+            discount: sale.discount || 0,
+            paid_amount: sale.paid_amount || 0,
+            profit: sale.profit || 0,
+          };
+
+        const ref = isAcc ? `accessory_sale_${saleId}` : `repair_part_sale_${sale.movement_id}`;
+
+        withTransaction(conn, () => {
+          if (isAcc) {
+            conn.prepare(`
+              UPDATE accessory_movements
+              SET unit_price = ?, total_price = ?, discount = ?, paid_amount = ?, vat_amount = ?
+              WHERE id = ?`)
+              .run(newSellPrice, totals.total, newDiscount, newPaidAmount, chk.vat, saleId);
+          } else {
+            conn.prepare(`
+              UPDATE repair_parts_pos_sales
+              SET unit_price = ?, total_price = ?, discount = ?, paid_amount = ?, profit = ?, vat_amount = ?
+              WHERE id = ?`)
+              .run(newSellPrice, totals.total, newDiscount, newPaidAmount, totals.profit, chk.vat, saleId);
+          }
+
+          supplierEditAdjust(dp, sale.buyer_supplier_id,
+            supplierDueTotal(sale.total_price || 0, sale.paid_amount || 0),
+            supplierDueTotal(totals.total, newPaidAmount),
+            invoiceNumber, saleId, verifiedAdmin.username);
+
+          const oldEntries = conn.prepare(
+            "SELECT * FROM cash_ledger WHERE ref = ? AND kind = 'in'",
+          ).all(ref);
+
+          const booked = reverseAndRebook({
+            oldEntries,
+            category: isAcc ? 'sale_edit:accessory' : 'sale_edit:repair_part',
+            table,
+            onWalletSwitch: (walletType) => {
+              conn.prepare(`UPDATE ${table} SET payment_method = ? WHERE id = ?`)
+                .run(walletType, saleId);
+            },
+          });
+          if (booked) {
+            const label = isAcc
+              ? (conn.prepare('SELECT name FROM accessories WHERE id = ?').get(sale.accessory_id) || {}).name || 'إكسسوار'
+              : (conn.prepare('SELECT name FROM repair_parts WHERE id = ?').get(sale.part_id) || {}).name || 'قطعة غيار';
+            bookNewEntry({
+              booked,
+              row: sale,
+              ref,
+              note: isAcc
+                ? `بيع ${label} (معدّل بواسطة ${verifiedAdmin.username})`
+                : `بيع قطعة غيار: ${label} (معدّل بواسطة ${verifiedAdmin.username})`,
+            });
+            conn.prepare(`UPDATE ${table} SET payment_methods = ? WHERE id = ?`)
+              .run(JSON.stringify([{
+                method: booked.editWalletType, amount: newPaidAmount, wallet_id: booked.editWalletId,
+              }]), saleId);
+          }
+        });
+
+        result = {
+          old_values: oldValues,
+          new_values: isAcc
+            ? {
+              unit_price: newSellPrice, total_price: totals.total,
+              discount: newDiscount, paid_amount: newPaidAmount,
+            }
+            : {
+              unit_price: newSellPrice, total_price: totals.total,
+              discount: newDiscount, paid_amount: newPaidAmount, profit: totals.profit,
+            },
+        };
       }
 
-      supplierEditAdjust(row.buyer_supplier_id,
-        dueOf(row.total_price, 0, row.paid_amount || 0),
-        dueOf(chk.gross, 0, settled), invoiceNumber, saleId, actor);
-    });
+      auditWrite('INVOICE_ITEM_EDITED', {
+        invoice_number: invoiceNumber,
+        sale_id: saleId,
+        item_type: itemType,
+        old_values: result.old_values,
+        new_values: result.new_values,
+        new_payment_method: newWalletType || undefined,
+        new_wallet_id: newWalletType ? (newWalletIdRaw || 'default') : undefined,
+        edit_reason: editReason,
+        edited_by: verifiedAdmin.username,
+        session_user: session.username,
+      }, session.userId);
 
-    const after = conn.prepare(`SELECT unit_price, total_price, discount, paid_amount FROM ${table} WHERE id = ?`).get(saleId);
-    auditWrite('INVOICE_ITEM_EDITED', {
-      invoice_number: invoiceNumber, sale_id: saleId, item_type: itemType,
-      old_values: oldValues, new_values: after, edit_reason: editReason, edited_by: actor,
-    });
-    return {
-      ok: true,
-      sale_id: saleId,
-      item_type: itemType,
-      old_values: oldValues,
-      new_values: { unit_price: after.unit_price, total_price: after.total_price, discount: after.discount, paid_amount: after.paid_amount },
-    };
+      return { ok: true, sale_id: saleId, item_type: itemType, ...result };
+    } catch (error) {
+      auditWrite('INVOICE_EDIT_ERROR', {
+        invoice_number: invoiceNumber,
+        sale_id: saleId,
+        item_type: itemType,
+        error: error.message,
+      }, session.userId);
+      return { __status: 500, error: 'فشل تعديل الفاتورة: ' + error.message };
+    }
   }
 
   /**

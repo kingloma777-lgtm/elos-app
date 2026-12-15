@@ -60,7 +60,10 @@ const json = (value, status = 200) =>
   new Response(JSON.stringify(value === undefined ? null : value), { status, headers: JSON_HEADERS });
 
 /** شكل خطئهم: `{error: '<message>'}` وحالة HTTP — نفس `err()` في db.js. */
-const fail = (message, status = 400) => json({ error: String(message) }, status);
+const fail = (message, status = 400, headers) => new Response(
+  JSON.stringify({ error: String(message) }),
+  { status, headers: { ...JSON_HEADERS, ...(headers || {}) } }
+);
 
 /**
  * الفاتورة المعلّقة (`db/held-invoices.js`): أخطاؤها `HeldError` بشكل
@@ -125,6 +128,41 @@ const ledgerActor = (ctx) => ({
   ...actorOf(ctx),
   permissions: ctx.session ? ctx.session.permissions : null,
 });
+
+/**
+ * كشف حساب العميل — db.js:13859 بلا شرط طريقة: أي فعل يصل للمعالج نفسه
+ * (الصلاحية المركزية تشتق الفعل من الطريقة: POST = clients/write).
+ * البيانات من `backend/client-statement.js` (منقول بالحرف).
+ */
+const clientStatementRun = async (ctx, _request, url) => {
+  const r = clientStatementData(ctx.app.db, url.searchParams.get('id'), {
+    from: url.searchParams.get('from'),
+    to: url.searchParams.get('to'),
+  }, {
+    clientBalanceSQL: ctx.views.clientBalanceSQL,
+    dateRangeSargable,
+  });
+  if (r.error) return fail(r.error, r.status);
+  return json(r);
+};
+
+/**
+ * `requireAccountPermission` عندهم (db/middleware.js:820): البوابة المركزية
+ * تقبل `clients` أو `suppliers` لأنها لا ترى جسم الطلب؛ بعد قراءة
+ * `account_type` يُفحص مورد الطرف نفسه. نوع غير صالح يُترك للمعالج
+ * ليردّ «نوع الحساب غير صحيح» كما عندهم (الفحص بعد التطهير لا قبله).
+ * الرفض هنا لا يُسجَّل PERMISSION_DENIED — عندهم التسجيل في البوابة فقط.
+ */
+const accountTypeDenied = (ctx, payload, action) => {
+  const raw = payload && payload.account_type;
+  const accountType = raw ? String(raw).trim().toLowerCase() : '';
+  if (accountType !== 'client' && accountType !== 'supplier') return null;
+  const resource = accountType === 'supplier' ? 'suppliers' : 'clients';
+  const permissions = ctx.session ? ctx.session.permissions : null;
+  if (authz.hasPermission(permissions, resource, action)) return null;
+  const label = action === 'delete' ? 'الحذف' : 'التعديل';
+  return fail(`ليس لديك صلاحية ${label} لـ ${resource}`, 403);
+};
 
 /**
  * مسار محجوب على خدمة لا نملكها: 503 مع اسم الخدمة.
@@ -264,7 +302,16 @@ function asResponse(err) {
         : /FORBIDDEN/.test(err.code) ? 403
           : /UNAUTHORIZED/.test(err.code) ? 401
             : 400;
-    return json({ error: err.message, code: err.code, details: err.details }, status);
+    const body = { error: err.message, code: err.code, details: err.details };
+    // عقد التكرار عندهم حقول علوية ({ok:false,duplicate,existing_id,
+    // existing_time,error}) تقرأها الشاشة مباشرة — لا تُدفن في details.
+    if (err.details && err.details.duplicate) {
+      body.ok = false;
+      body.duplicate = true;
+      body.existing_id = err.details.existing_id;
+      body.existing_time = err.details.existing_time;
+    }
+    return json(body, status);
   }
   return json({ error: err && err.message ? err.message : String(err) }, 500);
 }
@@ -364,16 +411,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const result = ctx.devices.sellDevice({
-        deviceId: int(p.id),
-        sellPrice: num(p.price),
-        discount: num(p.discount, 0),
-        paidNow: p.amount_paid === undefined ? null : num(p.amount_paid),
-        clientId: int(p.client_id),
-        paymentMethod: p.payment_method || 'cash',
-        walletId: int(p.wallet_id),
-      });
-      return json({ ok: true, saleId: result.saleId });
+      return json(ctx.devices.sellRoute(p, actorOf(ctx)));
     },
   },
 
@@ -385,106 +423,34 @@ const ROUTES = {
   'accessory-sale': {
     method: 'POST',
     async run(ctx, request) {
+      // db.js:27073: فحص ثانٍ داخل المعالج — accessories/write فوق
+      // بوابة sales/write المركزية.
+      const denied = authz.check(ctx.session ? ctx.session.permissions : null, 'accessories', 'POST');
+      if (denied) return fail(denied.error, denied.status);
       const p = await readBody(request);
-      const result = ctx.slice.createSale({
-        itemId: int(p.accessory_id),
-        quantity: num(p.quantity, 1),
-        paymentMethod: p.payment_method || 'cash',
-        clientId: int(p.client_id),
-        invoiceNumber: p.invoice_number || null,
-      });
-      return json({
-        ok: true,
-        sale_id: result.saleId,
-        invoice_number: result.invoiceNumber,
-        accessory_name: result.itemName,
-        quantity: result.quantity,
-        total_price: result.total,
-        paid_amount: result.cashAmount,
-        remaining: 0,
-      });
+      return json(ctx.slice.accessorySaleRoute(p, actorOf(ctx)));
     },
   },
 
   // ── مرتجع الجهاز: POST /return-sale — db.js:9707 ────────────────────
-  // وسائطهم: {sale_id, refund_amount, reason, restock, wallet_type,
-  //           wallet_id, is_deferred_return}
-  // ردّهم: {ok, withdrew_from_safe, return_invoice_number}
-  // شريحتنا ترفض المرتجع إذا لم يكفِ الدرج ولا تسحب من الخزنة — فالقيمة
-  // صفر بالبناء، وهي الصدق: لم يُسحب شيء.
+  // الجسم كاملًا إلى backend/returns.js:returnSale (restock/آجل/محفظة/
+  // قصّ+رسوم/سحب خزنة) مع فاعل الجلسة لختم القيود.
   'return-sale': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const saleId = int(p.sale_id);
-      const row = ctx.app.db.prepare('SELECT invoice_number FROM sales WHERE id = ?').get(saleId);
-      if (!row) return fail('الفاتورة مش موجودة', 404);
-
-      // الرمز إلزامي عندنا: نقرأ ما نراه الآن من نفس دالة البحث التي
-      // تستخدمها الشاشة، لا من حساب نعيده هنا.
-      const found = ctx.returns.lookupInvoice(row.invoice_number);
-      const result = ctx.returns.createDeviceReturn({
-        saleId,
-        refundAmount: p.refund_amount === undefined ? null : num(p.refund_amount),
-        reason: p.reason || '',
-        openQtySeen: found.openQty,
-      });
-      return json({
-        ok: true,
-        withdrew_from_safe: 0,
-        return_invoice_number: result.returnInvoiceNumber,
-      });
+      return json(ctx.returns.returnSale(p, actorOf(ctx)));
     },
   },
 
-  // ── مرتجع الإكسسوار: POST /return-invoice — db.js:8496 ──────────────
-  // وسائطهم: {invoice_number, idempotency_key, items:[{sale_id,
-  //           item_type, refund_amount, restock?}], reason, restock}
-  // شريحتنا تُرجع صنفًا واحدًا في النداء الواحد، وشاشتهم (inline-return)
-  // تُرسل صنفًا واحدًا. أكثر من صنف = رفض صريح لا نصف تنفيذ.
+  // ── مرتجع الفاتورة: POST /return-invoice — db.js:8496 ───────────────
+  // الجسم كاملًا إلى backend/returns.js:returnInvoice (متعدد الأصناف/
+  // return_all/مفتاح تكرار/restock لكل بند/آجل/محفظة) مع فاعل الجلسة.
   'return-invoice': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const items = Array.isArray(p.items) ? p.items : [];
-      if (items.length === 0) return fail('لا توجد عناصر قابلة للإرجاع في هذه الفاتورة', 404);
-      if (items.length > 1) {
-        throw new BackendError(
-          'E_MULTI_ITEM_RETURN',
-          'مرتجع متعدد الأصناف غير مدعوم في هذه الشريحة — صنف واحد لكل طلب',
-          { items: items.length }
-        );
-      }
-
-      const item = items[0];
-      const saleId = int(item.sale_id);
-      const found = ctx.returns.lookupInvoice(p.invoice_number);
-      const result = found.kind === 'device'
-        ? ctx.returns.createDeviceReturn({
-          saleId,
-          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
-          reason: p.reason || '',
-          openQtySeen: found.openQty,
-        })
-        : ctx.returns.createReturn({
-          saleId,
-          quantity: item.quantity === undefined ? null : num(item.quantity),
-          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
-          reason: p.reason || '',
-          openQtySeen: found.openQty,
-        });
-
-      return json({
-        ok: true,
-        invoice_number: p.invoice_number,
-        return_invoice_number: result.returnInvoiceNumber,
-        items_returned: 1,
-        devices_returned: found.kind === 'device' ? 1 : 0,
-        accessories_returned: found.kind === 'device' ? 0 : 1,
-        repair_parts_returned: 0,
-        total_refund: result.refundAmount,
-        withdrawn_from_safe: 0,
-      });
+      return json(ctx.returns.returnInvoice(p, actorOf(ctx)));
     },
   },
 
@@ -511,15 +477,15 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const created = ctx.clients.create({
-        name: p.name,
-        phone: p.phone || null,
-        address: p.address || null,
-        notes: p.notes || null,
-        category: p.category || 'regular',
-        clientType: p.client_type || 'sales',
-      });
-      return json({ ok: true, id: created.clientId });
+      try {
+        return json(ctx.clients.addRoute(p, actorOf(ctx)));
+      } catch (e) {
+        // شكل الأصل حرفًا (db.js:12938): code + existing_client في الأعلى.
+        if (e && e.code === 'PHONE_EXISTS') {
+          return json({ error: e.message, code: 'PHONE_EXISTS', existing_client: e.details.existing_client }, 400);
+        }
+        throw e;
+      }
     },
   },
 
@@ -1230,7 +1196,7 @@ const ROUTES = {
   'loyalty-transactions': {
     method: 'GET',
     async run(ctx, _request, url) {
-      return json(ctx.clients.loyaltyTransactions(Object.fromEntries(url.searchParams.entries())));
+      return json(ctx.clients.loyaltyTransactions(Object.fromEntries(url.searchParams.entries()), ctx.views.scope('', url)));
     },
   },
 
@@ -1255,17 +1221,7 @@ const ROUTES = {
   // الذي يبني منه تذكير المديونية الكشف عندهم، فالرقم واحد في الشاشتين.
   'client-statement': {
     method: 'GET',
-    async run(ctx, _request, url) {
-      const r = clientStatementData(ctx.app.db, url.searchParams.get('id'), {
-        from: url.searchParams.get('from'),
-        to: url.searchParams.get('to'),
-      }, {
-        clientBalanceSQL: ctx.views.clientBalanceSQL,
-        dateRangeSargable,
-      });
-      if (r.error) return fail(r.error, r.status);
-      return json(r);
-    },
+    run: clientStatementRun,
   },
 
   // GET /account-adjustments — db.js:13774 · القيود اليدوية على حساب عميل/مورد
@@ -1447,15 +1403,15 @@ const ROUTES = {
   // الشكل من معالجهم بالسطر المذكور فوق كل مدخل، والحساب كله في SQL.
   // ══════════════════════════════════════════════════════════════════
 
-  // GET /safe-balance — db.js:19498
+  // safe-balance — db.js:19498 (بلا فحص فعل عندهم)
   'safe-balance': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.safeBalanceFull(url)); },
   },
 
-  // GET /cash-balance — db.js:19575 · `{balance, scope, user_id?}`
+  // cash-balance — db.js:19575 · `{balance, scope, user_id?}` (بلا فحص فعل عندهم)
   'cash-balance': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.cashBalance(url, ctx.session)); },
   },
 
@@ -1794,24 +1750,14 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.zakatBusinessSnapshot(url)); },
   },
 
-  // PUT /edit-invoice-item — db.js:9235 · تعديل بند فاتورة (مدير فقط)
+  // PUT /edit-invoice-item — db.js:9234 · تعديل بند فاتورة (admin فقط)
+  // كل البوابات داخل `editInvoiceItem` بترتيب الأصل: دور admin، ثم
+  // الحقول والمبالغ، ثم كلمة مرور المدير مع قفل المحاولات. الموزِّع
+  // يقرأ الجسم كما `body(req)` عندهم (JSON فاسد = {}) ويمرّر فقط.
   'edit-invoice-item': {
     method: 'PUT',
     async run(ctx, request) {
-      // بوابتان كما عندهم: الجلسة والصلاحية أولًا (`authz` في الموزِّع)،
-      // ثم دور المدير — لا يكفي أن يملك المستخدم `sales`.
-      const role = ctx.session && ctx.session.role ? String(ctx.session.role) : '';
-      if (!['admin', 'manager'].includes(role)) {
-        return fail('هذه العملية مخصصة للمديرين فقط', 403);
-      }
-      // كلمة مرور المدير تُتحقّق مقابل `auth_users` (جدولهم `users` فاضي).
-      const raw = request.text ? await request.text() : '';
-      let body = {};
-      try { body = raw ? JSON.parse(raw) : {}; } catch (_e) { return fail('بيانات غير صالحة', 400); }
-      const typed = String(body.admin_password || '').trim();
-      if (!typed) return fail('كلمة مرور المدير مطلوبة', 400);
-      if (!ctx.views.adminPasswordOk(typed)) return fail('كلمة مرور المدير غير صحيحة', 401);
-
+      const body = await readBody(request);
       const r = ctx.views.editInvoiceItem(body, ctx.session);
       if (r && r.__status) return fail(r.error, r.__status);
       return json(r);
@@ -2515,6 +2461,20 @@ const ROUTES_METHOD = {
   // `accessories` في `authz.gen.json`) — نفس ما يفعله الأصل نصًّا:
   // `requirePermission(session, route, 'POST')` ← `accessories.write`.
   // الحقول والقواعد في `AccessoryBackend.create` لا هنا: هذا الملف جسر.
+  // client-recent بلا فحص طريقة عندهم (db.js:13870) — POST/PUT/DELETE تصل نفس المعالج.
+  'POST client-recent': {
+    method: 'POST',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+  'PUT client-recent': {
+    method: 'PUT',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+  'DELETE client-recent': {
+    method: 'DELETE',
+    async run(ctx, _request, url) { return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries()))); },
+  },
+
   // POST /blacklist — db.js:23754 · 409 إن كان الـIMEI نشطًا في القائمة.
   // في `ROUTES_METHOD` لأن `blacklist` مسجَّل بفعل GET (قائمة).
   'POST blacklist': {
@@ -2750,7 +2710,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.clients.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.clients.remove(p, actorOf(ctx)));
     },
   },
 
@@ -2759,9 +2719,15 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.clients.bulkImport(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.clients.bulkImport(p, actorOf(ctx)));
     },
   },
+
+  // client-statement بأي طريقة — db.js:13859 بلا شرط طريقة (انظر clientStatementRun)
+  'POST client-statement': { method: 'POST', run: clientStatementRun },
+  'PUT client-statement': { method: 'PUT', run: clientStatementRun },
+  'PATCH client-statement': { method: 'PATCH', run: clientStatementRun },
+  'DELETE client-statement': { method: 'DELETE', run: clientStatementRun },
 
   // POST /clients-payment — db.js:13185 · تحصيل من عميل (خزنة أو درج POS)
   'POST clients-payment': {
@@ -2804,6 +2770,9 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
+      // db.js:13731 — صلاحية الطرف نفسه فوق بوابة clients|suppliers
+      const denied = accountTypeDenied(ctx, p, 'write');
+      if (denied) return denied;
       return json(ctx.clients.adjustmentAdd(p, actorOf(ctx)));
     },
   },
@@ -2813,6 +2782,9 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
+      // db.js:13827 — حذف قيد = delete على مورد الطرف نفسه
+      const denied = accountTypeDenied(ctx, p, 'delete');
+      if (denied) return denied;
       return json(ctx.clients.adjustmentDelete(p, actorOf(ctx)));
     },
   },
@@ -3748,7 +3720,7 @@ const DYNAMIC = [
   { re: /^users\/(\d+)\/permissions$/, method: 'PUT', key: 'users-permissions-write' },
   { re: /^users\/(\d+)\/permissions$/, method: 'DELETE', key: 'users-permissions-reset' },
   // db.js:19124 — حذف قالب حركة خزنة بالمعرّف (حذف فعلي: جدول قوالب لا دفتر)
-  { re: /^safe-transaction-templates\/(\d+)$/, method: 'DELETE', key: 'safe-transaction-templates/delete' },
+  { re: /^safe-transaction-templates\/(\d+)(?:\/.*)?$/, method: 'DELETE', key: 'safe-transaction-templates/delete' },
   // ── المحافظ والحسابات البنكية بمعرّف — db.js:41376 · 41402 · 41449 ·
   //    41643 · 41669 · 41718 ─────────────────────────────────────────
   { re: /^payment-wallets\/(\d+)$/, method: 'GET', key: 'payment-wallet-detail' },
@@ -3757,20 +3729,24 @@ const DYNAMIC = [
   { re: /^bank-accounts\/(\d+)$/, method: 'GET', key: 'bank-account-detail' },
   { re: /^bank-accounts\/(\d+)$/, method: 'PUT', key: 'bank-account-update' },
   { re: /^bank-accounts\/(\d+)$/, method: 'DELETE', key: 'bank-account-delete' },
-  { re: /^held-invoices\/(\d+)$/, method: 'GET', key: 'held-invoices/detail' },
-  // ── الفاتورة المعلّقة: أفعال بمعرّف — db/held-invoices.js:handle ────
-  // (لا `raw`: كل الأفعال أرقام؛ `lines/:lineNo` يحمل معرّفين.)
-  { re: /^held-invoices\/(\d+)\/claim$/, method: 'POST', key: 'held-claim' },
-  { re: /^held-invoices\/(\d+)\/takeover$/, method: 'POST', key: 'held-takeover' },
-  { re: /^held-invoices\/(\d+)\/unclaim$/, method: 'POST', key: 'held-unclaim' },
-  { re: /^held-invoices\/(\d+)\/cancel$/, method: 'POST', key: 'held-cancel' },
-  { re: /^held-invoices\/(\d+)\/extend$/, method: 'POST', key: 'held-extend' },
-  { re: /^held-invoices\/(\d+)\/reprice$/, method: 'POST', key: 'held-reprice' },
-  { re: /^held-invoices\/(\d+)\/convert$/, method: 'POST', key: 'held-convert' },
-  { re: /^held-invoices\/(\d+)\/lines$/, method: 'POST', key: 'held-add-line' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PATCH', key: 'held-patch-line', second: 'lineNo' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'POST', key: 'held-patch-line', second: 'lineNo' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PUT', key: 'held-patch-line', second: 'lineNo' },
+  // ── الفاتورة المعلّقة — db/held-invoices.js:handle ───────────────────
+  // الأصل يفكّ المسار بـ`split('/')` فكًّا رخوًا: المعرّف `Number(parts[1])`
+  // (غير الرقمي ← NaN، وcancel/extend يرجعان لـ`client_request_id` في الجسم)،
+  // ومقاطع زائدة بعد الفعل تُتجاهل، والمسار كله يُصغَّر قبل المطابقة فالفعل
+  // غير حسّاس لحالة الحروف. `lines` وحدها مضبوطة بعدد المقاطع: ٣ للإضافة
+  // و٤ للتعديل (ورقم السطر `Number(parts[3])` أيضًا).
+  { re: /^held-invoices\/([^/]+)$/, method: 'GET', key: 'held-invoices/detail' },
+  { re: /^held-invoices\/([^/]+)\/claim(?:\/.*)?$/i, method: 'POST', key: 'held-claim' },
+  { re: /^held-invoices\/([^/]+)\/takeover(?:\/.*)?$/i, method: 'POST', key: 'held-takeover' },
+  { re: /^held-invoices\/([^/]+)\/unclaim(?:\/.*)?$/i, method: 'POST', key: 'held-unclaim' },
+  { re: /^held-invoices\/([^/]+)\/cancel(?:\/.*)?$/i, method: 'POST', key: 'held-cancel' },
+  { re: /^held-invoices\/([^/]+)\/extend(?:\/.*)?$/i, method: 'POST', key: 'held-extend' },
+  { re: /^held-invoices\/([^/]+)\/reprice(?:\/.*)?$/i, method: 'POST', key: 'held-reprice' },
+  { re: /^held-invoices\/([^/]+)\/convert(?:\/.*)?$/i, method: 'POST', key: 'held-convert' },
+  { re: /^held-invoices\/([^/]+)\/lines$/i, method: 'POST', key: 'held-add-line' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'PATCH', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'POST', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'PUT', key: 'held-patch-line', second: 'lineNo' },
   // ── الشراء من البائع: أفعال بمعرّف — db/held-purchases.js:handle ────
   { re: /^held-purchases\/(\d+)$/, method: 'GET', key: 'held-purchases/detail' },
   { re: /^held-purchases\/(\d+)\/context$/, method: 'GET', key: 'held-purchase-context' },
@@ -3779,7 +3755,9 @@ const DYNAMIC = [
   // المرحلة 15 — S1: مسارات بمعرّف. `invoice` معرّفه **نصّ** (رقم فاتورة أو
   // `RET-…`)، فالقبض يبقى كما هو بلا تحويل رقمي — `raw: true`.
   // GET /invoice-number/:type — db.js:23576 · توليد رقم فاتورة من العدّاد (نصّ النوع)
-  { re: /^invoice-number\/([^/]+)$/, method: 'GET', key: 'invoice-number', raw: true },
+  // الأصل: `route.split('/')[1]` على مسار مُصغَّر — مقاطع زائدة تُتجاهل
+  // والنوع يُصغَّر (`SALE` يعمل)؛ `lower` يفعل الثاني هنا.
+  { re: /^invoice-number\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-number', raw: true, lower: true },
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
   { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
   { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
@@ -3797,8 +3775,8 @@ const DYNAMIC = [
   // `check-imei` بلا معرّف مرفوض في المعالج نفسه (طول < 10)، فلا نمط بلا
   // معرّف — والأصل كذلك: شرطه `route.startsWith('check-imei/')`.
   { re: /^check-imei\/([^/]+)$/, method: 'GET', key: 'check-imei', raw: true },
-  { re: /^blacklist\/(\d+)$/, method: 'PUT', key: 'blacklist-update' },
-  { re: /^blacklist\/(\d+)$/, method: 'DELETE', key: 'blacklist-delete' },
+  { re: /^blacklist\/(.*)$/, method: 'PUT', key: 'blacklist-update', raw: true },
+  { re: /^blacklist\/(.*)$/, method: 'DELETE', key: 'blacklist-delete', raw: true },
   // ── الجهاز بمعرّف — db.js:5420 · 5430 ──────────────────────────────
   // الأصل يقرأ `route.match(/^devices\/\d+$/)` للفعلين، فالنمط واحد والمفتاح
   // يختلف بالفعل. و`/scrap` لا يطابق `(\d+)$` فلا يتعارض معه.
@@ -3892,8 +3870,11 @@ const DYNAMIC = [
   { re: /^installment-delete\/(\d+)$/, method: 'POST', key: 'installment-delete' },
   { re: /^installment-settle\/(\d+)$/, method: 'POST', key: 'installment-settle' },
   // ── عمليات المبيعات — db.js:8143 · 8192 (`raw`: الكود نصّ قد يبدأ بصفر) ──
-  { re: /^return-lookup\/([^/]+)$/, method: 'GET', key: 'return-lookup', raw: true },
-  { re: /^invoice-by-code\/([^/]+)$/, method: 'GET', key: 'invoice-by-code', raw: true },
+  // الأصل يقرأ الكود من المقطع الثاني في المسار الأصلي الحالة ويتجاهل ما
+  // بعده — فالكود يحتفظ بحالته (يُردّ كما هو في رسائل الخطأ) والمقاطع
+  // الزائدة لا تُسقط المسار.
+  { re: /^return-lookup\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'return-lookup', raw: true },
+  { re: /^invoice-by-code\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-by-code', raw: true },
   // ── حذف جهاز مؤرشف — db.js:10068 · `device/:id` (مفرد، غير `devices/:id`) ──
   { re: /^device\/(\d+)$/, method: 'DELETE', key: 'device-delete' },
 ];
@@ -4800,6 +4781,41 @@ const ALIASES = new Map([
 function createElosDb(deps) {
   const counter = deps.counter || (() => {});
 
+  // حدّ المعدل عندهم (db.js:2373-2421 + db/middleware.js:1023): المفتاح
+  // الجلسة وحدها لا المسار، الكتابة 200/دقيقة (1000 لمسارات الاستيراد،
+  // و100/30ث للبيع/المرتجع/حذف البيع)، وقراءة sales/accessory-movements/
+  // repair-parts-sales ‏500/دقيقة. مسارات الترخيص مستثناة. OPTIONS عندنا
+  // فحص CORS محلي لا طلب بيانات، فلا يُحتسب.
+  const rateLimitStore = new Map();
+  function checkRateLimit(sessionId, route, maxRequests, windowMs) {
+    const critical = ['sell', 'return-sale', 'delete-sale'].includes(route);
+    const actualMax = critical ? Math.floor(maxRequests / 2) : maxRequests;
+    const actualWindow = critical ? Math.floor(windowMs / 2) : windowMs;
+    const now = Date.now();
+    const key = sessionId || 'anonymous';
+    let record = rateLimitStore.get(key);
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + actualWindow };
+      rateLimitStore.set(key, record);
+    }
+    if (record.count >= actualMax) {
+      const retryAfter = Math.ceil((record.resetTime - now) / 1000);
+      return {
+        allowed: false,
+        retryAfter,
+        message: `تم تجاوز الحد المسموح. يرجى المحاولة بعد ${retryAfter} ثانية`,
+      };
+    }
+    record.count++;
+    rateLimitStore.set(key, record);
+    if (rateLimitStore.size > 100) {
+      for (const [k, v] of rateLimitStore.entries()) {
+        if (now > v.resetTime) rateLimitStore.delete(k);
+      }
+    }
+    return { allowed: true };
+  }
+
   /**
    * يحسم المعالج: فعلٌ إضافي على مسار مسجَّل ← مسار ثابت ← مسار بمعرّف.
    * يعيد `{run, params}` أو `null`.
@@ -4810,7 +4826,7 @@ function createElosDb(deps) {
     if (byMethod) return byMethod;
 
     const fixed = ROUTES[name];
-    if (fixed && fixed.method === method) return fixed;
+    if (fixed && (fixed.method === method || fixed.method === '*')) return fixed;
 
     for (const d of DYNAMIC) {
       if (d.method !== method) continue;
@@ -4819,7 +4835,7 @@ function createElosDb(deps) {
       const spec = (d.key === 'held-invoices/detail' || d.key === 'held-purchases/detail') ? ROUTES[d.key] : DYNAMIC_ROUTES[d.key];
       if (!spec) continue;
       // `raw` يحفظ المقطع نصًّا: `invoice/RET-1001` ليس رقمًا.
-      const params = { id: d.raw ? m[1] : Number(m[1]) };
+      const params = { id: d.raw ? (d.lower ? m[1].toLowerCase() : m[1]) : Number(m[1]) };
       // بعض المسارات تحمل معرّفين (`stocktakes/:id/items/:itemId`) — الاسم
       // الثاني يُعلَن في النمط نفسه، وإلا صار الرقم بلا اسم يُقرأ من `id`.
       if (d.second) params[d.second] = Number(m[2]);
@@ -4872,7 +4888,7 @@ function createElosDb(deps) {
     // `auth/logout` يُقرأ «auth» فلا يجد معالجه.
     if (process.env.ELOS_DEBUG_DB) process.stderr.write(`[elos-db] ${request.method} ${request.url}\n`);
     const host = String(url.hostname || '').toLowerCase();
-    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '');
+    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
     const route = tail ? `${host}/${tail}` : host;
     const method = String(request.method || 'GET').toUpperCase();
 
@@ -4884,6 +4900,26 @@ function createElosDb(deps) {
 
     // الفحص المسبق لـCORS: لا عمل، ولا عدّ — ليس نداءً على سطحهم.
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
+
+    if (!route.startsWith('license/')) {
+      const bulkRoutes = ['suppliers-add', 'clients-add', 'inventory-add', 'inventory-bulk-add',
+        'accessories-add', 'warehouse-items', 'repair-parts', 'repair-parts-bulk-import', 'accessories-bulk-import'];
+      const criticalReadRoutes = ['sales', 'accessory-movements', 'repair-parts-sales'];
+      let limit = null;
+      if (method !== 'GET') limit = bulkRoutes.some((br) => route.includes(br)) ? 1000 : 200;
+      else if (criticalReadRoutes.some((cr) => route.includes(cr))) limit = 500;
+      if (limit !== null) {
+        const check = checkRateLimit(request.headers.get('x-session-id') || 'anonymous', route, limit, 60000);
+        if (!check.allowed) {
+          return fail(check.message, 429, {
+            'Retry-After': check.retryAfter.toString(),
+            'X-RateLimit-Limit': String(limit),
+            'X-RateLimit-Remaining': '0',
+            'X-RateLimit-Reset': new Date(Date.now() + check.retryAfter * 1000).toISOString(),
+          });
+        }
+      }
+    }
 
     const ctx = deps.backend();
     const auth = ctx.auth;
@@ -4936,16 +4972,34 @@ function createElosDb(deps) {
     const spec = resolve(route, method);
 
     if (!spec) {
+      // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
+      // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
+      // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
-      // فيردّ `404 Route not found: <route مُصغَّر>`.
+      // فيردّ `404 Route not found: <route>` (db.js:42750).
+      if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|payment-wallets)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
+      if (/^installment-(due|breakdown|pay|settle|update|delete|create|plans|stats)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (/^(suppliers-payment|supplier-transactions|supplier-payments|supplier-sales-report)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
       counter(route, method, 'stub');
-      // مسارات مشتريات/موردين منفَّذة بطريقة أخرى: الأصل يسقط لآخر
-      // المعالج فيردّ 404 Route not found (db.js:42943) لا 501.
-      if (['purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import', 'suppliers-update', 'suppliers-delete'].includes(route)) {
+      // مسارات منفَّذة بطريقة أخرى: الأصل يسقط لآخر المعالج فيردّ
+      // 404 Route not found لا 501.
+      if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist',
+        'purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import',
+        'suppliers-update', 'suppliers-delete'].includes(route)
+        || route.startsWith('blacklist/')) {
         return fail(`Route not found: ${route}`, 404);
       }
       return notImplemented(route);
@@ -4971,8 +5025,8 @@ function createElosDb(deps) {
         ctx.views.useBranch(session ? session.branchId : 0);
       }
       const response = await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
-      // تحذير allow_warn عندهم header على الرد الناجح: أحداث الرصيد
-      // السالب التي سببها هذا الطلب وحده (db/safe-negative-guard.js).
+      // تحذير allow_warn عندهم header على الرد الناجح (db.js:42946-42963):
+      // أحداث الرصيد السالب التي سببها هذا الطلب وحده.
       if (mutating && dbConn && response.status >= 200 && response.status < 300) {
         try {
           const events = dbConn.prepare(
