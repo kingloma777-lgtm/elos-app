@@ -16,7 +16,23 @@ const { asBusyError } = require('./errors');
  * الترجمة دالة واحدة (asBusyError) فلا يتفرّق الكود في مكانين. لا إعادة
  * محاولة هنا: القرار للمستدعي، والرمز E_DB_BUSY هو ما يبني عليه.
  */
+let savepointSeq = 0;
 function withTransaction(conn, fn) {
+  // Nested call (e.g. purchase-dedupe inside purchase-add's transaction):
+  // better-sqlite3 in the original opens a SAVEPOINT here; BEGIN would throw
+  // 'cannot start a transaction within a transaction' (batch18 sweep).
+  if (conn.inTransaction) {
+    const name = `wt_sp_${++savepointSeq}`;
+    conn.exec(`SAVEPOINT ${name}`);
+    try {
+      const out = fn();
+      conn.exec(`RELEASE ${name}`);
+      return out;
+    } catch (err) {
+      try { conn.exec(`ROLLBACK TO ${name}`); conn.exec(`RELEASE ${name}`); } catch (_) {}
+      throw asBusyError(err);
+    }
+  }
   try {
     conn.exec('BEGIN IMMEDIATE');
   } catch (err) {

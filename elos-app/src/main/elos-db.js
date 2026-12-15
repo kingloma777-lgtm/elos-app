@@ -719,8 +719,12 @@ const ROUTES = {
   // ── العملاء: GET /clients?id= · /clients?q= · /clients?all=1 ────────
   // db.js:12692 — ردّهم مصفوفة صفوف، أو صف واحد عند `id`.
   'clients': {
-    method: 'GET',
+    // Original has no method check (db.js:12723): any method lists/stats/id.
+    method: '*',
     async run(ctx, request, url) {
+      if (ctx.views && typeof ctx.views.clientsRoute === 'function') {
+        return json(ctx.views.clientsRoute(url));
+      }
       const id = url.searchParams.get('id');
       if (id) {
         const one = ctx.clients.get(int(id));
@@ -1259,7 +1263,7 @@ const ROUTES = {
   // GET /dashboard-alerts — db.js:18037 · {alerts, totals, checked_at}
   'dashboard-alerts': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.dashboardAlerts(url)); },
+    async run(ctx, _request, url) { return json(ctx.views.dashboardAlerts(url, ctx.session)); },
   },
 
   // GET /drawer-wallets-balance — db.js:31876 · أرصدة الدرج من `cash_ledger`
@@ -1283,12 +1287,13 @@ const ROUTES = {
   // GET /my-sales-target — db.js:22943 · هدف البائع من `employees`
   'my-sales-target': {
     method: 'GET',
-    async run(ctx, _request) { return json(ctx.views.mySalesTarget(ctx.session ? ctx.session.userId : 0)); },
+    async run(ctx, _request) { return json(ctx.views.mySalesTarget(ctx.session ? ctx.session.userId : 0, ctx.session)); },
   },
 
-  // GET /reminders — db.js:18262
+  // GET /reminders — db.js:18293: بلا فحص فعل عندهم، أي فعل يردّ القائمة
+  // (الصلاحية المركزية تشتق الفعل: POST = reminders/write).
   'reminders': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.reminders(url)); },
   },
 
@@ -1364,13 +1369,26 @@ const ROUTES = {
     async run(ctx, _request, url) {
       const db = ctx.app.db;
       const today = db.prepare("SELECT date('now','localtime') AS d").get().d;
-      const dateParam = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : null);
-      const from = dateParam(url.searchParams.get('from')) || `${today.slice(0, 8)}01`;
-      const to = dateParam(url.searchParams.get('to')) || today;
-      const branch = Number(ctx.session ? ctx.session.branchId : 1) || 1;
+      // Batch18 (db.js:32781 + context.js dateParam): invalid shape is
+      // a 400, datetime is accepted; scope is branchScope (HQ may view
+      // all/one branch, bound/non-HQ stays on its branch) — not the
+      // session branch alone.
+      const dateParam = (v) => {
+        if (v === null || v === undefined) return null;
+        const t = String(v).trim();
+        if (!t) return null;
+        if (!/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/.test(t)) return undefined;
+        return t;
+      };
+      const fromRaw = dateParam(url.searchParams.get('from'));
+      const toRaw = dateParam(url.searchParams.get('to'));
+      if (fromRaw === undefined || toRaw === undefined)
+        return fail('صيغة التاريخ غير صحيحة (المتوقع YYYY-MM-DD)', 400);
+      const from = fromRaw || `${today.slice(0, 8)}01`;
+      const to = toRaw || today;
       return json({
         success: true,
-        ...summarize(db, { from, to, scopeSql: `branch_id = ${branch}` }),
+        ...summarize(db, { from, to, scopeSql: ctx.views.scope('', url) }),
       });
     },
   },
@@ -2126,7 +2144,7 @@ const ROUTES = {
         accessories: 'accessories', repair_tickets: 'repairs',
         cash_ledger: 'cash_ledger', purchases: 'purchases', employees: 'employees',
       };
-      const table = String(url.searchParams.get('table') || '');
+      const table = String(Object.fromEntries(url.searchParams.entries()).table || '');
       const resource = TABLE_RESOURCE[table];
       if (resource) {
         const denial = authz.check(ctx.session ? ctx.session.permissions : null, resource, 'GET');
@@ -5641,9 +5659,20 @@ function createElosDb(deps) {
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
       // Batch17 expenses/closing: wrong method / unknown subroute falls
       // to end of db.js -> 404 Route not found, not 501.
-      if (['expense-categories', 'expense-category-add', 'expense-category-toggle',
+      // Batch18: wrong method on implemented dashboard/reports/purchase
+      // families -> 404 Route not found (union of cluster lists).
+      if (['sales-general-stats', 'export-csv',
+        'purchase-add', 'purchase-attachments', 'purchase-edit',
+        'purchase-orders', 'purchase-orders-save', 'purchase-orders-mark-sent',
+        'purchase-orders-delete',
+        'expense-categories', 'expense-category-add', 'expense-category-toggle',
         'expense-recurring', 'expense-recurring-update', 'expense-recurring-generate',
-        'expenses-list', 'expenses-summary', 'repair-day-closings'].includes(route)
+        'expenses-list', 'expenses-summary', 'repair-day-closings',
+        'dashboard-kpis', 'dashboard-timeseries', 'dashboard-alerts',
+        'my-sales-target',
+        'dashboard-extra-profits', 'general-accounts-summary', 'profit-statement',
+        'vat-report', 'zakat-business-snapshot', 'sales-return-fees',
+        'inventory-cost-changes'].includes(route)
         || /^repair-day-closings\//.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);

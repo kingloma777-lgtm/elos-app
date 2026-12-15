@@ -953,7 +953,11 @@ class InstallmentBackend {
     const activeContracts = this.conn.prepare(
       `SELECT COUNT(*) c FROM installment_plans WHERE ${this._scope('', url)} AND status='active'`
     ).get();
-    const interestProfit = this.conn.prepare(`SELECT COALESCE(SUM(interest_amount),0) v FROM installment_plans`).get();
+    // Security (PARTIAL): original sums interest over ALL branches
+    // (db.js:24944, no branchScope) — scoped here like every other leg.
+    const interestProfit = this.conn.prepare(
+      `SELECT COALESCE(SUM(interest_amount),0) v FROM installment_plans WHERE ${this._scope('', url)}`
+    ).get();
     const outstanding = this.conn.prepare(
       `SELECT COALESCE(SUM(${dueLeft}),0) v, COUNT(*) c FROM installment_payments ip WHERE ${this._scope('ip', url)} AND ip.status!='paid'`
     ).get();
