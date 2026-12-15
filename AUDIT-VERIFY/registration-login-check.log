@@ -1,0 +1,38 @@
+LOGIN_TARGET: app://elos/login.html
+APP_TARGET: app://elos/app.html#home
+APP_STATE: {
+  "sid": "d52bbad338cf…",
+  "role": {
+    "role": "admin",
+    "userId": 1,
+    "username": "owner",
+    "permissions": {
+      "homePage": "index.html",
+      "pages": [
+        "*"
+      ],
+      "resources": {
+        "*": {
+          "read": true,
+          "write": true,
+          "delete": true
+        }
+      },
+      "capabilities": {
+        "canManageUsers": true,
+        "canViewReports": true,
+        "canEditSettings": true,
+        "canDeleteRecords": true,
+        "canViewCash": true,
+        "canExport": true,
+        "canViewCashDrawer": true,
+        "canViewPosInvoices": true,
+        "canEditPrices": true,
+        "maxDiscountPercent": 0
+      }
+    }
+  },
+  "error": null,
+  "title": "ELOS - الرئيسية"
+}
+LOGIN_AFTER_REGISTRATION: PASS

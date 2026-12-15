@@ -1,0 +1,18 @@
+{
+  "pass": true,
+  "before": 0,
+  "after": {
+    "users": 0,
+    "auth": 1,
+    "rows": [],
+    "authRows": [
+      {
+        "username": "owner",
+        "full_name": "Fresh Owner",
+        "base_role": "admin",
+        "is_active": 1
+      }
+    ],
+    "settings": 21
+  }
+}

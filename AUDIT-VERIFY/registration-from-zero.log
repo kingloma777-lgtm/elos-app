@@ -1,0 +1,11 @@
+DB_BEFORE: {"users":0,"auth":0,"rows":[],"settings":8}
+(node:17328) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+SETUP_CALL: {"vals":{"companyName":"Fresh Registration Store","companyPhone":"01000000011","companyAddress":"Fresh registration test address","adminUsername":"owner","adminFullName":"Fresh Owner","adminPassword":"Fresh2026!","adminPasswordConfirm":"Fresh2026!","adminEmail":"","adminPhone":"01000000011"},"called":true}
+REGISTRATION_FAILED: fetch failed
+DB_BEFORE: {"users":0,"auth":1,"rows":[],"authRows":[{"username":"owner","full_name":"Fresh Owner","base_role":"admin","is_active":1}],"settings":21}
+(node:22632) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+SETUP_SKIPPED: no first-setup target (already completed)
+DB_AFTER: {"users":0,"auth":1,"rows":[],"authRows":[{"username":"owner","full_name":"Fresh Owner","base_role":"admin","is_active":1}],"settings":21}
+REGISTRATION_FROM_ZERO: PASS

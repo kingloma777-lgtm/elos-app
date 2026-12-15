@@ -1,0 +1,18 @@
+
+> elos-app@0.1.0 test
+> node tools/run-tests.js
+
+── تشغيل الاختبارات ──
+  وقت التشغيل: C:\Users\eslam\.workbuddy-ai\binaries\node\versions\22.23.4-6\node.exe
+
+── بوابة التركيب: 252 ملفًا تُحلَّل · 6496 م.ث ──
+
+── بوابة الشبكة ──
+  المجلد : src
+  الملفات: 143
+  المستثنى: net/
+  الشجرة المُستضافة (لا تُفحص، والضمانة وقت التشغيل): 165 ملفًا
+  ✖ 1 مخالفة:
+     · src/owned-ui/store/badge.js:25  [fetch]  const res = await fetch(`elos-db://${path}`, { headers });
+
+── المحصلة: بوابة الشبكة حمراء — أوقفت الاختبارات ──
