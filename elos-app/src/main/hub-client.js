@@ -1,0 +1,574 @@
+'use strict';
+// Desktop hub client: encrypted backup upload/restore + sync relay + heartbeat.
+//
+// Contract (hub side built in parallel; see INTEGRATION.md for assumptions
+// that must be confirmed against the live hub):
+//   POST   /api/hub/backup                 octet-stream ciphertext body
+//   GET    /api/hub/backups                -> { backups: [...] }
+//   GET    /api/hub/backup/:id/download    -> ciphertext stream
+//   DELETE /api/hub/backup/:id
+//   POST   /api/hub/sync/push              { envelopes: [...] }
+//   GET    /api/hub/sync/pull?since=<seq>  -> { envelopes: [...], next_cursor }
+//   POST   /api/hub/heartbeat
+//
+// Auth mirrors client/licence-client.js: the licence key is the credential,
+// HTTPS only (plain HTTP allowed solely for a localhost dev server), redirects
+// are refused so the credential can never be forwarded to another host, and
+// every call has a timeout. Difference: the hub takes the credential in
+// headers (x-licence-key, x-device-fingerprint) because backup upload is a
+// binary stream, not JSON. The key never appears in a URL.
+//
+// Error rule (opposite of licence decide(), on purpose): backup/sync must
+// NEVER fake success. Every failure throws HubError (or is reported in the
+// queue-flush result) with kind transport|http|integrity|validation, and
+// local state (queue, cursor, restored file) only advances on verified
+// success. Silence here would mean a merchant believes a backup exists when
+// it does not.
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// Works both in desktop/ (./crypto) and copied into src-full/client/
+// (./hub-crypto, to avoid shadowing node's crypto by name confusion).
+const hubCrypto = require('./hub-crypto');
+
+class HubError extends Error {
+  constructor(kind, message, extra = {}) {
+    super(message);
+    this.name = 'HubError';
+    this.kind = kind; // transport | http | integrity | validation
+    this.status = extra.status || null;
+    this.code = extra.code || null;
+    this.retryable = Boolean(extra.retryable);
+    this.cause = extra.cause;
+  }
+}
+
+function computeBackoff(attempt, { baseMs = 1000, maxMs = 60000, random = Math.random } = {}) {
+  const exp = Math.min(maxMs, baseMs * 2 ** attempt);
+  return Math.round(exp / 2 + random() * (exp / 2)); // equal jitter
+}
+
+const sleepDefault = (ms) => new Promise((res) => setTimeout(res, ms));
+
+class HubClient {
+  constructor({
+    baseUrl,
+    licenceKey,
+    deviceFingerprint,
+    deviceSecret, // backup key material; see crypto.js key-management notes
+    appVersion = null,
+    statePath = null, // JSON file for sync cursor + offline queue
+    syncSecret = null, // optional shared secret: E2E-encrypt sync payloads
+    fetchImpl = null,
+    timeoutMs = 30000,
+    uploadTimeoutMs = 10 * 60 * 1000,
+    maxRetries = 3,
+    baseDelayMs = 1000,
+    sleep = sleepDefault,
+    random = Math.random,
+  } = {}) {
+    if (!baseUrl) throw new HubError('validation', 'baseUrl is required');
+    if (!licenceKey) throw new HubError('validation', 'licenceKey is required');
+    if (!deviceFingerprint) throw new HubError('validation', 'deviceFingerprint is required');
+    const url = new URL(baseUrl);
+    const local = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+    if (url.protocol !== 'https:' && !local) {
+      throw new HubError('validation', 'refusing to send licence key over plain HTTP (insecure_base_url)');
+    }
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.licenceKey = licenceKey;
+    this.deviceFingerprint = deviceFingerprint;
+    this.deviceSecret = deviceSecret || null;
+    this.appVersion = appVersion;
+    this.statePath = statePath;
+    this.syncSecret = syncSecret;
+    this.fetchImpl = fetchImpl || globalThis.fetch;
+    if (typeof this.fetchImpl !== 'function') throw new HubError('validation', 'no fetch implementation available');
+    this.timeoutMs = timeoutMs;
+    this.uploadTimeoutMs = uploadTimeoutMs;
+    this.maxRetries = maxRetries;
+    this.baseDelayMs = baseDelayMs;
+    this.sleep = sleep;
+    this.random = random;
+    this._state = null;
+  }
+
+  // ---- local state: sync cursor + offline queue, atomic JSON writes ----
+
+  _loadState() {
+    if (this._state) return this._state;
+    let state = { cursor: 0, queue: [], nextSeq: 1 };
+    if (this.statePath && fs.existsSync(this.statePath)) {
+      // A corrupt state file must surface, not silently reset the cursor
+      // (resetting would re-apply history) or drop queued envelopes.
+      const raw = fs.readFileSync(this.statePath, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (!Number.isInteger(parsed.cursor) || parsed.cursor < 0 || !Array.isArray(parsed.queue)
+        || (parsed.nextSeq !== undefined && (!Number.isInteger(parsed.nextSeq) || parsed.nextSeq < 1))) {
+        throw new HubError('validation', `hub state file has unexpected shape: ${this.statePath}`);
+      }
+      state = { nextSeq: 1, ...parsed };
+    }
+    this._state = state;
+    return state;
+  }
+
+  _saveState() {
+    if (!this.statePath) return;
+    fs.mkdirSync(path.dirname(this.statePath), { recursive: true });
+    const tmp = `${this.statePath}.tmp-${crypto.randomBytes(6).toString('hex')}`;
+    fs.writeFileSync(tmp, JSON.stringify(this._state), { mode: 0o600 });
+    fs.renameSync(tmp, this.statePath);
+  }
+
+  get cursor() {
+    return this._loadState().cursor;
+  }
+
+  get queuedCount() {
+    return this._loadState().queue.length;
+  }
+
+  // ---- transport ----
+
+  _headers(extra = {}) {
+    return {
+      'x-licence-key': this.licenceKey,
+      'x-device-fingerprint': this.deviceFingerprint,
+      ...(this.appVersion ? { 'x-app-version': this.appVersion } : {}),
+      ...extra,
+    };
+  }
+
+  async _request(method, urlPath, { body, headers, timeoutMs, streamBody = false } = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || this.timeoutMs);
+    try {
+      const init = {
+        method,
+        headers: this._headers(headers),
+        redirect: 'error',
+        signal: controller.signal,
+      };
+      if (body !== undefined) init.body = body;
+      if (streamBody) init.duplex = 'half'; // required by Node fetch for stream bodies
+      return await this.fetchImpl(this.baseUrl + urlPath, init);
+    } catch (err) {
+      throw new HubError(
+        'transport',
+        err && err.name === 'AbortError' ? `hub request timed out: ${method} ${urlPath}` : `hub unreachable: ${method} ${urlPath}: ${err && err.message}`,
+        { retryable: true, cause: err }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async _json(method, urlPath, payload, opts = {}) {
+    const res = await this._request(method, urlPath, {
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      headers: payload === undefined ? {} : { 'content-type': 'application/json' },
+      ...opts,
+    });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { json = null; }
+    if (res.status < 200 || res.status >= 300) {
+      throw new HubError('http', `hub ${method} ${urlPath} failed: HTTP ${res.status}${json && json.code ? ` (${json.code})` : ''}`, {
+        status: res.status,
+        code: (json && json.code) || null,
+        retryable: res.status === 429 || res.status >= 500 || Boolean(json && json.retryable),
+      });
+    }
+    if (json === null) {
+      throw new HubError('integrity', `hub ${method} ${urlPath} returned HTTP ${res.status} with a non-JSON body; not treating as success`, { status: res.status });
+    }
+    return json;
+  }
+
+  // Retry transport errors, 429 and 5xx with exponential backoff + jitter.
+  // 4xx (auth, validation) is never retried: it will not fix itself.
+  async _withRetry(fn, { retries } = {}) {
+    const max = retries === undefined ? this.maxRetries : retries;
+    let lastErr;
+    for (let attempt = 0; attempt <= max; attempt++) {
+      try {
+        return await fn(attempt);
+      } catch (err) {
+        lastErr = err;
+        const retryable = err instanceof HubError && err.retryable;
+        if (!retryable || attempt === max) throw err;
+        await this.sleep(computeBackoff(attempt, { baseMs: this.baseDelayMs, random: this.random }));
+      }
+    }
+    throw lastErr;
+  }
+
+  _requireDeviceSecret() {
+    if (!this.deviceSecret) {
+      throw new HubError('validation', 'deviceSecret is required for backup encryption/decryption (see crypto.js key management)');
+    }
+  }
+
+  // ---- heartbeat ----
+
+  async heartbeat(meta = {}) {
+    const json = await this._json('POST', '/api/hub/heartbeat', {
+      device_fingerprint: this.deviceFingerprint,
+      app_version: this.appVersion,
+      ...meta,
+    });
+    return json;
+  }
+
+  // ---- backup ----
+
+  // Encrypts srcPath (a quiesced snapshot, e.g. SQLite VACUUM INTO output —
+  // never a live DB file) to a temp ciphertext, uploads it streamed with its
+  // SHA-256 and an idempotency key that is stable across retries of this
+  // call, so a retry after a lost response cannot create a duplicate backup.
+  async uploadBackup(srcPath, { label = null, idempotencyKey = null } = {}) {
+    this._requireDeviceSecret();
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'temo-hub-'));
+    const cipherPath = path.join(tmpDir, 'backup.tmh');
+    try {
+      const enc = await hubCrypto.encryptFile(srcPath, cipherPath, {
+        licenceKey: this.licenceKey,
+        deviceSecret: this.deviceSecret,
+      });
+      const idem = idempotencyKey || `bk-${crypto.randomUUID()}`;
+      const json = await this._withRetry(async () => {
+        const res = await this._request('POST', '/api/hub/backup', {
+          body: fs.createReadStream(cipherPath),
+          streamBody: true,
+          timeoutMs: this.uploadTimeoutMs,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-length': String(enc.ciphertext_size),
+            'x-content-sha256': enc.ciphertext_sha256,
+            'x-idempotency-key': idem,
+            ...(label ? { 'x-backup-label': encodeURIComponent(label) } : {}),
+          },
+        });
+        const text = await res.text();
+        let body = null;
+        try { body = JSON.parse(text); } catch { body = null; }
+        if (res.status < 200 || res.status >= 300) {
+          throw new HubError('http', `backup upload failed: HTTP ${res.status}${body && body.code ? ` (${body.code})` : ''}`, {
+            status: res.status,
+            code: (body && body.code) || null,
+            retryable: res.status === 429 || res.status >= 500 || Boolean(body && body.retryable),
+          });
+        }
+        const backup = body && (body.backup || body);
+        if (!backup || !(backup.id || backup.backup_id)) {
+          throw new HubError('integrity', 'hub accepted upload but returned no backup id; not treating as success', { status: res.status });
+        }
+        const echoedSha = backup.sha256 || backup.ciphertext_sha256 || backup.content_sha256;
+        if (echoedSha && echoedSha !== enc.ciphertext_sha256) {
+          throw new HubError('integrity', 'hub echoed a different ciphertext SHA-256 than was uploaded; backup on server does not match local ciphertext', { status: res.status });
+        }
+        return backup;
+      });
+      return {
+        id: json.id || json.backup_id,
+        ciphertext_sha256: enc.ciphertext_sha256,
+        ciphertext_size: enc.ciphertext_size,
+        plaintext_sha256: enc.plaintext_sha256,
+        plaintext_size: enc.plaintext_size,
+        idempotency_key: idem,
+        server: json,
+      };
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  async listBackups() {
+    const json = await this._json('GET', '/api/hub/backups');
+    const backups = Array.isArray(json) ? json : json.backups;
+    if (!Array.isArray(backups)) {
+      throw new HubError('integrity', 'hub backup list response has no backups array; not treating as empty list');
+    }
+    return backups;
+  }
+
+  async deleteBackup(id) {
+    if (!id) throw new HubError('validation', 'backup id is required');
+    return this._json('DELETE', `/api/hub/backup/${encodeURIComponent(id)}`);
+  }
+
+  // Downloads ciphertext to a temp file, verifies ciphertext SHA-256 (when
+  // the server provides one), decrypts to a second temp file verifying GCM
+  // + plaintext SHA-256, and only then moves plaintext to destPath. Any
+  // failure leaves destPath untouched.
+  async downloadBackup(id, destPath, { expectedCiphertextSha256 = null, expectedPlaintextSha256 = null, overwrite = false } = {}) {
+    this._requireDeviceSecret();
+    if (!id) throw new HubError('validation', 'backup id is required');
+    if (!overwrite && fs.existsSync(destPath)) {
+      throw new HubError('validation', `refusing to overwrite existing file: ${destPath}`);
+    }
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'temo-hub-'));
+    const cipherPath = path.join(tmpDir, 'backup.tmh');
+    const plainTmp = path.join(tmpDir, 'backup.plain');
+    try {
+      const res = await this._request('GET', `/api/hub/backup/${encodeURIComponent(id)}/download`, {
+        timeoutMs: this.uploadTimeoutMs,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        const text = await res.text().catch(() => '');
+        let code = null;
+        try { code = JSON.parse(text).code; } catch { /* keep null */ }
+        throw new HubError('http', `backup download failed: HTTP ${res.status}${code ? ` (${code})` : ''}`, {
+          status: res.status, code, retryable: res.status === 429 || res.status >= 500,
+        });
+      }
+      const serverSha = (res.headers && typeof res.headers.get === 'function' && res.headers.get('x-content-sha256')) || null;
+      const hash = crypto.createHash('sha256');
+      let size = 0;
+      const out = fs.createWriteStream(cipherPath, { flags: 'wx' });
+      try {
+        for await (const chunk of res.body) {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          hash.update(buf);
+          size += buf.length;
+          if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
+        }
+        await new Promise((resolve, reject) => out.end((e) => (e ? reject(e) : resolve())));
+      } catch (err) {
+        out.destroy();
+        if (err instanceof HubError) throw err;
+        throw new HubError('transport', `backup download stream failed: ${err.message}`, { retryable: true, cause: err });
+      }
+      const ciphertextSha256 = hash.digest('hex');
+      const expectedCipher = expectedCiphertextSha256 || serverSha;
+      if (expectedCipher && ciphertextSha256 !== expectedCipher) {
+        throw new HubError('integrity', 'downloaded ciphertext SHA-256 does not match expected value; refusing to decrypt');
+      }
+      let dec;
+      try {
+        dec = await hubCrypto.decryptFile(cipherPath, plainTmp, {
+          licenceKey: this.licenceKey,
+          deviceSecret: this.deviceSecret,
+          expectedSha256: expectedPlaintextSha256 || undefined,
+        });
+      } catch (err) {
+        throw new HubError('integrity', `backup decryption/integrity check failed: ${err.message}`, { code: err.code || null, cause: err });
+      }
+      await fs.promises.mkdir(path.dirname(path.resolve(destPath)), { recursive: true });
+      // rename across filesystems can fail; copy+unlink fallback, still only
+      // after full verification above.
+      try {
+        await fs.promises.rename(plainTmp, destPath);
+      } catch (err) {
+        if (err.code !== 'EXDEV') throw err;
+        await fs.promises.copyFile(plainTmp, destPath);
+        await fs.promises.unlink(plainTmp).catch(() => {});
+      }
+      return {
+        id,
+        path: destPath,
+        ciphertext_sha256: ciphertextSha256,
+        ciphertext_size: size,
+        plaintext_sha256: dec.plaintext_sha256,
+        plaintext_size: dec.plaintext_size,
+        created_at: dec.created_at,
+      };
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
+  // Restore over targetPath (e.g. the live DB path). The replacement happens
+  // only after download + decrypt + integrity verification, via a staging
+  // file in the target's own directory and an atomic rename. The previous
+  // file is kept as `<target>.pre-restore-<timestamp>` unless disabled.
+  // CALLER MUST stop/close the database first: replacing a DB file under an
+  // open SQLite connection corrupts state regardless of this client.
+  async restoreBackup(id, targetPath, { keepPreRestoreCopy = true, ...downloadOpts } = {}) {
+    const dir = path.dirname(path.resolve(targetPath));
+    await fs.promises.mkdir(dir, { recursive: true });
+    const staging = path.join(dir, `.restore-staging-${crypto.randomBytes(6).toString('hex')}`);
+    try {
+      const result = await this.downloadBackup(id, staging, downloadOpts);
+      let preRestorePath = null;
+      if (keepPreRestoreCopy && fs.existsSync(targetPath)) {
+        preRestorePath = `${targetPath}.pre-restore-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+        await fs.promises.copyFile(targetPath, preRestorePath);
+      }
+      await fs.promises.rename(staging, targetPath);
+      return { ...result, path: targetPath, pre_restore_path: preRestorePath };
+    } catch (err) {
+      await fs.promises.unlink(staging).catch(() => {});
+      throw err;
+    }
+  }
+
+  // ---- sync relay ----
+
+  _wrapEnvelope(env) {
+    if (!env || typeof env !== 'object' || !env.type) {
+      throw new HubError('validation', 'sync envelope requires a type');
+    }
+    if (!this.syncSecret) {
+      throw new HubError('validation', 'syncSecret is required: the hub refuses plaintext sync envelopes');
+    }
+    const state = this._loadState();
+    const seq = Number.isInteger(env.seq) && env.seq > 0 ? env.seq : state.nextSeq;
+    state.nextSeq = Math.max(state.nextSeq, seq + 1);
+    // Key material is the shared branch secret only (constant label, not the
+    // per-branch licence key): every branch of the account must decrypt.
+    const plain = Buffer.from(JSON.stringify({
+      type: env.type,
+      created_at: env.created_at || new Date().toISOString(),
+      payload: env.payload === undefined ? null : env.payload,
+    }), 'utf8');
+    const enc = hubCrypto.encryptBuffer(plain, {
+      licenceKey: 'temo-sync-v1',
+      deviceSecret: this.syncSecret,
+    });
+    return {
+      seq,
+      idempotency_key: env.client_id || crypto.randomUUID(),
+      payload: { enc: enc.toString('base64') },
+      sha256: hubCrypto.sha256Buffer(enc),
+    };
+  }
+
+  _unwrapEnvelope(env) {
+    const b64 = env && (env.ciphertext_base64 || (env.payload && env.payload.enc));
+    if (!b64) {
+      throw new HubError('integrity', `sync envelope ${env && (env.id || env.seq)} has no ciphertext; refusing to apply it as data`);
+    }
+    if (!this.syncSecret) {
+      throw new HubError('integrity', `sync envelope ${env.id || env.seq} is encrypted but no syncSecret is configured`);
+    }
+    try {
+      const plain = hubCrypto.decryptBuffer(Buffer.from(b64, 'base64'), {
+        licenceKey: 'temo-sync-v1',
+        deviceSecret: this.syncSecret,
+      });
+      const inner = JSON.parse(plain.toString('utf8'));
+      return { id: env.id, branch_id: env.branch_id, seq: env.seq, type: inner.type, created_at: inner.created_at, payload: inner.payload };
+    } catch (err) {
+      throw new HubError('integrity', `sync envelope ${env.id || env.seq} failed decryption: ${err.message}`, { cause: err });
+    }
+  }
+
+  async pushEnvelopes(envelopes) {
+    if (!Array.isArray(envelopes) || envelopes.length === 0) {
+      throw new HubError('validation', 'pushEnvelopes requires a non-empty array');
+    }
+    const wrapped = envelopes.map((e) => this._wrapEnvelope(e));
+    this._saveState();
+    const json = await this._withRetry(() => this._json('POST', '/api/hub/sync/push', {
+      device_fingerprint: this.deviceFingerprint,
+      envelopes: wrapped,
+    }));
+    const accepted = json.accepted_count !== undefined ? json.accepted_count : (typeof json.accepted === 'number' ? json.accepted : (Array.isArray(json.accepted) ? json.accepted.length : (Array.isArray(json.results) ? json.results.length : undefined)));
+    if (accepted === undefined) {
+      throw new HubError('integrity', 'hub sync push response does not say how many envelopes were accepted; not treating as success');
+    }
+    if (accepted !== wrapped.length) {
+      throw new HubError('integrity', `hub accepted ${accepted} of ${wrapped.length} sync envelopes; treating the batch as not fully delivered`, { code: 'PARTIAL_ACCEPT' });
+    }
+    return { accepted, last_seq: json.last_seq !== undefined ? json.last_seq : (json.seq !== undefined ? json.seq : null), results: json.results || null, envelopes: wrapped };
+  }
+
+  // Queue envelopes durably first; delivery is flushQueue()'s job. This is
+  // the offline path: enqueue never touches the network and never pretends
+  // the hub has the data.
+  enqueueEnvelopes(envelopes) {
+    if (!Array.isArray(envelopes) || envelopes.length === 0) {
+      throw new HubError('validation', 'enqueueEnvelopes requires a non-empty array');
+    }
+    const state = this._loadState();
+    const wrapped = envelopes.map((e) => this._wrapEnvelope(e));
+    state.queue.push(...wrapped);
+    this._saveState();
+    return { queued: wrapped.length, queue_size: state.queue.length };
+  }
+
+  // Pushes the offline queue in batches. Only hub-acknowledged envelopes are
+  // removed. On failure the remainder stays queued and the error is returned
+  // in the result (sent count is exact) — never swallowed, never faked.
+  async flushQueue({ batchSize = 100 } = {}) {
+    const state = this._loadState();
+    let sent = 0;
+    while (state.queue.length > 0) {
+      const batch = state.queue.slice(0, batchSize);
+      try {
+        // Already wrapped at enqueue time; push raw to avoid re-wrapping
+        // (which would mint new client_ids and defeat hub-side dedupe).
+        const json = await this._withRetry(() => this._json('POST', '/api/hub/sync/push', {
+          device_fingerprint: this.deviceFingerprint,
+          envelopes: batch,
+        }));
+        const accepted = json.accepted_count !== undefined ? json.accepted_count : (typeof json.accepted === 'number' ? json.accepted : (Array.isArray(json.accepted) ? json.accepted.length : (Array.isArray(json.results) ? json.results.length : undefined)));
+        if (accepted !== batch.length) {
+          throw new HubError('integrity', `hub accepted ${accepted} of ${batch.length} queued envelopes; keeping the whole batch queued`, { code: 'PARTIAL_ACCEPT' });
+        }
+      } catch (err) {
+        return { sent, remaining: state.queue.length, error: err };
+      }
+      state.queue.splice(0, batch.length);
+      sent += batch.length;
+      this._saveState();
+    }
+    return { sent, remaining: 0, error: null };
+  }
+
+  async pullEnvelopes({ since, limit = 500 } = {}) {
+    const from = since === undefined ? this.cursor : since;
+    if (!Number.isInteger(from) || from < 0) throw new HubError('validation', 'since cursor must be a non-negative integer');
+    const json = await this._withRetry(() =>
+      this._json('GET', `/api/hub/sync/pull?since=${encodeURIComponent(from)}&limit=${encodeURIComponent(limit)}`));
+    const envelopes = Array.isArray(json) ? json : json.envelopes;
+    if (!Array.isArray(envelopes)) {
+      throw new HubError('integrity', 'hub sync pull response has no envelopes array; not treating as "nothing new"');
+    }
+    let nextCursor = json.next_cursor !== undefined ? json.next_cursor
+      : (json.last_seq !== undefined ? json.last_seq : null);
+    if (nextCursor === null) {
+      // Derive from max seq; if envelopes carry no seq either, we cannot
+      // advance safely — surface it instead of guessing.
+      const seqs = envelopes.map((e) => e.seq).filter((s) => Number.isInteger(s));
+      if (envelopes.length > 0 && seqs.length !== envelopes.length) {
+        throw new HubError('integrity', 'hub sync pull returned envelopes without seq and no next_cursor; cannot advance cursor safely');
+      }
+      nextCursor = seqs.length ? Math.max(...seqs) : from;
+    }
+    if (!Number.isInteger(nextCursor) || nextCursor < from) {
+      throw new HubError('integrity', `hub sync pull returned implausible next_cursor ${nextCursor} for since=${from}`);
+    }
+    return { envelopes: envelopes.map((e) => this._unwrapEnvelope(e)), next_cursor: nextCursor, since: from };
+  }
+
+  // Pull + apply + only then persist the cursor. If applyFn throws, the
+  // cursor stays put and the same envelopes will be redelivered next time:
+  // at-least-once delivery, so applyFn MUST be idempotent (dedupe on
+  // client_id / seq).
+  async pullAndApply(applyFn, { limit = 500 } = {}) {
+    if (typeof applyFn !== 'function') throw new HubError('validation', 'pullAndApply requires an apply function');
+    const { envelopes, next_cursor, since } = await this.pullEnvelopes({ limit });
+    for (const env of envelopes) {
+      await applyFn(env);
+    }
+    const state = this._loadState();
+    state.cursor = next_cursor;
+    this._saveState();
+    return { applied: envelopes.length, cursor: next_cursor, since };
+  }
+
+  async syncOnce(applyFn, opts = {}) {
+    const flush = await this.flushQueue(opts);
+    if (flush.error) return { flush, pull: null, error: flush.error };
+    const pull = await this.pullAndApply(applyFn, opts);
+    return { flush, pull, error: null };
+  }
+}
+
+module.exports = { HubClient, HubError, computeBackoff };
