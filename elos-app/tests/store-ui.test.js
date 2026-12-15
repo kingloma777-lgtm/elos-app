@@ -43,6 +43,15 @@ test('S5 main يقدّم __owned ويحقن badge ويرسل store-requests:chan
   const preload = fs.readFileSync(path.join(ROOT, 'src/preload/preload.js'), 'utf8');
   assert.ok(preload.includes("exposeInMainWorld('storeBridge'"));
   assert.ok(preload.includes("ipcRenderer.on('store-requests:changed'"));
+  // بوابة الشبكة: لا fetch ولا رابط wa.me في واجهتنا — IPC فقط.
+  const ui = fs.readFileSync(path.join(ROOT, 'src/owned-ui/store/store.js'), 'utf8')
+    + fs.readFileSync(path.join(ROOT, 'src/owned-ui/store/badge.js'), 'utf8');
+  assert.ok(!/\bfetch\s*\(/.test(ui), 'fetch في الواجهة المملوكة يكسر بوابة الشبكة');
+  assert.ok(!ui.includes('wa.me'), 'رابط wa.me في الواجهة يكسر t53');
+  assert.ok(preload.includes("ipcRenderer.invoke('store:api'"));
+  assert.ok(preload.includes("ipcRenderer.invoke('store:open-whatsapp'"));
+  assert.ok(main.includes('STORE_API_ROUTES'));
+  assert.ok(main.includes("ipcMain.handle('store:api'"));
 });
 test('S5 الواجهة تنادي مسارات المتجر الـ11 فعلًا', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'src/owned-ui/store/store.js'), 'utf8')

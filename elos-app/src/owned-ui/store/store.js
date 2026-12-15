@@ -8,11 +8,15 @@ const money = (v) => `${Number(v || 0).toLocaleString('ar-EG')} ج.م`;
 const mode = new URLSearchParams(location.search).get('mode');
 
 async function api(path, opts = {}) {
-  const headers = { 'content-type': 'application/json' };
-  const sid = localStorage.getItem('sessionId');
-  if (sid) headers['x-session-id'] = sid;
-  const res = await fetch(`elos-db://${path}`, { ...opts, headers });
-  const data = await res.json().catch(() => ({}));
+  // لا fetch هنا: بوابة الشبكة تمنعه خارج net/. IPC عبر storeBridge فقط،
+  // وmain يتحقق من قائمة المسارات وينفذ نفس معالج elos-db داخليًا.
+  if (!window.storeBridge || !window.storeBridge.api) throw new Error('storeBridge unavailable');
+  const res = await window.storeBridge.api(path, {
+    method: opts.method || 'GET',
+    body: opts.body || null,
+    sessionId: localStorage.getItem('sessionId'),
+  });
+  const data = (res && res.data) || {};
   if (!res.ok || data.ok === false) throw new Error(data.error || data.message || `خطأ ${res.status}`);
   return data;
 }
@@ -158,10 +162,13 @@ async function loadRequests() {
       ${r.note ? `<div>${esc(r.note)}</div>` : ''}</div>
       ${r.status === 'pending' ? `<button class="accept primary" data-id="${esc(r.id)}">قبول وحجز 24 ساعة</button>
       <button class="reject" data-id="${esc(r.id)}">رفض</button>` : ''}
-      <a href="https://wa.me/${esc(String(r.customer_phone || '').replace(/\D/g, ''))}" target="_blank" rel="noreferrer">واتساب يدوي</a>
+      <button class="wa" data-phone="${esc(String(r.customer_phone || '').replace(/\D/g, ''))}">واتساب يدوي</button>
     </div>`).join('') || '<p class="muted">مفيش طلبات في الحالة دي.</p>';
   document.querySelectorAll('.accept').forEach((b) => { b.onclick = () => openAccept(b.dataset.id); });
   document.querySelectorAll('.reject').forEach((b) => { b.onclick = () => openReject(b.dataset.id); });
+  document.querySelectorAll('.wa').forEach((b) => { b.onclick = () => {
+    if (window.storeBridge && window.storeBridge.openWhatsApp) window.storeBridge.openWhatsApp(b.dataset.phone);
+  }; });
 }
 async function openAccept(id) {
   const c = await api('store-requests/candidates?id=' + encodeURIComponent(id));
