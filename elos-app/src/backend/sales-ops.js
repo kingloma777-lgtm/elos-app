@@ -247,6 +247,97 @@ class SalesOpsBackend {
   }
 
   // ══════════════════════════════════════════════════════════════════
+  // GET /client-returnable-items?client_id= — 4.3.1 db.js:8154 →
+  // db/returnable-items.js listForClient. «المرتجع المجمّع»: قراءة بس،
+  // كل سطر اتباع للعميل ولسه ممكن يترجع من كل فواتيره على فرع الجهاز.
+  // الإرجاع نفسه على return-invoice. مبلغ الوحدة = اللي هيتنفّذ فعلًا:
+  // كاش بسقف المحصّل (أو الصافي لو مفيش محصّل)، وآجل = اللي هينزل من
+  // المديونية (السعر − المدفوع مقدّم) مع paid_unit منفصل للتنبيه.
+  // جهاز: تقريب 2dp للوحدة. سطر كمية: بلا تقريب (التقريب بعد ×الكمية).
+  // 🔒 أمني (انحراف مقصود): وصلات الصنف (جهاز/إكسسوار/قطعة) مقيّدة بفرع
+  // البيعة نفسه — الأصل يوصل بلا قيد فيسرّب اسم/أكواد (IMEI) صنف فرع تاني
+  // لو البيعة أشارت إليه. البيعات نفسها بفرع الجهاز في الأصل كما هنا.
+  // العميل نفسه كيان شركة (بحث بالمعرّف بلا فرع في كل النظام) فيبقى كما هو.
+  // ══════════════════════════════════════════════════════════════════
+  clientReturnableItems(url) {
+    const db = this.conn;
+    const cid = Number(url.searchParams.get('client_id'));
+    if (!Number.isInteger(cid) || cid <= 0) throw this._fail('اختار العميل الأول', 400);
+    const client = db.prepare('SELECT id, name, phone FROM clients WHERE id = ?').get(cid) || null;
+    if (!client) throw this._fail('العميل غير موجود', 404);
+    const b = this._branch();
+    const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const isDeferred = (pm) => {
+      const v = String(pm || 'cash').toLowerCase();
+      return v === 'deferred' || v === 'credit';
+    };
+    const codeSelect = (table, alias, wanted) => {
+      const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+      return wanted.map((c) => (have.has(c) ? `${alias}.${c}` : 'NULL') + ` AS code_${c}`).join(', ');
+    };
+    const codesOf = (row) => Object.keys(row).filter((k) => k.startsWith('code_')).map((k) => row[k])
+      .filter((v) => v !== null && v !== undefined && String(v).trim() !== '').map((v) => String(v).trim());
+    const items = [];
+
+    const devices = db.prepare(`
+      SELECT s.id AS sale_id, s.invoice_number, s.created_at, s.payment_method,
+             s.sell_price, s.discount, s.paid_now,
+             TRIM(COALESCE(d.type, '') || ' ' || COALESCE(d.model, '')) AS item_name,
+             ${codeSelect('devices', 'd', ['imei1', 'imei2', 'short_code', 'barcode'])}
+      FROM sales s LEFT JOIN devices d ON d.id = s.device_id AND d.branch_id = s.branch_id
+      WHERE s.client_id = ? AND s.branch_id = ? AND s.status = 'completed' AND s.invoice_number IS NOT NULL`).all(cid, b);
+    for (const r of devices) {
+      const net = Math.max(0, Number(r.sell_price || 0) - Number(r.discount || 0));
+      const paid = Number(r.paid_now || 0);
+      const deferred = isDeferred(r.payment_method);
+      items.push({
+        item_type: 'device', sale_id: r.sale_id, invoice_number: r.invoice_number, created_at: r.created_at,
+        item_name: r.item_name || 'جهاز', quantity: 1, returned_quantity: 0, available: 1,
+        unit_refund: deferred ? r2(Math.max(0, net - paid)) : r2(paid || net || 0),
+        paid_unit: deferred ? r2(paid) : 0, deferred, codes: codesOf(r),
+      });
+    }
+
+    const qtyRow = (type, r, fallbackName) => {
+      const total = Math.abs(Number(r.quantity) || 1);
+      const returned = Number(r.returned_quantity) || 0;
+      const available = total - returned;
+      if (available <= 0) return;
+      const price = Number(r.total_price || 0); const paid = Number(r.paid_amount || 0);
+      const deferred = isDeferred(r.payment_method);
+      items.push({
+        item_type: type, sale_id: r.sale_id, invoice_number: r.invoice_number, created_at: r.created_at,
+        item_name: r.item_name || fallbackName, quantity: total, returned_quantity: returned, available,
+        unit_refund: (deferred ? Math.max(0, price - paid) : (paid || price)) / total,
+        paid_unit: deferred ? paid / total : 0, deferred, codes: codesOf(r),
+      });
+    };
+
+    const accessories = db.prepare(`
+      SELECT am.id AS sale_id, am.invoice_number, am.created_at, am.payment_method,
+             am.quantity, COALESCE(am.returned_quantity, 0) AS returned_quantity, am.paid_amount, am.total_price,
+             a.name AS item_name,
+             ${codeSelect('accessories', 'a', ['barcode', 'short_code', 'sku'])}
+      FROM accessory_movements am LEFT JOIN accessories a ON a.id = am.accessory_id AND a.branch_id = am.branch_id
+      WHERE am.client_id = ? AND am.branch_id = ? AND am.type = 'sale' AND am.invoice_number IS NOT NULL
+        AND (am.status IS NULL OR am.status = 'completed')`).all(cid, b);
+    for (const r of accessories) qtyRow('accessory', r, 'إكسسوار');
+
+    const parts = db.prepare(`
+      SELECT rps.id AS sale_id, rps.invoice_number, rps.created_at, rps.payment_method,
+             rps.quantity, COALESCE(rps.returned_quantity, 0) AS returned_quantity, rps.paid_amount, rps.total_price,
+             rp.name AS item_name,
+             ${codeSelect('repair_parts', 'rp', ['barcode', 'sku'])}
+      FROM repair_parts_pos_sales rps LEFT JOIN repair_parts rp ON rp.id = rps.part_id AND rp.branch_id = rps.branch_id
+      WHERE rps.client_id = ? AND rps.branch_id = ? AND rps.invoice_number IS NOT NULL
+        AND (rps.status IS NULL OR rps.status = 'completed')`).all(cid, b);
+    for (const r of parts) qtyRow('repair_part', r, 'قطعة غيار');
+
+    items.sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)) || y.sale_id - x.sale_id);
+    return { ok: true, client, items };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
   // GET /return-lookup/:code — db.js:8143
   // ══════════════════════════════════════════════════════════════════
   returnLookup(codeRaw) {

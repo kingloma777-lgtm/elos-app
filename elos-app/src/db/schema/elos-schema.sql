@@ -6248,3 +6248,99 @@ CREATE TRIGGER trg_repair_parts_unarchive_on_stock AFTER UPDATE OF qty ON repair
           UPDATE repair_parts SET is_active = 1 WHERE id = NEW.id;
           DELETE FROM pending_supabase_deletes WHERE table_name = 'sync_repair_parts' AND local_id = NEW.id;
         END;
+
+-- Migration 206 (4.3.1): store listing tables — local only (not branch-owned,
+-- not synced). photo_names is deliberately not in the CREATE: added by the
+-- guard ALTER in ensureStoreSchema() on first open, like the reference.
+-- Existing DBs get all of this via ensureStoreSchema() in src/db/migrations-431.js.
+CREATE TABLE store_listings (
+    kind TEXT NOT NULL CHECK(kind IN ('sku','device','accessory','part')),
+    item_key TEXT NOT NULL,
+    published INTEGER NOT NULL DEFAULT 0,
+    store_price REAL,
+    description TEXT,
+    photo_count INTEGER NOT NULL DEFAULT 0,
+    updated_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (kind, item_key)
+  );
+CREATE TABLE store_listing_photos (
+    kind TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    attachments TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (kind, item_key)
+  );
+CREATE TABLE store_branch_info (
+    branch_id INTEGER PRIMARY KEY,
+    visible INTEGER NOT NULL DEFAULT 1,
+    address TEXT,
+    hours TEXT,
+    whatsapp TEXT,
+    map_url TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+CREATE INDEX idx_store_listings_published ON store_listings(kind, published);
+CREATE TRIGGER trg_store_device_deleted
+      AFTER DELETE ON devices
+      BEGIN
+        DELETE FROM store_listing_photos WHERE kind = 'device' AND item_key = CAST(OLD.id AS TEXT);
+        DELETE FROM store_listings WHERE kind = 'device' AND item_key = CAST(OLD.id AS TEXT);
+      END;
+CREATE TRIGGER trg_store_accessory_deleted
+      AFTER DELETE ON accessories
+      BEGIN
+        DELETE FROM store_listing_photos WHERE kind = 'accessory' AND item_key = CAST(OLD.id AS TEXT);
+        DELETE FROM store_listings WHERE kind = 'accessory' AND item_key = CAST(OLD.id AS TEXT);
+      END;
+CREATE TRIGGER trg_store_part_deleted
+      AFTER DELETE ON repair_parts
+      BEGIN
+        DELETE FROM store_listing_photos WHERE kind = 'part' AND item_key = CAST(OLD.id AS TEXT);
+        DELETE FROM store_listings WHERE kind = 'part' AND item_key = CAST(OLD.id AS TEXT);
+      END;
+CREATE TRIGGER trg_store_device_left_stock
+      AFTER UPDATE OF status ON devices
+      WHEN NEW.status NOT IN ('in_stock', 'reserved') AND OLD.status IN ('in_stock', 'reserved')
+      BEGIN
+        DELETE FROM store_listing_photos WHERE kind = 'device' AND item_key = CAST(NEW.id AS TEXT);
+        DELETE FROM store_listings WHERE kind = 'device' AND item_key = CAST(NEW.id AS TEXT);
+      END;
+
+-- Migration 207 (4.3.1): store reservation requests — local only.
+-- Existing DBs get this via ensureStoreRequestsSchema() in src/db/migrations-431.js.
+-- NOTE: tech_notify_outbox is intentionally absent from this dump and from
+-- DB init; it is created lazily on first enqueue (src/main/tech-notify-outbox.js).
+CREATE TABLE store_requests (
+    id              TEXT PRIMARY KEY,
+    code            TEXT NOT NULL,
+    branch_id       INTEGER NOT NULL,
+    kind            TEXT NOT NULL CHECK(kind IN ('sku','device','accessory')),
+    item_key        TEXT NOT NULL,
+    item_title      TEXT,
+    item_price      REAL,
+    customer_name   TEXT NOT NULL,
+    customer_phone  TEXT NOT NULL,
+    note            TEXT,
+    status          TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected','expired')),
+    status_reason   TEXT,
+    created_at      TEXT,
+    expires_at      TEXT,
+    received_at     TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    decided_at      TEXT,
+    decided_by      INTEGER,
+    decided_by_name TEXT,
+    decision_note   TEXT,
+    held_invoice_id INTEGER,
+    hold_number     TEXT,
+    hold_ref        TEXT,
+    hold_expires_at TEXT,
+    push_pending    INTEGER NOT NULL DEFAULT 0,
+    push_error      TEXT,
+    pushed_at       TEXT,
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  );
+CREATE INDEX idx_store_requests_status ON store_requests(branch_id, status, created_at);
+CREATE INDEX idx_store_requests_push ON store_requests(push_pending) WHERE push_pending = 1;
+CREATE INDEX idx_store_requests_held ON store_requests(held_invoice_id) WHERE held_invoice_id IS NOT NULL;

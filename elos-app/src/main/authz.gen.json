@@ -1840,6 +1840,110 @@
           "action": "write"
         }
       ]
+    },
+    "GET store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "PUT store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store/summary": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store/items": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store/listing": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store/listings-bulk": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "GET store/photos": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST store/photos": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "client-returnable-items": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
     }
   },
   "authzPrefixRules": [
@@ -1919,6 +2023,14 @@
       "prefix": "held-purchases/",
       "res": [
         "purchases"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "store/",
+      "res": [
+        "inventory"
       ],
       "action": null,
       "method": null
