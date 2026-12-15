@@ -178,7 +178,7 @@ class SafeBackend {
       const w = this.conn.prepare(
         `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`
       ).get(walletId);
-      if (!w) throw new NotFoundError('safe', 'المحفظة غير موجودة أو معطلة');
+      if (!w) throw new NotFoundError('safe', 'المحفظة', 'المحفظة غير موجودة أو معطلة');
       return { id: Number(w.id), type: w.type };
     }
     const def = this.conn.prepare(
@@ -263,7 +263,7 @@ class SafeBackend {
           SELECT id, amount FROM safe_transactions
           WHERE id = ? AND deleted_at IS NULL AND type = 'deposit' AND sub_type = 'loan_received'
         `).get(loanRefId);
-        if (!loan) throw new NotFoundError('safe', 'القرض/السلفة');
+        if (!loan) throw new NotFoundError('safe', 'القرض/السلفة', 'القرض/السلفة غير موجود');
         const paid = Number(this.conn.prepare(`
           SELECT COALESCE(SUM(amount), 0) total FROM safe_transactions
           WHERE deleted_at IS NULL AND type = 'withdrawal' AND sub_type = 'loan_payment'
@@ -370,8 +370,8 @@ class SafeBackend {
 
     const fromW = resolve(fromId, p.from_wallet_type || 'cash');
     const toW = resolve(toId, p.to_wallet_type || 'cash');
-    if (!fromW) throw new NotFoundError('safe', 'المحفظة المصدر');
-    if (!toW) throw new NotFoundError('safe', 'المحفظة الهدف');
+    if (!fromW) throw new NotFoundError('safe', 'المحفظة المصدر', 'المحفظة المصدر غير موجودة أو معطلة');
+    if (!toW) throw new NotFoundError('safe', 'المحفظة الهدف', 'المحفظة الهدف غير موجودة أو معطلة');
 
     const sameWallet = (fromW.id && toW.id && fromW.id === toW.id)
       || (!fromW.id && !toW.id && fromW.type === toW.type);
@@ -464,7 +464,9 @@ class SafeBackend {
     if (!Number.isInteger(id) || id <= 0) throw new ValidationError('safe', 'id', 'معرف المعاملة غير صحيح');
 
     const existing = this.conn.prepare('SELECT * FROM safe_transactions WHERE id = ? AND deleted_at IS NULL').get(id);
-    if (!existing) throw new NotFoundError('safe', 'المعاملة');
+    // الأصل يردّ {ok:false,error} (ومساعد json عنده يتجاهل وسيط الحالة،
+    // فالحالة الفعلية 200) — نحفظ العقد كما هو بدل تحويله إلى 404.
+    if (!existing) return { ok: false, error: 'المعاملة غير موجودة' };
 
     const deletedBy = (p.deleted_by || '').trim() || (actor.username ? String(actor.username) : 'system');
 
@@ -545,7 +547,7 @@ class SafeBackend {
     const editedBy = (p.edited_by || '').trim() || (actor.username ? String(actor.username) : 'system');
 
     const existing = this.conn.prepare('SELECT * FROM safe_transactions WHERE id = ? AND deleted_at IS NULL').get(id);
-    if (!existing) throw new NotFoundError('safe', 'المعاملة');
+    if (!existing) throw new NotFoundError('safe', 'المعاملة', 'المعاملة غير موجودة');
 
     if (!['deposit', 'withdrawal', 'expense'].includes(existing.type)) {
       throw new ValidationError('safe', 'id', 'لا يمكن تعديل هذا النوع من المعاملات');

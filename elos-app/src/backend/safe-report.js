@@ -485,7 +485,7 @@ class SafeReportBackend {
    */
   monthSnapshot(month) {
     const m = String(month || '');
-    if (!/^\d{4}-\d{2}$/.test(m)) throw new ValidationError('safe', 'صيغة الشهر لازم تكون YYYY-MM');
+    if (!/^\d{4}-\d{2}$/.test(m)) throw new ValidationError('safe', 'month', 'صيغة الشهر لازم تكون YYYY-MM');
 
     const periodFrom = `${m}-01`;
     const periodTo = this.conn.prepare("SELECT date(?, '+1 month', '-1 day') AS d").get(periodFrom).d;
@@ -549,7 +549,6 @@ class SafeReportBackend {
         closing: sum('closing'),
         count: rows.reduce((a, r) => a + r.count, 0),
       },
-      dp,
     };
   }
 
@@ -636,9 +635,9 @@ class SafeReportBackend {
 
     const month = String(p.month || '').trim();
     const thisMonth = this.conn.prepare("SELECT strftime('%Y-%m', 'now', 'localtime') AS m").get().m;
-    if (!/^\d{4}-\d{2}$/.test(month)) throw new ValidationError('safe', 'صيغة الشهر لازم تكون YYYY-MM');
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new ValidationError('safe', 'month', 'صيغة الشهر لازم تكون YYYY-MM');
     if (month >= thisMonth) {
-      throw new ValidationError('safe', 'مينفعش تقفيل شهر لسه ماخلصش — التقفيل بيبقى بعد نهاية الشهر');
+      throw new ValidationError('safe', 'month', 'مينفعش تقفيل شهر لسه ماخلصش — التقفيل بيبقى بعد نهاية الشهر');
     }
 
     const existing = this.conn.prepare(
@@ -649,7 +648,6 @@ class SafeReportBackend {
       throw new ConflictError('safe', `الشهر ${month} متقفّل أصلاً — افتحه الأول لو عايز تعيد تقفيله`);
     }
 
-    const dp = this._dp();
     const snap = this.monthSnapshot(month);
     const prev = this.conn.prepare(
       `SELECT month, closing_total FROM safe_month_closings WHERE ${this._own('')}
@@ -662,7 +660,7 @@ class SafeReportBackend {
     const counted = (rawCounted === null || rawCounted === undefined || rawCounted === '')
       ? null : Number(rawCounted);
     if (counted !== null && !Number.isFinite(counted)) {
-      throw new ValidationError('safe', 'الرصيد الفعلي غير صحيح');
+      throw new ValidationError('safe', 'counted_total', 'الرصيد الفعلي غير صحيح');
     }
     const variance = counted === null ? 0 : this._r(counted - snap.totals.closing);
     const recordVariance = !!p.record_variance && counted !== null && Math.abs(variance) > 0.005;
@@ -727,7 +725,6 @@ class SafeReportBackend {
       opening_mismatch: openingMismatch,
       prev_closing: prev || null,
       variance_recorded: recordVariance,
-      dp,
     };
   }
 
@@ -751,13 +748,13 @@ class SafeReportBackend {
     const id = posInt(p.id, 'معرف التقفيلة غير صحيح');
     const reason = String(p.reason || '').trim();
     if (reason.length < 3) {
-      throw new ValidationError('safe', 'اكتب سبب فتح الشهر (3 حروف على الأقل) — بيتسجّل مع التقفيلة');
+      throw new ValidationError('safe', 'reason', 'اكتب سبب فتح الشهر (3 حروف على الأقل) — بيتسجّل مع التقفيلة');
     }
 
     const row = this.conn.prepare(
       `SELECT * FROM safe_month_closings WHERE id = ? AND ${this._own('')}`
     ).get(id);
-    if (!row) throw new NotFoundError('safe', 'التقفيلة غير موجودة');
+    if (!row) throw new NotFoundError('safe', 'التقفيلة', 'التقفيلة غير موجودة');
     if (row.reopened_at) throw new ConflictError('safe', 'الشهر مفتوح أصلاً');
 
     const newer = this.conn.prepare(

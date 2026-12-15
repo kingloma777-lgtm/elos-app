@@ -971,7 +971,7 @@ function createViews({ app }) {
         FROM (${sql})
         GROUP BY COALESCE(type, 'cash')
         HAVING ABS(SUM(balance)) > 0.001
-        ORDER BY balance DESC
+        ORDER BY wallet ASC
       `).all();
 
       result.today_by_category = conn.prepare(`
@@ -1020,12 +1020,21 @@ function createViews({ app }) {
     if (q.get('from')) { where += ' AND date(st.created_at) >= date(@from)'; args.from = q.get('from'); }
     if (q.get('to')) { where += ' AND date(st.created_at) <= date(@to)'; args.to = q.get('to'); }
     if (q.get('type')) { where += ' AND st.type = @type'; args.type = q.get('type'); }
+    if (q.get('reference_type')) { where += ' AND st.reference_type = @refType'; args.refType = q.get('reference_type'); }
+    if (q.get('reference_id')) { where += ' AND st.reference_id = @refId'; args.refId = q.get('reference_id'); }
+    if (q.get('wallet_type')) { where += ' AND st.wallet_type = @walletType'; args.walletType = q.get('wallet_type'); }
+    if (q.get('wallet_id')) { where += ' AND st.wallet_id = @walletId'; args.walletId = Number(q.get('wallet_id')); }
+    if (q.get('search')) {
+      where += ' AND (CAST(st.amount AS TEXT) LIKE @search OR st.description LIKE @search OR st.category LIKE @search)';
+      args.search = '%' + q.get('search') + '%';
+    }
 
     if (q.get('page')) {
       const rawPage = String(q.get('page') || '');
       const rawLimit = String(q.get('limit') || '');
       const page = /^\d+$/.test(rawPage) && Number(rawPage) > 0 ? Number(rawPage) : 1;
-      const limit = /^\d+$/.test(rawLimit) && Number(rawLimit) > 0 ? Number(rawLimit) : 50;
+      const parsedLimit = /^\d+$/.test(rawLimit) && Number(rawLimit) > 0 ? Number(rawLimit) : 50;
+      const limit = parsedLimit > 200 ? 200 : parsedLimit;
       const total = conn.prepare(`SELECT COUNT(*) AS c FROM safe_transactions st ${where}`).get(args).c;
       // عدد الصفحات بحساب صحيح بلا `Math`: العدّ ليس مالًا، لكن الملف كله
       // بلا `Math.` حتى لا يختلط عدّ الصفحات بحساب مبلغ.
@@ -1047,7 +1056,7 @@ function createViews({ app }) {
     }
 
     return conn.prepare(
-      `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT ${cap(url, 200)}`
+      `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT 1000`
     ).all(args);
   }
 
@@ -1754,7 +1763,7 @@ function createViews({ app }) {
         ), 0) AS sales
       FROM payment_wallets w
       WHERE w.branch_id = ${currentBranch()} AND w.is_active = 1
-      ORDER BY w.type, w.is_default DESC, w.name
+      ORDER BY w.id
     `).all(args);
 
     const byType = conn.prepare(`
@@ -2271,6 +2280,26 @@ function createViews({ app }) {
   // الشكل: {balance, deposits, withdrawals, expenses, netFlow, expense_keys,
   //         owner_withdrawal_keys, today:{in,out,expenses,net,count}, wallets}
   function safeBalanceFull(url) {
+    // الأصل (db.js:19511-19534) ينشئ المحافظ الافتراضية الناقصة لفرع
+    // الجهاز عند قراءة الرصيد — قراءة تكتب، لكنها عقد الشاشة عند فرع جديد.
+    try {
+      const defaults = [
+        ['cash', 'كاش سائل - افتراضي'],
+        ['mobile_wallet', 'محفظة إلكترونية - افتراضي'],
+        ['bank', 'حساب بنكي - افتراضي'],
+      ];
+      for (const [type, name] of defaults) {
+        const exists = conn.prepare(
+          'SELECT id FROM payment_wallets WHERE type = ? AND is_default = 1 AND branch_id = ?'
+        ).get(type, currentBranch());
+        if (!exists) {
+          conn.prepare(
+            'INSERT INTO payment_wallets (name, type, is_default, is_active, branch_id) VALUES (?, ?, 1, 1, ?)'
+          ).run(name, type, currentBranch());
+        }
+      }
+    } catch (_e) { /* كما عندهم: فشل الإنشاء لا يمنع قراءة الرصيد */ }
+
     const row = conn.prepare(`
       SELECT ${safeFlowSelect('st')}
       FROM safe_transactions st
@@ -2310,22 +2339,22 @@ function createViews({ app }) {
 
     if (target != null) {
       const last = conn.prepare(
-        `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)} AND user_id = ?`
-      ).get(target);
+        'SELECT MAX(closed_at) AS t FROM shift_closings WHERE branch_id = ? AND user_id = ?'
+      ).get(currentBranch(), target);
       let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
-               FROM cash_ledger WHERE ${scope('', url)} AND user_id = ?`;
-      const args = [target];
+               FROM cash_ledger WHERE branch_id = ? AND user_id = ?`;
+      const args = [currentBranch(), target];
       if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
       const r = conn.prepare(q).get(...args) || {};
       return { balance: r.balance || 0, scope: 'user', user_id: target };
     }
 
     const last = conn.prepare(
-      `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)}`
-    ).get();
+      'SELECT MAX(closed_at) AS t FROM shift_closings WHERE branch_id = ?'
+    ).get(currentBranch());
     let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
-             FROM cash_ledger WHERE ${scope('', url)}`;
-    const args = [];
+             FROM cash_ledger WHERE branch_id = ?`;
+    const args = [currentBranch()];
     if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
     const r = conn.prepare(q).get(...args) || {};
     return { balance: r.balance || 0, scope: 'system' };
