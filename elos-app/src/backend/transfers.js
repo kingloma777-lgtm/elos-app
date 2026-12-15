@@ -629,6 +629,8 @@ class TransfersBackend {
     try {
       return transferClosings.report(db, this._branch(), {
         date: url.searchParams.get('date') || null,
+        from: url.searchParams.get('from') || null,
+        to: url.searchParams.get('to') || null,
         closing_id: url.searchParams.get('closing_id') || null,
         viewBranch: this._branch(),
       });

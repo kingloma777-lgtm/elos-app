@@ -312,7 +312,7 @@ function computeWindow(db, branchId, win, voidedAfter /* to_movement_id للتق
 
 // ───────────────────────────── التقرير (قراءة بس) ─────────────────────────────
 /**
- * mode: date (YYYY-MM-DD) | closing_id | الشفت المفتوح (الافتراضي)
+ * mode: date (YYYY-MM-DD) | from/to مدة شاملة الطرفين (4.3.1) | closing_id | الشفت المفتوح (الافتراضي)
  */
 function report(db, branchId, opts) {
   opts = opts || {};
@@ -322,6 +322,17 @@ function report(db, branchId, opts) {
     const win = { kind: 'time', start: opts.date + ' 00:00:00', end: opts.date + ' 23:59:59' };
     return Object.assign({
       ok: true, mode: 'date', date: opts.date, branch_id: branchId,
+      from: win.start, to: win.end,
+    }, computeWindow(db, branchId, win));
+  }
+  // 📅 4.3.1: مدة من يوم ليوم (الطرفين داخلين) — نفس حسبة «يوم بالتاريخ» على نافذة أطول
+  if (opts.from || opts.to) {
+    const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+    if (!isDay(opts.from) || !isDay(opts.to)) throw new TcError('حدّد تاريخ البداية والنهاية (YYYY-MM-DD)');
+    if (opts.from > opts.to) throw new TcError('تاريخ البداية لازم يكون قبل تاريخ النهاية');
+    const win = { kind: 'time', start: opts.from + ' 00:00:00', end: opts.to + ' 23:59:59' };
+    return Object.assign({
+      ok: true, mode: 'range', date_from: opts.from, date_to: opts.to, branch_id: branchId,
       from: win.start, to: win.end,
     }, computeWindow(db, branchId, win));
   }
