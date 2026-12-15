@@ -20,9 +20,10 @@
  *     والحذف حقيقي (لا ناعم) لأن السجل بيان عن جهاز لا صنف مخزون.
  */
 
-const { BackendError, ValidationError, CODES } = require('./errors');
+const { BackendError, ValidationError, NotFoundError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
 const { num } = require('./text');
+const { currentBranchId } = require('./settings');
 
 /** تسميات الحالات كما تعرضها الشاشة — db.js:23670 */
 const STATUS_LABEL = {
@@ -84,10 +85,19 @@ class DeviceGuardBackend {
       warnings: [],
     };
 
+    // Security: original checks every branch (db.js:23694); on a non-HQ
+    // device that reveals another branch's device — scope to own branch.
+    // HQ oversight unchanged. Blacklist stays global (lost/stolen registry).
+    let scopeSql = '';
+    try {
+      const me = Number(currentBranchId(this.conn)) || 1;
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(me);
+      if (!(row && row.is_hq)) scopeSql = ` AND branch_id = ${me}`;
+    } catch (_e) {}
     const device = this.conn.prepare(`
       SELECT id, type, model, storage, color, status, imei1, imei2, created_at
         FROM devices
-       WHERE (imei1 = ? OR imei2 = ?) AND status != 'archived'
+       WHERE (imei1 = ? OR imei2 = ?) AND status != 'archived'${scopeSql}
        ORDER BY (status = 'in_stock') DESC, id DESC
     `).get(value, value);
 
@@ -153,9 +163,7 @@ class DeviceGuardBackend {
    */
   add(payload = {}, actor = {}) {
     const p = payload || {};
-    // الأصل يمرّر القيمة خامًا: رقم IMEI عددي بلا length فيمرّ ويُخزَّن كما
-    // يحوّله SQLite، والمسافات حوله تبقى. لا trim ولا تحويل نصّي.
-    const imei = p.imei;
+    const imei = String(p.imei === null || p.imei === undefined ? '' : p.imei).trim();
     if (!imei || imei.length < 10) {
       throw new ValidationError('blacklist', 'imei', 'رقم IMEI مطلوب ويجب أن يكون صحيحاً');
     }
@@ -188,11 +196,16 @@ class DeviceGuardBackend {
     });
   }
 
-  /** PUT /blacklist/:id — db.js:23792 · تحديث جزئي؛ غير الموجود/غير الرقمي نجاح صامت كما عندهم (لا فحص وجود، والتدقيق يُكتب). */
+  /** PUT /blacklist/:id — db.js:23792 · تحديث جزئي، والسجل غير الموجود 404. */
   update(id, payload = {}, actor = {}) {
-    const rowId = parseInt(id, 10);
+    const rowId = Number(id);
+    if (!Number.isInteger(rowId) || rowId <= 0) throw new ValidationError('blacklist', 'id', 'رقم السجل غير صحيح');
     const p = payload || {};
+
     return this._tx(() => {
+      const row = this.conn.prepare('SELECT id FROM device_blacklist WHERE id = ?').get(rowId);
+      if (!row) throw new NotFoundError('blacklist', `السجل #${rowId}`);
+
       const fields = ['device_name', 'owner_name', 'owner_phone', 'reason', 'notes', 'status'];
       const updates = [];
       const args = [];
@@ -201,22 +214,26 @@ class DeviceGuardBackend {
         updates.push(`${key} = ?`);
         args.push(p[key]);
       }
+
       if (updates.length > 0) {
         updates.push("updated_at = datetime('now', 'localtime')");
         args.push(rowId);
         this.conn.prepare(`UPDATE device_blacklist SET ${updates.join(', ')} WHERE id = ?`).run(...args);
         this._audit('BLACKLIST_UPDATED', { id: rowId, updates: p }, actor.userId);
       }
+
       return { success: true };
     });
   }
 
   /** DELETE /blacklist/:id — db.js:23821 · حذف حقيقي، وغير الموجود 404. */
   remove(id, actor = {}) {
-    const rowId = parseInt(id, 10);
+    const rowId = Number(id);
+    if (!Number.isInteger(rowId) || rowId <= 0) throw new ValidationError('blacklist', 'id', 'رقم السجل غير صحيح');
+
     return this._tx(() => {
       const entry = this.conn.prepare('SELECT imei, device_name FROM device_blacklist WHERE id = ?').get(rowId);
-      if (!entry) throw new BackendError(CODES.NOT_FOUND, 'السجل غير موجود');
+      if (!entry) throw new NotFoundError('blacklist', `السجل #${rowId}`);
 
       this.conn.prepare('DELETE FROM device_blacklist WHERE id = ?').run(rowId);
       this._audit('BLACKLIST_DELETED', { id: rowId, imei: entry.imei, device_name: entry.device_name }, actor.userId);

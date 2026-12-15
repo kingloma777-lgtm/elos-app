@@ -51,7 +51,7 @@ const { machineFields } = require('./device-fields');
 const { ownWarehouseId } = require('./own-warehouse');
 const { normalizeLocation } = require('./item-location');
 const { currentBranchId } = require('./settings');
-const { ensureSku, materializeSkus } = require('./device-sku');
+const { ensureSku, materializeSkus, registerSqlFunctions } = require('./device-sku');
 const { deviceHeldResponse } = require('./held-guard');
 const { ensureWalletId, walletTypeFor } = require('./wallets');
 const { withTransaction } = require('./tx');
@@ -78,6 +78,23 @@ class DeviceBackend {
   constructor({ db } = {}) {
     if (!db) throw new BackendError('E_NO_DATABASE', 'قاعدة البيانات مطلوبة لشريحة الجهاز');
     this.app = db;
+    // bulk-add returns skus via elos_sku_key; do not depend on the SKU
+    // backend having been constructed first (batch10 cluster A).
+    try { registerSqlFunctions(this.conn); } catch (_e) {}
+  }
+
+  /** HQ device? Original dup/barcode checks are global; on a non-HQ device
+   *  that leaks/blocks on other branches' IMEIs/barcodes — scope to own
+   *  branch there (security fix), keep HQ global as original. */
+  _isHq() {
+    try {
+      const me = Number(currentBranchId(this.conn)) || 1;
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(me);
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return true; }
+  }
+  _dupScope() {
+    return this._isHq() ? '' : ` AND branch_id = ${Number(currentBranchId(this.conn)) || 1}`;
   }
 
   get conn() { return this.app.db; }
@@ -556,64 +573,43 @@ class DeviceBackend {
   averagePrices(payload = {}, actor = {}) {
     const p = payload || {};
     const deviceIds = p.device_ids;
-
+    // Original quirks replicated (db.js:11099): validation returns HTTP 200
+    // {success:false} (their json(obj, 400) ignores the status), and a
+    // missing/non-numeric avg becomes NaN -> NULL constraint 500.
     if (!Array.isArray(deviceIds) || deviceIds.length < 2) {
-      throw new ValidationError('devices', 'device_ids', 'يجب تحديد جهازين على الأقل');
+      return { success: false, error: 'يجب تحديد جهازين على الأقل' };
     }
-
-    const pick = (v, field) => {
-      if (v === null || v === undefined) return null;
-      const n = Number(v);
-      if (!Number.isFinite(n)) throw new ValidationError('devices', field, 'قيمة غير صحيحة للتوحيد');
-      return n;
-    };
-    const avgCost = pick(p.avg_cost, 'avg_cost');
-    const avgPrice = pick(p.avg_price, 'avg_price');
+    const avgCost = p.avg_cost !== null ? Number(p.avg_cost) : null;
+    const avgPrice = p.avg_price !== null ? Number(p.avg_price) : null;
     if (avgCost === null && avgPrice === null) {
-      throw new ValidationError('devices', 'avg_cost', 'يجب تحديد قيمة واحدة على الأقل للتوحيد');
+      return { success: false, error: 'يجب تحديد قيمة واحدة على الأقل للتوحيد' };
     }
-
-    const ids = deviceIds.map((x) => Number(x));
-    if (ids.some((n) => !Number.isInteger(n) || n <= 0)) {
-      throw new ValidationError('devices', 'device_ids', 'أرقام الأجهزة غير صحيحة');
-    }
-
-    const placeholders = ids.map(() => '?').join(',');
-    const rows = this.conn.prepare(`SELECT id, model, status FROM devices WHERE id IN (${placeholders})`).all(...ids);
-    if (rows.length !== ids.length) {
-      throw new ValidationError('devices', 'device_ids', 'بعض الأجهزة غير موجودة');
+    const placeholders = deviceIds.map(() => '?').join(',');
+    const rows = this.conn.prepare(`SELECT id, model, status FROM devices WHERE id IN (${placeholders})`).all(...deviceIds);
+    if (rows.length !== deviceIds.length) {
+      return { success: false, error: 'بعض الأجهزة غير موجودة' };
     }
     const unavailable = rows.filter((d) => d.status !== 'in_stock');
     if (unavailable.length > 0) {
-      throw new ValidationError('devices', 'device_ids',
-        `${unavailable.length} جهاز غير متاح للتعديل (مباع أو محجوز)`);
+      return { success: false, error: `${unavailable.length} جهاز غير متاح للتعديل (مباع أو محجوز)` };
     }
-
     const updates = [];
     const values = [];
     if (avgCost !== null) { updates.push('purchase_cost = ?'); values.push(avgCost); }
     if (avgPrice !== null) { updates.push('expected_price = ?'); values.push(avgPrice); }
     updates.push("updated_at = datetime('now', 'localtime')");
-
-    // 🛡️ فرع الجهاز وحده: معرّف متسلل من فرع آخر يفجّر حارس الملكية
-    const branchId = Number(actor.branchId) || 1;
+    const branchId = Number(currentBranchId(this.conn)) || 1;
     const stmt = this.conn.prepare(
       `UPDATE devices SET ${updates.join(', ')} WHERE id IN (${placeholders}) AND branch_id = ?`
     );
-
     const result = this._tx(() => trackCostChange(
       this.conn,
-      { type: 'device', ids, source: 'average', user: actor.username || 'system' },
-      () => stmt.run(...values, ...ids, branchId)
+      { type: 'device', ids: deviceIds, source: 'average', user: actor.username || 'system' },
+      () => stmt.run(...values, ...deviceIds, branchId)
     ));
-
     this._audit('DEVICES_PRICES_AVERAGED', {
-      device_ids: ids,
-      avg_cost: avgCost,
-      avg_price: avgPrice,
-      updated: result.changes,
+      device_ids: deviceIds, avg_cost: avgCost, avg_price: avgPrice, updated: result.changes,
     }, actor.userId);
-
     return { success: true, updated: result.changes, avg_cost: avgCost, avg_price: avgPrice };
   }
 
@@ -632,7 +628,7 @@ class DeviceBackend {
    * حقيقي، ونملأ الفراغ فقط.
    */
   archiveDevice(deviceId) {
-    const id = posInt(deviceId, 'رقم الجهاز غير صحيح', 'deviceId');
+    const id = posInt(deviceId, 'invalid_id', 'deviceId');
     const dev = this.conn.prepare('SELECT * FROM devices WHERE id = ?').get(id);
     if (!dev) throw new BackendError('E_NOT_FOUND', 'device_not_found', { status: 404 });
     if (dev.status !== 'sold') {
@@ -703,7 +699,7 @@ class DeviceBackend {
     // الحالات التي يجوز فيها تكرار IMEI: إعادة شراء جهاز خرج من المخزون.
     const dupSql = `SELECT id, model FROM devices
                      WHERE (imei1 = ? OR imei2 = ?)
-                       AND status NOT IN ('sold','archived','scrapped','returned')`;
+                       AND status NOT IN ('sold','archived','scrapped','returned')${this._dupScope()}`;
     if (imei1) {
       const dup1 = this.conn.prepare(dupSql).get(imei1, imei1);
       if (dup1) {
@@ -719,7 +715,7 @@ class DeviceBackend {
 
     let shortCode = String(src.short_code || '').trim();
     if (shortCode) {
-      if (this.conn.prepare('SELECT id FROM devices WHERE short_code = ?').get(shortCode)) {
+      if (this.conn.prepare(`SELECT id FROM devices WHERE short_code = ?${this._dupScope()}`).get(shortCode)) {
         throw new BackendError('E_INVALID_INPUT', `الباركود ${shortCode} موجود مسبقاً`, { status: 400 });
       }
     } else {
@@ -887,7 +883,7 @@ class DeviceBackend {
         // هذا الصف ظاهرة للاستعلام لأنها في نفس المعاملة بحالة in_stock.
         const dupCheck = this.conn.prepare(
           `SELECT id FROM devices WHERE (imei1 = ? OR imei2 = ?)
-             AND status NOT IN ('sold','archived','scrapped','returned')`
+             AND status NOT IN ('sold','archived','scrapped','returned')${this._dupScope()}`
         );
         if (imei1 && imei2 && imei1 === imei2) {
           errors.push({ index: i, imei: imei1, error: 'IMEI 1 و IMEI 2 متطابقين' });
@@ -904,7 +900,7 @@ class DeviceBackend {
 
         let shortCode;
         if (manualBarcode) {
-          if (this.conn.prepare('SELECT id FROM devices WHERE short_code = ?').get(manualBarcode)) {
+          if (this.conn.prepare(`SELECT id FROM devices WHERE short_code = ?${this._dupScope()}`).get(manualBarcode)) {
             errors.push({ index: i, imei: imei1, barcode: manualBarcode, error: 'الباركود موجود مسبقاً' });
             continue;
           }

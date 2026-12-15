@@ -249,8 +249,11 @@ class WarehouseBackend {
   // ══════════════════════════════════════════════════════════════════
   // GET /warehouse-items/:id — db.js:30337 · أصناف مخزن مخصص
   // ══════════════════════════════════════════════════════════════════
-  warehouseItems(id) {
+  warehouseItems(id, url) {
     const wid = posInt(id, 'رقم المخزن غير صحيح', 'id');
+    // 🔒 الأصل (db.js:30385) بلا أي نطاق فرع: مخزن فرع آخر يعرض أصنافه
+    // كاملة. هنا نطاق الرؤية نفسه (الرئيسي + scope=all يرى الكل كما
+    // في القائمة)، واسم المورد مربوط بالنطاق نفسه.
     const items = this.conn.prepare(`
       SELECT wi.*, s.name as supplier_name,
         CASE WHEN wi.quantity <= 0 THEN 'نفذت الكمية'
@@ -259,22 +262,35 @@ class WarehouseBackend {
         (wi.sell_price - wi.purchase_price) as profit_per_unit,
         (wi.quantity * wi.sell_price) as total_value
       FROM warehouse_items wi
-      LEFT JOIN suppliers s ON wi.supplier_id = s.id
-      WHERE wi.warehouse_id = ? AND wi.is_active = 1
+      LEFT JOIN suppliers s ON wi.supplier_id = s.id AND ${this._scope('s', url)}
+      WHERE wi.warehouse_id = ? AND wi.is_active = 1 AND ${this._scope('wi', url)}
       ORDER BY wi.created_at DESC
     `).all(wid);
     return { items };
   }
 
+  /** فرع الجهاز — مرجع العزل في التحويل الجماعي (لا فرع الجلسة). */
+  _ownBranch() {
+    const row = this.conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+    return Number(row && row.branch_id) || 1;
+  }
+
   /** بوّابة مشتركة للتحويل: المخزنان، اختلافهما، وتوافق نوع المحتوى. */
-  _transferPair(fromId, toId) {
+  _transferPair(fromId, toId, { ownOnly = false } = {}) {
     if (fromId === toId) {
       throw new ValidationError('warehouse-transfers', 'to_warehouse_id', 'لا يمكن التحويل لنفس المخزن');
     }
     const from = this._active(fromId);
     const to = this._active(toId);
-    if (!from) throw new BackendError(CODES.NOT_FOUND, 'مخزن المصدر غير موجود', { id: fromId });
-    if (!to) throw new BackendError(CODES.NOT_FOUND, 'مخزن الوجهة غير موجود', { id: toId });
+    // 🔒 التحويل الجماعي داخل فرع الجهاز فقط: الأصل يقبل مخزن فرع آخر
+    // وجهةً/مصدرًا فينقل بضاعتنا لمخزنه (التحويل بين الفروع له مساره).
+    const own = ownOnly ? this._ownBranch() : null;
+    if (!from || (ownOnly && Number(from.branch_id) !== own)) {
+      throw new BackendError(CODES.NOT_FOUND, 'مخزن المصدر غير موجود', { id: fromId });
+    }
+    if (!to || (ownOnly && Number(to.branch_id) !== own)) {
+      throw new BackendError(CODES.NOT_FOUND, 'مخزن الوجهة غير موجود', { id: toId });
+    }
 
     const fromType = normalizeType(contentTypeOf(from));
     const toType = normalizeType(contentTypeOf(to));
@@ -461,7 +477,7 @@ class WarehouseBackend {
   // ══════════════════════════════════════════════════════════════════
   bulkTransfer(payload = {}, actor = {}) {
     const p = payload || {};
-    const branch = this._branch(actor);
+    const branch = this._ownBranch();
     const fromId = posInt(p.from_warehouse_id, 'مخزن المصدر مطلوب', 'from_warehouse_id');
     const toId = posInt(p.to_warehouse_id, 'مخزن الوجهة مطلوب', 'to_warehouse_id');
     const items = p.items;
@@ -471,7 +487,7 @@ class WarehouseBackend {
       throw new ValidationError('warehouse-transfers/bulk', 'items', 'يجب تحديد صنف واحد على الأقل للتحويل');
     }
 
-    const { from, to } = this._transferPair(fromId, toId);
+    const { from, to } = this._transferPair(fromId, toId, { ownOnly: true });
 
     const results = [];
     const errors = [];
@@ -493,7 +509,7 @@ class WarehouseBackend {
 
           if (itemType === 'accessory') {
             const accessory = this.conn.prepare('SELECT * FROM accessories WHERE id = ?').get(itemId);
-            if (!accessory) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الإكسسوار غير موجود' }); continue; }
+            if (!accessory || Number(accessory.branch_id) !== branch) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الإكسسوار غير موجود' }); continue; }
             if (Number(accessory.quantity) < quantity) {
               errors.push({ item_id: itemId, name: accessory.name, error: `الكمية المتاحة (${accessory.quantity}) أقل من المطلوبة (${quantity})` });
               continue;
@@ -512,8 +528,8 @@ class WarehouseBackend {
               VALUES (?, 'transfer_out', ?, ?, ?, ?, ?)
             `).run(itemId, -quantity, accessory.quantity, accessory.quantity - quantity, notes, `تحويل إلى ${to.name}`);
 
-            const target = this.conn.prepare('SELECT id, quantity FROM accessories WHERE name = ? AND warehouse_id = ?')
-              .get(accessory.name, toId);
+            const target = this.conn.prepare('SELECT id, quantity FROM accessories WHERE name = ? AND warehouse_id = ? AND branch_id = ?')
+              .get(accessory.name, toId, branch);
             if (target) {
               this.conn.prepare('UPDATE accessories SET quantity = quantity + ? WHERE id = ?').run(quantity, target.id);
               this.conn.prepare(`
@@ -535,14 +551,14 @@ class WarehouseBackend {
             }
           } else if (itemType === 'device') {
             const device = this.conn.prepare('SELECT * FROM devices WHERE id = ?').get(itemId);
-            if (!device) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الجهاز غير موجود' }); continue; }
+            if (!device || Number(device.branch_id) !== branch) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الجهاز غير موجود' }); continue; }
             itemName = `${device.type || ''} ${device.brand || ''} ${device.model || ''}`.trim();
             unitPrice = device.purchase_cost || 0;
             this.conn.prepare("UPDATE devices SET warehouse_id = ?, location = NULL, updated_at = datetime('now', 'localtime') WHERE id = ?")
               .run(toId, itemId);
           } else if (itemType === 'warehouse_item') {
             const wi = this.conn.prepare('SELECT * FROM warehouse_items WHERE id = ?').get(itemId);
-            if (!wi) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الصنف غير موجود' }); continue; }
+            if (!wi || Number(wi.branch_id) !== branch) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'الصنف غير موجود' }); continue; }
             if (Number(wi.quantity) < quantity) {
               errors.push({ item_id: itemId, name: wi.name, error: `الكمية المتاحة (${wi.quantity}) أقل من المطلوبة (${quantity})` });
               continue;
@@ -555,8 +571,8 @@ class WarehouseBackend {
               VALUES (?, ?, 'transfer_out', ?, ?, ?, ?, ?)
             `).run(fromId, itemId, -quantity, wi.quantity, wi.quantity - quantity, notes, `تحويل إلى ${to.name}`);
 
-            const target = this.conn.prepare('SELECT id, quantity FROM warehouse_items WHERE name = ? AND warehouse_id = ?')
-              .get(wi.name, toId);
+            const target = this.conn.prepare('SELECT id, quantity FROM warehouse_items WHERE name = ? AND warehouse_id = ? AND branch_id = ?')
+              .get(wi.name, toId, branch);
             if (target) {
               this.conn.prepare('UPDATE warehouse_items SET quantity = quantity + ? WHERE id = ?').run(quantity, target.id);
               this.conn.prepare(`
@@ -576,7 +592,7 @@ class WarehouseBackend {
             }
           } else if (itemType === 'repair_part') {
             const part = this.conn.prepare('SELECT * FROM repair_parts WHERE id = ?').get(itemId);
-            if (!part) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'قطعة الغيار غير موجودة' }); continue; }
+            if (!part || Number(part.branch_id) !== branch) { errors.push({ item_id: itemId, name: 'غير معروف', error: 'قطعة الغيار غير موجودة' }); continue; }
             if (Number(part.qty) < quantity) {
               errors.push({ item_id: itemId, name: part.name, error: `الكمية المتاحة (${part.qty}) أقل من المطلوبة (${quantity})` });
               continue;
@@ -595,8 +611,8 @@ class WarehouseBackend {
             `).run(itemId, -quantity, part.unit_cost || 0, `تحويل إلى ${to.name}${notes ? ' - ' + notes : ''}`);
 
             // فرق مقصود عن مسار الصنف الواحد: هنا المخزن الوجهة هو `toId` دائمًا
-            const target = this.conn.prepare('SELECT id, qty FROM repair_parts WHERE name = ? AND warehouse_id = ?')
-              .get(part.name, toId);
+            const target = this.conn.prepare('SELECT id, qty FROM repair_parts WHERE name = ? AND warehouse_id = ? AND branch_id = ?')
+              .get(part.name, toId, branch);
             if (target) {
               this.conn.prepare('UPDATE repair_parts SET qty = qty + ? WHERE id = ?').run(quantity, target.id);
               this.conn.prepare(`
