@@ -1,9 +1,0 @@
-
-> elos-app@0.1.0 start
-> electron . --remote-debugging-port=9223 --user-data-dir=C:/Users/eslam/AppData/Local/Temp/elos-live-20261215-1830c/user-data
-
-
-
-DevTools listening on ws://127.0.0.1:9223/devtools/browser/56685398-95ce-434c-a3f5-9d970d23fcb3
-[boot] licence allow=false reason=no-payload deviceMode=unconfigured — لا تمنع الإقلاع
-(electron) 'console-message' arguments are deprecated and will be removed. Please use Event<WebContentsConsoleMessageEventParams> object instead.
