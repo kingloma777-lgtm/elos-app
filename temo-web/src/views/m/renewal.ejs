@@ -13,11 +13,7 @@
   homeHref: '/m',
   logoutHref: '/m/logout',
   who: account.shop_name,
-  nav: [
-    { href: '/m', label: 'الرئيسية' },
-    { href: '/m/history', label: 'الدفعات' },
-    { href: '/m/downloads', label: 'التحميل' }
-  ]
+  nav: navMerchant
 }) %>
 
 <div class="page-head">
@@ -44,7 +40,8 @@
 <div class="section-card">
   <dl class="kv">
     <dt>المحل</dt><dd><%= account.shop_name %></dd>
-    <dt>الفرع</dt><dd><%= payment.branch_name || payment.note || '—' %></dd>
+    <dt>الفرع</dt><dd><%= payment.branch_name || '—' %></dd>
+    <dt>الخطة</dt><dd><%= planLabel %></dd>
     <dt>المبلغ</dt><dd><%= helpers.money(payment.amount_egp) %> <%= currency %></dd>
     <dt>طريقة الدفع</dt><dd><%= method ? method.label_ar : payment.method %></dd>
     <dt>رقم العملية</dt><dd class="mono"><%= payment.reference %></dd>

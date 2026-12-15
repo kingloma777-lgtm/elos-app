@@ -307,3 +307,33 @@ ship the new public key in an app release before rotating the private key.
 No session tokens, no OAuth, no refresh tokens, no push. The key is the
 credential and the signature is the proof. Nothing here requires the server to
 remember a connection.
+
+## Sync hub + encrypted backups (`/api/hub/*`)
+
+Full contract: `HUB-API.md` (kept with the hub work). Summary:
+
+- The server stores **opaque client-encrypted ciphertext only**
+  (AES-256-GCM, single-shot with `enc`/`iv`/`tag`, or the self-describing
+  chunked `TMOHUB1` blob) plus metadata. It never decrypts and holds no key;
+  there is no escrow or support recovery for a lost client key.
+- Auth is the licence key + **bound** device fingerprint (headers
+  `X-Temo-Licence-Key` / `X-Temo-Device-Fingerprint`, or the same JSON fields
+  as `/api/licence/*`), verified exactly as activate/heartbeat verify. The hub
+  never binds a device: unbound is `409 DEVICE_NOT_BOUND`, another machine is
+  `409 DEVICE_CONFLICT`, suspended/revoked/expired is `403`. **An active trial
+  may use the hub** with a smaller quota. Account and branch always come from
+  the licence row, never from the request.
+- Endpoints: `POST /api/hub/backup` (raw ciphertext body or JSON
+  `ciphertext_base64`; per-account quota across backups+sync, default 2 GiB,
+  trial 200 MiB; max blob 200 MiB; retention newest 14 per branch, pruned on
+  upload; idempotency-key retries return the existing backup),
+  `GET /api/hub/backups`, `GET /api/hub/backup/:id/download`,
+  `DELETE /api/hub/backup/:id` (own account only — another account's id is a
+  `404`, identical to nonexistent), `POST /api/hub/sync/push` (encrypted
+  envelopes, monotonic per-branch `seq`, idempotency keys, exact retries are
+  duplicates), `GET /api/hub/sync/pull?since=<cursor>` (other branches of the
+  same account; loop while `has_more`, persist `next_cursor`),
+  `POST /api/hub/heartbeat` (branch health metadata only).
+- Hub answers are plain JSON with the same error shape as above, not signed
+  envelopes: they decide nothing about selling, and **a hub error is never a
+  lock signal** — the offline rule at the top of this file stands.

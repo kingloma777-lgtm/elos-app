@@ -10,11 +10,13 @@
     <h1>الحسابات</h1>
     <div class="sub"><%= counts.total %> حساب · <%= counts.suspended || 0 %> موقوف</div>
   </div>
-  <a class="btn" href="/op/accounts/new">حساب جديد</a>
+  <% if (operator.role === 'owner') { %><a class="btn" href="/op/accounts/new">حساب جديد</a><% } %>
 </div>
 
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
 <div class="toolbar">
-  <form method="get" action="/op">
+  <form method="get" action="/op/accounts">
     <input type="search" name="q" value="<%= search %>" placeholder="اسم المحل أو الواتساب أو المالك" />
     <select name="status">
       <option value="">كل الحالات</option>
@@ -22,8 +24,14 @@
       <option value="suspended" <%= status === 'suspended' ? 'selected' : '' %>>موقوف</option>
       <option value="closed" <%= status === 'closed' ? 'selected' : '' %>>مقفول</option>
     </select>
+    <select name="plan">
+      <option value="">كل الخطط</option>
+      <option value="trial" <%= plan === 'trial' ? 'selected' : '' %>>تجربة</option>
+      <option value="annual" <%= plan === 'annual' ? 'selected' : '' %>>سنوي</option>
+      <option value="lifetime" <%= plan === 'lifetime' ? 'selected' : '' %>>مدى الحياة</option>
+    </select>
     <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
-    <% if (search || status) { %><a class="btn btn-sm btn-ghost" href="/op">مسح</a><% } %>
+    <% if (search || status || plan) { %><a class="btn btn-sm btn-ghost" href="/op/accounts">مسح</a><% } %>
   </form>
 </div>
 
@@ -74,5 +82,14 @@
     </tbody>
   </table>
 </div>
+
+<% if (pg.pages > 1) { %>
+<nav class="pagination" aria-label="الصفحات">
+  <% const qs = function (page) { const u = new URLSearchParams(); if (search) u.set('q', search); if (status) u.set('status', status); if (plan) u.set('plan', plan); u.set('page', page); return '/op/accounts?' + u.toString(); }; %>
+  <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
+  <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
+  <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>
+</nav>
+<% } %>
 
 <%- include('../partials/panel-foot') %>

@@ -1,0 +1,68 @@
+<%- include('../partials/panel-head', {
+  title: 'سجل الحركات',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>سجل الحركات</h1>
+    <div class="sub"><%= pg.total %> حركة — السجل بيُكتب مع كل إجراء في نفس العملية، ومش بيتمسح.</div>
+  </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<div class="toolbar">
+  <form method="get" action="/op/audit">
+    <input type="search" name="q" value="<%= search %>" placeholder="بحث في الحركة أو المحل أو السبب" />
+    <select name="action">
+      <option value="">كل الحركات</option>
+      <% actions.forEach(function (a) { %>
+      <option value="<%= a %>" <%= action === a ? 'selected' : '' %>><%= a %></option>
+      <% }); %>
+    </select>
+    <select name="actor_type">
+      <option value="">كل المنفّذين</option>
+      <option value="operator" <%= actorType === 'operator' ? 'selected' : '' %>>مشغّل</option>
+      <option value="merchant" <%= actorType === 'merchant' ? 'selected' : '' %>>تاجر</option>
+      <option value="system" <%= actorType === 'system' ? 'selected' : '' %>>نظام</option>
+    </select>
+    <input type="text" name="account_id" value="<%= accountId %>" placeholder="رقم الحساب" inputmode="numeric" size="10" />
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (search || action || actorType || accountId) { %><a class="btn btn-sm btn-ghost" href="/op/audit">مسح</a><% } %>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>الوقت</th><th>الحركة</th><th>الحساب</th><th>المنفّذ</th><th>السبب</th></tr></thead>
+    <tbody>
+      <% rows.forEach(function (r) { %>
+      <tr>
+        <td class="mono nowrap"><%= helpers.dateTime(r.at) %></td>
+        <td>
+          <span class="mono"><%= r.action %></span>
+          <% if (r.detail) { %><span class="audit-detail mono"><%= JSON.stringify(r.detail) %></span><% } %>
+        </td>
+        <td><% if (r.account_id) { %><a href="/op/accounts/<%= r.account_id %>"><%= r.shop_name || ('#' + r.account_id) %></a><% } else { %>—<% } %></td>
+        <td><%= r.actor_type %> #<%= r.actor_id || '—' %></td>
+        <td><%= r.reason || '—' %></td>
+      </tr>
+      <% }); %>
+      <% if (!rows.length) { %><tr><td colspan="5" class="text-soft">مفيش حركات مطابقة.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<% if (pg.pages > 1) { %>
+<nav class="pagination" aria-label="الصفحات">
+  <% const qs = function (page) { const u = new URLSearchParams(); if (search) u.set('q', search); if (action) u.set('action', action); if (actorType) u.set('actor_type', actorType); if (accountId) u.set('account_id', accountId); u.set('page', page); return '/op/audit?' + u.toString(); }; %>
+  <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
+  <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
+  <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>
+</nav>
+<% } %>
+
+<%- include('../partials/panel-foot') %>

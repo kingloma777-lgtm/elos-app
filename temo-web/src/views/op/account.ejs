@@ -19,7 +19,7 @@
     <span class="badge badge-<%= account.plan === 'lifetime' ? 'lifetime' : 'unlicensed' %>">
       <%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %>
     </span>
-    <a class="btn btn-sm btn-ghost" href="/op">رجوع</a>
+    <a class="btn btn-sm btn-ghost" href="/op/accounts">رجوع للحسابات</a>
   </div>
 </div>
 
@@ -59,11 +59,13 @@
     <section class="section-card">
       <h2>
         <span>الفروع والتراخيص</span>
+        <% if (operator.role === 'owner') { %>
         <form class="inline-form" method="post" action="/op/accounts/<%= account.id %>/branches">
           <input type="hidden" name="_csrf" value="<%= csrf %>" />
           <input name="name" placeholder="اسم الفرع" required maxlength="160" />
           <button class="btn btn-sm btn-ghost" type="submit">إضافة فرع</button>
         </form>
+        <% } %>
       </h2>
 
       <div class="table-wrap">
@@ -91,7 +93,8 @@
               <td><span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span></td>
               <td><%= b.plan ? (prices.plans[b.plan] ? prices.plans[b.plan].label_ar : b.plan) : '—' %></td>
               <td class="actions-cell">
-                <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% } %>
+                <% if (operator.role !== 'owner') { %><span class="text-soft">للمالك</span>
+                <% } else if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% } %>
               </td>
               <td>
                 <% if (b.device_fingerprint) { %>
@@ -154,6 +157,7 @@
             <tr>
               <th>#</th>
               <th class="num">المبلغ</th>
+              <th>الخطة</th>
               <th>الطريقة</th>
               <th>المرجع</th>
               <th>الاستلام</th>
@@ -167,6 +171,7 @@
             <tr>
               <td class="mono"><%= p.id %></td>
               <td class="num"><%= helpers.money(p.amount_egp) %></td>
+              <td><span class="badge badge-plan"><%= p.plan ? (prices.plans[p.plan] ? prices.plans[p.plan].label_ar : (p.plan.indexOf('addon:') === 0 && prices.addons[p.plan.slice(6)] ? prices.addons[p.plan.slice(6)].label_ar : p.plan)) : 'غير محددة' %></span></td>
               <td class="nowrap"><%= prices.payment_methods[p.method] ? prices.payment_methods[p.method].label_ar : p.method %></td>
               <td class="mono"><%= p.reference %></td>
               <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
@@ -174,13 +179,13 @@
               <td><span class="badge badge-<%= p.state %>"><%= { pending: 'قيد المراجعة', confirmed: 'مؤكدة', refunded: 'مستردة' }[p.state] %></span></td>
               <td>
                 <div class="actions">
-                  <% if (p.state === 'pending') { %>
+                  <% if (p.state === 'pending' && operator.role === 'owner') { %>
                   <form method="post" action="/op/payments/<%= p.id %>/confirm">
                     <input type="hidden" name="_csrf" value="<%= csrf %>" />
-                    <button class="btn btn-sm" type="submit">تأكيد</button>
+                    <button class="btn btn-sm" type="submit">تأكيد وتطبيق</button>
                   </form>
                   <% } %>
-                  <% if (p.state !== 'refunded') { %>
+                  <% if (p.state === 'confirmed' && operator.role === 'owner') { %>
                   <a class="btn btn-sm btn-ghost" href="/op/payments/<%= p.id %>/refund">استرداد</a>
                   <% } %>
                 </div>
@@ -188,11 +193,37 @@
             </tr>
             <% }); %>
             <% if (!payments.length) { %>
-            <tr><td colspan="8" class="text-soft">مفيش دفعات.</td></tr>
+            <tr><td colspan="9" class="text-soft">مفيش دفعات.</td></tr>
             <% } %>
           </tbody>
         </table>
       </div>
+    </section>
+
+    <section class="section-card">
+      <h2><span>النسخ الاحتياطية السحابية</span></h2>
+      <% if (backups === null) { %>
+      <p class="text-soft mb-0">الهب مش مفعّل على السيرفر ده — النسخ الاحتياطية محلية على جهاز المحل.</p>
+      <% } else if (!backups.length) { %>
+      <p class="text-soft mb-0">مفيش نسخ وصلت من فروع الحساب ده لحد دلوقتي.</p>
+      <% } else { %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الفرع</th><th>وقت النسخة</th><th>الحالة</th><th>الحجم</th></tr></thead>
+          <tbody>
+            <% backups.forEach(function (bk) { %>
+            <tr>
+              <td><%= bk.branch_name || (bk.branch_id ? 'فرع #' + bk.branch_id : '—') %></td>
+              <td class="nowrap"><%= helpers.dateTime(bk.created_at || bk.uploaded_at || bk.at) %></td>
+              <td><%= bk.status || 'مسجلة' %></td>
+              <td class="num"><%= bk.size_bytes ? helpers.money(Math.round(bk.size_bytes / 1024)) + ' KB' : '—' %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-line"><small>بيانات وصفية بس — محتوى النسخة مش بيظهر هنا.</small></p>
+      <% } %>
     </section>
 
     <section class="section-card">
@@ -240,11 +271,30 @@
     <section class="section-card">
       <h2><span>إجراءات الحساب</span></h2>
 
+      <% if (operator.role === 'owner') { %>
       <form method="post" action="/op/accounts/<%= account.id %>/payments">
         <input type="hidden" name="_csrf" value="<%= csrf %>" />
         <div class="field">
-          <label for="amount_egp">تسجيل دفعة يدوية</label>
-          <input id="amount_egp" name="amount_egp" type="number" min="1" step="1" placeholder="المبلغ بالجنيه" required />
+          <label for="pay_plan">تسجيل دفعة يدوية — الخطة</label>
+          <select id="pay_plan" name="plan" required>
+            <% paymentOptions.forEach(function (o) { %>
+            <option value="<%= o.key %>"><%= o.label_ar %> — <%= o.amount %> ج.م</option>
+            <% }); %>
+          </select>
+          <span class="hint">التأكيد بيطبّق الخطة على الترخيص/الإضافة تلقائيًا.</span>
+        </div>
+        <div class="field mt-1">
+          <label for="pay_branch">الفرع</label>
+          <select id="pay_branch" name="branch_id">
+            <option value="">الفرع الرئيسي (تلقائي)</option>
+            <% branches.forEach(function (b) { %>
+            <option value="<%= b.id %>"><%= b.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="field mt-1">
+          <label for="amount_egp">المبلغ (فاضي = سعر الخطة)</label>
+          <input id="amount_egp" name="amount_egp" type="number" min="1" step="1" placeholder="المبلغ بالجنيه" />
         </div>
         <div class="field mt-1">
           <label for="method">الطريقة</label>
@@ -267,7 +317,11 @@
         </div>
         <button class="btn btn-sm mt-1" type="submit">تسجيل</button>
       </form>
+      <% } else { %>
+      <p class="text-soft mb-0">إجراءات الفلوس والتراخيص للمالك. دورك: متابعة الطلبات والملاحظات.</p>
+      <% } %>
 
+      <% if (operator.role === 'owner') { %>
       <hr />
 
       <form method="post" action="/op/accounts/<%= account.id %>/convert">
@@ -300,6 +354,26 @@
           <% }); %>
         </small>
       </p>
+      <% } %>
+
+      <hr />
+
+      <form method="post" action="/op/accounts/<%= account.id %>/status">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <div class="field">
+          <label for="account_status">حالة الحساب</label>
+          <select id="account_status" name="status">
+            <option value="active" <%= account.status === 'active' ? 'selected' : '' %>>نشط</option>
+            <option value="suspended" <%= account.status === 'suspended' ? 'selected' : '' %>>موقوف</option>
+            <option value="closed" <%= account.status === 'closed' ? 'selected' : '' %>>مقفول</option>
+          </select>
+        </div>
+        <div class="field mt-1">
+          <label for="status_reason">السبب (مطلوب للإيقاف/الإقفال)</label>
+          <input id="status_reason" name="reason" maxlength="500" placeholder="سبب واضح للسجل" />
+        </div>
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">حفظ الحالة</button>
+      </form>
       <% } %>
     </section>
 

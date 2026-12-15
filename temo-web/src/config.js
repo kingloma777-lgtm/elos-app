@@ -130,6 +130,29 @@ const config = {
   prices,
   refundWindowDays: prices.refund_window_days,
   graceDays: prices.grace_days,
+  // Sync hub + encrypted backups (src/hub.js). The server stores opaque
+  // client-encrypted blobs only; these are ceilings, not entitlements, and
+  // every default is safe to run with no env set. HUB_DATA_DIR must stay
+  // outside any statically served directory (it defaults to <root>/data/hub,
+  // which Express never serves).
+  hub: {
+    dataDir: env.HUB_DATA_DIR
+      ? path.resolve(ROOT, env.HUB_DATA_DIR)
+      : path.join(ROOT, 'data', 'hub'),
+    // Per-account ceiling across backups + sync envelopes combined, so one
+    // kind of blob cannot be used to bypass the other's quota.
+    quotaBytes: intIn(env.HUB_QUOTA_BYTES, 2 * 1024 * 1024 * 1024, 1024 * 1024, 100 * 1024 * 1024 * 1024),
+    // Trials may use the hub (a trial that cannot back up proves nothing)
+    // but with a smaller ceiling; see src/hub.js quotaForPlan.
+    trialQuotaBytes: intIn(env.HUB_TRIAL_QUOTA_BYTES, 200 * 1024 * 1024, 1024 * 1024, 100 * 1024 * 1024 * 1024),
+    maxBlobBytes: intIn(env.HUB_MAX_BLOB_BYTES, 200 * 1024 * 1024, 1024, 1024 * 1024 * 1024),
+    retentionPerBranch: intIn(env.HUB_RETENTION_PER_BRANCH, 14, 1, 365),
+    maxEnvelopeBytes: intIn(env.HUB_MAX_ENVELOPE_BYTES, 5 * 1024 * 1024, 1024, 64 * 1024 * 1024),
+    maxEnvelopesPerPush: intIn(env.HUB_MAX_ENVELOPES_PER_PUSH, 100, 1, 1000),
+    // JSON bodies on hub paths only (sync batches, small JSON backups).
+    // Large backups use the raw octet-stream body, capped by maxBlobBytes.
+    jsonBodyLimitBytes: intIn(env.HUB_JSON_BODY_LIMIT_BYTES, 16 * 1024 * 1024, 64 * 1024, 256 * 1024 * 1024),
+  },
 };
 
 // Version is read from package.json so /health and the audit trail agree.

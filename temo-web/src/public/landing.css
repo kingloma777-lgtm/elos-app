@@ -547,73 +547,30 @@ body {
   object-position: top center;
 }
 
-/* ---------- placeholder: a reserved slot, never a fake interface ----------
-   المساحة دي محجوزة لصورة حقيقية. لا صفوف ولا أرقام ولا واجهة مرسومة —
-   خطوط مائلة واسم الشاشة فقط، فلا يمكن أن يُقرأ شيء هنا كبيانات. */
-.shot-ph {
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.6rem;
-  block-size: 100%;
-  padding: 1.2rem;
-  text-align: center;
-  background-image: repeating-linear-gradient(
-    45deg,
-    rgba(255, 255, 255, 0.024) 0 12px,
-    rgba(255, 255, 255, 0) 12px 24px
-  );
-}
-
-.shot-ph::before {
-  content: "";
+/* ---------- skip link + visible focus (keyboard) ---------- */
+.skip-link {
   position: absolute;
-  inset: 12px;
-  border: 1px dashed rgba(215, 161, 60, 0.24);
-  border-radius: 10px;
-  pointer-events: none;
-}
-
-.shot-ph-icon {
-  inline-size: 34px;
-  block-size: 34px;
-  color: var(--lp-gold);
-  opacity: 0.85;
-}
-
-.shot-ph-title {
-  font-size: 0.98rem;
+  inset-block-start: -100px;
+  inset-inline-start: 1rem;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  border-radius: 0 0 12px 12px;
+  background: var(--lp-gold);
+  color: #1b1204;
   font-weight: 700;
-  color: #e9e4d8;
 }
 
-.shot-ph-note {
-  font-size: 0.74rem;
-  color: rgba(255, 255, 255, 0.66);
-  letter-spacing: 0.02em;
+.skip-link:focus-visible {
+  inset-block-start: 0;
 }
 
-/* لمعة واحدة تمرّ على المكان المحجوز عند ظهوره — تقول «فاضي، مش معطّل». */
-.shot-ph::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: 45%;
-  background: linear-gradient(
-    100deg,
-    transparent,
-    rgba(255, 255, 255, 0.055),
-    transparent
-  );
-  transform: translateX(-140%) skewX(-12deg);
-  pointer-events: none;
-}
-
-.js-anim .in .shot-ph::after {
-  animation: shot-sweep 1.5s var(--lp-ease) 0.25s 1 both;
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--lp-gold);
+  outline-offset: 2px;
 }
 
 /* ---------- facts ---------- */
@@ -804,13 +761,24 @@ body {
 /* ---------- screens ---------- */
 .screens {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 1.1rem;
   align-items: start;
 }
 
 .screen {
+  grid-column: span 2;
+}
+
+/* خمس شاشات: ثلاثة فوق واثنتان أعرض تحت، بدل صفّ أخير ناقص. */
+.screen:nth-child(4),
+.screen:nth-child(5) {
+  grid-column: span 3;
+}
+
+.screen {
   margin: 0;
+  min-inline-size: 0;
 }
 
 .screen .shot {
@@ -1186,15 +1154,6 @@ body {
   }
 }
 
-@keyframes shot-sweep {
-  from {
-    transform: translateX(-140%) skewX(-12deg);
-  }
-  to {
-    transform: translateX(340%) skewX(-12deg);
-  }
-}
-
 /* 1. الهيرو يظهر بترتيب القراءة، بلا انتظار أي سكربت. */
 .hero-copy > * {
   animation: lp-rise 0.7s var(--lp-ease) both;
@@ -1269,8 +1228,7 @@ body {
   .hero-frame,
   .js-anim [data-reveal],
   .js-anim [data-reveal].in,
-  .js-anim .in .shot-ph::after,
-  .wa-sticky {
+    .wa-sticky {
     animation: none !important;
     transition: none !important;
   }
@@ -1314,6 +1272,12 @@ body {
 
   .screens {
     grid-template-columns: 1fr;
+  }
+
+  .screen,
+  .screen:nth-child(4),
+  .screen:nth-child(5) {
+    grid-column: auto;
   }
 
   .screen:first-child {

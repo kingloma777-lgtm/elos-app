@@ -1,0 +1,97 @@
+<%- include('../partials/panel-head', {
+  title: 'الدفعات',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>الدفعات</h1>
+    <div class="sub">
+      <%= totals.pending_count || 0 %> قيد المراجعة ·
+      مؤكد <%= helpers.money(totals.confirmed_total) %> ج.م ·
+      مسترد <%= helpers.money(totals.refunded_total) %> ج.م
+    </div>
+  </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<div class="toolbar">
+  <form method="get" action="/op/payments">
+    <input type="search" name="q" value="<%= search %>" placeholder="المحل أو الواتساب أو المرجع" />
+    <select name="state">
+      <option value="">كل الحالات</option>
+      <option value="pending" <%= state === 'pending' ? 'selected' : '' %>>قيد المراجعة</option>
+      <option value="confirmed" <%= state === 'confirmed' ? 'selected' : '' %>>مؤكدة</option>
+      <option value="refunded" <%= state === 'refunded' ? 'selected' : '' %>>مستردة</option>
+    </select>
+    <select name="plan">
+      <option value="">كل الخطط</option>
+      <% paymentOptions.forEach(function (o) { %>
+      <option value="<%= o.key %>" <%= plan === o.key ? 'selected' : '' %>><%= o.label_ar %></option>
+      <% }); %>
+    </select>
+    <select name="method">
+      <option value="">كل الطرق</option>
+      <% Object.entries(prices.payment_methods).forEach(function ([k, m]) { %>
+      <option value="<%= k %>" <%= method === k ? 'selected' : '' %>><%= m.label_ar %></option>
+      <% }); %>
+    </select>
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (search || state || plan || method) { %><a class="btn btn-sm btn-ghost" href="/op/payments">مسح</a><% } %>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>#</th><th>المحل</th><th class="num">المبلغ</th><th>الخطة</th><th>الطريقة</th><th>المرجع</th><th>الاستلام</th><th>سجّلها</th><th>الحالة</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% payments.forEach(function (p) { %>
+      <tr>
+        <td class="mono"><%= p.id %></td>
+        <td>
+          <a href="/op/accounts/<%= p.account_id %>"><%= p.shop_name %></a>
+          <% if (p.branch_name) { %><div class="muted"><%= p.branch_name %></div><% } %>
+        </td>
+        <td class="num"><%= helpers.money(p.amount_egp) %></td>
+        <td><span class="badge badge-plan"><%= planLabel(p.plan) %></span></td>
+        <td class="nowrap"><%= prices.payment_methods[p.method] ? prices.payment_methods[p.method].label_ar : p.method %></td>
+        <td class="mono"><%= p.reference %></td>
+        <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
+        <td class="mono"><%= p.recorded_by %></td>
+        <td><span class="badge badge-<%= p.state %>"><%= { pending: 'قيد المراجعة', confirmed: 'مؤكدة', refunded: 'مستردة' }[p.state] %></span></td>
+        <td>
+          <div class="actions">
+            <% if (p.state === 'pending' && operator.role === 'owner') { %>
+            <form method="post" action="/op/payments/<%= p.id %>/confirm">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <input type="hidden" name="back" value="/op/payments" />
+              <button class="btn btn-sm" type="submit">تأكيد وتطبيق</button>
+            </form>
+            <% } %>
+            <% if (p.state === 'confirmed' && operator.role === 'owner') { %>
+            <a class="btn btn-sm btn-ghost" href="/op/payments/<%= p.id %>/refund">استرداد</a>
+            <% } %>
+          </div>
+        </td>
+      </tr>
+      <% }); %>
+      <% if (!payments.length) { %><tr><td colspan="10" class="text-soft">مفيش دفعات مطابقة.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<% if (pg.pages > 1) { %>
+<nav class="pagination" aria-label="الصفحات">
+  <% const qs = function (page) { const u = new URLSearchParams(); if (search) u.set('q', search); if (state) u.set('state', state); if (plan) u.set('plan', plan); if (method) u.set('method', method); u.set('page', page); return '/op/payments?' + u.toString(); }; %>
+  <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
+  <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
+  <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>
+</nav>
+<% } %>
+
+<%- include('../partials/panel-foot') %>

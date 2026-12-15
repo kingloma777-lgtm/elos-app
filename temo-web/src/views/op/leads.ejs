@@ -8,14 +8,37 @@
 <div class="page-head">
   <div>
     <h1>الطلبات</h1>
-    <div class="sub"><%= leads.length %> طلب من صفحة الموقع</div>
+    <div class="sub">
+      <%= counts.total || 0 %> طلب من صفحة الموقع ·
+      <%= counts.new_count || 0 %> جديد ·
+      <%= counts.contacted || 0 %> تم التواصل ·
+      <%= counts.won || 0 %> تم ·
+      <%= counts.dropped || 0 %> متروك
+    </div>
   </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<div class="toolbar">
+  <form method="get" action="/op/leads">
+    <input type="search" name="q" value="<%= search %>" placeholder="المحل أو الواتساب أو المحافظة" />
+    <select name="state">
+      <option value="">كل الحالات</option>
+      <option value="new" <%= state === 'new' ? 'selected' : '' %>>جديد</option>
+      <option value="contacted" <%= state === 'contacted' ? 'selected' : '' %>>تم التواصل</option>
+      <option value="won" <%= state === 'won' ? 'selected' : '' %>>تم</option>
+      <option value="dropped" <%= state === 'dropped' ? 'selected' : '' %>>متروك</option>
+    </select>
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (search || state) { %><a class="btn btn-sm btn-ghost" href="/op/leads">مسح</a><% } %>
+  </form>
 </div>
 
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>#</th><th>المحل</th><th>الواتساب</th><th>المحافظة</th><th>المصدر</th><th>وصل</th><th>الحالة</th><th></th></tr>
+      <tr><th>#</th><th>المحل</th><th>الواتساب</th><th>المحافظة</th><th>المصدر</th><th>وصل</th><th>الحالة</th><th>ملاحظة / إجراءات</th></tr>
     </thead>
     <tbody>
       <% leads.forEach(function (l) { %>
@@ -25,25 +48,52 @@
         <td><a class="mono" href="<%= helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو') %>" rel="noopener"><%= l.whatsapp %></a></td>
         <td><%= l.governorate || '—' %></td>
         <td class="mono"><%= l.source %></td>
-        <td><%= helpers.dateTime(l.created_at) %></td>
-        <td><span class="badge badge-<%= l.state === 'won' ? 'confirmed' : (l.state === 'new' ? 'pending' : 'unlicensed') %>"><%= l.state %></span></td>
+        <td class="nowrap"><%= helpers.dateTime(l.created_at) %></td>
+        <td><span class="badge badge-<%= l.state === 'won' ? 'confirmed' : (l.state === 'new' ? 'pending' : 'unlicensed') %>"><%= { new: 'جديد', contacted: 'تم التواصل', won: 'تم', dropped: 'متروك' }[l.state] %></span></td>
         <td>
-          <form class="inline-form" method="post" action="/op/leads/<%= l.id %>/state">
-            <input type="hidden" name="_csrf" value="<%= csrf %>" />
-            <select name="state">
-              <option value="new" <%= l.state === 'new' ? 'selected' : '' %>>جديد</option>
-              <option value="contacted" <%= l.state === 'contacted' ? 'selected' : '' %>>تم التواصل</option>
-              <option value="won" <%= l.state === 'won' ? 'selected' : '' %>>تم</option>
-              <option value="dropped" <%= l.state === 'dropped' ? 'selected' : '' %>>متروك</option>
-            </select>
-            <button class="btn btn-sm btn-ghost" type="submit">حفظ</button>
-          </form>
+          <div class="stack-sm">
+            <form class="inline-form" method="post" action="/op/leads/<%= l.id %>/state">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <select name="state">
+                <option value="new" <%= l.state === 'new' ? 'selected' : '' %>>جديد</option>
+                <option value="contacted" <%= l.state === 'contacted' ? 'selected' : '' %>>تم التواصل</option>
+                <option value="won" <%= l.state === 'won' ? 'selected' : '' %>>تم</option>
+                <option value="dropped" <%= l.state === 'dropped' ? 'selected' : '' %>>متروك</option>
+              </select>
+              <button class="btn btn-sm btn-ghost" type="submit">حفظ الحالة</button>
+            </form>
+            <form class="inline-form" method="post" action="/op/leads/<%= l.id %>/note">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <input name="note" value="<%= l.note || '' %>" maxlength="255" placeholder="ملاحظة…" />
+              <button class="btn btn-sm btn-ghost" type="submit">حفظ الملاحظة</button>
+            </form>
+            <% if (operator.role === 'owner' && l.state !== 'won') { %>
+            <form class="inline-form" method="post" action="/op/leads/<%= l.id %>/convert">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <select name="plan">
+                <option value="trial" selected>تجربة</option>
+                <option value="annual">سنوي</option>
+                <option value="lifetime">مدى الحياة</option>
+              </select>
+              <button class="btn btn-sm" type="submit">تحويل لحساب</button>
+            </form>
+            <% } %>
+          </div>
         </td>
       </tr>
       <% }); %>
-      <% if (!leads.length) { %><tr><td colspan="8" class="text-soft">مفيش طلبات لسه.</td></tr><% } %>
+      <% if (!leads.length) { %><tr><td colspan="8" class="text-soft">مفيش طلبات مطابقة.</td></tr><% } %>
     </tbody>
   </table>
 </div>
+
+<% if (pg.pages > 1) { %>
+<nav class="pagination" aria-label="الصفحات">
+  <% const qs = function (page) { const u = new URLSearchParams(); if (search) u.set('q', search); if (state) u.set('state', state); u.set('page', page); return '/op/leads?' + u.toString(); }; %>
+  <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
+  <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
+  <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>
+</nav>
+<% } %>
 
 <%- include('../partials/panel-foot') %>

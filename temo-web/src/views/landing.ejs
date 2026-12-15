@@ -2,10 +2,25 @@
   // كل نصّ هنا من المحتوى المنشور. الأرقام محقونة من الخادم (`applyFacts`)،
   // فلا يمكن لصفحة أن تعِد بمدة تجربة لا يمنحها الخادم.
   //
-  // أماكن صور الشاشات: لو الصورة فاضية، تُرسم مساحة محجوزة صريحة — لا واجهة
-  // مرسومة ولا أرقام مُختلقة. الصورة الحقيقية تُرفع من لوحة التحكم وتظهر هنا
-  // في نفس المكان، بلا تعديل في القالب.
-  const waNumber = locals.supportWhatsapp || '';
+  // أماكن صور الشاشات: الصورة الحقيقية المرفوعة من لوحة التحكم لها الأولوية
+  // دائمًا. لو فاضية، يظهر رسم توضيحي مولّد للواجهة (SVG في src/public)
+  // مكتوب عليه «رسم توضيحي» — لا لقطة مُدّعاة ولا مكان فاضي.
+  const MOCKUPS = {
+    till: 'mock-pos.svg',
+    stock: 'mock-stock.svg',
+    report: 'mock-reports.svg',
+    reports: 'mock-reports.svg',
+    repairs: 'mock-repairs.svg',
+    safe: 'mock-safe.svg',
+  };
+  const mockupUrl = function (key) {
+    const file = MOCKUPS[key] || 'mock-pos.svg';
+    return typeof assetUrl === 'function' ? assetUrl(file) : '/assets/' + file;
+  };
+  // الرقم المؤقت لا يُعرض أبدًا، حتى لو وصل من مسار آخر غير public.js:
+  // الزرّ يختفي بدل محادثة مع رقم وهمي.
+  const waRaw = String(locals.supportWhatsapp || '');
+  const waNumber = /^20\d{10}$/.test(waRaw) && waRaw !== '201000000000' ? waRaw : '';
   const kicker = function (n, label) {
 %>
 <span class="kicker"><i><%= n %></i> <%= label %></span>
@@ -24,6 +39,8 @@
   معاينة المسوّدة — دي مش الصفحة الحيّة. الزائر لسه بيشوف النسخة المنشورة.
 </div>
 <% } %>
+
+<a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
 
 <div class="topbar">
   <div class="wrap">
@@ -46,7 +63,7 @@
   </div>
 </header>
 
-<main>
+<main id="main">
   <!-- ============ ١. الوعد ============ -->
   <section class="hero" id="hero">
     <div class="wrap hero-grid">
@@ -85,16 +102,14 @@
               decoding="async"
             />
             <% } else { %>
-            <div class="shot-ph">
-              <svg class="shot-ph-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="2.5" y="4" width="19" height="13" rx="2" />
-                <path d="M8 20h8M12 17v3" />
-                <path d="M6.5 8.5h7M6.5 11.5h4.5" />
-              </svg>
-              <span class="shot-ph-title">شاشة الكاشير</span>
-              <span class="shot-ph-note">مكان الصورة — بتتحدّث من لوحة التحكم</span>
-            </div>
+            <img
+              src="<%= mockupUrl('till') %>"
+              alt="<%= site.hero.image_alt || 'رسم توضيحي لشاشة الكاشير في تيمو: أصناف وفاتورة وإجمالي وزر قبض وطباعة' %>"
+              width="1280"
+              height="800"
+              fetchpriority="high"
+              decoding="async"
+            />
             <% } %>
           </div>
         </div>
@@ -182,23 +197,21 @@
               <% if (s.image) { %>
               <img
                 src="<%= s.image %>"
-                alt="<%= s.alt %>"
+                alt="<%= s.alt || s.title %>"
                 width="1280"
                 height="800"
                 loading="lazy"
                 decoding="async"
               />
               <% } else { %>
-              <div class="shot-ph">
-                <svg class="shot-ph-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="2.5" y="4" width="19" height="13" rx="2" />
-                  <path d="M8 20h8M12 17v3" />
-                  <path d="M6.5 8.5h7M6.5 11.5h4.5" />
-                </svg>
-                <span class="shot-ph-title">مكان الصورة</span>
-                <span class="shot-ph-note">بتتحدّث من لوحة التحكم</span>
-              </div>
+              <img
+                src="<%= mockupUrl(s.key) %>"
+                alt="<%= s.alt || ('رسم توضيحي لشاشة ' + s.title + ' في تيمو') %>"
+                width="1280"
+                height="800"
+                loading="lazy"
+                decoding="async"
+              />
               <% } %>
             </div>
           </div>
@@ -308,7 +321,7 @@
             <label>اترك الحقل ده فاضي<input name="website" tabindex="-1" autocomplete="off" /></label>
           </div>
           <% if (locals.error) { %>
-          <div class="alert alert-error"><%= error %></div>
+          <div class="alert alert-error" role="alert"><%= error %></div>
           <% } %>
           <% if (submitted) { %>
           <div class="alert alert-ok">وصلنا طلبك.</div>
@@ -340,8 +353,9 @@
                 maxlength="24"
                 value="<%= (locals.form && form.whatsapp) || '' %>"
                 placeholder="01012345678"
+                aria-describedby="whatsapp-hint"
               />
-              <span class="hint">الرقم ده هو اللي هتستخدمه للدخول بعدين.</span>
+              <span class="hint" id="whatsapp-hint">الرقم ده هو اللي هتستخدمه للدخول بعدين.</span>
             </div>
           </div>
           <div class="field mt-1">

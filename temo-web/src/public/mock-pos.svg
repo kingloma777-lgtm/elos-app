@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" role="img">
+<rect width="1280" height="800" fill="#f6f2ea"/>
+<rect x="1040" width="240" height="800" fill="#0a1215"/>
+<rect x="1172" y="34" width="52" height="52" rx="13" fill="#d7a13c" stroke="none" stroke-width="0"/><text x="1198" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#1b1204" text-anchor="middle" font-weight="800" >ت</text>
+<text x="1156" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#fdfbf6" text-anchor="end" font-weight="800" >تيمو</text>
+<rect x="1064" y="94" width="192" height="50" rx="12" fill="#12252b" stroke="rgba(215,161,60,.45)" stroke-width="1.5"/>
+<rect x="1244" y="94" width="5" height="50" rx="2" fill="#d7a13c"/>
+<text x="1228" y="128" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#d7a13c" text-anchor="end" font-weight="700" >الكاشير</text>
+<text x="1228" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >المخزون</text>
+<text x="1228" y="252" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >العملاء</text>
+<text x="1228" y="314" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الصيانة</text>
+<text x="1228" y="376" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الخزينة</text>
+<text x="1228" y="438" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >التقارير</text>
+<text x="1228" y="500" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الفروع</text>
+<text x="1228" y="562" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الموظفون</text>
+<text x="1000" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="36" fill="#0a1215" text-anchor="end" font-weight="800" >الكاشير</text>
+<text x="1000" y="108" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#5a666d" text-anchor="end" font-weight="400" >بيع سريع — بيشتغل والنت مقطوع</text>
+<rect x="48" y="44" width="150" height="34" rx="17" fill="rgba(10,18,21,.06)" stroke="none" stroke-width="0"/><text x="123.0" y="67" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#5a666d" text-anchor="middle" font-weight="700" >رسم توضيحي</text>
+<rect x="40" y="140" width="330" height="600" rx="18" fill="#0a1215" stroke="none" stroke-width="0"/>
+<text x="334" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="24" fill="#fdfbf6" text-anchor="end" font-weight="700" >فاتورة جديدة</text>
+<rect x="66" y="162" width="92" height="34" rx="17" fill="rgba(47,138,91,.25)" stroke="none" stroke-width="0"/><text x="112.0" y="185" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#8fd6ae" text-anchor="middle" font-weight="700" >وردية مفتوحة</text>
+<text x="334" y="240" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#f4f1e9" text-anchor="end" font-weight="600" >جراب سيليكون</text>
+<text x="334" y="270" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="end" font-weight="400" >١ × ١٥٠</text>
+<text x="72" y="254" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#d7a13c" text-anchor="start" font-weight="700" >١٥٠</text>
+<line x1="72" y1="288" x2="334" y2="288" stroke="rgba(255,255,255,.1)"/>
+<text x="334" y="326" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#f4f1e9" text-anchor="end" font-weight="600" >شاحن سريع ٢٥ واط</text>
+<text x="334" y="356" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="end" font-weight="400" >٢ × ٣٥٠</text>
+<text x="72" y="340" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#d7a13c" text-anchor="start" font-weight="700" >٧٠٠</text>
+<line x1="72" y1="374" x2="334" y2="374" stroke="rgba(255,255,255,.1)"/>
+<text x="334" y="412" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#f4f1e9" text-anchor="end" font-weight="600" >سماعة بلوتوث</text>
+<text x="334" y="442" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="end" font-weight="400" >١ × ٩٠٠</text>
+<text x="72" y="426" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#d7a13c" text-anchor="start" font-weight="700" >٩٠٠</text>
+<line x1="72" y1="460" x2="334" y2="460" stroke="rgba(255,255,255,.1)"/>
+<text x="334" y="540" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#a9b6bb" text-anchor="end" font-weight="400" >الإجمالي</text>
+<text x="72" y="552" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#d7a13c" text-anchor="start" font-weight="800" >١٬٧٥٠ ج.م</text>
+<rect x="66" y="586" width="278" height="64" rx="14" fill="#d7a13c" stroke="none" stroke-width="0"/><text x="205" y="628" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="24" fill="#1b1204" text-anchor="middle" font-weight="800" >اقبض واطبع</text>
+<text x="205" y="696" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="middle" font-weight="400" >كاش · فيزا · آجل على العميل</text>
+<rect x="400" y="140" width="600" height="56" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/><text x="968" y="176" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#5a666d" text-anchor="end" font-weight="400" >امسح الباركود أو اكتب اسم الصنف…</text>
+<rect x="808" y="220" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="934" y="240" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="957" y="272" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="980" y="324" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >جراب سيليكون</text>
+<text x="980" y="356" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >١٥٠ ج.م</text>
+<text x="980" y="382" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوفر ٤٢</text>
+<rect x="604" y="220" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="730" y="240" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="753" y="272" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="776" y="324" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >شاحن ٢٥ واط</text>
+<text x="776" y="356" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >٣٥٠ ج.م</text>
+<text x="776" y="382" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوفر ١٨</text>
+<rect x="400" y="220" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="526" y="240" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="549" y="272" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="572" y="324" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >سماعة بلوتوث</text>
+<text x="572" y="356" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >٩٠٠ ج.م</text>
+<text x="572" y="382" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوفر ٧</text>
+<rect x="808" y="416" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="934" y="436" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="957" y="468" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="980" y="520" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >سكرينة زجاج</text>
+<text x="980" y="552" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >١٠٠ ج.م</text>
+<text x="980" y="578" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوفر ١٢٠</text>
+<rect x="604" y="416" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="730" y="436" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="753" y="468" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="776" y="520" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >كابل USB-C</text>
+<text x="776" y="552" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >٢٠٠ ج.م</text>
+<text x="776" y="578" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوفر ٣٣</text>
+<rect x="400" y="416" width="192" height="180" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<rect x="526" y="436" width="46" height="46" rx="12" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="549" y="468" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#7a5310" text-anchor="middle" font-weight="400" >◆</text>
+<text x="572" y="520" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" fill="#0a1215" text-anchor="end" font-weight="700" >باور بانك</text>
+<text x="572" y="552" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#7a5310" text-anchor="end" font-weight="700" >١٬١٠٠ ج.م</text>
+<text x="572" y="578" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="15" fill="#b4452f" text-anchor="end" font-weight="600" >قرب يخلص</text>
+<rect x="742" y="640" width="258" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="871.0" y="663" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >الفاتورة بتتطبع فورًا</text>
+</svg>

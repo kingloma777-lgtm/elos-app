@@ -21,10 +21,14 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 const COLUMNS = [
   ['licences', 'device_install_id', 'VARCHAR(64) NULL AFTER device_fingerprint'],
   ['licences', 'device_parts', 'VARCHAR(512) NULL AFTER device_install_id'],
+  ['payments', 'plan', 'VARCHAR(32) NULL AFTER branch_id'],
 ];
 
 // Tables in reverse dependency order, for test resets only.
 const TABLES = [
+  'hub_branch_health',
+  'hub_sync_envelopes',
+  'hub_backups',
   'site_content_versions',
   'site_content',
   'trial_claims',

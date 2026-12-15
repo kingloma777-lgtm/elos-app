@@ -876,10 +876,12 @@ async function loadAccountPage(accountId, extra = {}) {
   if (!account) return null;
   domain.assertConsistent(account);
   const branches = await domain.branchesOf(accountId);
-  const payments = await db.all(
-    'SELECT id, amount_egp, method, reference, received_at, recorded_by, state, note FROM payments WHERE account_id = ? ORDER BY id DESC LIMIT 50',
+  const payments = (await db.all(
+    'SELECT * FROM payments WHERE account_id = ? ORDER BY id DESC LIMIT 50',
     [accountId]
-  );
+  )).map((p) => ({ ...p, plan: domain.parsePaymentPlan(p) }));
+  // Hub backup metadata when the hub tables exist; null = hub not installed.
+  const backups = await domain.hubBackupsFor(accountId, 10);
   const addons = await db.all(
     'SELECT id, kind, seats, expires_at, status FROM addons WHERE account_id = ? ORDER BY id DESC',
     [accountId]
@@ -897,6 +899,8 @@ async function loadAccountPage(accountId, extra = {}) {
     account,
     branches,
     payments,
+    backups,
+    paymentOptions: plans.paymentOptions(),
     addons,
     trail,
     codes,
@@ -909,13 +913,66 @@ async function loadAccountPage(accountId, extra = {}) {
 // ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
+// Dashboard home: the numbers an operator opens the panel for. Revenue is
+// confirmed payments only (pending is a claim, refunded is gone).
 router.get(
   '/',
   requireOperator,
   ah(async (req, res) => {
-    const search = String(req.query.q || '').trim();
+    const stats = await db.one(
+      `SELECT
+        (SELECT COUNT(*) FROM accounts) AS accounts,
+        (SELECT COUNT(*) FROM accounts WHERE status = 'suspended') AS suspended_accounts,
+        (SELECT COUNT(*) FROM branches) AS branches,
+        (SELECT COUNT(*) FROM licences WHERE status = 'active' AND plan = 'trial' AND expires_at > UTC_TIMESTAMP()) AS trial_active,
+        (SELECT COUNT(*) FROM licences WHERE status = 'active' AND plan = 'annual' AND expires_at > UTC_TIMESTAMP()) AS annual_active,
+        (SELECT COUNT(*) FROM licences WHERE status = 'active' AND plan = 'lifetime') AS lifetime_active,
+        (SELECT COUNT(*) FROM licences WHERE status = 'expired' OR (status = 'active' AND plan <> 'lifetime' AND expires_at <= UTC_TIMESTAMP())) AS licences_expired,
+        (SELECT COUNT(*) FROM licences WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at > UTC_TIMESTAMP() AND expires_at <= UTC_TIMESTAMP() + INTERVAL 30 DAY) AS expiring_30,
+        (SELECT COUNT(*) FROM payments WHERE state = 'pending') AS payments_pending,
+        (SELECT COALESCE(SUM(amount_egp),0) FROM payments WHERE state = 'confirmed') AS revenue_confirmed,
+        (SELECT COALESCE(SUM(amount_egp),0) FROM payments WHERE state = 'confirmed' AND received_at >= DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-01')) AS revenue_month,
+        (SELECT COUNT(*) FROM leads WHERE state = 'new') AS leads_new,
+        (SELECT COUNT(*) FROM leads) AS leads_total`
+    );
+    const pendingPayments = (await db.all(
+      `SELECT p.*, a.shop_name FROM payments p JOIN accounts a ON a.id = p.account_id
+        WHERE p.state = 'pending' ORDER BY p.id DESC LIMIT 8`
+    )).map((p) => ({ ...p, plan: domain.parsePaymentPlan(p) }));
+    const expiring = await db.all(
+      `SELECT l.id, l.plan, l.expires_at, b.name AS branch_name, b.account_id, a.shop_name, a.whatsapp
+         FROM licences l JOIN branches b ON b.id = l.branch_id JOIN accounts a ON a.id = b.account_id
+        WHERE l.status = 'active' AND l.expires_at IS NOT NULL
+          AND l.expires_at > UTC_TIMESTAMP() AND l.expires_at <= UTC_TIMESTAMP() + INTERVAL 30 DAY
+        ORDER BY l.expires_at ASC LIMIT 10`
+    );
+    const newLeads = await db.all(
+      "SELECT id, shop_name, whatsapp, governorate, created_at FROM leads WHERE state = 'new' ORDER BY id DESC LIMIT 8"
+    );
+    const hub = await domain.hubSummary();
+    res.render('op/home', {
+      page: 'op',
+      stats,
+      pendingPayments,
+      expiring,
+      newLeads,
+      hub,
+      planLabel: plans.planLabelAr,
+      flash: req.query.flash || null,
+    });
+  })
+);
+
+router.get(
+  '/accounts',
+  requireOperator,
+  ah(async (req, res) => {
+    const search = String(req.query.q || '').trim().slice(0, 120);
     const status = String(req.query.status || '').trim();
-    const accounts = await domain.accountList({ search, status, limit: 200 });
+    const plan = String(req.query.plan || '').trim();
+    const total = await domain.accountCount({ search, status, plan });
+    const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total });
+    const accounts = await domain.accountList({ search, status, plan, limit: pg.perPage, offset: pg.offset });
     accounts.forEach(domain.assertConsistent);
     const counts = await db.one(
       `SELECT COUNT(*) AS total,
@@ -927,7 +984,10 @@ router.get(
       accounts,
       search,
       status,
+      plan,
       counts,
+      pg,
+      flash: req.query.flash || null,
     });
   })
 );
@@ -1372,17 +1432,26 @@ router.post(
     const accountId = Number(req.params.id);
     const account = await db.one('SELECT id FROM accounts WHERE id = ?', [accountId]);
     if (!account) return next();
-    const amount = Number(req.body.amount_egp);
+    const plan = String(req.body.plan || '');
     const method = String(req.body.method || '');
     const reference = String(req.body.reference || '').trim().slice(0, 120);
-    const state = req.body.state === 'pending' ? 'pending' : 'confirmed';
+    const branchId = /^\d+$/.test(String(req.body.branch_id || '')) ? Number(req.body.branch_id) : null;
+    const wantConfirmed = req.body.state !== 'pending';
+    // Amount defaults to the plan price; an explicit amount is for discounts
+    // the owner chose, and is what revenue reports will show.
+    let amount = Number(req.body.amount_egp);
+    if (!(amount > 0) && domain.isPaymentPlan(plan)) amount = domain.paymentPlanAmount(plan);
 
-    if (!(amount > 0) || amount > 10000000 ||
+    if (!domain.isPaymentPlan(plan) || !(amount > 0) || amount > 10000000 ||
         !Object.prototype.hasOwnProperty.call(config.prices.payment_methods, method) ||
         reference.length < 2) {
       return res.redirect(
-        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('بيانات الدفعة ناقصة.')
+        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('بيانات الدفعة ناقصة: اختار الخطة والطريقة واكتب رقم العملية.')
       );
+    }
+    if (branchId) {
+      const branch = await db.one('SELECT id FROM branches WHERE id = ? AND account_id = ?', [branchId, accountId]);
+      if (!branch) return next();
     }
 
     const duplicate = await db.one(
@@ -1395,34 +1464,59 @@ router.post(
       );
     }
     try {
-    await db.tx(async (conn) => {
-      const [pay] = await conn.query(
-        'INSERT INTO payments (account_id, amount_egp, method, reference, received_at, recorded_by, state) VALUES (?,?,?,?,?,?,?)',
-        [accountId, amount, method, reference, new Date(), 'operator:' + req.operator.username, state]
-      );
-      await audit.record(conn, {
-        actor_type: 'operator',
-        actor_id: req.operator.id,
-        account_id: accountId,
-        action: 'payment.recorded',
-        detail: { payment_id: pay.insertId, amount_egp: amount, method, reference, state },
+      const outcome = await db.tx(async (conn) => {
+        // Always insert pending, then apply through the same CAS path as a
+        // merchant-declared payment: one code path moves licences, so a
+        // hand-recorded "confirmed" payment can never skip the extension.
+        const paymentId = await domain.insertPayment(conn, {
+          accountId, branchId, amount, method, reference,
+          recordedBy: 'operator:' + req.operator.username,
+          state: 'pending', plan,
+          note: 'خطة ' + plan,
+        });
+        await audit.record(conn, {
+          actor_type: 'operator',
+          actor_id: req.operator.id,
+          account_id: accountId,
+          action: 'payment.recorded',
+          detail: { payment_id: paymentId, amount_egp: amount, method, reference, plan, branch_id: branchId },
+        });
+        if (!wantConfirmed) return { paymentId, applied: null };
+        const applied = await domain.applyPayment(conn, {
+          id: paymentId, account_id: accountId, branch_id: branchId,
+          amount_egp: amount, plan, note: 'خطة ' + plan,
+        }, { actorId: req.operator.id });
+        if (applied.convertedTrial) await licences.markTrialConverted(conn, accountId, plan);
+        return { paymentId, applied };
       });
-    });
+      const suffix = outcome.applied && outcome.applied.detail && outcome.applied.detail.expires_at
+        ? ' — الترخيص بقى لحد ' + domain.dateOnly(outcome.applied.detail.expires_at)
+        : wantConfirmed ? ' — واتطبقت على الترخيص.' : ' — قيد المراجعة.';
+      return res.redirect(
+        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('تم تسجيل الدفعة ' + domain.money(amount) + ' ج.م (' + plans.planLabelAr(plan) + ')' + suffix)
+      );
     } catch (err) {
-      // UNIQUE(method, reference) race / cross-account duplicate: friendly
-      // flash, not a 500 (schema key is wider than the pre-check above).
       if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
         return res.redirect(
           '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('الريفيرنس ده مسجل قبل كده.')
         );
       }
+      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN'].includes(err.code)) {
+        return res.redirect('/op/accounts/' + accountId + '?flash=' + encodeURIComponent(err.message));
+      }
       throw err;
     }
-    res.redirect(
-      '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('تم تسجيل الدفعة ' + domain.money(amount) + ' ج.م')
-    );
   })
 );
+
+// Safe post-action redirect: only inside the operator panel.
+function backTo(req, fallback) {
+  const back = String((req.body && req.body.back) || '');
+  return back.startsWith('/op') && !back.startsWith('//') ? back : fallback;
+}
+function withFlash(url, flash) {
+  return url + (url.includes('?') ? '&' : '?') + 'flash=' + encodeURIComponent(flash);
+}
 
 router.post(
   '/payments/:id(\\d+)/confirm',
@@ -1431,27 +1525,29 @@ router.post(
   ah(async (req, res, next) => {
     const payment = await db.one('SELECT * FROM payments WHERE id = ?', [Number(req.params.id)]);
     if (!payment) return next();
-    await db.tx(async (conn) => {
-      // Only pending -> confirmed. Confirming a refunded payment used to
-      // resurrect it; double-confirm wrote duplicate audit rows. The CAS
-      // makes a double submit a no-op. NOTE: confirming still does not
-      // extend/convert the licence — that remains a separate operator act
-      // (see NOTES.md); do not let the UI imply otherwise.
-      const [upd] = await conn.query(
-        "UPDATE payments SET state = 'confirmed' WHERE id = ? AND state = 'pending'",
-        [payment.id]
-      );
-      if (!res.affectedRows) return;
-
-      await audit.record(conn, {
-        actor_type: 'operator',
-        actor_id: req.operator.id,
-        account_id: payment.account_id,
-        action: 'payment.confirmed',
-        detail: { payment_id: payment.id, amount_egp: Number(payment.amount_egp) },
+    try {
+      const outcome = await db.tx(async (conn) => {
+        // CAS pending->confirmed + licence/addon application + audit, one
+        // transaction (domain.applyPayment). Double-confirm is a no-op.
+        const applied = await domain.applyPayment(conn, payment, { actorId: req.operator.id });
+        if (applied.convertedTrial) {
+          await licences.markTrialConverted(conn, payment.account_id, applied.detail.plan);
+        }
+        return applied;
       });
-    });
-    res.redirect('/op/accounts/' + payment.account_id);
+      const flash = outcome.already
+        ? 'الدفعة دي مش قيد المراجعة أصلًا — مفيش حاجة اتغيرت.'
+        : outcome.planMissing
+          ? 'اتأكدت الدفعة، بس خطتها مش معروفة (دفعة قديمة) فالترخيص ما اتحركش — مدّد يدويًا لو لازم.'
+          : 'اتأكدت الدفعة واتطبقت (' + plans.planLabelAr(outcome.detail.plan) + ')' +
+            (outcome.detail.expires_at ? ' لحد ' + domain.dateOnly(outcome.detail.expires_at) : '') + '.';
+      return res.redirect(withFlash(backTo(req, '/op/accounts/' + payment.account_id), flash));
+    } catch (err) {
+      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN'].includes(err.code)) {
+        return res.redirect(withFlash(backTo(req, '/op/accounts/' + payment.account_id), err.message));
+      }
+      throw err;
+    }
   })
 );
 
@@ -1464,10 +1560,12 @@ router.get(
       [Number(req.params.id)]
     );
     if (!payment) return next();
+    payment.plan = domain.parsePaymentPlan(payment);
     const ageDays = Math.floor((Date.now() - new Date(payment.received_at).getTime()) / 86400000);
     res.render('op/refund-payment', {
       page: 'op',
       payment,
+      planLabel: plans.planLabelAr(payment.plan),
       ageDays,
       windowDays: config.refundWindowDays,
       eligible: ageDays >= 0 && ageDays <= config.refundWindowDays && payment.state === 'confirmed',
@@ -1487,6 +1585,7 @@ router.post(
       [Number(req.params.id)]
     );
     if (!payment) return next();
+    payment.plan = domain.parsePaymentPlan(payment);
     const ageDays = Math.floor((Date.now() - new Date(payment.received_at).getTime()) / 86400000);
     const reason = String(req.body.reason || '').trim();
     const eligible = ageDays >= 0 && ageDays <= config.refundWindowDays && payment.state === 'confirmed';
@@ -1495,6 +1594,7 @@ router.post(
       return res.status(422).render('op/refund-payment', {
         page: 'op',
         payment,
+        planLabel: plans.planLabelAr(payment.plan),
         ageDays,
         windowDays: config.refundWindowDays,
         eligible,
@@ -1505,23 +1605,17 @@ router.post(
       });
     }
 
-    await db.tx(async (conn) => {
-      const [res] = await conn.query(
-        "UPDATE payments SET state = 'refunded' WHERE id = ? AND state = 'confirmed'",
-        [payment.id]
-      );
-      if (!res.affectedRows) throw new Error('payment state changed; refund aborted');
-
-      await audit.record(conn, {
-        actor_type: 'operator',
-        actor_id: req.operator.id,
-        account_id: payment.account_id,
-        action: 'payment.refunded',
-        detail: { payment_id: payment.id, amount_egp: Number(payment.amount_egp), age_days: ageDays },
-        reason,
-      });
-    });
-    res.redirect('/op/accounts/' + payment.account_id);
+    const outcome = await db.tx(async (conn) =>
+      // CAS confirmed->refunded + licence/addon reversal from the applied
+      // snapshot in the audit detail (domain.reversePayment).
+      domain.reversePayment(conn, payment, { actorId: req.operator.id, reason })
+    );
+    const flash = outcome.already
+      ? 'الدفعة دي مش مؤكدة أصلًا — مفيش استرداد اتسجل.'
+      : outcome.manualReview
+        ? 'اتسجل الاسترداد، بس عكس الترخيص محتاج مراجعة يدوية (اتسجل في السجل).'
+        : 'اتسجل الاسترداد واتعكس أثر الدفعة على الترخيص.';
+    res.redirect('/op/accounts/' + payment.account_id + '?flash=' + encodeURIComponent(flash));
   })
 );
 
@@ -1679,10 +1773,22 @@ router.get(
   '/leads',
   requireOperator,
   ah(async (req, res) => {
+    const state = String(req.query.state || '').trim();
+    const search = String(req.query.q || '').trim().slice(0, 120);
+    const { where, params } = domain.buildLeadFilter({ state, search });
+    const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
+    const totalRow = await db.one('SELECT COUNT(*) AS n FROM leads' + whereSql, params);
+    const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total: totalRow ? totalRow.n : 0 });
     const leads = await db.all(
-      'SELECT id, shop_name, whatsapp, governorate, source, created_at, state, note FROM leads ORDER BY id DESC LIMIT 200'
+      'SELECT id, shop_name, whatsapp, governorate, source, created_at, state, note FROM leads' +
+        whereSql + ' ORDER BY id DESC LIMIT ? OFFSET ?',
+      [...params, pg.perPage, pg.offset]
     );
-    res.render('op/leads', { page: 'op', leads });
+    const counts = await db.one(
+      `SELECT SUM(state='new') AS new_count, SUM(state='contacted') AS contacted,
+              SUM(state='won') AS won, SUM(state='dropped') AS dropped, COUNT(*) AS total FROM leads`
+    );
+    res.render('op/leads', { page: 'op', leads, state, search, pg, counts, flash: req.query.flash || null });
   })
 );
 
@@ -1705,7 +1811,93 @@ router.post(
         detail: { lead_id: id, state, shop_name: lead.shop_name },
       });
     });
-    res.redirect('/op/leads');
+    res.redirect(withFlash(backTo(req, '/op/leads'), 'اتحدثت حالة الطلب.'));
+  })
+);
+
+// Support work: a note on the lead. Owner-only actions stay owner-only;
+// handling leads (state + notes) is exactly the support role's job.
+router.post(
+  '/leads/:id(\\d+)/note',
+  requireOperator,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const id = Number(req.params.id);
+    const note = String(req.body.note || '').trim().slice(0, 255) || null;
+    const lead = await db.one('SELECT id FROM leads WHERE id = ?', [id]);
+    if (!lead) return next();
+    await db.tx(async (conn) => {
+      await conn.query('UPDATE leads SET note = ? WHERE id = ?', [note, id]);
+      await audit.record(conn, {
+        actor_type: 'operator',
+        actor_id: req.operator.id,
+        action: 'lead.note_updated',
+        detail: { lead_id: id },
+      });
+    });
+    res.redirect(withFlash(backTo(req, '/op/leads'), 'اتحفظت الملاحظة.'));
+  })
+);
+
+// Convert a lead into a real account (owner: it issues a licence). If the
+// WhatsApp number already has an account, link to it instead of duplicating.
+router.post(
+  '/leads/:id(\\d+)/convert',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const id = Number(req.params.id);
+    const plan = ['trial', 'annual', 'lifetime'].includes(String(req.body.plan)) ? String(req.body.plan) : 'trial';
+    const lead = await db.one('SELECT * FROM leads WHERE id = ?', [id]);
+    if (!lead) return next();
+    const whatsapp = domain.normalizeWhatsapp(lead.whatsapp);
+    if (!whatsapp) {
+      return res.redirect(withFlash('/op/leads', 'رقم الواتساب في الطلب مش صالح للتحويل.'));
+    }
+    const existing = await db.one('SELECT id FROM accounts WHERE whatsapp = ?', [whatsapp]);
+    if (existing) {
+      await db.tx(async (conn) => {
+        await conn.query("UPDATE leads SET state = 'won', note = ? WHERE id = ?", [
+          ('حساب #' + existing.id).slice(0, 255), id,
+        ]);
+        await audit.record(conn, {
+          actor_type: 'operator', actor_id: req.operator.id, account_id: existing.id,
+          action: 'lead.converted', detail: { lead_id: id, existing: true },
+        });
+      });
+      return res.redirect(withFlash('/op/accounts/' + existing.id, 'الرقم ده عنده حساب أصلًا — الطلب اتقفل عليه.'));
+    }
+    const created = await db.tx(async (conn) => {
+      const [acc] = await conn.query(
+        'INSERT INTO accounts (shop_name, owner_name, whatsapp, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?)',
+        [lead.shop_name, lead.shop_name, whatsapp, lead.governorate || null, plan, 'active', new Date()]
+      );
+      const accountId = acc.insertId;
+      const [br] = await conn.query(
+        'INSERT INTO branches (account_id, name, pairing_code, is_hq, created_at) VALUES (?,?,?,?,?)',
+        [accountId, 'الفرع الرئيسي', domain.newPairingCode(), 1, new Date()]
+      );
+      const licence = await domain.issueLicence(conn, { branchId: br.insertId, plan, actor: req.operator.id });
+      await conn.query("UPDATE leads SET state = 'won', note = ? WHERE id = ?", [
+        ('حساب #' + accountId).slice(0, 255), id,
+      ]);
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: accountId,
+        action: 'lead.converted', detail: { lead_id: id, plan, licence_id: licence.id },
+      });
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: accountId,
+        action: 'licence.issued',
+        detail: { licence_id: licence.id, branch_id: br.insertId, plan, expires_at: domain.iso(licence.expires_at) },
+      });
+      return { accountId, licence };
+    });
+    const page = await loadAccountPage(created.accountId, {
+      issuedKey: created.licence.licence_key,
+      issuedCode: null,
+      flash: 'اتحوّل الطلب لحساب. ابعت مفتاح الترخيص للتاجر.',
+    });
+    res.render('op/account', { page: 'op', ...page });
   })
 );
 
@@ -1727,17 +1919,243 @@ router.get(
     );
     const trail = await audit.recent(30);
     const recentCron = await db.all('SELECT id, ran_at, detail FROM cron_runs ORDER BY id DESC LIMIT 12');
+    const hub = await domain.hubSummary();
+    const planColumn = await domain.hasPaymentsPlanColumn();
     res.render('op/diagnostics', {
       page: 'op',
       last,
       counts,
       trail,
       recentCron,
+      hub,
+      planColumn,
       version: config.version,
       node: process.version,
       uptime: Math.round(process.uptime()),
       dbName: config.db.database,
     });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Payments list (all accounts). Support may read; confirm/refund stay
+// owner-only (the POST routes above), and the view hides those buttons.
+// ---------------------------------------------------------------------------
+router.get(
+  '/payments',
+  requireOperator,
+  ah(async (req, res) => {
+    const state = String(req.query.state || '').trim();
+    const method = String(req.query.method || '').trim();
+    const plan = String(req.query.plan || '').trim();
+    const search = String(req.query.q || '').trim().slice(0, 120);
+    const planColumn = await domain.hasPaymentsPlanColumn();
+    const { where, params } = domain.buildPaymentFilter({ state, method, plan, search, planColumn });
+    const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
+    const totalRow = await db.one(
+      'SELECT COUNT(*) AS n FROM payments p JOIN accounts a ON a.id = p.account_id' + whereSql, params
+    );
+    const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total: totalRow ? totalRow.n : 0 });
+    const payments = (await db.all(
+      `SELECT p.*, a.shop_name, a.whatsapp, b.name AS branch_name
+         FROM payments p JOIN accounts a ON a.id = p.account_id
+         LEFT JOIN branches b ON b.id = p.branch_id AND b.account_id = p.account_id` +
+        whereSql + ' ORDER BY p.id DESC LIMIT ? OFFSET ?',
+      [...params, pg.perPage, pg.offset]
+    )).map((p) => ({ ...p, plan: domain.parsePaymentPlan(p) }));
+    const totals = await db.one(
+      `SELECT SUM(state='pending') AS pending_count,
+              COALESCE(SUM(CASE WHEN state='confirmed' THEN amount_egp END),0) AS confirmed_total,
+              COALESCE(SUM(CASE WHEN state='refunded' THEN amount_egp END),0) AS refunded_total
+         FROM payments`
+    );
+    res.render('op/payments', {
+      page: 'op', payments, state, method, plan, search, pg, totals,
+      paymentOptions: plans.paymentOptions(), planLabel: plans.planLabelAr,
+      flash: req.query.flash || null,
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Licences / trials across all accounts, soonest expiry first when filtered.
+// ---------------------------------------------------------------------------
+router.get(
+  '/licences',
+  requireOperator,
+  ah(async (req, res) => {
+    const state = String(req.query.state || '').trim();
+    const plan = String(req.query.plan || '').trim();
+    const expiring = String(req.query.expiring || '').trim();
+    const { where, params } = domain.buildLicenceFilter({ state, plan, expiringDays: expiring });
+    const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
+    const totalRow = await db.one('SELECT COUNT(*) AS n FROM licences l' + whereSql, params);
+    const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total: totalRow ? totalRow.n : 0 });
+    const licences = await db.all(
+      `SELECT l.id, l.plan, l.status, l.started_at, l.expires_at, l.activated_at,
+              RIGHT(l.licence_key, 9) AS licence_key_suffix, l.device_fingerprint,
+              b.id AS branch_id, b.name AS branch_name, b.account_id, a.shop_name, a.whatsapp
+         FROM licences l JOIN branches b ON b.id = l.branch_id JOIN accounts a ON a.id = b.account_id` +
+        whereSql +
+        ` ORDER BY (l.expires_at IS NULL) ASC, l.expires_at ASC, l.id DESC LIMIT ? OFFSET ?`,
+      [...params, pg.perPage, pg.offset]
+    );
+    const counts = await db.one(
+      `SELECT SUM(status='active' AND plan='trial' AND expires_at > UTC_TIMESTAMP()) AS trial_active,
+              SUM(status='active' AND plan='annual' AND expires_at > UTC_TIMESTAMP()) AS annual_active,
+              SUM(status='active' AND plan='lifetime') AS lifetime_active,
+              SUM(status='suspended' OR status='revoked') AS blocked
+         FROM licences`
+    );
+    res.render('op/licences', {
+      page: 'op', licences, state, plan, expiring, pg, counts,
+      daysLeft: domain.daysLeft, flash: req.query.flash || null,
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Audit log with filters. Owner-only: details carry payment references and
+// reasons that are the owner's business record.
+// ---------------------------------------------------------------------------
+router.get(
+  '/audit',
+  requireOwner,
+  ah(async (req, res) => {
+    const action = String(req.query.action || '').trim().slice(0, 64);
+    const actorType = String(req.query.actor_type || '').trim();
+    const accountId = String(req.query.account_id || '').trim();
+    const search = String(req.query.q || '').trim().slice(0, 120);
+    const { where, params } = domain.buildAuditFilter({ action, actorType, accountId, search });
+    const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
+    const from = ' FROM audit au LEFT JOIN accounts acc ON acc.id = au.account_id';
+    const totalRow = await db.one('SELECT COUNT(*) AS n' + from + whereSql, params);
+    const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total: totalRow ? totalRow.n : 0 });
+    const rows = await db.all(
+      'SELECT au.id, au.actor_type, au.actor_id, au.account_id, au.action, au.detail, au.reason, au.`at`, acc.shop_name' +
+        from + whereSql + ' ORDER BY au.id DESC LIMIT ? OFFSET ?',
+      [...params, pg.perPage, pg.offset]
+    );
+    const actions = await db.all('SELECT DISTINCT action FROM audit ORDER BY action ASC LIMIT 100');
+    res.render('op/audit', {
+      page: 'op', rows, actions: actions.map((a) => a.action),
+      action, actorType, accountId, search, pg, flash: req.query.flash || null,
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Operators & roles (owner only). Guards: never disable/demote yourself,
+// never remove the last enabled owner.
+// ---------------------------------------------------------------------------
+router.get(
+  '/operators',
+  requireOwner,
+  ah(async (req, res) => {
+    const operators = await db.all(
+      `SELECT o.id, o.username, o.role, o.disabled, o.created_at, o.last_login_at,
+              (SELECT COUNT(*) FROM operator_totp t WHERE t.operator_id = o.id AND t.confirmed_at IS NOT NULL) AS totp_on
+         FROM operators o ORDER BY o.id ASC`
+    );
+    res.render('op/operators', { page: 'op', operators, flash: req.query.flash || null, error: null });
+  })
+);
+
+router.post(
+  '/operators',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    const username = String(req.body.username || '').trim().slice(0, 64);
+    const role = req.body.role === 'support' ? 'support' : 'owner';
+    const password = String(req.body.password || '');
+    if (!/^[a-zA-Z0-9_.-]{3,64}$/.test(username) || password.length < PASSWORD_MIN) {
+      return res.redirect(withFlash('/op/operators', 'الاسم ٣ حروف على الأقل (حروف/أرقام) وكلمة السر ' + PASSWORD_MIN + ' حرف على الأقل.'));
+    }
+    const existing = await db.one('SELECT id FROM operators WHERE username = ?', [username]);
+    if (existing) return res.redirect(withFlash('/op/operators', 'الاسم ده موجود بالفعل.'));
+    const hash = await auth.hashPassword(password);
+    await db.tx(async (conn) => {
+      const [ins] = await conn.query(
+        'INSERT INTO operators (username, pass_hash, role, disabled, created_at) VALUES (?,?,?,?,?)',
+        [username, hash, role, 0, new Date()]
+      );
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id,
+        action: 'operator.created', detail: { operator_id: ins.insertId, username, role },
+      });
+    });
+    res.redirect(withFlash('/op/operators', 'اتعمل حساب المشغّل ' + username + ' (' + role + ').'));
+  })
+);
+
+router.post(
+  '/operators/:id(\\d+)/(disable|enable|role)',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const id = Number(req.params.id);
+    const op = req.params[0];
+    const target = await db.one('SELECT id, username, role, disabled FROM operators WHERE id = ?', [id]);
+    if (!target) return next();
+    if (id === req.operator.id && op !== 'enable') {
+      return res.redirect(withFlash('/op/operators', 'مش هتقدر تعطّل أو تغيّر دور نفسك.'));
+    }
+    const newRole = req.body.role === 'support' ? 'support' : 'owner';
+    const losingOwner = target.role === 'owner' && !target.disabled &&
+      (op === 'disable' || (op === 'role' && newRole !== 'owner'));
+    if (losingOwner) {
+      const owners = await db.one("SELECT COUNT(*) AS n FROM operators WHERE role = 'owner' AND disabled = 0");
+      if (owners && Number(owners.n) <= 1) {
+        return res.redirect(withFlash('/op/operators', 'ده آخر مالك مفعّل — لازم يفضل مالك واحد على الأقل.'));
+      }
+    }
+    await db.tx(async (conn) => {
+      if (op === 'disable') await conn.query('UPDATE operators SET disabled = 1 WHERE id = ?', [id]);
+      else if (op === 'enable') await conn.query('UPDATE operators SET disabled = 0 WHERE id = ?', [id]);
+      else await conn.query('UPDATE operators SET role = ? WHERE id = ?', [newRole, id]);
+      if (op === 'disable') {
+        await conn.query("DELETE FROM sessions WHERE actor_type = 'operator' AND actor_id = ?", [id]);
+      }
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id,
+        action: 'operator.' + (op === 'role' ? 'role_changed' : op + 'd'),
+        detail: { operator_id: id, username: target.username, role: op === 'role' ? newRole : target.role },
+      });
+    });
+    res.redirect(withFlash('/op/operators', 'اتحدث حساب ' + target.username + '.'));
+  })
+);
+
+// Account status (suspend/close/reactivate), owner + written reason for the
+// destructive directions. Closing also revokes merchant sessions.
+router.post(
+  '/accounts/:id(\\d+)/status',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const accountId = Number(req.params.id);
+    const status = String(req.body.status || '');
+    const reason = String(req.body.reason || '').trim().slice(0, 500);
+    if (!['active', 'suspended', 'closed'].includes(status)) return next();
+    const account = await db.one('SELECT id, status FROM accounts WHERE id = ?', [accountId]);
+    if (!account) return next();
+    if (status !== 'active' && reason.length < 5) {
+      return res.redirect(withFlash('/op/accounts/' + accountId, 'اكتب سبب واضح (٥ حروف على الأقل) للإيقاف/الإقفال.'));
+    }
+    await db.tx(async (conn) => {
+      await conn.query('UPDATE accounts SET status = ? WHERE id = ?', [status, accountId]);
+      if (status === 'closed') {
+        await conn.query("DELETE FROM sessions WHERE actor_type = 'merchant' AND actor_id = ?", [accountId]);
+      }
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: accountId,
+        action: 'account.status_changed',
+        detail: { from: account.status, to: status },
+        reason: reason || null,
+      });
+    });
+    res.redirect(withFlash('/op/accounts/' + accountId, 'حالة الحساب بقت: ' + status));
   })
 );
 

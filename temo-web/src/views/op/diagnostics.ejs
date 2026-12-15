@@ -70,6 +70,9 @@
         <dt>دفعات</dt><dd><%= counts.payments %></dd>
         <dt>طلبات</dt><dd><%= counts.leads %></dd>
         <dt>سجل</dt><dd><%= counts.audit_rows %></dd>
+        <dt>عمود payments.plan</dt><dd><%= planColumn ? 'موجود' : 'مش موجود — شغّل migrate بعد إضافة COLUMNS' %></dd>
+        <dt>نسخ الهب</dt><dd><%= hub.backups ? hub.backups.count + (hub.backups.latest ? ' · آخرها ' + helpers.dateTime(hub.backups.latest) : '') : 'الهب مش مفعّل' %></dd>
+        <dt>صحة الفروع (هب)</dt><dd><%= hub.health ? hub.health.branches + ' فرع' : 'الهب مش مفعّل' %></dd>
       </dl>
     </section>
     <section class="section-card">

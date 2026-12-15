@@ -1,0 +1,77 @@
+<%- include('../partials/panel-head', {
+  title: 'التجديد',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: navMerchant
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>التجديد</h1>
+    <div class="sub">اختار الفرع، ادفع، واكتب رقم العملية. الترخيص بيتمدد أول ما نأكد الدفعة.</div>
+  </div>
+  <% if (support) { %><a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">كلّم الدعم</a><% } %>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="grid grid-2">
+  <% branches.forEach(function (b) { const left = daysLeft(b.expires_at); %>
+  <article class="section-card">
+    <h2>
+      <span>
+        <%= b.name %>
+        <% if (b.is_hq) { %><span class="badge badge-unlicensed">رئيسي</span><% } %>
+        <span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span>
+      </span>
+    </h2>
+    <dl class="kv">
+      <dt>الخطة</dt><dd><%= b.plan ? (prices.plans[b.plan] ? prices.plans[b.plan].label_ar : b.plan) : '—' %></dd>
+      <dt>الانتهاء</dt>
+      <dd>
+        <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %>
+          <%= helpers.dateOnly(b.expires_at) %><% if (left !== null) { %> (<%= left >= 0 ? 'باقي ' + left + ' يوم' : 'فات من ' + (-left) + ' يوم' %>)<% } %>
+        <% } %>
+      </dd>
+    </dl>
+    <div class="actions mt-1">
+      <% if (b.licence && b.plan !== 'lifetime') { %>
+      <a class="btn btn-sm" href="/m/renew/<%= b.id %>">تجديد الفرع ده</a>
+      <% } else if (b.plan === 'lifetime') { %>
+      <span class="text-soft"><small>مدى الحياة — مفيش تجديد.</small></span>
+      <% } else { %>
+      <span class="text-soft"><small>الفرع ده محتاج ترخيص من الدعم.</small></span>
+      <% } %>
+    </div>
+  </article>
+  <% }); %>
+  <% if (!branches.length) { %><div class="alert alert-info">مفيش فروع على الحساب لسه. كلّم الدعم.</div><% } %>
+</div>
+
+<% const addons = paymentOptions.filter(function (o) { return o.key.indexOf('addon:') === 0; }); %>
+<% addons.forEach(function (o) { %>
+<form class="section-card mt-12" method="post" action="/m/addon">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <input type="hidden" name="kind" value="<%= o.key.slice(6) %>" />
+  <h2><span>إضافة: <%= o.label_ar %></span><small><%= o.amount %> <%= currency %> / <%= o.days %> يوم</small></h2>
+  <p class="text-soft">ادفع الأول، بعدين اكتب رقم العملية هنا. الإضافة بتتفعل أول ما نأكد الدفعة.</p>
+  <div class="field">
+    <label>طريقة الدفع</label>
+    <% Object.entries(methods).forEach(function ([key, m], i) { %>
+    <label class="check-row">
+      <input type="radio" name="method" value="<%= key %>" <%= i === 0 ? 'checked' : '' %> />
+      <span><%= m.label_ar %><% if (targets[key]) { %> <small class="mono">— <%= targets[key] %></small><% } %></span>
+    </label>
+    <% }); %>
+  </div>
+  <div class="field mt-1">
+    <label for="addon-reference-<%= o.key.slice(6) %>">رقم العملية (المرجع)</label>
+    <input id="addon-reference-<%= o.key.slice(6) %>" name="reference" required maxlength="120" placeholder="الرقم اللي ظاهر في إشعار التحويل" />
+  </div>
+  <button class="btn mt-12" type="submit">تأكيد دفع الإضافة</button>
+</form>
+<% }); %>
+
+<%- include('../partials/panel-foot') %>

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" role="img">
+<rect width="1280" height="800" fill="#f6f2ea"/>
+<rect x="1040" width="240" height="800" fill="#0a1215"/>
+<rect x="1172" y="34" width="52" height="52" rx="13" fill="#d7a13c" stroke="none" stroke-width="0"/><text x="1198" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#1b1204" text-anchor="middle" font-weight="800" >ت</text>
+<text x="1156" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#fdfbf6" text-anchor="end" font-weight="800" >تيمو</text>
+<text x="1228" y="128" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الكاشير</text>
+<text x="1228" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >المخزون</text>
+<text x="1228" y="252" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >العملاء</text>
+<rect x="1064" y="280" width="192" height="50" rx="12" fill="#12252b" stroke="rgba(215,161,60,.45)" stroke-width="1.5"/>
+<rect x="1244" y="280" width="5" height="50" rx="2" fill="#d7a13c"/>
+<text x="1228" y="314" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#d7a13c" text-anchor="end" font-weight="700" >الصيانة</text>
+<text x="1228" y="376" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الخزينة</text>
+<text x="1228" y="438" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >التقارير</text>
+<text x="1228" y="500" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الفروع</text>
+<text x="1228" y="562" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الموظفون</text>
+<text x="1000" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="36" fill="#0a1215" text-anchor="end" font-weight="800" >الصيانة</text>
+<text x="1000" y="108" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#5a666d" text-anchor="end" font-weight="400" >كل جهاز داخل برقم أمر — ومحدش بيتوه</text>
+<rect x="48" y="44" width="150" height="34" rx="17" fill="rgba(10,18,21,.06)" stroke="none" stroke-width="0"/><text x="123.0" y="67" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#5a666d" text-anchor="middle" font-weight="700" >رسم توضيحي</text>
+<rect x="700" y="140" width="310" height="600" rx="18" fill="rgba(10,18,21,.035)" stroke="#e2d9c8" stroke-width="1.5"/>
+<circle cx="978" cy="182" r="7" fill="#5a666d"/><text x="962" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="22" fill="#0a1215" text-anchor="end" font-weight="800" >استلمت</text>
+<rect x="722" y="224" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="962" y="268" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >تغيير شاشة</text>
+<text x="962" y="304" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٤٢ · من يومين</text>
+<rect x="850" y="316" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="906.0" y="339" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<rect x="722" y="374" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="962" y="418" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >بطارية</text>
+<text x="962" y="454" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٤٥ · النهاردة</text>
+<rect x="850" y="466" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="906.0" y="489" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<text x="855" y="706" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >+ أمر صيانة جديد</text>
+<rect x="370" y="140" width="310" height="600" rx="18" fill="rgba(10,18,21,.035)" stroke="#e2d9c8" stroke-width="1.5"/>
+<circle cx="648" cy="182" r="7" fill="#d7a13c"/><text x="632" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="22" fill="#0a1215" text-anchor="end" font-weight="800" >في الصيانة</text>
+<rect x="392" y="224" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="632" y="268" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >سوفت وير</text>
+<text x="632" y="304" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٣٨ · فني: كريم</text>
+<rect x="520" y="316" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="576.0" y="339" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<rect x="392" y="374" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="632" y="418" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >كاميرا</text>
+<text x="632" y="454" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٤٠ · قطعة الغيار وصلت</text>
+<rect x="520" y="466" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="576.0" y="489" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<text x="525" y="706" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >+ أمر صيانة جديد</text>
+<rect x="40" y="140" width="310" height="600" rx="18" fill="rgba(10,18,21,.035)" stroke="#e2d9c8" stroke-width="1.5"/>
+<circle cx="318" cy="182" r="7" fill="#2f8a5b"/><text x="302" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="22" fill="#0a1215" text-anchor="end" font-weight="800" >جاهز للاستلام</text>
+<rect x="62" y="224" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="302" y="268" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >شاشة + جراب</text>
+<text x="302" y="304" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٣١ · اتبعت للعميل</text>
+<rect x="190" y="316" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="246.0" y="339" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<rect x="62" y="374" width="266" height="128" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
+<text x="302" y="418" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >سماعة داخلية</text>
+<text x="302" y="454" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="end" font-weight="400" >أمر ١٠٣٥ · جاهز من امبارح</text>
+<rect x="190" y="466" width="112" height="34" rx="17" fill="#f6ead2" stroke="none" stroke-width="0"/><text x="246.0" y="489" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >متابعة العميل</text>
+<text x="195" y="706" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#7a5310" text-anchor="middle" font-weight="700" >+ أمر صيانة جديد</text>
+</svg>

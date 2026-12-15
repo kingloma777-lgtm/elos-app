@@ -13,6 +13,7 @@ const auth = require('../auth');
 const audit = require('../audit');
 const domain = require('../domain');
 const ratelimit = require('../ratelimit');
+const plans = require('../plans');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -347,12 +348,16 @@ router.get(
       "SELECT COUNT(*) AS n FROM payments WHERE account_id = ? AND state = 'pending'",
       [req.account.id]
     );
+    const backups = await domain.hubBackupsFor(req.account.id, 5);
     res.render('m/home', {
       page: 'm',
       account,
       branches,
       addons,
       pendingCount: pending ? Number(pending.n) : 0,
+      backups,
+      daysLeft: domain.daysLeft,
+      flash: req.query.flash || null,
       support: supportHref(req.account),
       addonPrice: Object.entries(config.prices.addons)[0]
         ? {
@@ -500,21 +505,18 @@ router.post(
     let paymentId;
     try {
     paymentId = await db.tx(async (conn) => {
-      const [pay] = await conn.query(
-        `INSERT INTO payments (account_id, branch_id, amount_egp, method, reference, received_at, recorded_by, state, note)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
-        [
-          req.account.id,
-          branch.id,
-          amount,
-          method,
-          reference,
-          new Date(),
-          'merchant:' + req.account.id,
-          'pending',
-          `خطة ${plan} لفرع ${branch.name}`,
-        ]
-      );
+      const insertedId = await domain.insertPayment(conn, {
+        accountId: req.account.id,
+        branchId: branch.id,
+        amount,
+        method,
+        reference,
+        recordedBy: 'merchant:' + req.account.id,
+        state: 'pending',
+        plan,
+        note: `خطة ${plan} لفرع ${branch.name}`,
+      });
+      const pay = { insertId: insertedId };
       await audit.record(conn, {
         actor_type: 'merchant',
         actor_id: req.account.id,
@@ -563,9 +565,11 @@ router.get(
       [Number(req.params.id), req.account.id]
     );
     if (!payment) return next();
+    payment.plan = domain.parsePaymentPlan(payment);
     res.render('m/renewal', {
       page: 'm',
       payment,
+      planLabel: plans.planLabelAr(payment.plan),
       method: config.prices.payment_methods[payment.method],
       targets: config.paymentTargets,
       currency: config.prices.currency_label_ar,
@@ -578,13 +582,18 @@ router.get(
   '/history',
   requireMerchant,
   ah(async (req, res) => {
-    const payments = await db.all(
-      'SELECT id, amount_egp, method, reference, received_at, state, note FROM payments WHERE account_id = ? ORDER BY id DESC LIMIT 100',
-      [req.account.id]
-    );
+    const state = ['pending', 'confirmed', 'refunded'].includes(String(req.query.state))
+      ? String(req.query.state) : '';
+    const payments = (await db.all(
+      'SELECT * FROM payments WHERE account_id = ?' + (state ? ' AND state = ?' : '') +
+        ' ORDER BY id DESC LIMIT 100',
+      state ? [req.account.id, state] : [req.account.id]
+    )).map((p) => ({ ...p, plan: domain.parsePaymentPlan(p) }));
     res.render('m/history', {
       page: 'm',
       payments,
+      state,
+      planLabel: plans.planLabelAr,
       methods: config.prices.payment_methods,
       currency: config.prices.currency_label_ar,
       support: supportHref(req.account),
@@ -596,10 +605,120 @@ router.get(
   '/downloads',
   requireMerchant,
   ah(async (req, res) => {
-    const release = await db.one(
-      'SELECT version, released_at, url, sha256, notes FROM releases ORDER BY released_at DESC, id DESC LIMIT 1'
+    const releases = await db.all(
+      'SELECT version, released_at, url, sha256, notes, min_supported, forced FROM releases ORDER BY released_at DESC, id DESC LIMIT 5'
     );
-    res.render('m/downloads', { page: 'm', release, support: supportHref(req.account) });
+    res.render('m/downloads', {
+      page: 'm',
+      release: releases[0] || null,
+      releases,
+      support: supportHref(req.account),
+    });
+  })
+);
+
+
+// ---------------------------------------------------------------------------
+// Renew index: pick a branch (nav target), plus addon purchase declaration.
+// ---------------------------------------------------------------------------
+router.get(
+  '/renew',
+  requireMerchant,
+  ah(async (req, res) => {
+    const branches = await domain.branchesOf(req.account.id);
+    res.render('m/renew-index', {
+      page: 'm',
+      branches,
+      daysLeft: domain.daysLeft,
+      paymentOptions: plans.paymentOptions(),
+      methods: config.prices.payment_methods,
+      targets: config.paymentTargets,
+      currency: config.prices.currency_label_ar,
+      support: supportHref(req.account),
+      flash: req.query.flash || null,
+      error: null,
+    });
+  })
+);
+
+// Declare an addon payment (e.g. mobile seat). Same pending -> operator
+// confirm -> applied flow as renewals; plan = 'addon:<kind>'.
+router.post(
+  '/addon',
+  requireMerchant,
+  requireCsrf,
+  ah(async (req, res) => {
+    const kind = String(req.body.kind || '');
+    const plan = 'addon:' + kind;
+    const method = String(req.body.method || '');
+    const reference = String(req.body.reference || '').trim().slice(0, 120);
+    const fail = (status, error) => res.status(status).render('message', {
+      page: 'm', title: 'طلب الإضافة', body: error,
+    });
+    if (!domain.isPaymentPlan(plan)) return fail(422, 'الإضافة دي مش معروفة.');
+    if (!Object.prototype.hasOwnProperty.call(config.prices.payment_methods, method)) {
+      return fail(422, 'اختار طريقة الدفع.');
+    }
+    if (reference.length < 3) return fail(422, 'اكتب رقم عملية الدفع (الريفيرنس).');
+    const duplicate = await db.one(
+      `SELECT id FROM payments WHERE method = ? AND reference = ?
+         AND state IN ('pending','confirmed') LIMIT 1`,
+      [method, reference]
+    );
+    if (duplicate) return fail(409, 'رقم العملية ده مسجل بالفعل. لو ده خطأ كلّم الدعم.');
+    const amount = domain.paymentPlanAmount(plan);
+    try {
+      const paymentId = await db.tx(async (conn) => {
+        const id = await domain.insertPayment(conn, {
+          accountId: req.account.id, branchId: null, amount, method, reference,
+          recordedBy: 'merchant:' + req.account.id, state: 'pending', plan,
+          note: 'خطة ' + plan,
+        });
+        await audit.record(conn, {
+          actor_type: 'merchant', actor_id: req.account.id, account_id: req.account.id,
+          action: 'payment.declared',
+          detail: { payment_id: id, plan, amount_egp: amount, method, reference },
+        });
+        return id;
+      });
+      return res.redirect('/m/renewals/' + paymentId);
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return fail(409, 'رقم العملية ده مسجل بالفعل. لو ده خطأ كلّم الدعم.');
+      }
+      throw err;
+    }
+  })
+);
+
+// Own cloud-backup metadata, when the hub exists. Metadata only — the backup
+// itself never renders here. Hub absent -> honest explanation, not an error.
+router.get(
+  '/backups',
+  requireMerchant,
+  ah(async (req, res) => {
+    const backups = await domain.hubBackupsFor(req.account.id, 30);
+    const branches = await domain.branchesOf(req.account.id);
+    res.render('m/backups', {
+      page: 'm',
+      backups,
+      branches,
+      support: supportHref(req.account),
+    });
+  })
+);
+
+router.get(
+  '/support',
+  requireMerchant,
+  ah(async (req, res) => {
+    const account = await domain.accountRollup(req.account.id);
+    res.render('m/support', {
+      page: 'm',
+      account,
+      support: supportHref(req.account),
+      supportNumber: config.supportWhatsapp || null,
+    });
   })
 );
 

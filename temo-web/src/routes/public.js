@@ -46,6 +46,18 @@ function absolute(url) {
 }
 
 /**
+ * رقم الدعم الصالح للعرض فقط. الرقم المؤقت المشهور (01000000000 بصيغته
+ * الدولية) وأشباهه من الأرقام المُختلقة تُعامَل كأنها غير مضبوطة: الزرّ
+ * يختفي بدل أن يفتح محادثة مع رقم وهمي. الرقم الحقيقي ييجي من
+ * SUPPORT_WHATSAPP في البيئة، ولا يُكتب في الكود أبدًا.
+ */
+const PLACEHOLDER_WA = new Set(['201000000000', '201111111111', '201234567890']);
+function supportWhatsapp() {
+  const n = config.supportWhatsapp || '';
+  return /^20\d{10}$/.test(n) && !PLACEHOLDER_WA.has(n) ? n : '';
+}
+
+/**
  * بيانات العلامة للصفحة: صورة المشاركة وبيانات المنظّمة.
  *
  * `logo` هنا هو الشعار المربّع لأنه ما يُقرأ في نتائج البحث — ولو لم يُرفع
@@ -54,15 +66,42 @@ function absolute(url) {
 function brandMeta(site) {
   const share = site.brand.share || site.hero.image || '';
   const logo = absolute(site.brand.icon || '/assets/favicon.svg');
+  // الأسعار من config/prices.json وحده — نفس الملف الذي يبيع به الخادم —
+  // فلا تعلن بيانات المنظّمة سعرًا لا يفرضه الخادم.
+  const offers = ['trial', 'annual', 'lifetime']
+    .filter((key) => config.prices.plans[key])
+    .map((key) => ({
+      '@type': 'Offer',
+      name: config.prices.plans[key].label_ar,
+      price: config.prices.plans[key].amount_egp,
+      priceCurrency: config.prices.currency,
+      url: config.publicUrl + '/#plans',
+      availability: 'https://schema.org/InStock',
+    }));
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'تيمو',
-    alternateName: 'Temo',
-    url: config.publicUrl + '/',
-    logo,
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'تيمو',
+        alternateName: 'Temo',
+        url: config.publicUrl + '/',
+        logo,
+      },
+      {
+        '@type': 'SoftwareApplication',
+        name: 'تيمو — كاشير ومخزون لمحلات الموبيلات',
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Windows',
+        inLanguage: 'ar-EG',
+        url: config.publicUrl + '/',
+        description:
+          'نظام كاشير ومخزون وأجهزة IMEI وعملاء وأقساط وصيانة وخزينة وفروع وتقارير لمحلات الموبيلات في مصر. يعمل بدون إنترنت، مع نسخ احتياطي مشفّر ومزامنة بين الفروع. السعر لكل فرع، من غير نسبة من المبيعات.',
+        offers,
+      },
+    ],
   }).replace(/</g, '\\u003c');
-  return { ogImage: absolute(share), jsonLd };
+  return { ogImage: absolute(share), jsonLd, canonical: config.publicUrl + '/' };
 }
 
 /**
@@ -83,17 +122,18 @@ function landingVars(published, extra) {
 
   return {
     page: 'landing',
+    metaTitle: 'كاشير ومخزون وصيانة لمحلات الموبيلات',
     site,
     brand: site.brand,
     ...brandMeta(site),
     // شريط الأرقام: كل قيمة هنا مقيسة أو مقروءة من مصدرها، ولا واحدة منها
     // تقدير. لا عدد عملاء ولا نسبة رضا — مفيش عملاء مسجّلين بعد.
-    supportWhatsapp: config.supportWhatsapp,
+    supportWhatsapp: supportWhatsapp(),
     stats: [
-      { value: domain.arabicDigits(facts.screens), label: 'شاشة في البرنامج' },
       { value: domain.arabicDigits(live), label: 'وحدات جاهزة الآن' },
       { value: domain.arabicDigits(days), label: 'أيام تجربة' },
-      { value: '٠', label: 'صف مبيعات على السيرفر' },
+      { value: '٠٪', label: 'نسبة من مبيعاتك' },
+      { value: 'بدون نت', label: 'الكاشير بيبيع ويطبع' },
     ],
     plans: plans.cards(site),
     // Mobile-seat/LAN pairing is not connected end-to-end yet: do not sell
@@ -117,7 +157,7 @@ router.get('/', (req, res, next) => {
 
 router.get('/robots.txt', (req, res) => {
   res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
-    'User-agent: *\nDisallow: /op/\nDisallow: /m/\nDisallow: /api/\nDisallow: /lead/\nSitemap: ' +
+    'User-agent: *\nAllow: /\nDisallow: /op/\nDisallow: /m/\nDisallow: /api/\nDisallow: /lead/\nSitemap: ' +
       config.publicUrl + '/sitemap.xml\n'
   );
 });
@@ -215,7 +255,7 @@ router.get('/lead/thanks', async (req, res, next) => {
       lead,
       // The button must open a chat with SUPPORT, not with the lead's own
       // number. No support number configured -> no button, never a self-chat.
-      waHref: config.supportWhatsapp ? domain.waLink(config.supportWhatsapp, text) : null,
+      waHref: supportWhatsapp() ? domain.waLink(supportWhatsapp(), text) : null,
     });
   } catch (err) {
     next(err);
