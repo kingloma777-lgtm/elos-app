@@ -56,13 +56,32 @@ async function trialEndsAt(licenceId) {
   return row && row.trial_ends_at ? new Date(row.trial_ends_at) : null;
 }
 
+// --- Input validation -------------------------------------------------------
+// Types and lengths are checked before anything reaches SQL or an audit row:
+// a non-string fingerprint used to throw a TypeError (500) on .slice, and an
+// unbounded app_version/ip was stored verbatim in audit JSON.
+function cleanKey(value) {
+  if (typeof value !== 'string') return null;
+  const key = value.trim().toUpperCase();
+  return key.length >= 8 && key.length <= 64 ? key : null;
+}
+function cleanFingerprint(value) {
+  if (typeof value !== 'string') return null;
+  const fp = value.trim();
+  return fp.length >= 8 && fp.length <= 128 && /^[A-Za-z0-9._:-]+$/.test(fp) ? fp : null;
+}
+function cleanShort(value, max) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+}
+
 function effectiveStatus(licence, now = new Date()) {
   if (licence.account_status === 'suspended') return 'suspended';
   if (licence.account_status === 'closed') return 'revoked';
   if (licence.status === 'suspended' || licence.status === 'revoked') return licence.status;
   if (licence.status === 'expired') return 'expired';
   if (licence.plan === 'lifetime') return 'active';
-  if (!licence.expires_at) return 'active';
+  // Fail closed: only lifetime may have no expiry.
+  if (!licence.expires_at) return 'expired';
   return new Date(licence.expires_at).getTime() > now.getTime() ? 'active' : 'expired';
 }
 
@@ -77,6 +96,10 @@ async function buildPayload(licence, fingerprint) {
     server_time: now.toISOString(),
     status: effectiveStatus(licence, now),
     licence_id: licence.id,
+    // The key itself, inside the signed payload: a trial device is issued a
+    // key it otherwise never learns, so it could never heartbeat and had to
+    // re-claim by fingerprint forever. Additive in v1; old clients ignore it.
+    licence_key: licence.licence_key || null,
     branch_id: licence.branch_id,
     branch_name: licence.branch_name,
     account_id: licence.account_id,
@@ -117,12 +140,18 @@ class ApiError extends Error {
 }
 
 async function activate({ licenceKey, fingerprint, installId, hardware, appVersion, ip }) {
-  if (!licenceKey || !fingerprint) {
+  const key = cleanKey(licenceKey);
+  const fp = cleanFingerprint(fingerprint);
+  if (!key || !fp) {
     throw new ApiError(400, 'MISSING_FIELDS', 'مطلوب مفتاح الترخيص وبصمة الجهاز.', {
       retryable: false,
     });
   }
-  const licence = await loadLicenceByKey(String(licenceKey).trim().toUpperCase());
+  fingerprint = fp;
+  installId = cleanShort(installId, 64);
+  appVersion = cleanShort(appVersion, 32);
+  ip = cleanShort(ip, 64);
+  const licence = await loadLicenceByKey(key);
   if (!licence) {
     throw new ApiError(404, 'LICENCE_NOT_FOUND', 'المفتاح ده مش موجود.', { retryable: false });
   }
@@ -161,19 +190,29 @@ async function activate({ licenceKey, fingerprint, installId, hardware, appVersi
   }
 
   const binding = {
-    installId: installId ? String(installId).trim().slice(0, 64) : null,
+    installId,
     parts: device.serialise(hardware),
-    fingerprint: fingerprint.slice(0, 128),
+    fingerprint: fp,
   };
 
   if (verdict.action === 'bind') {
-    await db.q(
+    // Compare-and-swap on the binding we evaluated: two concurrent first
+    // activations must not both win (last-writer-wins ran one licence on
+    // two tills). The loser gets the same 409 as any other conflict.
+    const res = await db.q(
       `UPDATE licences
           SET device_fingerprint = ?, device_install_id = ?, device_parts = ?,
               activated_at = COALESCE(activated_at, UTC_TIMESTAMP())
-        WHERE id = ?`,
+        WHERE id = ? AND device_fingerprint IS NULL
+          AND device_install_id IS NULL AND device_parts IS NULL`,
       [binding.fingerprint, binding.installId, binding.parts, licence.id]
     );
+    if (!res.affectedRows) {
+      throw new ApiError(409, 'DEVICE_CONFLICT', 'المفتاح اتربط بجهاز تاني. كلّم الدعم.', {
+        retryable: false,
+        extra: { action: 'operator_required', reason: 'concurrent-bind' },
+      });
+    }
     licence.device_fingerprint = binding.fingerprint;
     licence.device_install_id = binding.installId;
     licence.device_parts = binding.parts;
@@ -201,10 +240,18 @@ async function activate({ licenceKey, fingerprint, installId, hardware, appVersi
     // The install id is gone or different, but the machine still matches. That
     // is a move — a wiped app data folder, or a restore onto the same PC. It is
     // allowed, and it leaves a row that says exactly what changed.
-    await db.q(
-      'UPDATE licences SET device_install_id = ?, device_parts = ?, device_fingerprint = ? WHERE id = ?',
-      [binding.installId, binding.parts, binding.fingerprint, licence.id]
+    const res = await db.q(
+      `UPDATE licences SET device_install_id = ?, device_parts = ?, device_fingerprint = ?
+        WHERE id = ? AND device_fingerprint <=> ? AND device_install_id <=> ?`,
+      [binding.installId, binding.parts, binding.fingerprint, licence.id,
+       licence.device_fingerprint || null, licence.device_install_id || null]
     );
+    if (!res.affectedRows) {
+      throw new ApiError(409, 'DEVICE_CONFLICT', 'المفتاح اتربط بجهاز تاني. كلّم الدعم.', {
+        retryable: false,
+        extra: { action: 'operator_required', reason: 'concurrent-rebind' },
+      });
+    }
     await db.q(
       'INSERT INTO audit (actor_type, actor_id, account_id, action, detail, `at`, store_id) VALUES (?,?,?,?,?,?,?)',
       [
@@ -248,10 +295,17 @@ async function activate({ licenceKey, fingerprint, installId, hardware, appVersi
  * identity.
  */
 async function heartbeat({ licenceKey, fingerprint, installId, hardware, appVersion, ip }) {
-  if (!licenceKey) {
-    throw new ApiError(400, 'MISSING_FIELDS', 'مطلوب مفتاح الترخيص.', { retryable: false });
+  const key = cleanKey(licenceKey);
+  const fp = cleanFingerprint(fingerprint);
+  // A heartbeat without a fingerprint used to be answered 'same' and handed
+  // a signed active payload echoing the bound fingerprint: anyone holding a
+  // leaked key could run a second till by simply omitting the field.
+  if (!key || !fp) {
+    throw new ApiError(400, 'MISSING_FIELDS', 'مطلوب مفتاح الترخيص وبصمة الجهاز.', { retryable: false });
   }
-  const licence = await loadLicenceByKey(String(licenceKey).trim().toUpperCase());
+  fingerprint = fp;
+  installId = cleanShort(installId, 64);
+  const licence = await loadLicenceByKey(key);
   if (!licence) {
     throw new ApiError(404, 'LICENCE_NOT_FOUND', 'المفتاح ده مش موجود.', { retryable: false });
   }
@@ -303,8 +357,11 @@ function trialWhatsapp(fingerprint) {
 }
 
 async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) {
-  const fp = String(fingerprint || '').trim().slice(0, 128);
-  if (fp.length < 8) {
+  const fp = cleanFingerprint(fingerprint);
+  installId = cleanShort(installId, 64);
+  appVersion = cleanShort(appVersion, 32);
+  ip = cleanShort(ip, 64);
+  if (!fp) {
     throw new ApiError(400, 'MISSING_FIELDS', 'مطلوب بصمة جهاز صالحة.', { retryable: false });
   }
 
@@ -324,7 +381,9 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
   const ends = domain.addDays(started, days);
   const licenceKey = domain.newLicenceKey();
 
-  const ids = await db.tx(async (conn) => {
+  let ids;
+  try {
+    ids = await db.tx(async (conn) => {
     const [acc] = await conn.query(
       'INSERT INTO accounts (shop_name, owner_name, whatsapp, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?)',
       ['تجربة', '—', trialWhatsapp(fp), null, 'trial', 'active', started]
@@ -357,7 +416,7 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
         licenceKey,
         started,
         fp,
-        installId ? String(installId).trim().slice(0, 64) : null,
+        installId,
         device.serialise(hardware),
       ]
     );
@@ -384,7 +443,21 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
       },
     });
     return { accountId, licenceId };
-  });
+    });
+  } catch (err) {
+    // Concurrent first claims for one fingerprint: the UNIQUE keys pick a
+    // winner; the loser must get the same trial back (idempotent), not a 500.
+    if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+      const winner = await db.one(
+        'SELECT licence_id FROM trial_claims WHERE fingerprint = ?', [fp]
+      );
+      if (winner) {
+        const licence = await loadLicenceById(winner.licence_id);
+        return { licence, payload: await buildPayload(licence, fp), reused: true };
+      }
+    }
+    throw err;
+  }
 
   const licence = await loadLicenceById(ids.licenceId);
   return { licence, payload: await buildPayload(licence, fp), reused: false };
@@ -395,23 +468,27 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
  * the caller either holds the fingerprint or holds the key.
  */
 async function trialStatus({ fingerprint, licenceKey }) {
-  const fp = fingerprint ? String(fingerprint).trim().slice(0, 128) : null;
+  const fp = cleanFingerprint(fingerprint);
   const claim = fp
     ? await db.one(
         `SELECT c.trial_ends_at, c.converted_at, c.started_at,
-                l.status AS licence_status, l.expires_at, l.plan
+                l.status AS licence_status, l.expires_at, l.plan,
+                a.status AS account_status
          FROM trial_claims c JOIN licences l ON l.id = c.licence_id
+         JOIN accounts a ON a.id = c.account_id
          WHERE c.fingerprint = ?`,
         [fp]
       )
     : licenceKey
       ? await db.one(
           `SELECT c.trial_ends_at, c.converted_at, c.started_at,
-                  l.status AS licence_status, l.expires_at, l.plan
+                  l.status AS licence_status, l.expires_at, l.plan,
+                  a.status AS account_status
            FROM trial_claims c
            JOIN licences l ON l.id = c.licence_id
+           JOIN accounts a ON a.id = c.account_id
            WHERE l.licence_key = ?`,
-          [String(licenceKey).trim().toUpperCase()]
+          [cleanKey(licenceKey) || '']
         )
       : null;
 
@@ -425,7 +502,9 @@ async function trialStatus({ fingerprint, licenceKey }) {
   // `ceil` reports 8 days on the first day, which reads as a bug to a merchant.
   const DB_PRECISION_MS = 2000;
   const endsMs = claim.trial_ends_at ? new Date(claim.trial_ends_at).getTime() : NaN;
-  const blocked = claim.licence_status === 'suspended' || claim.licence_status === 'revoked';
+  const blocked =
+    claim.licence_status === 'suspended' || claim.licence_status === 'revoked' ||
+    claim.account_status === 'suspended' || claim.account_status === 'closed';
   const active = Number.isFinite(endsMs) && endsMs > Date.now() && !blocked;
   const daysLeft = Number.isFinite(endsMs)
     ? Math.max(0, Math.ceil((endsMs - Date.now() - DB_PRECISION_MS) / (24 * 60 * 60 * 1000)))
@@ -508,4 +587,6 @@ module.exports = {
   loadLicenceById,
   cmpVersion,
   ApiError,
+  cleanKey,
+  cleanFingerprint,
 };

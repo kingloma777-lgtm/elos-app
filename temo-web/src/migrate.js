@@ -74,12 +74,31 @@ async function ensureColumn(table, column, definition) {
   return true;
 }
 
+// sessions.token widened CHAR(43) -> CHAR(64) when token hashing landed.
+// CREATE TABLE IF NOT EXISTS cannot widen an existing column, so check the
+// live length and ALTER only when needed (idempotent, both engines).
+async function widenSessionToken() {
+  const rows = await db.q(
+    `SELECT CHARACTER_MAXIMUM_LENGTH AS len FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessions' AND COLUMN_NAME = 'token'`
+  );
+  if (rows.length && Number(rows[0].len) < 64) {
+    await db.q('ALTER TABLE `sessions` MODIFY COLUMN `token` CHAR(64) NOT NULL');
+    // Pre-hash rows are plaintext tokens: they can never match a hashed
+    // lookup again, and keeping them keeps live credentials at rest.
+    await db.q('DELETE FROM sessions');
+    return true;
+  }
+  return false;
+}
+
 async function migrate({ quiet = false } = {}) {
   const list = statements();
   for (const sql of list) {
     await db.q(sql);
   }
 
+  await widenSessionToken();
   const added = [];
   for (const [table, column, definition] of COLUMNS) {
     if (await ensureColumn(table, column, definition)) added.push(`${table}.${column}`);
@@ -94,6 +113,11 @@ async function migrate({ quiet = false } = {}) {
 }
 
 async function reset() {
+  // Destructive: refuse unless this is unmistakably a test database.
+  const cfg = require('./config');
+  if (cfg.env !== 'test' || !/_test$/.test(cfg.db.database)) {
+    throw new Error('reset() refused: requires NODE_ENV=test and a *_test database');
+  }
   await db.q('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of TABLES) {
     await db.q(`DROP TABLE IF EXISTS \`${table}\``);

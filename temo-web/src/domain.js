@@ -23,10 +23,12 @@ function newLicenceKey() {
 }
 
 function newPairingCode() {
-  const bytes = crypto.randomBytes(4);
+  // 8 chars = 40 bits. 4 chars (20 bits) is brute-forceable on a LAN and
+  // collides by birthday bound after ~1k branches (pairing_code is UNIQUE).
+  const bytes = crypto.randomBytes(8);
   let out = '';
   for (const b of bytes) out += KEY_ALPHABET[b % 32];
-  return out; // 4 chars, shown in the desktop app
+  return out; // 8 chars, shown in the desktop app
 }
 
 // ---------------------------------------------------------------------------
@@ -37,19 +39,25 @@ function addDays(date, days) {
 }
 
 function planDays(plan) {
-  const p = config.prices.plans[plan];
+  const p = Object.prototype.hasOwnProperty.call(config.prices.plans, plan)
+    ? config.prices.plans[plan]
+    : null;
   if (!p) throw new Error('unknown plan: ' + plan);
   return p.days; // null for lifetime
 }
 
 function amountFor(plan) {
-  const p = config.prices.plans[plan];
+  const p = Object.prototype.hasOwnProperty.call(config.prices.plans, plan)
+    ? config.prices.plans[plan]
+    : null;
   if (!p) throw new Error('unknown plan: ' + plan);
   return Number(p.amount_egp);
 }
 
 function addonAmount(kind) {
-  const a = config.prices.addons[kind];
+  const a = Object.prototype.hasOwnProperty.call(config.prices.addons, kind)
+    ? config.prices.addons[kind]
+    : null;
   if (!a) throw new Error('unknown addon: ' + kind);
   return Number(a.amount_egp);
 }
@@ -63,7 +71,9 @@ function branchState(licence, now = new Date()) {
   if (licence.status === 'revoked') return 'revoked';
   if (licence.status === 'expired') return 'expired';
   if (licence.plan === 'lifetime') return 'lifetime';
-  if (!licence.expires_at) return 'lifetime';
+  // Fail closed: only lifetime may have no expiry. A dated plan with a NULL
+  // expiry is corrupt data, not a free lifetime licence.
+  if (!licence.expires_at) return 'expired';
   return new Date(licence.expires_at).getTime() > now.getTime() ? 'active' : 'expired';
 }
 
@@ -179,7 +189,7 @@ async function accountList({ search = '', status = '', limit = 100, offset = 0 }
   const params = [];
   if (search) {
     where.push('(a.shop_name LIKE ? OR a.whatsapp LIKE ? OR a.owner_name LIKE ?)');
-    const like = `%${search}%`;
+    const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
     params.push(like, like, like);
   }
   if (status) {
@@ -202,7 +212,8 @@ async function branchesOf(accountId) {
   const rows = await db.all(
     `SELECT b.id, b.name, b.is_hq, b.pairing_code, b.created_at,
             l.id AS licence_id, l.plan, l.status AS licence_status, l.started_at,
-            l.expires_at, l.update_entitlement_until, l.licence_key,
+            l.expires_at, l.update_entitlement_until,
+            RIGHT(l.licence_key, 9) AS licence_key_suffix,
             l.activated_at, l.device_fingerprint
      FROM branches b
      LEFT JOIN licences l ON l.branch_id = b.id
@@ -221,7 +232,7 @@ async function branchesOf(accountId) {
           started_at: r.started_at,
           expires_at: r.expires_at,
           update_entitlement_until: r.update_entitlement_until,
-          licence_key: r.licence_key,
+          licence_key_suffix: r.licence_key_suffix,
           activated_at: r.activated_at,
           device_fingerprint: r.device_fingerprint,
         }
@@ -275,16 +286,32 @@ async function issueLicence(conn, { branchId, plan, actor, reason = null }) {
 }
 
 async function extendLicence(conn, licence, days) {
+  // Extending must never resurrect a stopped licence or turn a lifetime
+  // licence into a dated one (expires_at NULL -> now+days did exactly that).
+  if (licence.plan === 'lifetime') throw new Error('lifetime licence cannot be extended');
+  if (licence.status === 'suspended' || licence.status === 'revoked') {
+    throw new Error('stopped licence cannot be extended; reactivate explicitly first');
+  }
+  if (!Number.isFinite(days) || days <= 0) throw new Error('invalid extension days');
   const from =
     licence.expires_at && new Date(licence.expires_at).getTime() > Date.now()
       ? new Date(licence.expires_at)
       : new Date();
   const expires = addDays(from, days);
   const entitlement = addDays(expires, config.graceDays);
-  await conn.query(
-    'UPDATE licences SET expires_at = ?, update_entitlement_until = ?, status = ? WHERE id = ?',
-    [expires, entitlement, 'active', licence.id]
+  // Conditional: extending must never silently reactivate a suspended or
+  // revoked licence (that is the separate, reasoned reactivate action), and
+  // must never date a lifetime licence.
+  const [res] = await conn.query(
+    `UPDATE licences SET expires_at = ?, update_entitlement_until = ?, status = 'active'
+      WHERE id = ? AND plan <> 'lifetime' AND status IN ('active','expired')`,
+    [expires, entitlement, licence.id]
   );
+  if (!res.affectedRows) {
+    const err = new Error('licence is suspended, revoked or lifetime; not extendable');
+    err.code = 'LICENCE_NOT_EXTENDABLE';
+    throw err;
+  }
   return { from, expires, entitlement };
 }
 

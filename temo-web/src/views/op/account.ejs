@@ -84,8 +84,8 @@
               <td>
                 <strong><%= b.name %></strong>
                 <% if (b.is_hq) { %><span class="badge badge-unlicensed">رئيسي</span><% } %>
-                <% if (b.licence_key) { %>
-                <div class="muted mono" title="<%= b.licence_key %>">…<%= b.licence_key.slice(-9) %></div>
+                <% if (b.licence_key_suffix) { %>
+                <div class="muted mono">…<%= b.licence_key_suffix %></div>
                 <% } %>
               </td>
               <td><span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span></td>

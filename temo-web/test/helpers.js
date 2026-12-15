@@ -3,8 +3,10 @@
 // this file is the first require in every test.
 process.env.NODE_ENV = 'test';
 process.env.DB_NAME = process.env.TEST_DB_NAME || 'temo_test';
-process.env.DB_USER = process.env.TEST_DB_USER || process.env.DB_USER || 'root';
-process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD || process.env.DB_PASSWORD || '';
+if (!/_test$/.test(process.env.DB_NAME)) throw new Error('TEST_DB_NAME must end in _test');
+process.env.DB_HOST = '127.0.0.1'; // never inherit a production host
+process.env.DB_USER = process.env.TEST_DB_USER || 'root';
+process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD || '';
 process.env.APP_SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 process.env.CRON_SECRET = 'test-cron-secret';
 process.env.PUBLIC_URL = 'http://127.0.0.1:3000';

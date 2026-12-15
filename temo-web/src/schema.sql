@@ -20,11 +20,12 @@ CREATE TABLE IF NOT EXISTS operators (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
--- Server-side sessions. A signed cookie carries a random token; the token is
--- looked up here, so a Passenger restart or a second process loses nothing.
+-- Server-side sessions. The cookie carries a random token; only its SHA-256
+-- (64 hex chars) is stored here, so a database leak yields no live sessions.
+-- A Passenger restart or a second process loses nothing.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sessions (
-  token       CHAR(43)     NOT NULL,
+  token       CHAR(64)     NOT NULL,
   actor_type  ENUM('operator','merchant') NOT NULL,
   actor_id    INT UNSIGNED NOT NULL,
   created_at  DATETIME     NOT NULL,
@@ -92,6 +93,7 @@ CREATE TABLE IF NOT EXISTS licences (
   store_id                VARCHAR(64)  NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_licences_branch (branch_id),
+  CONSTRAINT chk_licences_expiry CHECK (plan = 'lifetime' OR expires_at IS NOT NULL),
   UNIQUE KEY uq_licences_key (licence_key),
   KEY ix_licences_status (status),
   KEY ix_licences_expiry (expires_at),
@@ -129,6 +131,7 @@ CREATE TABLE IF NOT EXISTS payments (
   store_id    VARCHAR(64)  NULL,
   PRIMARY KEY (id),
   KEY ix_payments_account (account_id),
+  UNIQUE KEY uq_payments_method_reference (method, reference),
   KEY ix_payments_state (state),
   KEY ix_payments_branch (branch_id),
   KEY ix_payments_store (store_id),

@@ -1,4 +1,4 @@
-<%- include('partials/head', { title: 'وصلنا طلبك' }) %>
+<%- include('partials/head', { title: 'وصلنا طلبك', noindex: true }) %>
 
 <header class="site-head">
   <div class="wrap">
@@ -20,7 +20,7 @@
       <p class="text-soft">
         الزرار بيفتح واتساب برسالة فيها اسم محلك ورقمك جاهزة — مش محتاج تكتب حاجة.
       </p>
-      <a class="btn" href="<%= waHref %>" rel="noopener">افتح واتساب</a>
+      <% if (locals.waHref) { %><a class="btn" href="<%= waHref %>" rel="noopener">افتح واتساب</a><% } %>
       <p class="note-line">
         <small>
           لو الواتساب مش متاح على الجهاز ده، الطلب محفوظ عندنا بالفعل وهنكلمك على نفس الرقم.

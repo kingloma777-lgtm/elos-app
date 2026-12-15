@@ -13,8 +13,8 @@ const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 // Format: scrypt$N$r$p$salt_b64$hash_b64 — self-describing so the parameters
 // can be raised later without invalidating existing hashes.
 async function hashPassword(password) {
-  if (typeof password !== 'string' || password.length < 8) {
-    throw new Error('password must be at least 8 characters');
+  if (typeof password !== 'string' || password.length < 8 || password.length > 256) {
+    throw new Error('password must be between 8 and 256 characters');
   }
   const salt = crypto.randomBytes(16);
   const derived = await scrypt(password, salt, SCRYPT.keylen, {
@@ -34,18 +34,35 @@ async function hashPassword(password) {
 }
 
 async function verifyPassword(password, stored) {
-  if (typeof password !== 'string' || typeof stored !== 'string') return false;
+  if (typeof password !== 'string' || password.length > 256 || typeof stored !== 'string') {
+    return false;
+  }
   const parts = stored.split('$');
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
   const [, N, r, p, saltB64, hashB64] = parts;
+  // Bound stored parameters: a corrupted/hostile hash row must not be able to
+  // turn one login attempt into a CPU/memory denial of service.
+  const n = Number(N);
+  const rr = Number(r);
+  const pp = Number(p);
+  if (
+    !Number.isInteger(n) || n < 1024 || n > 65536 || (n & (n - 1)) !== 0 ||
+    !Number.isInteger(rr) || rr < 1 || rr > 16 ||
+    !Number.isInteger(pp) || pp < 1 || pp > 4
+  ) {
+    return false;
+  }
   const salt = Buffer.from(saltB64, 'base64');
   const expected = Buffer.from(hashB64, 'base64');
+  if (salt.length < 8 || salt.length > 64 || expected.length < 16 || expected.length > 128) {
+    return false;
+  }
   let derived;
   try {
     derived = await scrypt(password, salt, expected.length, {
-      N: Number(N),
-      r: Number(r),
-      p: Number(p),
+      N: n,
+      r: rr,
+      p: pp,
       maxmem: 64 * 1024 * 1024,
     });
   } catch {
@@ -53,6 +70,35 @@ async function verifyPassword(password, stored) {
   }
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
+}
+
+// A real scrypt hash of a random throwaway password, computed once. Login
+// handlers verify against this when the account does not exist, so response
+// timing does not reveal whether a username / WhatsApp number is registered.
+let dummyHashPromise = null;
+function verifyPasswordOrDummy(password, stored) {
+  if (typeof stored === 'string' && stored) return verifyPassword(password, stored);
+  if (!dummyHashPromise) {
+    dummyHashPromise = hashPassword(crypto.randomBytes(24).toString('base64url'));
+  }
+  return dummyHashPromise.then((dummy) => verifyPassword(password, dummy)).then(() => false);
+}
+
+// Role gate factory (operator panel). Roles exist in the schema
+// ('owner' | 'support'); every route must state which it needs instead of
+// treating any authenticated operator as an owner.
+function requireRole(role) {
+  return (req, res, next) => {
+    if (!req.operator) return res.redirect('/op/login?next=' + encodeURIComponent(req.originalUrl));
+    if (req.operator.role !== role) {
+      return res.status(403).render('message', {
+        page: 'op',
+        title: 'مش مسموح',
+        body: 'الإجراء ده للمالك بس. لو محتاجه، كلّم المالك.',
+      });
+    }
+    next();
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -66,13 +112,29 @@ const TTL = {
   merchant: 30 * 24 * 60 * 60 * 1000,
 };
 
+// Only the SHA-256 of the session token is stored: a database leak then
+// yields no usable session cookies. (Deploying this logs everyone out once,
+// because existing plaintext rows no longer match the hashed lookup.)
+function sessionTokenHash(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+function cookieSecure() {
+  return config.publicUrl.startsWith('https://') || config.env === 'production';
+}
+
 function parseCookies(header = '') {
   const out = {};
   for (const part of String(header).split(';')) {
     const i = part.indexOf('=');
     if (i < 0) continue;
     const k = part.slice(0, i).trim();
-    if (k) out[k] = decodeURIComponent(part.slice(i + 1).trim());
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch {
+      out[k] = part.slice(i + 1).trim(); // malformed %-encoding: never 500 on a cookie
+    }
   }
   return out;
 }
@@ -84,7 +146,7 @@ async function createSession(res, actorType, actorId, req) {
   await db.q(
     'INSERT INTO sessions (token, actor_type, actor_id, created_at, expires_at, ip, user_agent) VALUES (?,?,?,?,?,?,?)',
     [
-      token,
+      sessionTokenHash(token),
       actorType,
       actorId,
       now,
@@ -96,7 +158,7 @@ async function createSession(res, actorType, actorId, req) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.publicUrl.startsWith('https://'),
+    secure: cookieSecure(),
     maxAge: TTL[actorType],
     path: '/',
   });
@@ -108,11 +170,11 @@ async function getSession(req) {
   if (!token || token.length !== 43) return null;
   const row = await db.one(
     'SELECT token, actor_type, actor_id, expires_at FROM sessions WHERE token = ?',
-    [token]
+    [sessionTokenHash(token)]
   );
   if (!row) return null;
   if (new Date(row.expires_at).getTime() <= Date.now()) {
-    await db.q('DELETE FROM sessions WHERE token = ?', [token]);
+    await db.q('DELETE FROM sessions WHERE token = ?', [sessionTokenHash(token)]);
     return null;
   }
   return row;
@@ -120,11 +182,12 @@ async function getSession(req) {
 
 async function destroySession(req, res) {
   const token = parseCookies(req.headers.cookie)[COOKIE];
-  if (token) await db.q('DELETE FROM sessions WHERE token = ?', [token]);
-  res.clearCookie(COOKIE, { path: '/' });
+  if (token) await db.q('DELETE FROM sessions WHERE token = ?', [sessionTokenHash(token)]);
+  res.clearCookie(COOKIE, { path: '/', httpOnly: true, sameSite: 'lax', secure: cookieSecure() });
 }
 
-// CSRF: an HMAC of the session token, so no extra storage and no cookie the
+// CSRF: an HMAC of the stored session-token hash, so no extra storage and
+// no cookie the
 // browser sends on its own.
 function csrfToken(sessionToken) {
   return crypto
@@ -172,7 +235,7 @@ function createPendingFactor(res, operatorId) {
   res.cookie(PENDING_COOKIE, signPending(operatorId, expiresAt), {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.publicUrl.startsWith('https://'),
+    secure: cookieSecure(),
     maxAge: PENDING_TTL_MS,
     path: '/op',
   });
@@ -194,12 +257,15 @@ function readPendingFactor(req) {
 }
 
 function clearPendingFactor(res) {
-  res.clearCookie(PENDING_COOKIE, { path: '/op' });
+  res.clearCookie(PENDING_COOKIE, { path: '/op', httpOnly: true, sameSite: 'lax', secure: cookieSecure() });
 }
 
 module.exports = {
   hashPassword,
   verifyPassword,
+  verifyPasswordOrDummy,
+  requireRole,
+  sessionTokenHash,
   createSession,
   getSession,
   destroySession,

@@ -17,6 +17,16 @@ const ratelimit = require('../ratelimit');
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// Per-account throttle bucket, hashed so phone numbers are not stored as
+// rate-limit keys. IP-only limits are defeated by distributed guessing
+// (and were defeated outright by spoofed X-Forwarded-For before the
+// trust-proxy fix); the account bucket is the one that protects the code /
+// password itself.
+function accountBucket(kind, whatsapp) {
+  const digest = crypto.createHash('sha256').update(String(whatsapp || '')).digest('hex').slice(0, 32);
+  return kind + ':' + digest;
+}
+
 router.use(
   ah(async (req, res, next) => {
     const session = await auth.getSession(req);
@@ -25,7 +35,7 @@ router.use(
         'SELECT id, shop_name, owner_name, whatsapp, governorate, plan, status FROM accounts WHERE id = ?',
         [session.actor_id]
       );
-      if (account) {
+      if (account && account.status !== 'closed') {
         req.account = account;
         req.session = session;
         res.locals.account = account;
@@ -95,6 +105,14 @@ router.post(
       });
     }
     const whatsapp = domain.normalizeWhatsapp(req.body.whatsapp);
+    const accountLimit = await ratelimit.hit(accountBucket('m-login-acct', whatsapp), 10, 900);
+    if (!accountLimit.allowed) {
+      return res.status(429).render('m/login', {
+        page: 'm',
+        error: 'محاولات كتير على الحساب ده. استنى شوية وجرّب تاني.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
     const password = String(req.body.password || '');
     const account = whatsapp
       ? await db.one('SELECT id, shop_name, status FROM accounts WHERE whatsapp = ?', [whatsapp])
@@ -103,7 +121,8 @@ router.post(
       ? await db.one('SELECT * FROM merchant_credentials WHERE account_id = ?', [account.id])
       : null;
 
-    if (!account || !creds || !(await auth.verifyPassword(password, creds.pass_hash))) {
+    const passwordOk = await auth.verifyPasswordOrDummy(password, creds ? creds.pass_hash : null);
+    if (!account || !creds || !passwordOk) {
       return res.status(401).render('m/login', {
         page: 'm',
         error: 'الرقم أو كلمة السر غلط. لو أول مرة، استخدم الكود اللي بعتناه.',
@@ -152,20 +171,33 @@ router.post(
       });
     }
     const whatsapp = domain.normalizeWhatsapp(req.body.whatsapp);
+    const accountLimit = await ratelimit.hit(accountBucket('m-code-acct', whatsapp), 5, 900);
+    if (!accountLimit.allowed) {
+      return res.status(429).render('m/first', {
+        page: 'm',
+        error: 'محاولات كتير على الحساب ده. استنى شوية وجرّب تاني.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
     const code = String(req.body.code || '').trim().toUpperCase();
-    if (!whatsapp || !/^[A-F0-9]{8}$/.test(code)) {
+    if (!whatsapp || !/^[A-F0-9]{8,12}$/.test(code)) {
       return res.status(422).render('m/first', {
         page: 'm',
-        error: 'اكتب رقم الواتساب والكود (٨ حروف/أرقام).',
+        error: 'اكتب رقم الواتساب والكود زي ما وصلك.',
         whatsapp: req.body.whatsapp || '',
       });
     }
 
-    const account = await db.one('SELECT id, shop_name FROM accounts WHERE whatsapp = ?', [whatsapp]);
-    if (!account) {
-      return res.status(404).render('m/first', {
+    const account = await db.one(
+      'SELECT id, shop_name, status FROM accounts WHERE whatsapp = ?',
+      [whatsapp]
+    );
+    if (!account || account.status === 'closed') {
+      // Same answer as a wrong code: do not confirm whether a number is
+      // registered (or closed) to an unauthenticated caller.
+      return res.status(401).render('m/first', {
         page: 'm',
-        error: 'الرقم ده مش مسجل عندنا. سجّل من الصفحة الرئيسية.',
+        error: 'الرقم أو الكود غلط أو الكود انتهت صلاحيته. كلّم الدعم يبعتلك كود جديد.',
         whatsapp: req.body.whatsapp || '',
       });
     }
@@ -185,8 +217,17 @@ router.post(
       });
     }
 
+    let claimed = false;
     await db.tx(async (conn) => {
-      await conn.query('UPDATE login_codes SET used_at = ? WHERE id = ?', [new Date(), row.id]);
+      // Atomic claim: the conditional UPDATE is the single-use guarantee.
+      // The previous unconditional update let concurrent replays of the
+      // same code each mint a session.
+      const [upd] = await conn.query(
+        'UPDATE login_codes SET used_at = ? WHERE id = ? AND used_at IS NULL AND expires_at > UTC_TIMESTAMP()',
+        [new Date(), row.id]
+      );
+      claimed = upd.affectedRows > 0;
+      if (!claimed) return;
       await audit.record(conn, {
         actor_type: 'merchant',
         actor_id: account.id,
@@ -196,6 +237,13 @@ router.post(
       });
     });
 
+    if (!claimed) {
+      return res.status(401).render('m/first', {
+        page: 'm',
+        error: 'الكود غلط أو انتهت صلاحيته. كلّم الدعم يبعتلك كود جديد.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
     await auth.createSession(res, 'merchant', account.id, req);
     res.redirect('/m/password');
   })
@@ -212,6 +260,24 @@ router.post(
   ah(async (req, res) => {
     const password = String(req.body.password || '');
     const confirm = String(req.body.confirm || '');
+    // Changing an existing password requires the current one: otherwise a
+    // stolen 30-day session silently locks the real merchant out.
+    const existing = await db.one(
+      'SELECT pass_hash FROM merchant_credentials WHERE account_id = ?',
+      [req.account.id]
+    );
+    if (existing) {
+      const currentOk = await auth.verifyPassword(
+        String(req.body.current || ''),
+        existing.pass_hash
+      );
+      if (!currentOk) {
+        return res.status(403).render('m/password', {
+          page: 'm',
+          error: 'كلمة السر الحالية غلط.',
+        });
+      }
+    }
     if (password.length < 8) {
       return res.status(422).render('m/password', {
         page: 'm',
@@ -240,6 +306,15 @@ router.post(
         detail: {},
       });
     });
+    if (existing) {
+      // Revoke every session (including a possibly stolen one) and rotate
+      // this device onto a fresh token, mirroring the operator flow.
+      await db.q('DELETE FROM sessions WHERE actor_type = ? AND actor_id = ?', [
+        'merchant',
+        req.account.id,
+      ]);
+      await auth.createSession(res, 'merchant', req.account.id, req);
+    }
     res.redirect('/m');
   })
 );
@@ -356,7 +431,7 @@ router.post(
         days: p.days,
       }));
 
-    if (!config.prices.plans[plan] || plan === 'trial') {
+    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan) || plan === 'trial') {
       return res.status(422).render('m/renew', {
         page: 'm',
         branch,
@@ -369,7 +444,7 @@ router.post(
         form: req.body,
       });
     }
-    if (!config.prices.payment_methods[method]) {
+    if (!Object.prototype.hasOwnProperty.call(config.prices.payment_methods, method)) {
       return res.status(422).render('m/renew', {
         page: 'm',
         branch,
@@ -396,8 +471,35 @@ router.post(
       });
     }
 
+    if (branch.plan === 'lifetime') {
+      return res.status(422).render('m/renew', {
+        page: 'm', branch, state: stateOf(branch), options,
+        methods: config.prices.payment_methods, targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'الفرع ده مدى الحياة — مفيش تجديد.', form: req.body,
+      });
+    }
+    // One pending declaration per payment reference: re-submitting (or a
+    // second account claiming the same transfer) must not queue a second
+    // renewal for the operator to confirm.
+    const duplicate = await db.one(
+      `SELECT id FROM payments WHERE method = ? AND reference = ?
+         AND state IN ('pending','confirmed') LIMIT 1`,
+      [method, reference]
+    );
+    if (duplicate) {
+      return res.status(409).render('m/renew', {
+        page: 'm', branch, state: stateOf(branch), options,
+        methods: config.prices.payment_methods, targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'رقم العملية ده مسجل بالفعل. لو ده خطأ كلّم الدعم.', form: req.body,
+
+      });
+    }
     const amount = domain.amountFor(plan);
-    const paymentId = await db.tx(async (conn) => {
+    let paymentId;
+    try {
+    paymentId = await db.tx(async (conn) => {
       const [pay] = await conn.query(
         `INSERT INTO payments (account_id, branch_id, amount_egp, method, reference, received_at, recorded_by, state, note)
          VALUES (?,?,?,?,?,?,?,?,?)`,
@@ -429,6 +531,19 @@ router.post(
       });
       return pay.insertId;
     });
+    } catch (err) {
+      // UNIQUE(method, reference) race: same friendly refusal as the
+      // pre-check, not a 500.
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return res.status(409).render('m/renew', {
+          page: 'm', branch, state: stateOf(branch), options,
+          methods: config.prices.payment_methods, targets: config.paymentTargets,
+          currency: config.prices.currency_label_ar,
+          error: 'رقم العملية ده مسجل بالفعل. لو ده خطأ كلّم الدعم.', form: req.body,
+        });
+      }
+      throw err;
+    }
 
     res.redirect('/m/renewals/' + paymentId);
   })

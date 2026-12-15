@@ -13,6 +13,7 @@ const domain = require('../domain');
 const jobs = require('../jobs');
 const auth = require('../auth');
 const sign = require('../sign');
+const ratelimit = require('../ratelimit');
 
 const router = express.Router();
 
@@ -95,7 +96,9 @@ function landingVars(published, extra) {
       { value: '٠', label: 'صف مبيعات على السيرفر' },
     ],
     plans: plans.cards(site),
-    addon: plans.addon(site),
+    // Mobile-seat/LAN pairing is not connected end-to-end yet: do not sell
+    // the add-on on the landing page until it works (see cluster-c NOTES).
+    addon: process.env.MOBILE_SEAT_LIVE === '1' ? plans.addon(site) : null,
     governorates: content.governorates,
     currency: config.prices.currency_label_ar,
     ...extra,
@@ -105,20 +108,51 @@ function landingVars(published, extra) {
 router.get('/', (req, res, next) => {
   siteContent
     .getPublished()
-    .then((site) => res.render('landing', landingVars(site, { submitted: req.query.sent === '1' })))
+    .then((site) => {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.render('landing', landingVars(site, { submitted: req.query.sent === '1' }));
+    })
     .catch(next);
+});
+
+router.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
+    'User-agent: *\nDisallow: /op/\nDisallow: /m/\nDisallow: /api/\nDisallow: /lead/\nSitemap: ' +
+      config.publicUrl + '/sitemap.xml\n'
+  );
+});
+
+router.get('/sitemap.xml', (req, res) => {
+  const urls = ['/', '/terms', '/refund']
+    .map((u) => `  <url><loc>${config.publicUrl}${u}</loc></url>`)
+    .join('\n');
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600')
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 });
 
 // The lead is written before anything else happens. WhatsApp is a convenience
 // on the next screen, never the storage mechanism.
 router.post('/lead', async (req, res, next) => {
   try {
-    const shopName = String(req.body.shop_name || '').trim().slice(0, 160);
-    const whatsappRaw = String(req.body.whatsapp || '').trim();
-    const governorate = String(req.body.governorate || '').trim().slice(0, 64) || null;
+    // Honeypot: humans never see/fill this field. Pretend success, store nothing.
+    if (String(req.body.website || '').trim()) return res.redirect(303, '/?sent=1#start');
+    // Spam ceiling per IP and per number, using the existing rate_limits table.
+    const ipHit = await ratelimit.hit(`lead-ip:${req.ip || 'unknown'}`, 10, 3600);
+    if (!ipHit.allowed) {
+      res.set('Retry-After', String(ipHit.resetIn));
+      return res.status(429).render('message', { page: 'lead', title: 'طلبات كتير', body: 'استنى شوية وجرّب تاني.' });
+    }
+    const shopName = String(req.body.shop_name || '')
+      .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')
+      .trim().slice(0, 160);
+    const whatsappRaw = String(req.body.whatsapp || '').trim().slice(0, 24);
+    const govRaw = String(req.body.governorate || '').trim();
+    const governorate = content.governorates.includes(govRaw) ? govRaw : null;
     const whatsapp = domain.normalizeWhatsapp(whatsappRaw);
+    // WhatsApp identity = Egyptian mobile only (010/011/012/015 + 8 digits).
+    const isMobile = whatsapp && /^01[0125]\d{8}$/.test(whatsapp);
 
-    if (shopName.length < 2 || !whatsapp) {
+    if (shopName.length < 2 || !isMobile) {
       const site = await siteContent.getPublished();
       return res.status(422).render(
         'landing',
@@ -129,13 +163,26 @@ router.post('/lead', async (req, res, next) => {
         })
       );
     }
-
-    const result = await db.q(
-      'INSERT INTO leads (shop_name, whatsapp, governorate, source, created_at, state) VALUES (?,?,?,?,?,?)',
-      [shopName, whatsapp, governorate, 'landing', new Date(), 'new']
+    const numHit = await ratelimit.hit(`lead-num:${whatsapp}`, 3, 86400);
+    if (!numHit.allowed) {
+      res.set('Retry-After', String(numHit.resetIn));
+      return res.status(429).render('message', { page: 'lead', title: 'طلبات كتير', body: 'الرقم ده اتسجل قبل كده. هنكلمك على واتساب.' });
+    }
+    // Dedupe: a repeat submission within a day reuses the existing lead.
+    const existing = await db.one(
+      "SELECT id FROM leads WHERE whatsapp = ? AND created_at > NOW() - INTERVAL 1 DAY ORDER BY id DESC LIMIT 1",
+      [whatsapp]
     );
-
-    res.redirect(303, '/lead/thanks?t=' + encodeURIComponent(leadToken(result.insertId)));
+    let leadId = existing && existing.id;
+    if (!leadId) {
+      const result = await db.q(
+        'INSERT INTO leads (shop_name, whatsapp, governorate, source, created_at, state) VALUES (?,?,?,?,?,?)',
+        [shopName, whatsapp, governorate, 'landing', new Date(), 'new']
+      );
+      leadId = result.insertId;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.redirect(303, '/lead/thanks?t=' + encodeURIComponent(leadToken(leadId)));
   } catch (err) {
     next(err);
   }
@@ -162,11 +209,13 @@ router.get('/lead/thanks', async (req, res, next) => {
       `أهلًا، أنا ${lead.shop_name}` +
       (lead.governorate ? ` من ${lead.governorate}` : '') +
       `. سجلت طلب تجربة Temo على الموقع.`;
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
     res.render('lead-thanks', {
       page: 'lead',
       lead,
-      waHref: domain.waLink(lead.whatsapp, text),
-      supportHref: domain.waLink(config.supportWhatsapp || lead.whatsapp, ''),
+      // The button must open a chat with SUPPORT, not with the lead's own
+      // number. No support number configured -> no button, never a self-chat.
+      waHref: config.supportWhatsapp ? domain.waLink(config.supportWhatsapp, text) : null,
     });
   } catch (err) {
     next(err);
@@ -182,7 +231,10 @@ router.get('/brand/icon', (req, res, next) => {
   siteContent
     .getPublished()
     .then((site) => {
-      const target = (site.brand && site.brand.icon) || '/assets/favicon.svg';
+      const raw = (site.brand && site.brand.icon) || '';
+      const target = /^\/assets\/uploads\/[A-Za-z0-9_-]{1,64}\.(?:webp|png|jpg)$/.test(raw)
+        ? raw
+        : '/assets/favicon.svg';
       res.set('Cache-Control', 'public, max-age=300');
       res.redirect(302, target);
     })
@@ -225,25 +277,27 @@ router.get('/health', async (req, res) => {
     error = err.message;
   }
   const last = dbOk ? await jobs.lastRun().catch(() => null) : null;
-  const body = {
-    ok: dbOk,
-    version: config.version,
-    db: dbOk,
-    time: new Date().toISOString(),
-    uptime_s: Math.round(process.uptime()),
-    query_ms: Date.now() - started,
-    node: process.version,
-    cron_last_run: last ? new Date(last.ran_at).toISOString() : null,
-  };
-  if (error) body.error = error;
+  const body = { ok: dbOk, db: dbOk, time: new Date().toISOString() };
+  if (config.env !== 'production') {
+    Object.assign(body, {
+      version: config.version,
+      uptime_s: Math.round(process.uptime()),
+      query_ms: Date.now() - started,
+      node: process.version,
+      cron_last_run: last ? new Date(last.ran_at).toISOString() : null,
+    });
+    if (error) body.error = 'db_unavailable'; // never leak DB error text
+  }
+  res.set('Cache-Control', 'no-store');
   res.status(dbOk ? 200 : 503).json(body);
 });
 
 // The host's five-minute cron calls this. `node cron.js` does the same thing
 // without HTTP, which is handy when curl is unavailable.
-router.all('/cron/tick', async (req, res, next) => {
+router.post('/cron/tick', async (req, res, next) => {
   try {
-    const provided = req.get('x-cron-secret') || req.query.secret || (req.body && req.body.secret);
+    // Header only: a secret in the query string (or body) lands in logs.
+    const provided = req.get('x-cron-secret');
     if (!auth.timingSafeEqualStr(provided, config.cronSecret)) {
       return res.status(403).json({ ok: false, error: 'forbidden' });
     }

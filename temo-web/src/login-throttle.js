@@ -52,29 +52,31 @@ async function status(bucket) {
 
 /** Records one failure and returns the bucket's new state. */
 async function fail(bucket, threshold) {
-  const now = Date.now();
-  const row = await read(bucket);
-  const lastAt = row.updated_at ? new Date(row.updated_at).getTime() : 0;
-  const decayed = !lastAt || now - lastAt > DECAY_MS;
-  const failures = (decayed ? 0 : Number(row.failures) || 0) + 1;
-
-  const lockSeconds = lockSecondsFor(failures, threshold);
-  const lockedUntil = lockSeconds > 0 ? new Date(now + lockSeconds * 1000) : null;
-  const stamp = new Date(now);
-
-  await db.q(
-    `INSERT INTO login_throttle (bucket, failures, locked_until, updated_at)
-     VALUES (?,?,?,?)
-     ON DUPLICATE KEY UPDATE failures = ?, locked_until = ?, updated_at = ?`,
-    [bucket, failures, lockedUntil, stamp, failures, lockedUntil, stamp]
-  );
-
-  return {
-    failures,
-    locked: lockSeconds > 0,
-    retryAfter: lockSeconds,
-    threshold,
-  };
+  // Serialised per bucket with SELECT ... FOR UPDATE: the previous
+  // read-modify-write let N parallel guesses all read the same count and
+  // write back count+1, so the lockout never engaged under concurrency.
+  return db.tx(async (conn) => {
+    const now = Date.now();
+    await conn.query(
+      'INSERT IGNORE INTO login_throttle (bucket, failures, locked_until, updated_at) VALUES (?,0,NULL,?)',
+      [bucket, new Date(now)]
+    );
+    const [rows] = await conn.query(
+      'SELECT failures, locked_until, updated_at FROM login_throttle WHERE bucket = ? FOR UPDATE',
+      [bucket]
+    );
+    const row = rows[0] || { failures: 0, updated_at: null };
+    const lastAt = row.updated_at ? new Date(row.updated_at).getTime() : 0;
+    const decayed = !lastAt || now - lastAt > DECAY_MS;
+    const failures = (decayed ? 0 : Number(row.failures) || 0) + 1;
+    const lockSeconds = lockSecondsFor(failures, threshold);
+    const lockedUntil = lockSeconds > 0 ? new Date(now + lockSeconds * 1000) : null;
+    await conn.query(
+      'UPDATE login_throttle SET failures = ?, locked_until = ?, updated_at = ? WHERE bucket = ?',
+      [failures, lockedUntil, new Date(now), bucket]
+    );
+    return { failures, locked: lockSeconds > 0, retryAfter: lockSeconds, threshold };
+  });
 }
 
 /** Forgets a bucket. Called on a successful login. */
@@ -118,9 +120,11 @@ async function punish({ username, ip }) {
 }
 
 /** Forgets both buckets for a successful sign-in. */
-async function forgive({ username, ip }) {
+async function forgive({ username }) {
+  // Only the username bucket is forgiven. Clearing the IP bucket on any
+  // successful login let an attacker with one valid account reset the
+  // per-IP lockout at will between guessing runs against other accounts.
   if (username) await clear('user:' + String(username).toLowerCase());
-  if (ip) await clear('ip:' + ip);
 }
 
 /** "45 ثانية" / "3 دقايق" — for the message a locked-out human actually reads. */

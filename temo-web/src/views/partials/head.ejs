@@ -8,22 +8,25 @@
       name="description"
       content="<%= locals.description || 'تيمو: كاشير ومخزون وتقارير لمحلك. البرنامج بيشتغل من غير إنترنت، وبيانات مبيعاتك بتفضل على جهازك.' %>"
     />
-    <meta name="theme-color" content="#0e5a55" />
+    <meta name="theme-color" content="#0a1215" />
+    <% const canonicalUrl = locals.canonical || ((locals.config && locals.config.publicUrl) ? locals.config.publicUrl + '/' : 'https://inseka.net/'); %>
     <% if (!locals.noindex) { %>
-    <link rel="canonical" href="<%= locals.canonical || 'https://inseka.net/' %>" />
+    <link rel="canonical" href="<%= canonicalUrl %>" />
     <% } %>
-    <% if (locals.ogImage) { %>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="تيمو" />
     <meta property="og:locale" content="ar_EG" />
     <meta property="og:title" content="<%= locals.title || 'تيمو — كاشير ومخزون وتقارير لمحلك' %>" />
     <meta property="og:description" content="<%= locals.description || 'كاشير ومخزون وتقارير لمحلك، بيشتغل من غير إنترنت.' %>" />
+    <meta property="og:url" content="<%= canonicalUrl %>" />
+    <% if (locals.ogImage) { %>
     <meta property="og:image" content="<%= locals.ogImage %>" />
     <% if (locals.ogImageAlt) { %>
     <meta property="og:image:alt" content="<%= locals.ogImageAlt %>" />
     <% } %>
-    <meta property="og:url" content="<%= locals.canonical || 'https://inseka.net/' %>" />
     <meta name="twitter:card" content="summary_large_image" />
+    <% } else { %>
+    <meta name="twitter:card" content="summary" />
     <% } %>
     <% if (locals.noindex) { %>
     <meta name="robots" content="noindex, nofollow" />
