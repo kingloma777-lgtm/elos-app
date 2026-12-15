@@ -248,3 +248,4 @@ require('./parity-regression.test');
 // الطباعة — printBridge المرحلة A: قائمة الطابعات والطباعة الصامتة ببدائل Electron
 require('./print.test');
 require('./local-ips.test'); // windows-fix: api/network/local-ips
+require('./store-ui.test'); // S5: واجهة المتجر المملوكة
