@@ -23,6 +23,7 @@
 const { BackendError, ValidationError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
 const { num } = require('./text');
+const { currentBranchId } = require('./settings');
 
 /** تسميات الحالات كما تعرضها الشاشة — db.js:23670 */
 const STATUS_LABEL = {
@@ -84,10 +85,19 @@ class DeviceGuardBackend {
       warnings: [],
     };
 
+    // Security: original checks every branch (db.js:23694); on a non-HQ
+    // device that reveals another branch's device — scope to own branch.
+    // HQ oversight unchanged. Blacklist stays global (lost/stolen registry).
+    let scopeSql = '';
+    try {
+      const me = Number(currentBranchId(this.conn)) || 1;
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(me);
+      if (!(row && row.is_hq)) scopeSql = ` AND branch_id = ${me}`;
+    } catch (_e) {}
     const device = this.conn.prepare(`
       SELECT id, type, model, storage, color, status, imei1, imei2, created_at
         FROM devices
-       WHERE (imei1 = ? OR imei2 = ?) AND status != 'archived'
+       WHERE (imei1 = ? OR imei2 = ?) AND status != 'archived'${scopeSql}
        ORDER BY (status = 'in_stock') DESC, id DESC
     `).get(value, value);
 
