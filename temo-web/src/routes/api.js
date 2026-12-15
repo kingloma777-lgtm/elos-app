@@ -17,10 +17,11 @@ const LIMITS = {
 };
 
 function clientIp(req) {
-  // Passenger terminates the connection and passes the client address in
-  // X-Forwarded-For; fall back to the socket.
-  const fwd = (req.get('x-forwarded-for') || '').split(',')[0].trim();
-  return fwd || req.ip || req.socket.remoteAddress || 'unknown';
+  // req.ip already honours X-Forwarded-For only from trusted proxy peers
+  // (config.trustProxy, default loopback = Passenger on this host). Reading
+  // the header directly let any client spoof its IP and defeat per-IP rate
+  // limits and audit IPs.
+  return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
 function answer(res, payload) {
@@ -135,7 +136,21 @@ router.post('/licence/start-trial', async (req, res) => {
     app_version: appVersion,
   } = req.body || {};
   try {
-    if (!(await guard(req, res, null))) return;
+    // Per-IP ceiling plus a per-fingerprint bucket, and a daily new-trial
+    // cap per IP: start-trial creates an account+branch+licence, so it is
+    // the one endpoint where abuse writes rows, not just reads.
+    if (!(await guard(req, res, fingerprint ? 'fp:' + String(fingerprint).slice(0, 128) : null))) return;
+    const daily = await ratelimit.check({
+      ip: 'trial-day:' + clientIp(req), key: null, ipLimit: 20, windowSeconds: 86400,
+    });
+    if (!daily.allowed) {
+      res.set('Retry-After', String(daily.retryAfter));
+      return res.status(429).set('Cache-Control', 'no-store').json({
+        kind: 'error', code: 'RATE_LIMITED', retryable: true,
+        message_ar: 'محاولات كتير في وقت قصير. جرّب تاني بعد شوية.',
+        retry_after_s: daily.retryAfter, server_time: new Date().toISOString(),
+      });
+    }
     const { payload, reused } = await licences.startTrial({
       fingerprint,
       installId,
@@ -154,7 +169,7 @@ router.post('/licence/start-trial', async (req, res) => {
 // context a screen needs to decide what to draw.
 router.get('/licence/trial-status', async (req, res) => {
   try {
-    if (!(await guard(req, res, null))) return;
+    if (!(await guard(req, res, req.query.key ? String(req.query.key) : null))) return;
     const status = await licences.trialStatus({
       fingerprint: req.query.fingerprint || req.query.device_fingerprint,
       licenceKey: req.query.key,
@@ -168,6 +183,7 @@ router.get('/licence/trial-status', async (req, res) => {
 // Public and cheap: the client checks entitlement locally against released_at.
 router.get('/releases/latest', async (req, res, next) => {
   try {
+    if (!(await guard(req, res, null))) return;
     const release = await licences.latestRelease(req.query.current);
     if (!release) {
       return res.status(404).set('Cache-Control', 'no-store').json({
@@ -185,3 +201,4 @@ router.get('/releases/latest', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.clientIp = clientIp;

@@ -2,9 +2,17 @@
 // Rate limiting without Redis: one row per bucket, an atomic upsert, a read.
 // Two statements per check, no transaction, no background sweeper — expired
 // buckets are pruned by the five-minute cron.
+const crypto = require('node:crypto');
 const db = require('./db');
 
-async function hit(bucket, limit, windowSeconds) {
+// Bucket names arrive containing licence keys and IPs. Store only a hash:
+// a rate_limits dump must not be a list of live licence keys.
+function bucketName(bucket) {
+  return crypto.createHash('sha256').update(String(bucket)).digest('hex');
+}
+
+async function hit(rawBucket, limit, windowSeconds) {
+  const bucket = bucketName(rawBucket);
   await db.q(
     `INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, UTC_TIMESTAMP(), 1)
      ON DUPLICATE KEY UPDATE

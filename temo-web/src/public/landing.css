@@ -1394,3 +1394,6 @@ body {
     font-size: 0.74rem;
   }
 }
+
+/* honeypot: off-screen, not display:none (bots skip hidden fields) */
+.hp-field{position:absolute;inset-inline-start:-9999px;top:auto;width:1px;height:1px;overflow:hidden}

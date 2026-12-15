@@ -245,7 +245,7 @@
         <article class="plan <%= plan.key === 'annual' ? 'is-featured' : '' %>" data-reveal>
           <h3>
             <span><%= plan.label_ar %></span>
-            <% if (plan.key === 'annual') { %><span class="tag">الأكثر اختيارًا</span><% } %>
+            <% if (plan.key === 'annual') { %><span class="tag">تجديد سنوي</span><% } %>
           </h3>
           <div class="price">
             <% if (plan.is_free) { %>مجانًا<% } else { %><%= plan.amount %><small><%= currency %></small><% } %>
@@ -303,7 +303,10 @@
           <div class="alert alert-info"><%= site.cta.form_note %></div>
         </div>
 
-        <form class="lead" method="post" action="/lead" novalidate>
+        <form class="lead" method="post" action="/lead">
+          <div aria-hidden="true" class="hp-field">
+            <label>اترك الحقل ده فاضي<input name="website" tabindex="-1" autocomplete="off" /></label>
+          </div>
           <% if (locals.error) { %>
           <div class="alert alert-error"><%= error %></div>
           <% } %>
@@ -317,6 +320,7 @@
                 id="shop_name"
                 name="shop_name"
                 required
+                autocomplete="organization"
                 maxlength="160"
                 value="<%= (locals.form && form.shop_name) || '' %>"
                 placeholder="مثال: موبايلات النخلة"
@@ -327,6 +331,10 @@
               <input
                 id="whatsapp"
                 name="whatsapp"
+                type="tel"
+                autocomplete="tel"
+                dir="ltr"
+                pattern="[0-9+ ]{10,16}"
                 inputmode="tel"
                 required
                 maxlength="24"
@@ -346,7 +354,7 @@
             </select>
           </div>
           <button class="btn btn-block mt-12" type="submit"><%= site.cta.submit %></button>
-          <p class="note-line"><small>بالضغط على «<%= site.cta.submit %>» بتوافق على شروط الاستخدام.</small></p>
+          <p class="note-line"><small>بالضغط على «<%= site.cta.submit %>» بتوافق على <a href="/terms">شروط الاستخدام</a> و<a href="/refund">سياسة الاسترداد</a>.</small></p>
         </form>
       </div>
     </div>

@@ -40,7 +40,11 @@
   <p class="sub">لما تفعّله، هتحتاج رمز من تطبيق المصادقة (Google Authenticator أو أي تطبيق TOTP) مع كل دخول.</p>
   <form method="post" action="/op/totp/start">
     <input type="hidden" name="_csrf" value="<%= csrf %>" />
-    <button class="btn" type="submit">ابدأ التفعيل</button>
+    <div class="field">
+      <label for="password">كلمة السر للتأكيد</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required />
+    </div>
+    <button class="btn mt-1" type="submit">ابدأ التفعيل</button>
   </form>
 </div>
 

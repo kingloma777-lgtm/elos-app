@@ -63,7 +63,7 @@ const MODULES = [
     icon: 'register',
     title: 'كاشير',
     status: 'live',
-    body: 'بيع في ثانيتين: امسح الباركود، اختار العميل، اقبض. الفاتورة تتطبع والنت مقطوع.',
+    body: 'بيع سريع: امسح الباركود، اختار العميل، اقبض. الفاتورة تتطبع والنت مقطوع.',
     evidence: ['sell', 'invoice', 'held-invoices', 'product-search', 'return-sale', 'shift-closings'],
   },
   {
@@ -332,7 +332,12 @@ function normalise(input, base) {
   return {
     topbar: {
       text: text(topbar, 'text', d.topbar.text),
-      href: cleanText(topbar.href !== undefined ? topbar.href : d.topbar.href, 80),
+      // Fragment or same-site path only — never javascript:/external URLs
+      // authored through the editor (stored-XSS / open-redirect surface).
+      href: (() => {
+        const h = cleanText(topbar.href !== undefined ? topbar.href : d.topbar.href, 80);
+        return /^(#[A-Za-z0-9_-]+|\/(?!\/)[A-Za-z0-9_\/-]*)$/.test(h) ? h : '#plans';
+      })(),
     },
     // الصور تمرّ من `cleanImagePath` مثل كل صورة أخرى: مسار داخلي فقط.
     brand: {
@@ -467,14 +472,16 @@ function applyFacts(content, facts) {
       ? Object.entries(map).reduce((acc, [token, replacement]) => acc.split(token).join(replacement), value)
       : value;
 
-  const out = JSON.parse(JSON.stringify(content));
-  out.topbar = { ...out.topbar, text: swap(out.topbar.text) };
-  out.hero = Object.fromEntries(Object.entries(out.hero).map(([k, v]) => [k, swap(v)]));
-  out.cta = Object.fromEntries(Object.entries(out.cta).map(([k, v]) => [k, swap(v)]));
-  out.steps = out.steps.map((s) => ({ ...s, body: swap(s.body) }));
-  out.faq = out.faq.map((f) => ({ ...f, a: swap(f.a) }));
-  out.pain = { ...out.pain, intro: swap(out.pain.intro) };
-  return out;
+  // Deep swap: {days}/{screens}/{live} must resolve in EVERY authored field
+  // (why, modules, plan features, faq questions...), not a hand-listed subset
+  // that silently leaves literal tokens on the page.
+  const deep = (v) =>
+    typeof v === 'string' ? swap(v)
+    : Array.isArray(v) ? v.map(deep)
+    : v && typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v).map(([k, val]) => [k, deep(val)]))
+      : v;
+  return deep(JSON.parse(JSON.stringify(content)));
 }
 
 const asJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);

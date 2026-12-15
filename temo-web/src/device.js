@@ -72,12 +72,14 @@ function evaluate({
   // it exactly, as the API always has. No scoring: there is no evidence to
   // score, and inventing some would let any two machines match.
   if (incoming.length === 0) {
-    if (!storedFingerprint) {
+    if (!storedFingerprint && !storedInstallId && stored.length === 0) {
       // Never bound. A legacy client still has to be able to bind, or it could
       // never activate at all.
       return { action: 'bind', reason: 'legacy-first-bind', matched: 0, needed: MIN_EVIDENCE };
     }
-    if (fingerprint && storedFingerprint !== String(fingerprint)) {
+    // Missing evidence is not matching evidence: a heartbeat/activate that
+    // omits the fingerprint must not inherit the bound identity.
+    if (!fingerprint || !storedFingerprint || storedFingerprint !== String(fingerprint).trim()) {
       return { action: 'conflict', reason: 'fingerprint', matched: 0, needed: MIN_EVIDENCE };
     }
     return { action: 'same', reason: 'legacy', matched: 0, needed: MIN_EVIDENCE };
@@ -86,9 +88,20 @@ function evaluate({
   const matched = overlap(stored, incoming);
   const enough = matched >= MIN_EVIDENCE;
 
-  // Never bound, or bound before install ids were recorded.
-  if (!storedInstallId) {
+  // Truly never bound: no fingerprint, no install id, no stored parts.
+  if (!storedInstallId && !storedFingerprint && stored.length === 0) {
     return { action: 'bind', reason: 'first-bind', matched, needed: MIN_EVIDENCE };
+  }
+  // Bound before install ids were recorded (legacy bind / trial without an
+  // install id). Arbitrary hardware must not overwrite that binding: require
+  // the stored fingerprint to match, or enough stored parts to overlap.
+  if (!storedInstallId) {
+    const fpMatches = Boolean(fingerprint && storedFingerprint &&
+      storedFingerprint === String(fingerprint).trim());
+    if (fpMatches || enough) {
+      return { action: 'rebind', reason: 'legacy-upgrade', matched, needed: MIN_EVIDENCE };
+    }
+    return { action: 'conflict', reason: 'hardware', matched, needed: MIN_EVIDENCE };
   }
 
   const sameInstall = Boolean(installId) && String(installId) === String(storedInstallId);

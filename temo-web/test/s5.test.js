@@ -105,7 +105,8 @@ test('S5.4 the lead is written before WhatsApp is opened', async () => {
     const thanks = await fetch(base + location);
     const html = await thanks.text();
     assert.equal(thanks.status, 200);
-    assert.match(html, /https:\/\/wa\.me\/201098765432/);
+    assert.match(html, /https:\/\/wa\.me\/201000000000/, 'thanks button chats with support, not the lead');
+    assert.ok(!html.includes('wa.me/201098765432'), 'never a self-chat with the lead number');
     assert.match(html, /بقالة الأمانة/);
   });
 });

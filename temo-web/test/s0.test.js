@@ -106,10 +106,13 @@ test('S0.5 the cron tick expires lapsed licences without touching valid ones', a
 
 test('S0.6 the cron endpoint refuses a wrong secret and accepts the right one', async () => {
   await h.withServer(async (base) => {
-    const denied = await fetch(base + '/cron/tick?secret=nope');
+    const denied = await fetch(base + '/cron/tick', { method: 'POST', headers: { 'x-cron-secret': 'wrong' } });
     assert.equal(denied.status, 403);
+    const getTick = await fetch(base + '/cron/tick', { headers: { 'x-cron-secret': config.cronSecret } });
+    assert.equal(getTick.status, 404, 'cron tick is POST-only; no secret in URLs/logs');
 
     const ok = await fetch(base + '/cron/tick', {
+      method: 'POST',
       headers: { 'x-cron-secret': config.cronSecret },
     });
     const body = await ok.json();

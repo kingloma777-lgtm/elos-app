@@ -44,6 +44,11 @@ function requireOperator(req, res, next) {
   next();
 }
 
+// Owner-only gate: 'support' operators may look and handle leads, but money,
+// licences, content publishing, releases and merchant codes are the owner's.
+// Previously role was loaded and displayed but never enforced anywhere.
+const requireOwner = auth.requireRole('owner');
+
 function requireCsrf(req, res, next) {
   if (!req.session || !auth.checkCsrf(req, req.session)) {
     return res.status(400).render('message', {
@@ -82,8 +87,13 @@ router.post(
     }
 
     const operator = await db.one('SELECT * FROM operators WHERE username = ?', [username]);
-    const ok =
-      operator && !operator.disabled && (await auth.verifyPassword(password, operator.pass_hash));
+    // Always run scrypt (against a dummy hash when unknown/disabled) so
+    // timing does not reveal whether the username exists.
+    const passwordOk = await auth.verifyPasswordOrDummy(
+      password,
+      operator && !operator.disabled ? operator.pass_hash : null
+    );
+    const ok = Boolean(operator && !operator.disabled && passwordOk);
 
     if (!ok) {
       const punished = await throttle.punish({ username, ip });
@@ -390,7 +400,7 @@ router.get(
 
 router.post(
   '/content',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res) => {
     await siteContent.saveDraft(contentFromBody(req.body), req.operator.username);
@@ -400,7 +410,7 @@ router.post(
 
 router.post(
   '/content/publish',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res) => {
     const before = await siteContent.getDraft();
@@ -430,7 +440,7 @@ router.post(
 
 router.post(
   '/content/restore',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res) => {
     const versionId = Number(req.body.version_id);
@@ -469,7 +479,7 @@ function readUpload(req, res, next) {
 
 router.post(
   '/content/image',
-  requireOperator,
+  requireOwner,
   express.raw({ type: 'multipart/form-data', limit: uploads.MAX_BYTES + 65536 }),
   readUpload,
   requireCsrf,
@@ -744,6 +754,14 @@ router.post(
   requireOperator,
   requireCsrf,
   ah(async (req, res) => {
+    const row = await db.one('SELECT pass_hash FROM operators WHERE id = ?', [req.operator.id]);
+    if (!row || !(await auth.verifyPassword(String(req.body.password || ''), row.pass_hash))) {
+      return res.status(403).render('message', {
+        page: 'op',
+        title: 'مش مسموح',
+        body: 'كلمة السر غلط، فالتفعيل مابدأش.',
+      });
+    }
     const existing = await db.one(
       'SELECT confirmed_at FROM operator_totp WHERE operator_id = ?',
       [req.operator.id]
@@ -914,7 +932,7 @@ router.get(
   })
 );
 
-router.get('/accounts/new', requireOperator, (req, res) => {
+router.get('/accounts/new', requireOwner, (req, res) => {
   res.render('op/new-account', {
     page: 'op',
     governorates: content.governorates,
@@ -926,7 +944,7 @@ router.get('/accounts/new', requireOperator, (req, res) => {
 
 router.post(
   '/accounts',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const shopName = String(req.body.shop_name || '').trim().slice(0, 160);
@@ -945,7 +963,7 @@ router.post(
         form: req.body,
       });
     }
-    if (!config.prices.plans[plan]) {
+    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan)) {
       return res.status(422).render('op/new-account', {
         page: 'op',
         governorates: content.governorates,
@@ -1007,7 +1025,15 @@ router.post(
       return { accountId, licence };
     });
 
-    res.redirect('/op/accounts/' + created.accountId + '?issued=' + encodeURIComponent(created.licence.licence_key));
+    // Never put the licence key in a URL (logs, history, Referer): render
+    // the account page directly, like the merchant-code issuance does.
+    const page = await loadAccountPage(created.accountId, {
+      issuedKey: created.licence.licence_key,
+      issuedCode: null,
+      flash: null,
+
+    });
+    res.render('op/account', { page: 'op', ...page });
   })
 );
 
@@ -1016,7 +1042,7 @@ router.get(
   requireOperator,
   ah(async (req, res, next) => {
     const page = await loadAccountPage(Number(req.params.id), {
-      issuedKey: req.query.issued || null,
+      issuedKey: null,
       issuedCode: null,
       flash: req.query.flash || null,
     });
@@ -1027,7 +1053,7 @@ router.get(
 
 router.post(
   '/accounts/:id(\\d+)/branches',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const accountId = Number(req.params.id);
@@ -1059,7 +1085,7 @@ router.post(
 // ---------------------------------------------------------------------------
 router.post(
   '/branches/:id(\\d+)/licence',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const branchId = Number(req.params.id);
@@ -1074,7 +1100,7 @@ router.post(
       );
     }
     const plan = String(req.body.plan || 'annual');
-    if (!config.prices.plans[plan]) return next();
+    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan) || plan === 'trial') return next();
     await db.tx(async (conn) => {
       const licence = await domain.issueLicence(conn, {
         branchId,
@@ -1100,7 +1126,7 @@ router.post(
 
 router.post(
   '/licences/:id(\\d+)/extend',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const licenceId = Number(req.params.id);
@@ -1109,13 +1135,20 @@ router.post(
       [licenceId]
     );
     if (!licence) return next();
+    if (licence.status === 'suspended' || licence.status === 'revoked') {
+      return res.redirect(
+        '/op/accounts/' + licence.account_id + '?flash=' + encodeURIComponent('الترخيص موقوف/ملغي — التمديد مش هيشغّله. استخدم إعادة التفعيل الأول لو ده المقصود.')
+      );
+    }
     const days = Number(req.body.days);
     if (![7, 30, 90, 180, 365].includes(days)) {
       return res.redirect(
         '/op/accounts/' + licence.account_id + '?flash=' + encodeURIComponent('عدد أيام غير مسموح.')
       );
     }
-    const result = await db.tx(async (conn) => {
+    let result;
+    try {
+      result = await db.tx(async (conn) => {
       const out = await domain.extendLicence(conn, licence, days);
       await audit.record(conn, {
         actor_type: 'operator',
@@ -1130,7 +1163,11 @@ router.post(
         },
       });
       return out;
-    });
+      });
+    } catch (err) {
+      return res.redirect('/op/accounts/' + licence.account_id +
+        '?flash=' + encodeURIComponent('التمديد مرفوض: ' + err.message));
+    }
     res.redirect(
       '/op/accounts/' +
         licence.account_id +
@@ -1143,7 +1180,7 @@ router.post(
 // Destructive: confirmation screen first, then a POST that demands a reason.
 router.get(
   '/licences/:id(\\d+)/stop',
-  requireOperator,
+  requireOwner,
   ah(async (req, res, next) => {
     const licence = await db.one(
       `SELECT l.*, b.account_id, b.name AS branch_name, a.shop_name
@@ -1164,7 +1201,7 @@ router.get(
 
 router.post(
   '/licences/:id(\\d+)/stop',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const licence = await db.one(
@@ -1214,7 +1251,7 @@ router.post(
 
 router.post(
   '/licences/:id(\\d+)/reactivate',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const licence = await db.one(
@@ -1222,6 +1259,10 @@ router.post(
       [Number(req.params.id)]
     );
     if (!licence) return next();
+    if (licence.status === 'revoked') {
+      return res.redirect('/op/accounts/' + licence.account_id +
+        '?flash=' + encodeURIComponent('الترخيص الملغي نهائي — اصدر ترخيص جديد.'));
+    }
     await db.tx(async (conn) => {
       const expired =
         licence.expires_at && new Date(licence.expires_at).getTime() <= Date.now();
@@ -1255,7 +1296,7 @@ router.post(
 // next activation binds the new machine. It is logged with the old fingerprint.
 router.get(
   '/licences/:id(\\d+)/rekey',
-  requireOperator,
+  requireOwner,
   ah(async (req, res, next) => {
     const licence = await db.one(
       `SELECT l.*, b.account_id, b.name AS branch_name, a.shop_name
@@ -1270,7 +1311,7 @@ router.get(
 
 router.post(
   '/licences/:id(\\d+)/rekey',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const licence = await db.one(
@@ -1290,8 +1331,12 @@ router.post(
       });
     }
     await db.tx(async (conn) => {
+      // Clear the WHOLE binding. Clearing only the fingerprint left
+      // device_install_id/device_parts behind, so a modern client on the
+      // replacement PC still conflicted and rekey silently did nothing.
       await conn.query(
-        'UPDATE licences SET device_fingerprint = NULL, activated_at = NULL WHERE id = ?',
+        `UPDATE licences SET device_fingerprint = NULL, device_install_id = NULL,
+                device_parts = NULL, activated_at = NULL WHERE id = ?`,
         [licence.id]
       );
       await audit.record(conn, {
@@ -1302,6 +1347,7 @@ router.post(
         detail: {
           licence_id: licence.id,
           old_fingerprint: licence.device_fingerprint,
+          old_install_id: licence.device_install_id || null,
         },
         reason,
       });
@@ -1320,7 +1366,7 @@ router.post(
 // ---------------------------------------------------------------------------
 router.post(
   '/accounts/:id(\\d+)/payments',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const accountId = Number(req.params.id);
@@ -1331,12 +1377,24 @@ router.post(
     const reference = String(req.body.reference || '').trim().slice(0, 120);
     const state = req.body.state === 'pending' ? 'pending' : 'confirmed';
 
-    if (!(amount > 0) || !config.prices.payment_methods[method] || reference.length < 2) {
+    if (!(amount > 0) || amount > 10000000 ||
+        !Object.prototype.hasOwnProperty.call(config.prices.payment_methods, method) ||
+        reference.length < 2) {
       return res.redirect(
         '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('بيانات الدفعة ناقصة.')
       );
     }
 
+    const duplicate = await db.one(
+      "SELECT id FROM payments WHERE account_id = ? AND reference = ? AND state IN ('pending','confirmed') LIMIT 1",
+      [accountId, reference]
+    );
+    if (duplicate) {
+      return res.redirect(
+        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('الريفيرنس ده مسجل قبل كده على الحساب ده.')
+      );
+    }
+    try {
     await db.tx(async (conn) => {
       const [pay] = await conn.query(
         'INSERT INTO payments (account_id, amount_egp, method, reference, received_at, recorded_by, state) VALUES (?,?,?,?,?,?,?)',
@@ -1350,6 +1408,16 @@ router.post(
         detail: { payment_id: pay.insertId, amount_egp: amount, method, reference, state },
       });
     });
+    } catch (err) {
+      // UNIQUE(method, reference) race / cross-account duplicate: friendly
+      // flash, not a 500 (schema key is wider than the pre-check above).
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return res.redirect(
+          '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('الريفيرنس ده مسجل قبل كده.')
+        );
+      }
+      throw err;
+    }
     res.redirect(
       '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('تم تسجيل الدفعة ' + domain.money(amount) + ' ج.م')
     );
@@ -1358,13 +1426,23 @@ router.post(
 
 router.post(
   '/payments/:id(\\d+)/confirm',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const payment = await db.one('SELECT * FROM payments WHERE id = ?', [Number(req.params.id)]);
     if (!payment) return next();
     await db.tx(async (conn) => {
-      await conn.query("UPDATE payments SET state = 'confirmed' WHERE id = ?", [payment.id]);
+      // Only pending -> confirmed. Confirming a refunded payment used to
+      // resurrect it; double-confirm wrote duplicate audit rows. The CAS
+      // makes a double submit a no-op. NOTE: confirming still does not
+      // extend/convert the licence — that remains a separate operator act
+      // (see NOTES.md); do not let the UI imply otherwise.
+      const [upd] = await conn.query(
+        "UPDATE payments SET state = 'confirmed' WHERE id = ? AND state = 'pending'",
+        [payment.id]
+      );
+      if (!res.affectedRows) return;
+
       await audit.record(conn, {
         actor_type: 'operator',
         actor_id: req.operator.id,
@@ -1379,7 +1457,7 @@ router.post(
 
 router.get(
   '/payments/:id(\\d+)/refund',
-  requireOperator,
+  requireOwner,
   ah(async (req, res, next) => {
     const payment = await db.one(
       `SELECT p.*, a.shop_name FROM payments p JOIN accounts a ON a.id = p.account_id WHERE p.id = ?`,
@@ -1392,7 +1470,7 @@ router.get(
       payment,
       ageDays,
       windowDays: config.refundWindowDays,
-      eligible: ageDays <= config.refundWindowDays && payment.state !== 'refunded',
+      eligible: ageDays >= 0 && ageDays <= config.refundWindowDays && payment.state === 'confirmed',
       error: null,
       reason: '',
     });
@@ -1401,7 +1479,7 @@ router.get(
 
 router.post(
   '/payments/:id(\\d+)/refund',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const payment = await db.one(
@@ -1411,7 +1489,7 @@ router.post(
     if (!payment) return next();
     const ageDays = Math.floor((Date.now() - new Date(payment.received_at).getTime()) / 86400000);
     const reason = String(req.body.reason || '').trim();
-    const eligible = ageDays <= config.refundWindowDays && payment.state !== 'refunded';
+    const eligible = ageDays >= 0 && ageDays <= config.refundWindowDays && payment.state === 'confirmed';
 
     if (!eligible || reason.length < 5 || req.body.confirm !== 'yes') {
       return res.status(422).render('op/refund-payment', {
@@ -1428,7 +1506,12 @@ router.post(
     }
 
     await db.tx(async (conn) => {
-      await conn.query("UPDATE payments SET state = 'refunded' WHERE id = ?", [payment.id]);
+      const [res] = await conn.query(
+        "UPDATE payments SET state = 'refunded' WHERE id = ? AND state = 'confirmed'",
+        [payment.id]
+      );
+      if (!res.affectedRows) throw new Error('payment state changed; refund aborted');
+
       await audit.record(conn, {
         actor_type: 'operator',
         actor_id: req.operator.id,
@@ -1444,7 +1527,7 @@ router.post(
 
 router.post(
   '/accounts/:id(\\d+)/convert',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const accountId = Number(req.params.id);
@@ -1457,7 +1540,9 @@ router.post(
       await conn.query('UPDATE accounts SET plan = ? WHERE id = ?', [plan, accountId]);
       const [licences] = await conn.query(
         `SELECT l.id, l.plan FROM licences l JOIN branches b ON b.id = l.branch_id
-         WHERE b.account_id = ? AND l.plan = 'trial'`,
+         WHERE b.account_id = ? AND l.plan = 'trial'
+           AND l.status IN ('active','expired') FOR UPDATE`,
+
         [accountId]
       );
       for (const l of licences) {
@@ -1465,7 +1550,9 @@ router.post(
         const days = domain.planDays(plan);
         const expires = days === null ? null : domain.addDays(started, days);
         await conn.query(
-          'UPDATE licences SET plan = ?, started_at = ?, expires_at = ?, update_entitlement_until = ?, status = ? WHERE id = ?',
+          `UPDATE licences SET plan = ?, started_at = ?, expires_at = ?,
+                  update_entitlement_until = ?, status = ?
+            WHERE id = ? AND plan = 'trial' AND status IN ('active','expired')`,
           [plan, started, expires, domain.entitlementFor(plan, started, expires), 'active', l.id]
         );
       }
@@ -1486,17 +1573,23 @@ router.post(
 
 router.post(
   '/accounts/:id(\\d+)/code',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const accountId = Number(req.params.id);
     const account = await db.one('SELECT id, whatsapp FROM accounts WHERE id = ?', [accountId]);
     if (!account) return next();
 
-    const code = crypto.randomBytes(5).toString('hex').toUpperCase().slice(0, 8);
+    const code = crypto.randomBytes(6).toString('hex').toUpperCase(); // 12 hex chars (48 bits), was 8 (32 bits)
     const hash = crypto.createHash('sha256').update(code).digest('hex');
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await db.tx(async (conn) => {
+      // One live code per account: issuing a new one kills every older
+      // unused code instead of leaving several valid doors open.
+      await conn.query(
+        'UPDATE login_codes SET used_at = ? WHERE account_id = ? AND used_at IS NULL',
+        [new Date(), accountId]
+      );
       await conn.query(
         'INSERT INTO login_codes (account_id, code_hash, expires_at, issued_by, created_at) VALUES (?,?,?,?,?)',
         [accountId, hash, expires, req.operator.id, new Date()]
@@ -1535,7 +1628,7 @@ router.get(
 
 router.post(
   '/releases',
-  requireOperator,
+  requireOwner,
   requireCsrf,
   ah(async (req, res) => {
     const version = String(req.body.version || '').trim().slice(0, 32);
@@ -1621,7 +1714,7 @@ router.post(
 // ---------------------------------------------------------------------------
 router.get(
   '/diagnostics',
-  requireOperator,
+  requireOwner,
   ah(async (req, res) => {
     const last = await db.one('SELECT id, job, ran_at, detail FROM cron_runs ORDER BY id DESC LIMIT 1');
     const counts = await db.one(

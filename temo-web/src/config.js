@@ -1,6 +1,7 @@
 'use strict';
 // Configuration is read once at boot. Prices live in config/prices.json only —
 // no template, route or test hardcodes an amount.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -32,21 +33,84 @@ loadEnvFile();
 const prices = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'prices.json'), 'utf8'));
 
 const env = process.env;
+const isProd = env.NODE_ENV === 'production';
+
+// Fail closed: development fallbacks must never silently become production
+// credentials. Names only in the error — never values.
+if (isProd) {
+  const missing = [];
+  if (!env.APP_SECRET || env.APP_SECRET.length < 32 || env.APP_SECRET.startsWith('dev-only')) missing.push('APP_SECRET (>=32 chars)');
+  if (!env.CRON_SECRET || env.CRON_SECRET.length < 32 || env.CRON_SECRET.startsWith('dev-only')) missing.push('CRON_SECRET (>=32 chars)');
+  if (!env.DB_PASSWORD) missing.push('DB_PASSWORD');
+  if (!env.DB_USER || env.DB_USER === 'root') missing.push('DB_USER (non-root)');
+  if (!env.DB_NAME) missing.push('DB_NAME');
+  if (!env.PUBLIC_URL || !env.PUBLIC_URL.startsWith('https://')) missing.push('PUBLIC_URL (https)');
+  if (missing.length) throw new Error('refusing to boot in production, missing/weak: ' + missing.join(', '));
+}
+// TRUST_PROXY: 'loopback' (default), a hop count, a subnet/IP list, or
+// 'false'. A literal 'true' would trust X-Forwarded-For from anyone and
+// defeat every IP rate limit, so it is refused and falls back to loopback.
+function parseTrustProxy(value) {
+  const v = String(value || '').trim();
+  if (!v || v === 'true') return 'loopback';
+  if (v === 'false') return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}
+function intIn(value, fallback, min, max) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+}
+// Normalise the support number once, to bare international digits, so every
+// wa.me link built from it is valid regardless of +/spaces in the env value.
+function waDigits(value) {
+  let d = String(value || '').replace(/\D/g, '');
+  if (d.startsWith('0020')) d = d.slice(2);
+  if (d.startsWith('0')) d = '20' + d.slice(1);
+  return /^20\d{10}$/.test(d) ? d : '';
+}
+
+// Fail closed outside an explicit development/test environment. A known
+// fallback secret makes CSRF tokens, the 2FA pending cookie and lead tokens
+// forgeable by anyone who has read this repository, and a known cron secret
+// lets anyone trigger jobs. Production must supply real secrets via the
+// environment / .env; booting without them is worse than not booting.
+const DEV_ENVIRONMENTS = new Set(['development', 'test']);
+const COMPROMISED_SECRET_HASHES = new Set([
+  '3b96678a436a8583dd376a102dcc240e080d69cbea7124ec57d3c55cdffba7b5',
+  '2a759df0752da4b47d9e9064ffcab45621dbb7b48c85f6df9ef20ebfb594c15b',
+]);
+function requiredSecret(name, minLength) {
+  const value = env[name] || '';
+  const compromised =
+    value && COMPROMISED_SECRET_HASHES.has(crypto.createHash('sha256').update(value).digest('hex'));
+  if (value.length >= minLength && !compromised) return value;
+  if (DEV_ENVIRONMENTS.has(env.NODE_ENV || '')) {
+    // Ephemeral per-process secret: no known fallback exists in the repo.
+    return compromised ? crypto.randomBytes(32).toString('hex') : value || crypto.randomBytes(32).toString('hex');
+  }
+  throw new Error(
+    name + ' must be set to a unique value of at least ' + minLength +
+    ' characters outside development/test (NODE_ENV=' + (env.NODE_ENV || 'unset') + ')'
+  );
+}
 
 const config = {
   root: ROOT,
   env: env.NODE_ENV || 'development',
-  port: Number(env.PORT || 3000),
+  // Passenger/Apache proxy on the same host by default; never trust every hop.
+  trustProxy: parseTrustProxy(env.TRUST_PROXY),
+  port: intIn(env.PORT, 3000, 1, 65535),
   publicUrl: (env.PUBLIC_URL || 'http://localhost:3000').replace(/\/+$/, ''),
-  secret: env.APP_SECRET || 'dev-only-secret-change-me-0000000000000000',
-  cronSecret: env.CRON_SECRET || 'dev-only-cron-secret',
+  secret: requiredSecret('APP_SECRET', 32),
+  cronSecret: requiredSecret('CRON_SECRET', 32),
   db: {
     host: env.DB_HOST || '127.0.0.1',
-    port: Number(env.DB_PORT || 3306),
+    port: intIn(env.DB_PORT, 3306, 1, 65535),
     user: env.DB_USER || 'root',
     password: env.DB_PASSWORD || '',
     database: env.DB_NAME || 'temo',
-    connectionLimit: Number(env.DB_POOL || 5),
+    connectionLimit: intIn(env.DB_POOL, 5, 1, 20),
   },
   licencePrivateKeyPath: path.resolve(
     ROOT,
@@ -55,7 +119,7 @@ const config = {
   licencePublicKeyPath: path.join(ROOT, 'config', 'licence-public.pem'),
   // The human answering WhatsApp. Used for the merchant support button and the
   // "no sales data" promise on the landing page.
-  supportWhatsapp: env.SUPPORT_WHATSAPP || '',
+  supportWhatsapp: waDigits(env.SUPPORT_WHATSAPP),
   // Where the money actually goes. These are destinations, not prices, so they
   // live in the environment rather than in config/prices.json.
   paymentTargets: {

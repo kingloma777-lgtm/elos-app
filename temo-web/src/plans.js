@@ -9,6 +9,7 @@
  */
 
 const domain = require('./domain');
+const config = require('./config');
 
 const ORDER = ['trial', 'annual', 'lifetime'];
 
@@ -20,8 +21,10 @@ function cards(site) {
     return {
       key,
       label_ar: plan.label_ar,
-      amount: domain.money(plan.amount_egp),
-      is_free: Number(plan.amount_egp) === 0,
+      // Amount charged (config/prices.json) wins over the published copy,
+      // so the page can never advertise a price the server does not charge.
+      amount: domain.money(config.prices.plans[key] ? config.prices.plans[key].amount_egp : plan.amount_egp),
+      is_free: Number(config.prices.plans[key] ? config.prices.plans[key].amount_egp : plan.amount_egp) === 0,
       per: plan.per,
       features,
       // الاسم القديم محفوظ: صفحات قائمة تقرأ `features_ar`، ولا داعي لتعديلها.
@@ -33,7 +36,8 @@ function cards(site) {
 function addon(site) {
   const a = site && site.prices && site.prices.addon;
   if (!a) return null;
-  return { ...a, amount: domain.money(a.amount_egp) };
+  const charged = Object.values(config.prices.addons || {})[0];
+  return { ...a, amount: domain.money(charged ? charged.amount_egp : a.amount_egp) };
 }
 
 module.exports = { ORDER, cards, addon };
