@@ -32,7 +32,7 @@ const { withTransaction } = require('./tx');
 const { moneyDp, roundMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { posNum, num, posInt } = require('./text');
-const { safeNegativeBlocked } = require('./safe-balance');
+const { safeNegativeBlocked, walletAvailable } = require('./safe-balance');
 const { verifyPassword } = require('../main/auth');
 
 /** أسماء المحافظ في الرسائل — db.js:18486 · 33548. */
@@ -101,16 +101,11 @@ class DrawerBackend {
   }
 
   /**
-   * رصيد محفظة للصرف — **بمعادلة الأصل حرفًا** لا بـ`walletAvailable`.
-   *
-   * 🔴 الفرق ليس تجميليًا: الأصل (33515-33563) يحسب
-   *      داخل − خارج + تحويل وارد
-   *    حيث «خارج» يشمل `transfer` (رجل السحب من التحويل الداخلي)، و«وارد»
-   *    تحويلات `target_wallet = النوع` فقط. `walletAvailable` في هذا المشروع
-   *    لا تُدخل `transfer` في الخارج، فتكون **أكبر** من الأصل عند وجود تحويلات
-   *    داخلية — أي أنها تسمح بصرف أكثر مما يسمح به الأصل.
-   *
-   * والفرع فرع الجهاز (`ownBranchOnly`) لأن المقارنة بمبلغ للسماح بالصرف.
+   * رصيد النوع للصرف في `safe-to-drawer-transfer` فقط — بمعادلة الأصل
+   * حرفًا (db.js:33515-33563): يجمع كل محافظ النوع حتى لو أُرسل
+   * `wallet_id`، ولا يستبعد الصفوف المحذوفة ناعمًا. هذا يختلف عمدًا عن
+   * `transfer-to-cash-drawer` الذي يستخدم `stats.safeWalletBalance`
+   * للمحفظة المحددة؛ لا توحيد بينهما.
    */
   _walletForSpend(walletType, walletId) {
     const branch = this._branch();
@@ -150,7 +145,7 @@ class DrawerBackend {
       const w = this.conn.prepare(
         `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`
       ).get(walletId);
-      if (!w) throw new NotFoundError('drawer', 'المحفظة غير موجودة أو معطلة');
+      if (!w) throw new NotFoundError('drawer', 'المحفظة', 'المحفظة غير موجودة أو معطلة');
       return { id: Number(w.id), type: w.type };
     }
     const def = this.conn.prepare(
@@ -179,7 +174,7 @@ class DrawerBackend {
     const label = WALLET_NAMES[w.type] || 'المحفظة';
 
     const result = this._tx(() => {
-      const balance = this._walletForSpend(w.type, w.id);
+      const balance = walletAvailable(this.conn, w.type, w.id, this._branch(), this._dp());
       if (safeNegativeBlocked(this.conn) && amount > balance) {
         return { status: 'insufficient', balance };
       }
@@ -200,7 +195,7 @@ class DrawerBackend {
 
     if (result.status === 'insufficient') {
       throw new ValidationError(
-        'drawer',
+        'drawer', 'amount',
         `رصيد ${label} غير كافٍ. الرصيد الحالي: ${result.balance.toFixed(this._dp())} ج.م`
       );
     }
@@ -226,10 +221,10 @@ class DrawerBackend {
     const targetWallet = p.wallet_type || 'cash';
     const reason = String(p.reason || 'تحويل لدرج الكاش').trim();
 
-    if (amount <= 0) throw new ValidationError('drawer', 'المبلغ غير صحيح');
+    if (amount <= 0) throw new ValidationError('drawer', 'amount', 'المبلغ غير صحيح');
 
     if (!walletId && !['cash', 'mobile_wallet', 'bank'].includes(targetWallet)) {
-      throw new ValidationError('drawer', 'نوع المحفظة غير صحيح');
+      throw new ValidationError('drawer', 'wallet_type', 'نوع المحفظة غير صحيح');
     }
 
     const w = this._resolve(walletId, targetWallet);
@@ -247,7 +242,7 @@ class DrawerBackend {
     const balance = this._walletForSpend(w.type, w.id);
     if (safeNegativeBlocked(this.conn) && amount > balance) {
       throw new ValidationError(
-        'drawer',
+        'drawer', 'amount',
         `رصيد محفظة ${label} غير كافي (${balance.toFixed(this._dp())} ج.م)`
       );
     }

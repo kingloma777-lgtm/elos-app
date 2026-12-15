@@ -60,7 +60,10 @@ const json = (value, status = 200) =>
   new Response(JSON.stringify(value === undefined ? null : value), { status, headers: JSON_HEADERS });
 
 /** شكل خطئهم: `{error: '<message>'}` وحالة HTTP — نفس `err()` في db.js. */
-const fail = (message, status = 400) => json({ error: String(message) }, status);
+const fail = (message, status = 400, headers) => new Response(
+  JSON.stringify({ error: String(message) }),
+  { status, headers: { ...JSON_HEADERS, ...(headers || {}) } }
+);
 
 /**
  * الفاتورة المعلّقة (`db/held-invoices.js`): أخطاؤها `HeldError` بشكل
@@ -264,7 +267,16 @@ function asResponse(err) {
         : /FORBIDDEN/.test(err.code) ? 403
           : /UNAUTHORIZED/.test(err.code) ? 401
             : 400;
-    return json({ error: err.message, code: err.code, details: err.details }, status);
+    const body = { error: err.message, code: err.code, details: err.details };
+    // عقد التكرار عندهم حقول علوية ({ok:false,duplicate,existing_id,
+    // existing_time,error}) تقرأها الشاشة مباشرة — لا تُدفن في details.
+    if (err.details && err.details.duplicate) {
+      body.ok = false;
+      body.duplicate = true;
+      body.existing_id = err.details.existing_id;
+      body.existing_time = err.details.existing_time;
+    }
+    return json(body, status);
   }
   return json({ error: err && err.message ? err.message : String(err) }, 500);
 }
@@ -1447,15 +1459,15 @@ const ROUTES = {
   // الشكل من معالجهم بالسطر المذكور فوق كل مدخل، والحساب كله في SQL.
   // ══════════════════════════════════════════════════════════════════
 
-  // GET /safe-balance — db.js:19498
+  // safe-balance — db.js:19498 (بلا فحص فعل عندهم)
   'safe-balance': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.safeBalanceFull(url)); },
   },
 
-  // GET /cash-balance — db.js:19575 · `{balance, scope, user_id?}`
+  // cash-balance — db.js:19575 · `{balance, scope, user_id?}` (بلا فحص فعل عندهم)
   'cash-balance': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.cashBalance(url, ctx.session)); },
   },
 
@@ -3726,7 +3738,7 @@ const DYNAMIC = [
   { re: /^users\/(\d+)\/permissions$/, method: 'PUT', key: 'users-permissions-write' },
   { re: /^users\/(\d+)\/permissions$/, method: 'DELETE', key: 'users-permissions-reset' },
   // db.js:19124 — حذف قالب حركة خزنة بالمعرّف (حذف فعلي: جدول قوالب لا دفتر)
-  { re: /^safe-transaction-templates\/(\d+)$/, method: 'DELETE', key: 'safe-transaction-templates/delete' },
+  { re: /^safe-transaction-templates\/(\d+)(?:\/.*)?$/, method: 'DELETE', key: 'safe-transaction-templates/delete' },
   // ── المحافظ والحسابات البنكية بمعرّف — db.js:41376 · 41402 · 41449 ·
   //    41643 · 41669 · 41718 ─────────────────────────────────────────
   { re: /^payment-wallets\/(\d+)$/, method: 'GET', key: 'payment-wallet-detail' },
@@ -4778,6 +4790,41 @@ const ALIASES = new Map([
 function createElosDb(deps) {
   const counter = deps.counter || (() => {});
 
+  // حدّ المعدل عندهم (db.js:2373-2421 + db/middleware.js:1023): المفتاح
+  // الجلسة وحدها لا المسار، الكتابة 200/دقيقة (1000 لمسارات الاستيراد،
+  // و100/30ث للبيع/المرتجع/حذف البيع)، وقراءة sales/accessory-movements/
+  // repair-parts-sales ‏500/دقيقة. مسارات الترخيص مستثناة. OPTIONS عندنا
+  // فحص CORS محلي لا طلب بيانات، فلا يُحتسب.
+  const rateLimitStore = new Map();
+  function checkRateLimit(sessionId, route, maxRequests, windowMs) {
+    const critical = ['sell', 'return-sale', 'delete-sale'].includes(route);
+    const actualMax = critical ? Math.floor(maxRequests / 2) : maxRequests;
+    const actualWindow = critical ? Math.floor(windowMs / 2) : windowMs;
+    const now = Date.now();
+    const key = sessionId || 'anonymous';
+    let record = rateLimitStore.get(key);
+    if (!record || now > record.resetTime) {
+      record = { count: 0, resetTime: now + actualWindow };
+      rateLimitStore.set(key, record);
+    }
+    if (record.count >= actualMax) {
+      const retryAfter = Math.ceil((record.resetTime - now) / 1000);
+      return {
+        allowed: false,
+        retryAfter,
+        message: `تم تجاوز الحد المسموح. يرجى المحاولة بعد ${retryAfter} ثانية`,
+      };
+    }
+    record.count++;
+    rateLimitStore.set(key, record);
+    if (rateLimitStore.size > 100) {
+      for (const [k, v] of rateLimitStore.entries()) {
+        if (now > v.resetTime) rateLimitStore.delete(k);
+      }
+    }
+    return { allowed: true };
+  }
+
   /**
    * يحسم المعالج: فعلٌ إضافي على مسار مسجَّل ← مسار ثابت ← مسار بمعرّف.
    * يعيد `{run, params}` أو `null`.
@@ -4788,7 +4835,7 @@ function createElosDb(deps) {
     if (byMethod) return byMethod;
 
     const fixed = ROUTES[name];
-    if (fixed && fixed.method === method) return fixed;
+    if (fixed && (fixed.method === method || fixed.method === '*')) return fixed;
 
     for (const d of DYNAMIC) {
       if (d.method !== method) continue;
@@ -4821,7 +4868,7 @@ function createElosDb(deps) {
     // `auth/logout` يُقرأ «auth» فلا يجد معالجه.
     if (process.env.ELOS_DEBUG_DB) process.stderr.write(`[elos-db] ${request.method} ${request.url}\n`);
     const host = String(url.hostname || '').toLowerCase();
-    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '');
+    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
     const route = tail ? `${host}/${tail}` : host;
     const method = String(request.method || 'GET').toUpperCase();
 
@@ -4833,6 +4880,26 @@ function createElosDb(deps) {
 
     // الفحص المسبق لـCORS: لا عمل، ولا عدّ — ليس نداءً على سطحهم.
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
+
+    if (!route.startsWith('license/')) {
+      const bulkRoutes = ['suppliers-add', 'clients-add', 'inventory-add', 'inventory-bulk-add',
+        'accessories-add', 'warehouse-items', 'repair-parts', 'repair-parts-bulk-import', 'accessories-bulk-import'];
+      const criticalReadRoutes = ['sales', 'accessory-movements', 'repair-parts-sales'];
+      let limit = null;
+      if (method !== 'GET') limit = bulkRoutes.some((br) => route.includes(br)) ? 1000 : 200;
+      else if (criticalReadRoutes.some((cr) => route.includes(cr))) limit = 500;
+      if (limit !== null) {
+        const check = checkRateLimit(request.headers.get('x-session-id') || 'anonymous', route, limit, 60000);
+        if (!check.allowed) {
+          return fail(check.message, 429, {
+            'Retry-After': check.retryAfter.toString(),
+            'X-RateLimit-Limit': String(limit),
+            'X-RateLimit-Remaining': '0',
+            'X-RateLimit-Reset': new Date(Date.now() + check.retryAfter * 1000).toISOString(),
+          });
+        }
+      }
+    }
 
     const ctx = deps.backend();
     const auth = ctx.auth;
@@ -4873,13 +4940,50 @@ function createElosDb(deps) {
     }
 
     counter(route, method, 'implemented');
+    const mutating = /^(POST|PUT|PATCH|DELETE)$/.test(method);
+    const dbConn = ctx.app && ctx.app.db;
+    const lastSafeEventId = () => {
+      try { return dbConn.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM safe_negative_events').get().m || 0; }
+      catch (_e) { return 0; }
+    };
+    const safeEventBefore = mutating && dbConn ? lastSafeEventId() : 0;
     try {
       // فرع المستخدم يتقدّم على فرع الجهاز — يُضبط قبل التنفيذ مباشرةً،
       // وكل أجسام مسارات القراءة متزامنة فلا يتسلّل طلب بينهما.
       if (ctx.views && typeof ctx.views.useBranch === 'function') {
         ctx.views.useBranch(session ? session.branchId : 0);
       }
-      return await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      const response = await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      // تحذير allow_warn عندهم header على الرد الناجح (db.js:42946-42963):
+      // أحداث الرصيد السالب التي سببها هذا الطلب وحده.
+      if (mutating && dbConn && response.status >= 200 && response.status < 300) {
+        try {
+          const events = dbConn.prepare(
+            'SELECT * FROM safe_negative_events WHERE id > ? ORDER BY id'
+          ).all(safeEventBefore);
+          if (events.length) {
+            const names = { cash: 'الكاش', mobile_wallet: 'المحفظة الإلكترونية', bank: 'الحساب البنكي' };
+            const last = new Map();
+            for (const ev of events) last.set(ev.wallet_id ? `id:${ev.wallet_id}` : `type:${ev.wallet_type}`, ev);
+            const parts = [];
+            for (const ev of last.values()) {
+              let label = names[ev.wallet_type] || ev.wallet_type || 'المحفظة';
+              if (ev.wallet_id) {
+                const w = dbConn.prepare('SELECT name FROM payment_wallets WHERE id = ?').get(ev.wallet_id);
+                if (w && w.name) label = w.name;
+              }
+              const bal = Number(ev.balance_after || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2, maximumFractionDigits: 2,
+              });
+              parts.push(`«${label}» بقى ${bal} ج.م`);
+            }
+            const headers = new Headers(response.headers);
+            headers.set('x-elos-safe-warning', encodeURIComponent('⚠️ رصيد الخزنة بالسالب: ' + parts.join(' · ')));
+            return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+          }
+        } catch (_e) { /* التحذير لا يمنع الرد */ }
+      }
+      return response;
     } catch (err) {
       return asResponse(err);
     } finally {
