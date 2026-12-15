@@ -1,3 +1,15 @@
+<%
+  // Reads only what src/routes/merchant.js already passes (account, branches,
+  // addons, pendingCount, backups, daysLeft, support, addonPrice, currency).
+  const branchList = Array.isArray(locals.branches) ? branches : [];
+  const addonList = Array.isArray(locals.addons) ? addons : [];
+  const num = function (v) { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const totalBranches = num(account.branch_count);
+  const sellingBranches = num(account.selling_branches);
+  const sellingPct = totalBranches > 0 ? Math.round((sellingBranches / totalBranches) * 100) : 0;
+  const nextLeft = account.next_expiry && typeof daysLeft === 'function' ? daysLeft(account.next_expiry) : null;
+  const expirySoon = nextLeft !== null && nextLeft <= 30;
+%>
 <%- include('../partials/panel-head', {
   title: 'حسابي',
   homeHref: '/m',
@@ -25,35 +37,77 @@
 <% if (pendingCount) { %>
 <div class="alert alert-warn">
   عندك <%= pendingCount %> دفعة قيد المراجعة. هنأكدها ونمدد الترخيص، ولو استعجلت كلّم الدعم.
+  <a href="/m/history">شوف دفعاتك</a>
 </div>
 <% } %>
 
-<div class="stats">
-  <div class="stat"><div class="k">الفروع</div><div class="v"><%= account.branch_count %></div></div>
-  <div class="stat"><div class="k">فروع شغّالة</div><div class="v"><%= account.selling_branches %></div></div>
-  <div class="stat">
-    <div class="k">أقرب انتهاء</div>
-    <div class="v">
-      <% if (account.next_expiry) { %><%= helpers.dateOnly(account.next_expiry) %><% const left = daysLeft(account.next_expiry); if (left !== null) { %> <small>(باقي <%= left %> يوم)</small><% } %><% } else if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else { %>—<% } %>
-    </div>
+<% if (expirySoon) { %>
+<div class="alert alert-warn">
+  أقرب ترخيص عندك بينتهي خلال <%= nextLeft %> يوم (<%= helpers.dateOnly(account.next_expiry) %>).
+  <a href="/m/renew">جدّد دلوقتي</a> عشان الفرع ما يقفش.
+</div>
+<% } %>
+
+<div class="stats kpi-grid">
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>الفروع</div>
+    <div class="v"><%= totalBranches %></div>
+    <div class="kpi-hint">السعر بيتحسب لكل فرع — مفيش عمولة على مبيعاتك.</div>
   </div>
-  <div class="stat">
-    <div class="k">النسخ الاحتياطية</div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'chart' }) %></span>فروع شغّالة</div>
+    <div class="v"><%= sellingBranches %></div>
+    <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= sellingPct %> بالمئة من فروعك شغّالة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill" x="0" y="0" width="<%= sellingPct %>" height="8" rx="4" /></svg>
+    <div class="kpi-hint"><%= sellingPct %>٪ من فروعك بتبيع دلوقتي.</div>
+  </div>
+  <div class="stat kpi<%= expirySoon ? ' kpi-warn' : '' %>">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>أقرب انتهاء</div>
+    <div class="v">
+      <% if (account.next_expiry) { %><%= helpers.dateOnly(account.next_expiry) %><% if (nextLeft !== null) { %> <small>(باقي <%= nextLeft %> يوم)</small><% } %><% } else if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else { %>—<% } %>
+    </div>
+    <div class="kpi-hint"><% if (account.expiry_kind === 'lifetime') { %>ترخيصك مش بيحتاج تجديد.<% } else { %><a href="/m/renew">تجديد الاشتراك</a><% } %></div>
+  </div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>النسخ الاحتياطية</div>
     <div class="v"><% if (backups === null) { %>محلية<% } else { %><%= backups.length %><% } %></div>
     <div class="muted"><a href="/m/backups">التفاصيل</a></div>
+    <div class="kpi-hint"><% if (backups === null) { %>نسخك على جهاز المحل بس.<% } else { %>نسخ سحابية وصلت من فروعك.<% } %></div>
   </div>
-  <div class="stat">
-    <div class="k">أقصى انتهاء</div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>أقصى انتهاء</div>
     <div class="v">
       <% if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else if (account.expiry) { %><%= helpers.dateOnly(account.expiry) %><% } else { %>—<% } %>
     </div>
+    <div class="kpi-hint">أبعد تاريخ انتهاء بين كل فروعك.</div>
   </div>
 </div>
 
+<section class="section-card quick-actions-card" aria-label="إجراءات سريعة">
+  <h2><span>إجراءات سريعة</span><small class="help-hint">أكتر حاجات ممكن تحتاجها من حسابك.</small></h2>
+  <div class="quick-links">
+    <a href="/m/renew">تجديد الاشتراك</a>
+    <a href="/m/history">دفعاتي</a>
+    <a href="/m/backups">النسخ الاحتياطية</a>
+    <a href="/m/downloads">تحميل البرنامج</a>
+    <a href="/m/support">الدعم الفني</a>
+    <a href="/m/password">كلمة السر</a>
+  </div>
+</section>
+
 <h2 class="mt-12">الفروع</h2>
+<p class="help-hint">كل فرع له ترخيصه وجهازه. زر «تجديد» بيوديك لتجديد الفرع ده بالذات.</p>
+<% if (!branchList.length) { %>
+<div class="section-card">
+  <div class="empty-state">
+    <strong>لسه مفيش فروع على الحساب</strong>
+    <small>أول ما الدعم يضيف فرعك ويتربط بجهاز المحل، هيظهر هنا بحالة ترخيصه.</small>
+    <% if (support) { %><a class="btn btn-sm" href="<%= support %>" rel="noopener">كلّم الدعم على واتساب</a><% } %>
+  </div>
+</div>
+<% } %>
 <div class="grid grid-2">
-  <% branches.forEach(function (b) { %>
-  <article class="section-card">
+  <% branchList.forEach(function (b) { %>
+  <article class="section-card branch-card">
     <h2>
       <span>
         <%= b.name %>
@@ -67,11 +121,11 @@
       <dd><%= b.plan ? (prices.plans[b.plan] ? prices.plans[b.plan].label_ar : b.plan) : '—' %></dd>
       <dt>الانتهاء</dt>
       <dd>
-        <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% } %>
+        <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% const bLeft = typeof daysLeft === 'function' ? daysLeft(b.expires_at) : null; if (bLeft !== null) { %> <small class="<%= bLeft <= 30 ? 'text-warn' : 'text-soft' %>">(باقي <%= bLeft %> يوم)</small><% } %><% } %>
       </dd>
       <dt>الجهاز</dt>
       <dd>
-        <% if (b.activated_at) { %>مربوط · <%= helpers.dateOnly(b.activated_at) %><% } else { %>لسه ما اتفاعلش<% } %>
+        <% if (b.activated_at) { %>مربوط · <%= helpers.dateOnly(b.activated_at) %><% } else { %>لسه ما اتفاعلش — افتح البرنامج على جهاز المحل وفعّله<% } %>
       </dd>
     </dl>
 
@@ -80,16 +134,18 @@
       <a class="btn btn-sm" href="/m/renew/<%= b.id %>">تجديد</a>
       <% } else { %>
       <span class="text-soft"><small>الفرع ده محتاج ترخيص من الدعم.</small></span>
+      <% if (support) { %><a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">اطلب ترخيص</a><% } %>
       <% } %>
     </div>
   </article>
   <% }); %>
 </div>
 
-<% if (addons.length || addonPrice) { %>
+<% if (addonList.length || addonPrice) { %>
 <h2 class="mt-12">الإضافات</h2>
+<p class="help-hint">الإضافات اختيارية وبتتجدد لوحدها — مش شرط لتشغيل الكاشير الأساسي.</p>
 <div class="grid grid-auto">
-  <% addons.forEach(function (a) { %>
+  <% addonList.forEach(function (a) { %>
   <div class="section-card">
     <h2>
       <span>

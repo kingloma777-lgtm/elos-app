@@ -155,6 +155,96 @@ router.get('/', (req, res, next) => {
     .catch(next);
 });
 
+// ---------------------------------------------------------------------------
+// المتجر التجريبي (/demo-store): مثال حيّ على واجهة متجر العميل، بكتالوج
+// عيّنة ثابت في الكود. مفيش قاعدة بيانات، مفيش تاجر حقيقي، مفيش حجز بيتبعت
+// أو يتخزّن — الصفحة نفسها مكتوب عليها «متجر تجريبي» في كل مكان، وnoindex
+// عشان أسعار العيّنة ما تتفهرسش كأنها أسعار محل حقيقي. البحث GET بلا حالة:
+// يفلتر العيّنة ويرجع، ولا يكتب شيئًا في أي مكان.
+// ---------------------------------------------------------------------------
+const DEMO_CATEGORIES = [
+  { key: 'phones', label: 'موبيلات' },
+  { key: 'accessories', label: 'إكسسوارات' },
+  { key: 'audio', label: 'صوتيات' },
+];
+
+// أسعار ومخزون عيّنة للعرض فقط — ليست أسعار سوق ولا مخزون أي محل.
+const DEMO_PRODUCTS = [
+  { id: 'galaxy-a55', cat: 'phones', brand: 'سامسونج', name: 'Samsung Galaxy A55', spec: '256 جيجا · رام 8 · 5G', price: 18999, oldPrice: 20999, stock: 'in', hue: 1 },
+  { id: 'iphone-13', cat: 'phones', brand: 'آيفون', name: 'iPhone 13', spec: '128 جيجا · شاشة 6.1 بوصة', price: 32499, oldPrice: null, stock: 'low', hue: 2 },
+  { id: 'redmi-note-13', cat: 'phones', brand: 'شاومي', name: 'Xiaomi Redmi Note 13', spec: '256 جيجا · رام 8 · كاميرا 108MP', price: 10499, oldPrice: 11499, stock: 'in', hue: 3 },
+  { id: 'oppo-a58', cat: 'phones', brand: 'أوبو', name: 'OPPO A58', spec: '128 جيجا · رام 6 · شحن سريع', price: 7499, oldPrice: null, stock: 'in', hue: 4 },
+  { id: 'honor-x9b', cat: 'phones', brand: 'هونر', name: 'HONOR X9b', spec: '256 جيجا · رام 12 · 5G', price: 13999, oldPrice: 15499, stock: 'out', hue: 5 },
+  { id: 'realme-c67', cat: 'phones', brand: 'ريلمي', name: 'realme C67', spec: '128 جيجا · رام 8', price: 6799, oldPrice: null, stock: 'low', hue: 6 },
+  { id: 'case-magsafe', cat: 'accessories', brand: 'إكسسوار', name: 'جراب مغناطيسي شفاف', spec: 'حماية كاميرا · متوافق مع MagSafe', price: 349, oldPrice: 449, stock: 'in', hue: 3 },
+  { id: 'charger-25w', cat: 'accessories', brand: 'إكسسوار', name: 'شاحن سريع 25 واط', spec: 'USB-C · كابل مضفّر متر', price: 499, oldPrice: null, stock: 'in', hue: 1 },
+  { id: 'screen-guard', cat: 'accessories', brand: 'إكسسوار', name: 'اسكرينة زجاج مقوّى', spec: 'تركيب مجاني في المحل (مثال)', price: 199, oldPrice: 249, stock: 'in', hue: 4 },
+  { id: 'powerbank-20k', cat: 'accessories', brand: 'إكسسوار', name: 'باور بانك 20000 مللي أمبير', spec: 'شحن سريع 22.5 واط · منفذين', price: 899, oldPrice: null, stock: 'out', hue: 6 },
+  { id: 'buds-pro', cat: 'audio', brand: 'صوتيات', name: 'سماعات أذن لاسلكية Pro', spec: 'عزل ضوضاء · بطارية 30 ساعة', price: 1599, oldPrice: 1999, stock: 'in', hue: 2 },
+  { id: 'speaker-mini', cat: 'audio', brand: 'صوتيات', name: 'سماعة بلوتوث محمولة', spec: 'مقاومة للماء IPX7 · 12 ساعة تشغيل', price: 1199, oldPrice: null, stock: 'low', hue: 5 },
+];
+
+const DEMO_STOCK_LABEL = {
+  in: 'متوفر (عيّنة)',
+  low: 'كمية محدودة (عيّنة)',
+  out: 'غير متوفر حاليًا (عيّنة)',
+};
+
+// تطبيع بسيط للبحث العربي: تشكيل وتطويل وهمزات، عشان «ايفون» تلاقي «آيفون».
+function demoNormalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '')
+    .replace(/[آأإ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .trim();
+}
+
+router.get('/demo-store', (req, res) => {
+  const q = String(req.query.q || '')
+    .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .trim().slice(0, 60);
+  const needle = demoNormalize(q);
+  const catLabel = Object.fromEntries(DEMO_CATEGORIES.map((c) => [c.key, c.label]));
+  const matched = DEMO_PRODUCTS.filter((p) => {
+    if (!needle) return true;
+    const hay = demoNormalize([p.name, p.brand, p.spec, catLabel[p.cat]].join(' '));
+    return needle.split(/\s+/).every((word) => hay.includes(word));
+  });
+  // رتب السعر للفرز بـCSS وحده (السياسة تمنع السكربت المضمّن): القالب يطبع
+  // pr-<رتبة تصاعدية> وpd-<رتبة تنازلية>، والملف demo-store.css يرتّب بها.
+  const asc = [...matched].sort((a, b) => a.price - b.price);
+  const products = matched.map((p) => ({
+    ...p,
+    catLabel: catLabel[p.cat],
+    stockLabel: DEMO_STOCK_LABEL[p.stock],
+    priceLabel: domain.money(p.price),
+    oldPriceLabel: p.oldPrice ? domain.money(p.oldPrice) : null,
+    priceRankAsc: asc.indexOf(p) + 1,
+    priceRankDesc: matched.length - asc.indexOf(p),
+    demoRef: 'DEMO-' + p.id.toUpperCase().replace(/[^A-Z0-9]+/g, '-'),
+  }));
+  const counts = Object.fromEntries(
+    DEMO_CATEGORIES.map((c) => [c.key, matched.filter((p) => p.cat === c.key).length])
+  );
+  res.set({
+    'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+    // أسعار عيّنة: لا تُفهرس كأنها متجر حقيقي.
+    'X-Robots-Tag': 'noindex, nofollow',
+  });
+  res.render('demo-store', {
+    page: 'demo-store',
+    products,
+    categories: DEMO_CATEGORIES,
+    counts,
+    total: matched.length,
+    catalogueTotal: DEMO_PRODUCTS.length,
+    q,
+    currency: config.prices.currency_label_ar,
+  });
+});
+
 router.get('/robots.txt', (req, res) => {
   res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(
     'User-agent: *\nAllow: /\nDisallow: /op/\nDisallow: /m/\nDisallow: /api/\nDisallow: /lead/\nSitemap: ' +

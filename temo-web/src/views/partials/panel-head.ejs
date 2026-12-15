@@ -1,20 +1,43 @@
 <%- include('head', { title: locals.title || '' }) %>
+<%
+  // Grouped sidebar: nav items arrive flat from src/nav.js with a `group`
+  // each; print a heading whenever the group changes. The active item also
+  // matches sub-pages (e.g. /op/accounts/12 lights up حسابات المحلات), but
+  // the panel home (/op, /m) only matches itself so it is not always lit.
+  const navItems = locals.nav || navOp;
+  const here = typeof currentPath === 'string' ? currentPath : '';
+  const isActive = function (item) {
+    if (here === item.href) return true;
+    const isHome = item.href === '/op' || item.href === '/m';
+    return !isHome && here.indexOf(item.href + '/') === 0;
+  };
+  const panelLabel = locals.homeHref === '/m' ? 'حساب التاجر' : 'لوحة المشغّل';
+%>
+<a class="skip-link" href="#panel-main">تخطَّي إلى المحتوى</a>
 <div class="panel">
   <aside class="panel-side">
     <a class="brand" href="<%= locals.homeHref %>">
       <img class="brand-icon" src="/brand/icon" alt="" width="30" height="30" /><span>تيمو</span>
+      <span class="panel-tag"><%= panelLabel %></span>
     </a>
-    <nav class="panel-nav">
-      <% (locals.nav || navOp).forEach(function (item) { %>
-      <a href="<%= item.href %>" class="<%= currentPath === item.href ? 'is-active' : '' %>"><%= item.label %></a>
+    <nav class="panel-nav" aria-label="التنقّل الرئيسي">
+      <% let lastGroup = null; %>
+      <% navItems.forEach(function (item) { %>
+      <% if (item.group && item.group !== lastGroup) { lastGroup = item.group; %>
+      <div class="nav-group" aria-hidden="true"><%= item.group %></div>
+      <% } %>
+      <a href="<%= item.href %>" class="<%= isActive(item) ? 'is-active' : '' %>"<% if (isActive(item)) { %> aria-current="page"<% } %><% if (item.hint) { %> title="<%= item.hint %>"<% } %>>
+        <% if (item.icon) { %><span class="nav-icon"><%- include('icon', { name: item.icon }) %></span><% } %><span class="nav-label"><%= item.label %></span>
+      </a>
       <% }); %>
     </nav>
     <div class="who">
-      <span><%= locals.who %></span>
+      <span class="who-name"><%= locals.who %></span>
+      <span class="who-hint">مرّر على أي قسم لمعرفة وظيفته قبل فتحه.</span>
       <form method="post" action="<%= locals.logoutHref %>">
         <input type="hidden" name="_csrf" value="<%= csrf %>" />
-        <button class="btn btn-sm btn-ghost btn-side" type="submit">خروج</button>
+        <button class="btn btn-sm btn-ghost btn-side" type="submit">تسجيل الخروج</button>
       </form>
     </div>
   </aside>
-  <main class="panel-main">
+  <main class="panel-main" id="panel-main" tabindex="-1">

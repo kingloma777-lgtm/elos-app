@@ -41,6 +41,7 @@
 <% } %>
 
 <a class="skip-link" href="#main">تخطَّ إلى المحتوى</a>
+<div class="scroll-progress" aria-hidden="true"><i></i></div>
 
 <div class="topbar">
   <div class="wrap">
@@ -55,6 +56,7 @@
       <a href="#pain">المشكلة</a>
       <a href="#modules">الوحدات</a>
       <a href="#screens">شاشات</a>
+      <a href="/demo-store">المتجر التجريبي</a>
       <a href="#why">ليه تيمو</a>
       <a href="#plans">الأسعار</a>
       <a href="#faq">أسئلة</a>
@@ -84,6 +86,8 @@
 
       <%# إطار الجهاز: صورة حقيقية لو موجودة، ومساحة محجوزة لو لسه. %>
       <div class="hero-frame">
+       <div class="hero-tilt" data-tilt>
+        <div class="hero-float">
         <div class="shot">
           <div class="shot-bar" aria-hidden="true">
             <span class="shot-dot"></span>
@@ -113,6 +117,23 @@
             <% } %>
           </div>
         </div>
+        </div>
+        <%# شرائح عائمة: حقائق من الصفحة نفسها، لا وعود جديدة. %>
+        <div class="hero-chip chip-offline" aria-hidden="true"><i></i>بيبيع ويطبع من غير نت</div>
+        <div class="hero-chip chip-imei" aria-hidden="true">IMEI متسجّل على الجهاز</div>
+        <%# فاتورة مثال متحركة: أصناف توضيحية بلا أسعار، ومكتوب عليها «توضيحي»
+            حتى لا تُقرأ كمبيعات حقيقية. بدون جافاسكربت تفضل ثابتة ومفهومة. %>
+        <div class="sale-ticker" aria-hidden="true" data-ticker>
+          <div class="ticker-head"><span>فاتورة مثال</span><span class="ticker-tag">توضيحي</span></div>
+          <ul>
+            <li class="is-active"><span>جراب حماية</span><b>×١</b></li>
+            <li><span>شاشة حماية</span><b>×٢</b></li>
+            <li><span>شاحن سريع</span><b>×١</b></li>
+          </ul>
+          <div class="ticker-status"><span class="ticker-dot"></span><span data-ticker-status>اتضافت للفاتورة</span></div>
+          <div class="ticker-dots"><i class="is-active"></i><i></i><i></i></div>
+        </div>
+       </div>
       </div>
     </div>
   </section>
@@ -122,7 +143,7 @@
     <div class="wrap facts-row stagger">
       <% stats.forEach(function (s) { %>
       <div class="fact" data-reveal>
-        <strong><%= s.value %></strong>
+        <strong data-count><%= s.value %></strong>
         <span><%= s.label %></span>
       </div>
       <% }); %>
@@ -138,8 +159,8 @@
         <p><%= site.pain.intro %></p>
       </div>
       <div class="pain-grid stagger">
-        <% site.pain.items.forEach(function (item) { %>
-        <article class="pain" data-reveal>
+        <% site.pain.items.forEach(function (item, i) { %>
+        <article class="pain" data-reveal="<%= i % 2 ? 'end' : 'start' %>">
           <h3><%= item.title %></h3>
           <p><%= item.body %></p>
         </article>
@@ -185,7 +206,7 @@
       </div>
       <div class="screens stagger">
         <% site.screens.forEach(function (s, i) { %>
-        <figure class="screen<%= i === 0 ? ' is-tilted' : '' %>" data-reveal>
+        <figure class="screen<%= i === 0 ? ' is-tilted' : '' %>" data-reveal="zoom">
           <div class="shot">
             <div class="shot-bar" aria-hidden="true">
               <span class="shot-dot"></span>
@@ -222,6 +243,20 @@
     </div>
   </section>
 
+  <!-- ============ المتجر التجريبي ============ -->
+  <section class="demo-band" id="demo" aria-label="المتجر التجريبي">
+    <div class="wrap">
+      <div class="demo-card" data-reveal="zoom">
+        <div class="demo-copy">
+          <span class="kicker"><i>◆</i> جرّب بنفسك</span>
+          <h2>شوف المتجر بعين الزبون</h2>
+          <p>متجر تجريبي بأصناف مثال: تصفّح وشوف شكل متجر محلك على الموبايل قبل ما تبدأ — من غير حساب.</p>
+        </div>
+        <a class="btn btn-lg demo-btn" href="/demo-store">افتح المتجر التجريبي <span aria-hidden="true">←</span></a>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ ٠٤. ليه تيمو ============ -->
   <section class="section" id="why">
     <div class="wrap">
@@ -232,7 +267,7 @@
       </div>
       <div class="why-grid stagger">
         <% site.why.forEach(function (w, i) { %>
-        <article class="why" data-reveal>
+        <article class="why" data-reveal="<%= i % 2 ? 'end' : 'start' %>">
           <span class="why-n"><%= ['١','٢','٣','٤','٥','٦'][i] || i + 1 %></span>
           <div>
             <h3><%= w.title %></h3>
@@ -255,7 +290,7 @@
 
       <div class="plans stagger">
         <% plans.forEach(function (plan) { %>
-        <article class="plan <%= plan.key === 'annual' ? 'is-featured' : '' %>" data-reveal>
+        <article class="plan <%= plan.key === 'annual' ? 'is-featured' : '' %>" data-reveal="zoom">
           <h3>
             <span><%= plan.label_ar %></span>
             <% if (plan.key === 'annual') { %><span class="tag">تجديد سنوي</span><% } %>
@@ -275,7 +310,7 @@
       </div>
 
       <% if (addon) { %>
-      <div class="addon-strip">
+      <div class="addon-strip" data-reveal>
         <div>
           <strong><%= addon.label_ar %></strong>
           <div><small><%= addon.summary_ar %></small></div>
@@ -316,7 +351,7 @@
           <div class="alert alert-info"><%= site.cta.form_note %></div>
         </div>
 
-        <form class="lead" method="post" action="/lead">
+        <form class="lead" method="post" action="/lead" data-reveal="end">
           <div aria-hidden="true" class="hp-field">
             <label>اترك الحقل ده فاضي<input name="website" tabindex="-1" autocomplete="off" /></label>
           </div>
@@ -381,9 +416,9 @@
         <%- kicker('٠٧', 'أسئلة') %>
         <h2><%= site.sections.faq_title %></h2>
       </div>
-      <div class="faq">
+      <div class="faq stagger">
         <% site.faq.forEach(function (item) { %>
-        <details>
+        <details data-reveal>
           <summary><%= item.q %></summary>
           <p><%= item.a %></p>
         </details>
@@ -414,6 +449,7 @@
       <span>© <%= new Date().getFullYear() %> تيمو — برنامج كاشير ومخزون لمحلات الموبيلات</span>
     </div>
     <nav>
+      <a href="/demo-store">المتجر التجريبي</a>
       <a href="/terms">شروط الاستخدام</a>
       <a href="/refund">سياسة الاسترداد</a>
       <a href="/m/login">دخول التجار</a>
@@ -422,4 +458,5 @@
   </div>
 </footer>
 
+<script src="<%= assetUrl('landing.js') %>" defer></script>
 <%- include('partials/foot') %>
