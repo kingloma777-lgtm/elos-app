@@ -233,11 +233,14 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
 
   // windows-fix: سطران https في ستور 4.3.1 ليسا نداء شبكة — تحقّق صيغة
   // رابط يُدخله التاجر (store.js validateUrl) وبناء نصّ لينك المتابعة
-  // (store-requests trackBase، batch store MATCHED). استثناء بالسطر
-  // الحرفي وحده، وأي https آخر في الملفين يبقى مخالفة.
+  // (store-requests trackBase، batch store MATCHED). وسطر ثالث: فتح واتساب
+  // يدويًا من main عبر shell.openExternal برقم منقّى ومتحقق منه — فتح
+  // متصفح بفعل المستخدم، لا طلب شبكة من كودنا. استثناء بالسطر الحرفي
+  // وحده، وأي https آخر في هذه الملفات يبقى مخالفة.
   const STORE_HTTPS = new Set([
     "src/backend/store.js — if (s.length > 300 || !/^https:\\/\\/[^\\s<>\x22']+$/i.test(s)) throw new StoreError(`${label} لازم يبدأ بـ https://`);",
     'src/backend/store-requests.js — return slug && /^[a-z0-9-]{3,32}$/.test(slug) ? `https://${slug}.${STORE_DOMAIN}/r/` : null;',
+    'src/main/main.js — await shell.openExternal(`https://wa.me/${phone}`);',
   ]);
   const storeHttpsSeen = [];
   const problems = [];
@@ -252,7 +255,7 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
       }
     });
   }
-  assert.strictEqual(storeHttpsSeen.length, 2, 'سطروا https الستور المعلنان فقط');
+  assert.strictEqual(storeHttpsSeen.length, 3, 'أسطر https المعلنة فقط');
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
