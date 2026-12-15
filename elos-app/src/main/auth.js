@@ -199,6 +199,23 @@ function createAuth({ app, gen, clock }) {
     if (!cols.includes('employee_id')) {
       conn.prepare('ALTER TABLE auth_users ADD COLUMN employee_id INTEGER').run();
     }
+    // Batch16 session lifecycle: الدور الأساسي (admin/cashier/viewer) منفصل
+    // عن دور الصلاحيات المخصّص — الأصل `users.role` + `user_permissions`،
+    // وردود login/verify/sessions تحمل الدور الأساسي لا اسم دور الصلاحيات.
+    if (!cols.includes('base_role')) {
+      conn.prepare('ALTER TABLE auth_users ADD COLUMN base_role TEXT').run();
+      conn.prepare(`UPDATE auth_users SET base_role =
+        (SELECT name FROM auth_roles WHERE auth_roles.id = auth_users.role_id)
+        WHERE base_role IS NULL`).run();
+    }
+    // لقطة الجلسة كما في Map الأصل: username/displayName/role وقت الدخول
+    // (قائمة sessions تقرأ اللقطة، وverify يقرأ الطازج من القاعدة).
+    const scols = conn.prepare('PRAGMA table_info(auth_sessions)').all().map((c) => c.name);
+    for (const [col] of [['username'], ['display_name'], ['base_role']]) {
+      if (!scols.includes(col)) {
+        conn.prepare(`ALTER TABLE auth_sessions ADD COLUMN ${col} TEXT`).run();
+      }
+    }
 
     const insert = conn.prepare(
       'INSERT INTO auth_roles(name, permissions, is_system) VALUES (?, ?, ?)'
@@ -237,7 +254,7 @@ function createAuth({ app, gen, clock }) {
     return row ? Number(row.n) : 0;
   }
 
-  function createUser({ username, password, fullName, role, branchId = 0 }) {
+  function createUser({ username, password, fullName, role, baseRole, branchId = 0 }) {
     provision();
     const name = String(username || '').trim();
     if (!name) throw new Error('اسم المستخدم مطلوب');
@@ -247,10 +264,12 @@ function createAuth({ app, gen, clock }) {
     if (!roleRow) throw new Error(`دور غير معروف: ${role}`);
 
     const { hash, salt } = hashPassword(password);
+    const base = BASE_ROLES.includes(baseRole) ? baseRole
+      : (BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier');
     const info = conn.prepare(`
-      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, 1)
-    `).run(name, hash, salt, fullName || name, roleRow.id, Number(branchId) || 0);
+      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, is_active, base_role)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+    `).run(name, hash, salt, fullName || name, roleRow.id, Number(branchId) || 0, base);
 
     return { id: Number(info.lastInsertRowid), username: name, role: roleRow.name, branchId: Number(branchId) || 0 };
   }
@@ -258,7 +277,7 @@ function createAuth({ app, gen, clock }) {
   function findUser(username) {
     provision();
     return conn.prepare(`
-      SELECT u.*, r.name AS role_name, r.permissions AS role_permissions
+      SELECT u.*, r.name AS role_name, r.permissions AS role_permissions, r.is_system AS role_is_system
       FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
       WHERE UPPER(u.username) = UPPER(?)
     `).get(String(username || '').trim()) || null;
@@ -267,7 +286,7 @@ function createAuth({ app, gen, clock }) {
   function userById(id) {
     provision();
     return conn.prepare(`
-      SELECT u.*, r.name AS role_name, r.permissions AS role_permissions
+      SELECT u.*, r.name AS role_name, r.permissions AS role_permissions, r.is_system AS role_is_system
       FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
       WHERE u.id = ?
     `).get(Number(id)) || null;
@@ -280,7 +299,82 @@ function createAuth({ app, gen, clock }) {
    */
   function permissionsFor(user) {
     if (!user) return null;
-    return JSON.parse(user.role_permissions);
+    const perms = JSON.parse(user.role_permissions);
+    // Batch16: `upgradePermissions` عندهم (db/middleware.js:895) — الصلاحيات
+    // المخصصة تُرقّى عند القراءة: schemaVersion=2 وقراءة فقط لمورد كل صفحة
+    // ممنوحة. قوالب الأدوار النظامية لا تُلمس (لا schemaVersion عندهم فيها).
+    // قوالب مسمّاة (admin/cashier/viewer/manager) لا تُرقّى حتى لو غاب
+    // علم is_system في قاعدة قديمة/مبذورة — الترقية للصلاحيات المخصصة فقط.
+    if (!user.role_is_system && !['admin', 'cashier', 'viewer', 'manager'].includes(user.role_name)
+        && perms && perms.pages && perms.resources && perms.capabilities
+        && !perms.resources['*']) {
+      const pagePrimary = catalogue.pagePrimary || {};
+      perms.resources = { ...perms.resources };
+      for (const page of perms.pages) {
+        const res = pagePrimary[page];
+        if (!res || perms.resources[res]) continue;
+        perms.resources[res] = { read: true, write: false, delete: false };
+      }
+      perms.schemaVersion = 2;
+    }
+    return perms;
+  }
+
+  /** فرع الجهاز — `sync_control.branch_id` (هوية الجهاز عندهم db.js:198). */
+  function deviceBranchId() {
+    try {
+      const row = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+      return row && row.branch_id ? Number(row.branch_id) : 1;
+    } catch (_e) { return 1; }
+  }
+
+  const BASE_ROLES = ['admin', 'cashier', 'viewer', 'manager'];
+  const baseRoleOf = (user) => (user && (user.base_role || user.role_name)) || 'cashier';
+
+  function deviceBranch() {
+    try {
+      const r = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+      return r && r.branch_id ? Number(r.branch_id) : 1;
+    } catch (_e) { return 1; }
+  }
+  function isHqDevice() {
+    try {
+      const r = conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(deviceBranch());
+      return Boolean(r && r.is_hq);
+    } catch (_e) { return false; }
+  }
+  /**
+   * نطاق جلسات الإدارة (Batch16 security): الأصل يعرض كل الجلسات بمفاتيحها
+   * الكاملة لأي admin — بما فيه admin مربوط بفرع أو على جهاز فرع — فيسرّب
+   * مفتاح جلسة المالك ويتيح إنهاء أي جلسة. عندنا: المربوط بفرع يرى جلسات
+   * مستخدمي فرعه، وجهاز الفرع يرى جلسات مستخدمي فرعه، وجهاز HQ بلا ربط
+   * يرى الكل (إشراف). جلسة الفاعل نفسه دائمًا في النطاق.
+   * يرجّع 0 = الكل، أو رقم الفرع المسموح.
+   */
+  function sessionScopeBranch(actor) {
+    if (actor && Number(actor.branchId)) return Number(actor.branchId);
+    if (isHqDevice()) return 0;
+    return deviceBranch();
+  }
+  const sessionInScope = (scopeBranch, targetBranchId, isOwn) =>
+    isOwn || scopeBranch === 0 || Number(targetBranchId || 0) === scopeBranch;
+
+  /** تدقيق كما `logAudit` عندهم (middleware.js:937) — لا يوقف العملية أبدًا. */
+  function logAudit(action, details, userId = null) {
+    try {
+      const uid = Number.isInteger(Number(userId)) && Number(userId) > 0 ? Number(userId) : null;
+      if (uid) {
+        const u = userById(uid);
+        if (u) {
+          conn.prepare(
+            `INSERT OR IGNORE INTO users (id, username, password_hash, role, is_active)
+             VALUES (?, ?, '!', ?, 1)`
+          ).run(uid, String(u.username), ['admin', 'cashier', 'viewer'].includes(baseRoleOf(u)) ? baseRoleOf(u) : 'cashier');
+        }
+      }
+      conn.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+        .run(action, JSON.stringify(details), uid);
+    } catch (_e) { /* السجل لا يغيّر العملية */ }
   }
 
   // ── جلسات ───────────────────────────────────────────────────────
@@ -289,11 +383,26 @@ function createAuth({ app, gen, clock }) {
     const id = newSessionId();
     const at = now();
     const expires = at + SESSION_IDLE;
+    const u = userById(userId);
     conn.prepare(`
-      INSERT INTO auth_sessions(id, user_id, created_at, last_seen_at, expires_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(id, Number(userId), at, at, expires);
+      INSERT INTO auth_sessions(id, user_id, created_at, last_seen_at, expires_at, username, display_name, base_role)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, Number(userId), at, at, expires,
+      u ? u.username : null, u ? (u.full_name || u.username) : null, u ? baseRoleOf(u) : null);
     return { id, createdAt: at, expiresAt: expires };
+  }
+
+  /**
+   * سبب رفض متوقّع بلا حذف: 'inactive' لو الجلسة موجودة ومستخدمها معطّل/
+   * محذوف — بوابة الأصل (`requireAuth`) تردّ 403 لا 401 في هذه الحالة.
+   */
+  function peekReject(id) {
+    provision();
+    if (!id) return null;
+    const row = conn.prepare('SELECT user_id FROM auth_sessions WHERE id = ?').get(String(id));
+    if (!row) return null;
+    const user = userById(row.user_id);
+    return (!user || !user.is_active) ? 'inactive' : null;
   }
 
   /**
@@ -327,8 +436,9 @@ function createAuth({ app, gen, clock }) {
       id: String(id),
       userId: Number(user.id),
       username: user.username,
+      snapshotUsername: row.username || user.username,
       displayName: user.full_name || user.username,
-      role: user.role_name,
+      role: baseRoleOf(user),
       branchId: Number(user.branch_id) || 0,
       permissions: permissionsFor(user),
       createdAt: Number(row.created_at),
@@ -364,20 +474,26 @@ function createAuth({ app, gen, clock }) {
    * الشكل كما عندهم (`db.js:4212`): نجاح → `{success, sessionId, user}`،
    * فشل → `{error}` بحالة 401/403. والقفل بعد خمس محاولات، 30 دقيقة.
    */
-  function login({ username, password }) {
+  function login({ username, password, deviceBranchId: deviceBranch }) {
     provision();
+    // `reqStr` عندهم (db.js:4231): قصّ الطرفين للنصّين، ورفض خام 400 لكلٍّ وحده.
     const name = String(username || '').trim();
-    const pass = String(password == null ? '' : password);
-
-    if (!name || !pass) return { ok: false, status: 400, error: 'اسم المستخدم وكلمة المرور مطلوبان' };
+    const pass = String(password || '').trim();
+    if (!name) return { ok: false, status: 400, error: 'اسم المستخدم مطلوب', raw: true };
+    if (!pass) return { ok: false, status: 400, error: 'كلمة المرور مطلوبة', raw: true };
+    const auditName = name.toUpperCase();
 
     const user = findUser(name);
     if (!user) {
       // نفس رسالة كلمة المرور الخاطئة: لا نكشف أي الأسماء موجود.
+      logAudit('LOGIN_FAILED', { username: auditName, reason: 'user_not_found' });
       return { ok: false, status: 401, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
     }
 
-    if (!user.is_active) return { ok: false, status: 403, error: 'الحساب غير نشط' };
+    if (!user.is_active) {
+      logAudit('LOGIN_FAILED', { username: auditName, reason: 'account_inactive' }, user.id);
+      return { ok: false, status: 403, error: 'الحساب غير نشط' };
+    }
 
     const at = now();
     if (user.locked_until && at < Number(user.locked_until)) {
@@ -390,10 +506,33 @@ function createAuth({ app, gen, clock }) {
       if (attempts >= MAX_FAILED) {
         conn.prepare('UPDATE auth_users SET failed_attempts = ?, locked_until = ? WHERE id = ?')
           .run(attempts, at + LOCK_MS, user.id);
+        logAudit('ACCOUNT_LOCKED', { username: auditName, failedAttempts: attempts }, user.id);
         return { ok: false, status: 403, error: 'تم قفل الحساب لمدة 30 دقيقة بسبب المحاولات الفاشلة' };
       }
       conn.prepare('UPDATE auth_users SET failed_attempts = ? WHERE id = ?').run(attempts, user.id);
+      logAudit('LOGIN_FAILED', { username: auditName, reason: 'wrong_password', failedAttempts: attempts }, user.id);
       return { ok: false, status: 401, error: 'اسم المستخدم أو كلمة المرور غير صحيحة', attempts };
+    }
+
+    // 🔒 بوابة فرع الجهاز (db.js:4252): الحساب المربوط بفرع يدخل من جهاز
+    // فرعه فقط؛ `branch_id = 0` = كل الفروع. عندهم الفحص **قبل** كلمة
+    // المرور فيسرّب اسم فرع الحساب لمن يعرف اسم المستخدم فقط — هنا بعد
+    // التحقق منها: نفس الرفض 403 ونفس الرسالة لمن أثبت كلمته، ولا تسريب
+    // قبلها. عزل المستخدم المربوط (useBranch) لا يُمسّ: هذه بوابة إضافية.
+    const boundBranch = Number(user.branch_id) || 0;
+    const devBranch = deviceBranch == null ? deviceBranchId() : Number(deviceBranch);
+    if (boundBranch !== 0 && boundBranch !== devBranch) {
+      let branchName = boundBranch;
+      try {
+        const bn = conn.prepare('SELECT name FROM branches WHERE id = ?').get(boundBranch);
+        if (bn && bn.name) branchName = bn.name;
+      } catch (_e) { /* الاسم للعرض فقط */ }
+      logAudit('LOGIN_BLOCKED_WRONG_BRANCH',
+        { username: auditName, userBranch: boundBranch, deviceBranch: devBranch });
+      return {
+        ok: false, status: 403,
+        error: `الحساب ده تابع لفرع «${branchName}» — مايقدرش يدخل من الجهاز ده.`,
+      };
     }
 
     conn.prepare(`
@@ -403,6 +542,7 @@ function createAuth({ app, gen, clock }) {
     `).run(user.id);
 
     const sess = createSession(user.id);
+    logAudit('LOGIN_SUCCESS', { username: auditName, sessionId: sess.id }, user.id);
     const fresh = userById(user.id);
     return {
       ok: true,
@@ -411,7 +551,7 @@ function createAuth({ app, gen, clock }) {
         id: fresh.id,
         username: fresh.username,
         displayName: fresh.full_name || fresh.username,
-        role: fresh.role_name,
+        role: baseRoleOf(fresh),
         permissions: permissionsFor(fresh),
         last_login: fresh.last_login_at,
       },
@@ -427,6 +567,37 @@ function createAuth({ app, gen, clock }) {
     return { ok: true, sessionId: sess.id, user: { id: created.id, username: created.username, role: 'admin' } };
   }
 
+  /**
+   * `users/setup-admin` بعد التنصيب — مدير قائم يعيد ضبط حساب المدير الأول
+   * (اسم/كلمة/اسم عرض)، كما عندهم (`UPDATE … WHERE id = 1 OR username =
+   * 'admin'` db.js:4113). فروق مقصودة أشدّ: الهدف أول **مدير** فقط (لا
+   * حساب كاشير صادف id=1 ولا صفّان معًا)، كلمة ≥4، اسم مكرر 400 نظيف لا
+   * 500 من قيد UNIQUE، وجلسات الهدف تُلغى عند تغيير الكلمة (عندهم تبقى).
+   * حارس «مدير فقط/فرع الشركة» في المعالج قبل النداء.
+   */
+  function setupAdmin({ username, password, fullName }) {
+    provision();
+    const name = String(username || '').trim();
+    if (!name) return { ok: false, status: 400, error: 'اسم المستخدم وكلمة المرور مطلوبان' };
+    if (typeof password !== 'string' || !password) {
+      return { ok: false, status: 400, error: 'اسم المستخدم وكلمة المرور مطلوبان' };
+    }
+    if (password.length < 4) return { ok: false, status: 400, error: 'كلمة المرور قصيرة' };
+    const target = conn.prepare(`
+      SELECT u.id FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE r.name = 'admin' ORDER BY u.id ASC LIMIT 1`).get();
+    if (!target) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
+    const dupe = conn.prepare(
+      'SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?) AND id != ?').get(name, target.id);
+    if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
+    const { hash, salt } = hashPassword(password);
+    conn.prepare(`
+      UPDATE auth_users SET username = ?, password_hash = ?, password_salt = ?, full_name = ?
+      WHERE id = ?`).run(name, hash, salt, fullName || 'المدير', target.id);
+    destroyUserSessions(target.id);
+    return { ok: true, id: Number(target.id) };
+  }
+
   // ══════════════════════════════════════════════════════════════════
   // شاشة المستخدمين — القراءة والكتابة على `auth_users`
   // ══════════════════════════════════════════════════════════════════
@@ -440,7 +611,7 @@ function createAuth({ app, gen, clock }) {
    * (`employees` و`branches`) كما عندهم، لا يُخزّنان هنا.
    */
   const USER_ROW = `
-    SELECT u.id, u.username, u.full_name AS display_name, r.name AS role,
+    SELECT u.id, u.username, u.full_name AS display_name, COALESCE(u.base_role, r.name) AS role,
            u.is_active, u.last_login_at AS last_login, u.created_at,
            u.employee_id, e.name AS employee_name,
            COALESCE(u.branch_id, 0) AS work_branch_id,
@@ -471,12 +642,13 @@ function createAuth({ app, gen, clock }) {
 
     const { hash, salt } = hashPassword(password);
     const info = conn.prepare(`
-      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active, base_role)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
     `).run(
       name, hash, salt, displayName || name, roleRow.id,
       Number(workBranchId) || 0,
-      employeeId === undefined || employeeId === null || employeeId === '' ? null : Number(employeeId)
+      employeeId === undefined || employeeId === null || employeeId === '' ? null : Number(employeeId),
+      BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier'
     );
     return { ok: true, id: Number(info.lastInsertRowid), role: roleRow.name };
   }
@@ -505,6 +677,9 @@ function createAuth({ app, gen, clock }) {
       const roleRow = roleByName(patch.role);
       if (!roleRow) return { ok: false, status: 400, error: `دور غير معروف: ${patch.role}` };
       sets.push('role_id = ?'); args.push(roleRow.id);
+      // دور نظامي يبدّل الأساسي؛ دور صلاحيات مخصّص يبقي الأساسي كما هو
+      // (الأصل: users.role ثابت وuser_permissions تتغيّر).
+      if (BASE_ROLES.includes(roleRow.name)) { sets.push('base_role = ?'); args.push(roleRow.name); }
     }
     if (patch.is_active !== undefined) {
       sets.push('is_active = ?'); args.push(patch.is_active ? 1 : 0);
@@ -540,14 +715,14 @@ function createAuth({ app, gen, clock }) {
       return { ok: false, status: 400, error: 'لا يمكنك حذف حسابك الخاص' };
     }
     const target = conn.prepare(`
-      SELECT u.id, r.name AS role FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?
+      SELECT u.id, COALESCE(u.base_role, r.name) AS role FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?
     `).get(userId);
     if (!target) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
 
     if (target.role === 'admin') {
       const admins = conn.prepare(`
         SELECT COUNT(*) AS c FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-        WHERE r.name = 'admin' AND u.is_active = 1
+        WHERE COALESCE(u.base_role, r.name) = 'admin' AND u.is_active = 1
       `).get();
       if (Number(admins.c) <= 1) {
         return { ok: false, status: 400, error: 'لا يمكن حذف آخر مدير على مستوى الشركة' };
@@ -563,8 +738,10 @@ function createAuth({ app, gen, clock }) {
   function touchLastLogin(userId, value) {
     provision();
     if (!value) return { ok: true, changed: 0 };
+    // القيمة كما هي (ربط sqlite عندهم): الرقم يُخزَّن نصًّا بألفة العمود،
+    // والكائن يرمي — لا تحويل صامت إلى '[object Object]'.
     conn.prepare('UPDATE auth_users SET last_login_at = ? WHERE id = ?')
-      .run(String(value), Number(userId));
+      .run(value, Number(userId));
     return { ok: true, changed: 1 };
   }
 
@@ -580,61 +757,96 @@ function createAuth({ app, gen, clock }) {
    * عندهم الجلسات `Map` في الذاكرة؛ عندنا جدول `auth_sessions`. نفس الحقول،
    * والمدة تُحسب في SQL لا في JS.
    */
-  function listSessions(currentSid) {
+  function listSessions(currentSid, actor) {
     provision();
     const at = now();
+    const scopeBranch = sessionScopeBranch(actor);
     const rows = conn.prepare(`
       SELECT s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at,
-             u.username, u.full_name, r.name AS role,
+             COALESCE(s.username, u.username) AS username,
+             COALESCE(s.display_name, u.full_name) AS full_name,
+             COALESCE(s.base_role, u.base_role, r.name) AS role,
+             u.branch_id AS target_branch_id,
              CAST((? - s.created_at) AS INTEGER) AS duration
       FROM auth_sessions s
       JOIN auth_users u ON u.id = s.user_id
       JOIN auth_roles r ON r.id = u.role_id
       WHERE s.expires_at > ? AND u.is_active = 1
-      ORDER BY s.last_seen_at DESC
+      ORDER BY s.created_at ASC, s.rowid ASC
     `).all(at, at);
 
-    return rows.map((r) => ({
-      sessionId: `${String(r.id).slice(0, 8)}...`,
-      sessionKey: String(r.id),
-      userId: Number(r.user_id),
-      username: r.username,
-      displayName: r.full_name || r.username,
-      role: r.role,
-      loginTime: Number(r.created_at),
-      lastActivity: Number(r.last_seen_at),
-      duration: Number(r.duration) || 0,
-      isCurrent: String(r.id) === String(currentSid || ''),
-    }));
+    return rows
+      .filter((r) => sessionInScope(scopeBranch, r.target_branch_id,
+        String(r.id) === String(currentSid || '')))
+      .map((r) => ({
+        sessionId: `${String(r.id).slice(0, 8)}...`,
+        sessionKey: String(r.id),
+        userId: Number(r.user_id),
+        username: r.username,
+        displayName: r.full_name || r.username,
+        role: r.role,
+        loginTime: Number(r.created_at),
+        lastActivity: Number(r.last_seen_at),
+        duration: Number(r.duration) || 0,
+        isCurrent: String(r.id) === String(currentSid || ''),
+      }));
   }
 
   /**
-   * POST /session-terminate — db.js:4487.
+   * POST /session-terminate — db.js:4502.
    * `{session_key}` أو `{user_id}` أو `{all:true}`؛ و«الكل» يستثني جلستي
-   * (الأدمن ما يطردش نفسه بالغلط).
+   * (الأدمن ما يطردش نفسه بالغلط). التحقق والأخطاء حرفيًا كما الأصل:
+   * بلا محدّد 400، مفتاح/مستخدم بلا جلسة 404، `user_id` غير صالح
+   * `posInt` خام 400. النطاق كما `listSessions` (security): خارج النطاق
+   * يبدو غير موجود 404 بلا كشف.
    */
-  function terminateSessions(body, currentSid) {
+  function terminateSessions(body, currentSid, actor) {
     provision();
-    const p = body || {};
+    const p = body; // null يرمي TypeError كما الأصل (db.js:4512) ← 500
+    const scopeBranch = sessionScopeBranch(actor);
+    const rows = conn.prepare(`
+      SELECT s.id, s.user_id, u.branch_id AS target_branch_id
+      FROM auth_sessions s JOIN auth_users u ON u.id = s.user_id
+    `).all();
+    const inScope = (r) => sessionInScope(scopeBranch, r.target_branch_id,
+      String(r.id) === String(currentSid || ''));
     let killed = 0;
     let skippedSelf = 0;
 
     if (p.all === true) {
-      const rows = conn.prepare('SELECT id FROM auth_sessions').all();
       for (const r of rows) {
         if (String(r.id) === String(currentSid || '')) { skippedSelf += 1; continue; }
+        if (!inScope(r)) continue;
         conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(r.id));
         killed += 1;
       }
     } else if (p.session_key) {
-      const info = conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(p.session_key));
-      if (!Number(info.changes)) return { ok: false, status: 404, error: 'الجلسة مش موجودة أو انتهت خلاص' };
+      const target = rows.find((r) => String(r.id) === String(p.session_key));
+      if (!target || !inScope(target)) {
+        return { ok: false, status: 404, error: 'الجلسة مش موجودة أو انتهت خلاص' };
+      }
+      conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(p.session_key));
       killed = 1;
     } else if (p.user_id != null) {
-      killed = destroyUserSessions(Number(p.user_id));
+      const uid = parseInt(p.user_id, 10);
+      if (!Number.isFinite(uid) || uid <= 0) {
+        return { ok: false, status: 400, error: 'invalid_user_id', raw: true };
+      }
+      for (const r of rows.filter((x) => Number(x.user_id) === uid && inScope(x))) {
+        conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(r.id));
+        killed += 1;
+      }
+      if (killed === 0) return { ok: false, status: 404, error: 'المستخدم ده مالوش جلسة نشطة' };
+    } else {
+      return { ok: false, status: 400, error: 'لازم تحدد الجلسة (session_key أو user_id أو all)' };
     }
 
-    return { ok: true, killed, skippedSelf };
+    if (actor) {
+      logAudit('SESSION_TERMINATED',
+        { killed, by: actor.username, target: p.session_key || p.user_id || 'all' }, actor.userId);
+    }
+    const remaining = conn.prepare('SELECT COUNT(*) AS c FROM auth_sessions').get().c;
+    return { ok: true, killed, skippedSelf, remaining: Number(remaining) };
   }
 
   /**
@@ -644,19 +856,39 @@ function createAuth({ app, gen, clock }) {
    * المستخدمون في `auth_users` (المرحلة 13)، فالربط بها. و`audit_log` نفسه
    * جدول مخططهم كما هو — لا عمود زدنا ولا نقصنا.
    */
-  function auditLog(query) {
+  function auditLog(query, actorBranchId = 0) {
     provision();
     const q = query || {};
-    const rawLimit = parseInt(q.limit, 10);
-    const limit = Math.min(Math.max(rawLimit > 0 ? rawLimit : 100, 1), 500);
-    const rawOffset = parseInt(q.offset, 10);
-    const offset = rawOffset > 0 ? rawOffset : 0;
+    // صيغتهم حرفًا (db.js:23360): parseInt||100 ثم قصّ 1..500 — السالب 1 لا 100.
+    const limit = Math.min(Math.max(parseInt(q.limit, 10) || 100, 1), 500);
+    const offset = Math.max(parseInt(q.offset, 10) || 0, 0);
 
     let where = ' WHERE 1=1';
+    // مدير مربوط بفرع: صفوف فاعلي فرعه فقط. عندهم لا فلتر فرع أصلًا فيقرأ
+    // مدير الفرع سجل الشركة كله — تسريب عابر للفروع لا يُنسخ.
+    let boundActor = Number(actorBranchId) || 0;
+    // المربوط بالرئيسي نفسه مدير إدارة: إشرافه على الكل كالأصل.
+    if (boundActor > 0) {
+      try {
+        const hq = conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(boundActor);
+        if (hq && hq.is_hq) boundActor = 0;
+      } catch (_e) { /* بلا جدول فروع يبقى الفلتر */ }
+    }
+    if (boundActor > 0) {
+      where += ' AND a.user_id IN (SELECT id FROM auth_users WHERE branch_id = @actorBranch)';
+    }
     // معاملات الشرط وحدها — `limit`/`offset` لا تظهران في استعلام العدّ،
     // و`node:sqlite` يرفض معاملًا مسمّى زائدًا («Unknown named parameter»).
     const whereArgs = {};
-    if (q.user_id) { where += ' AND a.user_id = @userId'; whereArgs.userId = Number(q.user_id); }
+    if (boundActor > 0) whereArgs.actorBranch = boundActor;
+    if (q.user_id) {
+      // `posInt` عندهم يرمي Response خام 400 — المعالج يترجم العلامة.
+      const uid = parseInt(q.user_id, 10);
+      if (!Number.isFinite(uid) || uid <= 0) {
+        const e = new Error('invalid_user_id'); e.rawStatus = 400; throw e;
+      }
+      where += ' AND a.user_id = @userId'; whereArgs.userId = uid;
+    }
     if (q.action) { where += ' AND LOWER(a.action) LIKE @action'; whereArgs.action = `%${String(q.action).toLowerCase()}%`; }
     if (q.from) { where += ' AND date(a.created_at) >= date(@from)'; whereArgs.from = String(q.from); }
     if (q.to) { where += ' AND date(a.created_at) <= date(@to)'; whereArgs.to = String(q.to); }
@@ -691,9 +923,9 @@ function createAuth({ app, gen, clock }) {
     roles, roleByName,
     userCount, createUser, findUser, userById, permissionsFor,
     createSession, session, destroySession, destroyUserSessions, remainingHours,
-    login, createFirstOwner,
+    login, createFirstOwner, setupAdmin, deviceBranchId,
     listUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, touchLastLogin,
-    listSessions, terminateSessions, auditLog,
+    listSessions, terminateSessions, auditLog, logAudit, peekReject,
     // للاختبارات
     _hashPassword: hashPassword,
     _verifyPassword: verifyPassword,
