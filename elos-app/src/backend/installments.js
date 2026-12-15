@@ -39,6 +39,7 @@ const { reqStr, num, posInt, posNum } = require('./text');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const { reverseSalesCommission } = require('./sale-reversals');
 const loyalty = require('./loyalty');
+const { touchRow } = require('../sync/touch');
 
 /** `roundMoney` عند الأصل بلا dp صريح — منازل العملة من القاعدة. */
 class InstallmentBackend {
@@ -406,6 +407,8 @@ class InstallmentBackend {
               payment_method = ?, wallet_type = ?, wallet_id = ?, days_late = ?
           WHERE id = ?
         `).run(principal, paymentMethod, walletType, walletId, daysLate, paymentId);
+        // 4.3.1: جزئي — paid_date فاضي فالرفع التزايدي مش هيلقطه (db.js:24416).
+        touchRow(this.conn, 'installment_payments', paymentId);
       }
 
       // 2.ب — الزيادة على الأقساط الجاية
@@ -433,6 +436,7 @@ class InstallmentBackend {
             SET paid_amount = COALESCE(paid_amount,0) + ?, payment_method = ?, wallet_type = ?, wallet_id = ?
             WHERE id = ?
           `).run(t.take, paymentMethod, walletType, walletId, t.row.id);
+          touchRow(this.conn, 'installment_payments', t.row.id);
         }
       }
 
@@ -471,6 +475,9 @@ class InstallmentBackend {
       if (remaining.cnt === 0) {
         this.conn.prepare(`UPDATE installment_plans SET status = 'completed' WHERE id = ?`).run(payment.plan_id);
       }
+      // 4.3.1: أي دفعة بتغيّر «المتبقي» المرفوع مع صف الخطة، وصف الخطة نفسه
+      // مابيتغيّرش فيه تاريخ — يتلمس مع كل دفعة ناجحة (db.js:24486).
+      touchRow(this.conn, 'installment_plans', payment.plan_id);
     });
 
     const leftAfter = r(dueLeft - principal);
@@ -567,6 +574,8 @@ class InstallmentBackend {
       if (sets.length) {
         args.push(planId);
         this.conn.prepare(`UPDATE installment_plans SET ${sets.join(', ')} WHERE id = ?`).run(...args);
+        // 4.3.1: تعديل الخطة مابيحرّكش تاريخًا تبص عليه دالة الرفع (db.js:24588).
+        touchRow(this.conn, 'installment_plans', planId);
       }
 
       if (schedule) {
@@ -1034,6 +1043,19 @@ class InstallmentBackend {
     const today = new Date().toLocaleDateString('en-CA');
     const monthPrefix = today.slice(0, 7);
 
+    // 🔒 أمان (PARTIAL مقصود): الأصل (db.js:25033) ينطّق الجدول الأساسي
+    // بـbranchScope بس، والـjoin على الخطة/العميل بلا حارس — فجهاز فرع عادي
+    // كان يشوف اسم/رقم عميل فرع آخر وجهاز/فاتورة خطة فرع آخر على صف قسطه.
+    // إشراف الرئيسي سلوك أصلي فيبقى حرفيًا (الحرّاس فاضية عنده)، وغير
+    // الرئيسي تُقصر الصفوف المضمومة على فرعه ويُخفى اسم/رقم عميل فرع آخر
+    // (نفس نمط due() أعلاه). المبالغ/العدّ للصفوف الباقية لا تتغيّر.
+    const hq = this._isHq();
+    const me = this._viewBranch();
+    const planGuard = hq ? '' : ` AND ipl.branch_id = ${me}`;
+    const payGuard = hq ? '' : ` AND pay.branch_id = ${me}`;
+    const clientGuard = (alias) => (hq ? '' : ` AND c.branch_id = ${alias}.branch_id`);
+    const paidCountGuard = hq ? '' : ' AND p2.branch_id = ipl.branch_id';
+
     const unpaidRows = (whereExtra, params) => this.conn.prepare(`
       SELECT pay.id AS payment_id, pay.plan_id, pay.installment_number, pay.due_date,
              (pay.amount - COALESCE(pay.paid_amount,0)) AS amount,
@@ -1043,8 +1065,8 @@ class InstallmentBackend {
              CAST(julianday(date('now','localtime')) - julianday(pay.due_date) AS INTEGER) AS days_late
       FROM installment_payments pay
       JOIN installment_plans ipl ON ipl.id = pay.plan_id
-      LEFT JOIN clients c ON c.id = ipl.client_id
-      WHERE ${this._scope('pay', url)} AND pay.status != 'paid' ${whereExtra}
+      LEFT JOIN clients c ON c.id = ipl.client_id${clientGuard('pay')}
+      WHERE ${this._scope('pay', url)}${planGuard} AND pay.status != 'paid' ${whereExtra}
       ORDER BY pay.due_date ASC
     `).all(...params);
 
@@ -1070,8 +1092,8 @@ class InstallmentBackend {
         FROM installment_collections col
         JOIN installment_payments pay ON pay.id = col.payment_id
         JOIN installment_plans ipl ON ipl.id = col.plan_id
-        LEFT JOIN clients c ON c.id = ipl.client_id
-        WHERE ${this._scope('col', url)} AND substr(col.collected_at,1,7) = ?
+        LEFT JOIN clients c ON c.id = ipl.client_id${clientGuard('col')}
+        WHERE ${this._scope('col', url)}${payGuard}${planGuard} AND substr(col.collected_at,1,7) = ?
         ORDER BY col.collected_at DESC, col.id DESC
       `).all(monthPrefix);
     } else if (kind === 'interest' || kind === 'active') {
@@ -1082,9 +1104,9 @@ class InstallmentBackend {
                ipl.remaining_amount, ipl.installments_count, ipl.status, ipl.created_at,
                c.name AS client_name, c.phone AS client_phone,
                (SELECT COUNT(*) FROM installment_payments p2
-                 WHERE p2.plan_id = ipl.id AND p2.status = 'paid') AS paid_count
+                 WHERE p2.plan_id = ipl.id AND p2.status = 'paid'${paidCountGuard}) AS paid_count
         FROM installment_plans ipl
-        LEFT JOIN clients c ON c.id = ipl.client_id
+        LEFT JOIN clients c ON c.id = ipl.client_id${clientGuard('ipl')}
         WHERE ${this._scope('ipl', url)}
         ${kind === 'active' ? `AND ipl.status = 'active'` : ``}
         ORDER BY ipl.created_at DESC

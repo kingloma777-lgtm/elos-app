@@ -9,6 +9,8 @@ const { openMeta, stampMeta, readMeta } = require('./meta');
 const { readStatus, evaluate } = require('./status');
 const { backupTo, restoreFromBackup } = require('./backup');
 const { DbError, CODES } = require('./errors');
+const { runSchemaPackage431, migration73, migration204,
+  ensureStoreSchema, ensureStoreRequestsSchema } = require('./migrations-431');
 
 const DEFAULT_SCHEMA = path.join(__dirname, 'schema', 'elos-schema.sql');
 
@@ -57,6 +59,8 @@ class AppDatabase {
     this.db = null;
     this.meta = null;
     this.buildResult = null;
+    this.migrationFailures = [];
+    this.migrationResults = {};
   }
 
   /** يفتح ويبني (idempotent) ويسجّل الإصدار */
@@ -72,7 +76,13 @@ class AppDatabase {
     this.db = openDb(this.dbPath, { busyTimeout: this.busyTimeout });
     try {
       this.buildResult = buildFromDump(this.db, sqlText, { source: path.basename(this.schemaPath) });
-      ensureRepairPartsArchive(this.db);
+      // Official 4.3.1 schema package (M73 rescue, M204, M205, M206, M207):
+      // runs on every open, each step failure-isolated like the reference
+      // (recorded in migrationFailures, boot continues). tech_notify_outbox
+      // is deliberately NOT created here — lazy on first enqueue.
+      const pkg = runSchemaPackage431(this.db, { ensureRepairPartsArchive });
+      this.migrationFailures = pkg.failures;
+      this.migrationResults = pkg.results;
       this.meta = openMeta(this.metaPath);
       stampMeta(this.meta, {
         version: this.buildResult.version,
@@ -110,6 +120,9 @@ class AppDatabase {
       open: (p) => openDb(p),
     });
     this.db = r.db;
+    const pkg = runSchemaPackage431(this.db, { ensureRepairPartsArchive });
+    this.migrationFailures = pkg.failures;
+    this.migrationResults = pkg.results;
     // الميتا تُعاد ختمها من إصدار القاعدة المسترجعة نفسها
     stampMeta(this.meta, { version: r.version, source: 'restore:' + path.basename(backupPath) });
     this.buildResult = { built: false, version: r.version, statements: 0, reason: 'restored' };
@@ -127,6 +140,11 @@ class AppDatabase {
 module.exports = {
   AppDatabase,
   ensureRepairPartsArchive,
+  runSchemaPackage431,
+  migration73,
+  migration204,
+  ensureStoreSchema,
+  ensureStoreRequestsSchema,
   SCHEMA_VERSION,
   DEFAULT_SCHEMA,
   readVersion,
