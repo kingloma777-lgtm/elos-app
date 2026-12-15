@@ -55,6 +55,14 @@ class PurchasesBackend {
 
   _branch() { return currentBranchId(this.conn); }
 
+  /** Effective branch: bound user's branch overrides the device branch. */
+  _viewBranch() {
+    if (this.views && typeof this.views.currentBranch === 'function') {
+      return Number(this.views.currentBranch()) || this._branch();
+    }
+    return this._branch();
+  }
+
   _own(alias) {
     const col = alias ? `${alias}.branch_id` : 'branch_id';
     return `${col} = ${this._branch()}`;
@@ -476,7 +484,9 @@ class PurchasesBackend {
       battery_cycles: parseBatteryCycles,
     };
 
-    const result = withTransaction(conn, () => {
+    let result;
+    try {
+      result = withTransaction(conn, () => {
       const ids = [...new Set((Array.isArray(p.purchase_ids) ? p.purchase_ids : []).map((x) => parseInt(x, 10)).filter(Number.isFinite))];
       if (!ids.length) fail('مفيش توريدات للتعديل');
       const byId = new Map((Array.isArray(p.rows) ? p.rows : []).map((r) => [Number(r.purchase_id), r]));
@@ -498,7 +508,7 @@ class PurchasesBackend {
 
       const rows = [];
       for (const id of ids) {
-        const pr = conn.prepare(`SELECT * FROM purchases WHERE id = ? AND ${this._own('')}`).get(id);
+        const pr = conn.prepare(`SELECT * FROM purchases WHERE id = ? AND branch_id = ${this._viewBranch()}`).get(id);
         if (!pr) fail(`التوريد #${id} مش موجود في الفرع ده`, 404);
         if (pr.source_type === 'customer' || ['customer', 'trade_in', 'mobile'].includes(pr.purchase_type)) {
           fail('شراء جهاز من زبون/استبدال اتدفع من الدرج — مابيتعدّلش من فاتورة المورد.');
@@ -677,6 +687,11 @@ class PurchasesBackend {
         old: rows.map((r) => ({ id: r.id, total: r.pr.total_cost, paid: r.pr.paid_now, supplier_id: r.pr.supplier_id })),
       };
     });
+    } catch (error) {
+      // Original wraps non-domain errors: 'فشل تعديل التوريد: ...' 500 (db.js:11732).
+      if (error instanceof BackendError) throw error;
+      throw new Error('فشل تعديل التوريد: ' + (error && error.message));
+    }
 
     this._audit('DEVICE_PURCHASE_EDITED', { purchase_ids: p.purchase_ids, supplier_id: p.supplier_id || null, ...result }, actor.userId);
     const { old, ...out } = result;
@@ -819,15 +834,21 @@ class PurchasesBackend {
     const conn = this.conn;
     const q = Object.fromEntries((url && url.searchParams ? url.searchParams : new URLSearchParams()).entries());
     let purchaseId = null;
+    // Security (PARTIAL): original returns any branch's seller-ID photos by
+    // purchase/device id (db.js:11179, unscoped). Bound/non-HQ-device users
+    // only see their branch; HQ-device admin keeps review access.
+    const canSee = (branchId) => !(this.views && typeof this.views.canAccessBranch === 'function')
+      || this.views.canAccessBranch(branchId);
     if (q.purchase_id) {
       purchaseId = posInt(q.purchase_id, 'رقم عملية الشراء غير صحيح', 'purchase_id');
-      if (!conn.prepare('SELECT 1 FROM purchases WHERE id = ?').get(purchaseId)) {
+      const row = conn.prepare('SELECT branch_id FROM purchases WHERE id = ?').get(purchaseId);
+      if (!row || !canSee(row.branch_id)) {
         throw new BackendError(CODES.NOT_FOUND, 'عملية الشراء غير موجودة');
       }
     } else if (q.device_id) {
       const deviceId = posInt(q.device_id, 'رقم الجهاز غير صحيح', 'device_id');
-      const last = conn.prepare('SELECT id FROM purchases WHERE device_id = ? ORDER BY id DESC LIMIT 1').get(deviceId);
-      if (!last) return { purchase_id: null, attachment_id: null, purchase_ids: [], count: 0, attachments: [] };
+      const last = conn.prepare('SELECT id, branch_id FROM purchases WHERE device_id = ? ORDER BY id DESC LIMIT 1').get(deviceId);
+      if (!last || !canSee(last.branch_id)) return { purchase_id: null, attachment_id: null, purchase_ids: [], count: 0, attachments: [] };
       purchaseId = last.id;
     } else {
       throw new BackendError(CODES.INVALID_INPUT, 'purchase_id أو device_id مطلوب');
@@ -853,7 +874,7 @@ class PurchasesBackend {
       const ph = ids.map(() => '?').join(',');
       const found = conn.prepare(`SELECT id, branch_id FROM purchases WHERE id IN (${ph})`).all(...ids);
       if (found.length !== ids.length) throw new BackendError(CODES.NOT_FOUND, 'عملية شراء غير موجودة');
-      const me = Number(this._branch());
+      const me = Number(this._viewBranch());
       if (found.some((r) => r.branch_id != null && Number(r.branch_id) !== me)) {
         throw new BackendError(CODES.FORBIDDEN, 'عملية الشراء دي تبع فرع تاني — الصور بتتضاف من جهاز الفرع نفسه');
       }
@@ -875,7 +896,7 @@ class PurchasesBackend {
   // ══════════════════════════════════════════════════════════════════
   invoiceNumber(type) {
     const conn = this.conn;
-    const branchId = this._branch();
+    const branchId = this._viewBranch();
     return withTransaction(conn, () => {
       const counter = conn.prepare('SELECT * FROM invoice_counters WHERE branch_id = ? AND type = ?').get(branchId, type);
       if (!counter) {
@@ -895,7 +916,7 @@ class PurchasesBackend {
   ordersList(url, canCost) {
     const conn = this.conn;
     const sp = (url && url.searchParams) || new URLSearchParams();
-    const me = this._branch();
+    const me = this._viewBranch();
     const id = sp.get('id');
     if (id) {
       const o = purchaseOrders.getOrder(conn, id, me);
@@ -911,20 +932,20 @@ class PurchasesBackend {
 
   ordersSave(p = {}, actor = {}, canCost = true) {
     const saved = purchaseOrders.saveOrders(this.conn, p.orders, {
-      branchId: this._branch(), username: actor.username, userId: actor.userId,
+      branchId: this._viewBranch(), username: actor.username, userId: actor.userId,
     });
     this._audit('PURCHASE_ORDER_SAVE', { orders: saved.map((o) => o.order_number) }, actor.userId);
     return { ok: true, orders: canCost ? saved : purchaseOrders.stripCosts(saved) };
   }
 
   ordersMarkSent(p = {}, actor = {}, canCost = true) {
-    const order = purchaseOrders.markSent(this.conn, posInt(p.id, 'رقم الطلب غير صحيح', 'id'), p.channel, this._branch());
+    const order = purchaseOrders.markSent(this.conn, posInt(p.id, 'رقم الطلب غير صحيح', 'id'), p.channel, this._viewBranch());
     this._audit('PURCHASE_ORDER_SENT', { id: order.id, order_number: order.order_number, channel: order.last_send_channel }, actor.userId);
     return { ok: true, order: canCost ? order : purchaseOrders.stripCosts(order) };
   }
 
   ordersDelete(p = {}, actor = {}) {
-    const r = purchaseOrders.deleteOrder(this.conn, posInt(p.id, 'رقم الطلب غير صحيح', 'id'), this._branch());
+    const r = purchaseOrders.deleteOrder(this.conn, posInt(p.id, 'رقم الطلب غير صحيح', 'id'), this._viewBranch());
     this._audit('PURCHASE_ORDER_DELETE', { id: Number(p.id), ...r }, actor.userId);
     return Object.assign({ ok: true }, r);
   }
