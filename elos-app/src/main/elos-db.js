@@ -170,6 +170,36 @@ const adminOnly = (ctx) => (
     : fail('هذه العملية مخصصة للمديرين فقط', 403)
 );
 
+/** أخطاء الإعدادات بشكل الأصل: {error} فقط (err() عندهم، بلا code/details). */
+const settingsJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /FORBIDDEN/.test(e.code) ? 403
+          : /UNAUTHORIZED/.test(e.code) ? 401 : 400;
+      return fail(e.message, status);
+    }
+    throw e;
+  }
+};
+
+/**
+ * النسخة الاحتياطية قاعدة الشركة كلها: مدير غير مربوط أو مربوط بالرئيسي
+ * فقط — مدير فرع لا يُخرج بيانات بقية الفروع في ملف (الأصل يسمح لأي مدير).
+ */
+const backupGuard = (ctx) => {
+  const no = adminOnly(ctx); if (no) return no;
+  const bound = Number(ctx.session && ctx.session.branchId) || 0;
+  if (bound > 0 && bound !== 1) return fail('النسخ الاحتياطي للفرع الرئيسي فقط', 403);
+  return null;
+};
+const actorOfSettings = (ctx, extra = {}) => ({
+  userId: ctx.session ? ctx.session.userId : null,
+  role: ctx.session ? ctx.session.role : null,
+  branchId: ctx.session ? ctx.session.branchId : 0,
+  ...extra,
+});
+
 /**
  * الفاعل كما تحتاجه وحدات الـBackend: `{userId, username, branchId, role}`.
  * لا شيء غير موجود في الجلسة يُختلق — الجلسة بلا مستخدم تعطي `null`.
@@ -369,8 +399,43 @@ const int = (v) => (v === undefined || v === null || v === '' ? null : Number(v)
 // ── الترخيص ────────────────────────────────────────────────────────
 // التحويل من حمولتنا إلى حقول شاشتهم يعيش في `licence-shapes.js` لا هنا:
 // هذا الملف جسرٌ ينقل ولا يحسب (t54)، والحساب فيه مرفوض ولو كان على تواريخ.
-const { detailOf, daysLeft, messageFor } = require('./licence-shapes');
+const {
+  detailOf, daysLeft, messageFor, dateOnly, statusOf, trialStatusOf, addonsOf, parseTrialPhone,
+} = require('./licence-shapes');
 const licenceOf = (ctx) => (ctx && ctx.licence ? ctx.licence : null);
+// غياب مدير الترخيص عندهم 500 بنصّه (db.js:2436) — لا 503 مخترعة.
+const licenceMissing = () => fail('License manager not initialized', 500);
+
+// فحص تحديثات LAN وحالة واتساب المحلية: حسابهما في الـbackend، والجسر ينقل.
+const { createSyncCheck } = require('../backend/sync-check');
+const { waStatus } = require('../backend/wa-status');
+// الطوابع حالة عملية واحدة كما عندهم (middleware.js tableLastModified)؛
+// تُعلّق على كائن التطبيق لأن backend() قد يبني ctx جديدًا كل طلب.
+const syncCheckOf = (ctx) => (ctx && ctx.app
+  ? (ctx.app.__syncCheck || (ctx.app.__syncCheck = createSyncCheck()))
+  : createSyncCheck());
+
+// حالة التحديث: لا عميل تحديث محليًا، فالجواب الصادق هو شكل «أوفلاين»
+// عندهم (update-checker.js) بكاش 6 ساعات (db.js:33121) — لا ادّعاء تحديث.
+let updateStatusCache = null;
+function offlineUpdateStatus() {
+  const now = Date.now();
+  if (!updateStatusCache || (now - updateStatusCache.at) > 6 * 60 * 60 * 1000) {
+    updateStatusCache = {
+      at: now,
+      status: {
+        current: APP_VERSION || '0.0.0',
+        latest: null,
+        updateAvailable: false,
+        forceUpdate: false,
+        downloadUrl: null,
+        notes: null,
+        offline: true,
+      },
+    };
+  }
+  return updateStatusCache.status;
+}
 
 /**
  * جسم الدخول — مشترك بين `/login` و`/auth/login`، وعبره يمرّ IPC
@@ -518,7 +583,7 @@ const ROUTES = {
   // عامٌّ بلا جلسة: هو فحص حياة، لا يقرأ بيانات.
   'health': {
     method: 'GET',
-    async run() { return json({ ok: true, service: 'elos-db' }); },
+    async run() { return json({ status: 'ok', timestamp: Date.now() }); },
   },
 
   // POST /login — db.js:4212.
@@ -1185,9 +1250,9 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.purchases(url)); },
   },
 
-  // GET /shift-closings — db.js:19735
+  // GET /shift-closings — db.js:19766 (بلا فحص فعل عندهم: أي فعل يردّ القائمة)
   'shift-closings': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.shiftClosings(url)); },
   },
 
@@ -1618,7 +1683,8 @@ const ROUTES = {
     method: 'GET',
     async run(ctx) {
       const no = adminOnly(ctx); if (no) return no;
-      return json(ctx.branches.joinToken());
+      // خطأ الأصل `{error}` وحده (db.js:15075) — بلا غلاف code/details.
+      return branchJson(() => ctx.branches.joinToken());
     },
   },
 
@@ -2099,18 +2165,19 @@ const ROUTES = {
   },
 
   // ══════════════════════════════════════════════════════════════════
-  // شاشة الترخيص — خمسة مسارات، وكلها قبل الدخول.
+  // شاشة الترخيص — ستة مسارات، وكلها قبل الدخول (db.js:2434-2955).
   //
   // شجرة `license.html` و`js/license-screen.js` عندهم لا تتغيّر بحرف. هي
   // تسأل بأشكالها، وواجبنا أن نردّ بالأشكال التي تقرأها:
   //
-  //   GET  license/status       → { valid }
+  //   GET  license/status       → { valid, type, key, businessName, … }
   //   GET  license/machine-id   → { machineId }
   //   POST license/activate     → { success, valid, typeName, expiryDate,
-  //                                daysRemaining, isLifetime } | { error }
-  //   POST license/start-trial  → { success, daysRemaining } |
+  //                                daysRemaining, isLifetime } | { valid:false, error }
+  //   POST license/start-trial  → { success, daysRemaining, expiryDate } |
   //                                { success:false, field:'phone', error }
-  //   GET  license/trial-status → { used, active, daysRemaining, expiryDate }
+  //   GET  license/trial-status → { exists, used, active, daysRemaining, expiryDate }
+  //   GET  license/addons       → { addons: [] }
   //
   // والتحويل كله في `licence-shapes.js`: من حمولتنا الموقّعة إلى حقولهم.
   // لا سطر في شجرتهم يعرف شيئًا عن `sell` ولا عن `trial_ends_at`.
@@ -2119,9 +2186,8 @@ const ROUTES = {
     method: 'GET',
     async run(ctx) {
       const l = licenceOf(ctx);
-      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
-      const g = l.client.gate();
-      return json({ valid: g.allow, reason: g.reason, ...detailOf(g.payload) });
+      if (!l) return licenceMissing();
+      return json(statusOf(l.client.gate()));
     },
   },
 
@@ -2129,7 +2195,7 @@ const ROUTES = {
     method: 'GET',
     async run(ctx) {
       const l = licenceOf(ctx);
-      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      if (!l) return licenceMissing();
       // البصمة لا رقم التنصيب: هذا ما يُقرأ للدعم على الهاتف، ويجب أن يبقى
       // صالحًا بعد إعادة التثبيت.
       return json({ machineId: l.identity().fingerprint });
@@ -2140,10 +2206,15 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const l = licenceOf(ctx);
-      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      if (!l) return licenceMissing();
       const body = await readBody(request);
-      const key = String(body.licenseKey || body.key || '').trim();
-      if (!key) return json({ success: false, valid: false, error: 'يرجى إدخال مفتاح الترخيص' });
+      // عندهم `licenseKey` وحده (db.js:2455): غيابه 400، وغير النصّي أو
+      // الفارغ بعد التقليم مفتاح غير صالح محليًا بلا نداء خادم.
+      if (!body.licenseKey) return fail('مفتاح الترخيص مطلوب', 400);
+      if (typeof body.licenseKey !== 'string' || !body.licenseKey.trim()) {
+        return json({ valid: false, error: 'مفتاح الترخيص غير صالح' });
+      }
+      const key = body.licenseKey.trim();
 
       const id = l.identity();
       const out = await l.client.activate({
@@ -2168,7 +2239,7 @@ const ROUTES = {
         return json({ success: true, valid: true, ...detailOf(out.payload) });
       }
 
-      return json({ success: false, valid: false, error: messageFor(out.reason, out.transport) });
+      return json({ valid: false, error: messageFor(out.reason, out.transport) });
     },
   },
 
@@ -2176,14 +2247,16 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const l = licenceOf(ctx);
-      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
-      const body = await readBody(request);
-
-      // الرقم يُفحص هنا لا عندهم: الشاشة تضع الرسالة تحت الخانة حين تقول
-      // `field: 'phone'`، وهذا كل ما تحتاجه منّا.
-      const phone = String(body.phone || '').replace(/[^\d]/g, '');
-      if (phone.length < 8 || phone.length > 15) {
-        return json({ success: false, field: 'phone', error: 'اكتب رقم واتساب صحيح' });
+      if (!l) return licenceMissing();
+      // ترخيص مدفوع صالح يمنع التجربة عندهم قبل فحص الرقم (db.js:2866).
+      const gate = l.client.gate();
+      if (gate.allow && gate.payload && !gate.payload.trial_ends_at) {
+        return json({ success: false, error: 'يوجد ترخيص مفعّل بالفعل على هذا الجهاز.' });
+      }
+      const body = (await readBody(request)) || {};
+      const contact = parseTrialPhone(body.phone);
+      if (!contact.ok) {
+        return json({ success: false, field: 'phone', error: contact.error });
       }
 
       const id = l.identity();
@@ -2194,8 +2267,13 @@ const ROUTES = {
       });
 
       if (out.sell && out.payload) {
-        const days = daysLeft(out.trialEndsAt || out.payload.trial_ends_at || out.payload.expires_at);
-        return json({ success: true, daysRemaining: days, reused: out.reused === true });
+        const endsAt = out.trialEndsAt || out.payload.trial_ends_at || out.payload.expires_at;
+        return json({
+          success: true,
+          ...(out.reused === true ? { alreadyActive: true } : {}),
+          daysRemaining: daysLeft(endsAt),
+          expiryDate: dateOnly(endsAt),
+        });
       }
 
       return json({ success: false, error: messageFor(out.reason, out.transport) });
@@ -2206,84 +2284,73 @@ const ROUTES = {
     method: 'GET',
     async run(ctx) {
       const l = licenceOf(ctx);
-      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
-      const id = l.identity();
-
-      // الشاشة تسأل سؤالين مختلفين في سطر واحد: «هل سبق أن أخذت تجربة؟»
-      // و«هل ما زالت جارية؟». الأول جوابه عند الخادم وحده. والثاني لا:
-      // الجارية تُقاس على الوقت الفعّال من بصمة الساعة، وهو نفس ما تحكم به
-      // البوابة. ولو أخذنا الثاني من الخادم لأمكن أن تقول الشاشة «باقي ٧
-      // أيام» والبرنامج رافض أن يفتح — وهو أسوأ من الرفض نفسه.
+      if (!l) return licenceMissing();
+      // الحمولة المحلية المتحقَّقة تحسم التجربة الجارية/المنتهية على
+      // الوقت الفعّال — نفس ما تحكم به البوابة — والخادم يُسأل فقط
+      // حين لا حمولة تجربة عندنا (هل استُخدمت على جهاز آخر؟).
       const gate = l.client.gate();
-      if (gate.reason === 'trial_expired' && gate.payload) {
-        return json({
-          used: true,
-          active: false,
-          daysRemaining: 0,
-          expiryDate: gate.payload.trial_ends_at
-            ? String(gate.payload.trial_ends_at).slice(0, 10)
-            : null,
-          source: 'clock',
-        });
+      if (gate.payload && gate.payload.trial_ends_at) {
+        return json(trialStatusOf(gate, null));
       }
+      const st = await l.client.trialStatus({ fingerprint: l.identity().fingerprint });
+      return json(trialStatusOf(gate, st));
+    },
+  },
 
-      const st = await l.client.trialStatus({ fingerprint: id.fingerprint });
-
-      if (!st.ok) {
-        // لا نَعِد بتجربة لا نستطيع تأكيدها. الشاشة ستُظهر المسار، والضغط
-        // عليه سيحاول فعلًا ويقول ما حدث.
-        return json({ used: false, active: false, unavailable: true });
-      }
-
-      return json({
-        used: st.used === true,
-        active: st.active === true,
-        daysRemaining: st.days_left === undefined ? null : st.days_left,
-        expiryDate: st.trial_ends_at ? String(st.trial_ends_at).slice(0, 10) : null,
-        source: 'server',
-      });
+  // GET license/addons — db.js:2942 · قبل الدخول، وبلا مدير ترخيص [].
+  'license/addons': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      return json({ addons: l ? addonsOf(l.client.gate()) : [] });
     },
   },
 
   // ══════════════════════════════════════════════════════════════════
-  // المسارات المحجوبة — **مسجَّلة**، وتردّ 503 باسم الخدمة الغائبة.
+  // حالة الخدمات المحلية — الجزء المحلي من مسارات تبدو خارجية.
   //
-  // الفرق بين هذا وبين الغياب: الغائب يردّ `[]` فتُقرأ «شبكة»، والمحجوب
-  // يردّ `{error, code:'EXTERNAL_SERVICE', service}` فتُقرأ «خدمة غير
-  // موجودة». وكل مستهلكيهم يفحصون `res.ok` قبل القراءة
-  // (`js/industry.js:370` · `shared.js:621` · `spa/app.js:388` ·
-  // `spa/branch-requests-badge.js:40`) فالحالة غير 200 مسارٌ متوقَّع عندهم.
+  // `wa-status`: عميل واتساب غائب، فالحالة `disconnected` صادقة مع
+  // إعدادات/طابور الجهاز (backend/wa-status.js). `api/sync/check`:
+  // فحص طوابع LAN محلي (backend/sync-check.js). `update-status`: شكل
+  // الأوفلاين عندهم بلا ادّعاء تحديث. `api/network/current-config`:
+  // قراءة إعداد الشبكة من البيئة كما `config.js:182` عندهم.
   // ══════════════════════════════════════════════════════════════════
-  'license/addons': {
-    method: 'GET',
-    blocked: 'licensing',
-    // الترخيص نفسه صار موجودًا (المسارات الخمسة أعلاه)، لكن **الإضافات**
-    // (مقاعد الموبايل) لم تُنفَّذ بعد. الرسالة تقول ذلك، ولا تقول «الخدمة
-    // غائبة» — الكذب الصغير في رسالة يجعل التشخيص يكذب.
-    async run() { return blocked('licensing', 'إضافات الترخيص (مقاعد الموبايل) غير منفَّذة محليًا'); },
-  },
   'wa-status': {
     method: 'GET',
-    blocked: 'whatsapp',
-    async run() { return blocked('whatsapp', 'عميل واتساب غير موجود محليًا'); },
+    async run(ctx) {
+      try {
+        return json(waStatus(ctx.app.db));
+      } catch (error) {
+        return fail('فشل جلب حالة واتساب: ' + error.message, 500);
+      }
+    },
   },
   'api/sync/check': {
     method: 'POST',
-    blocked: 'sync',
-    async run() { return blocked('sync', 'خدمة المزامنة السحابية غير موجودة محليًا'); },
+    async run(ctx, request) {
+      try {
+        const body = await readBody(request);
+        return json(syncCheckOf(ctx).check(body));
+      } catch (error) {
+        return json({ hasUpdates: false, error: error.message });
+      }
+    },
   },
   'update-status': {
     method: 'GET',
-    blocked: 'updater',
-    async run() { return blocked('updater', 'خدمة التحديث غير موجودة محليًا'); },
+    async run() { return json(offlineUpdateStatus()); },
   },
-  // GET /api/network/current-config — يقرأه تبويب «الشبكة» في الإعدادات
-  // (`js/network.js`). عندهم وحدة شبكة (`src/net/` هناك) تكلّم خدمة
-  // الترخيص/المزامنة؛ عندنا لا خدمة، فمحجوب بالاسم لا صفرًا.
   'api/network/current-config': {
     method: 'GET',
-    blocked: 'network',
-    async run() { return blocked('network', 'وحدة الشبكة السحابية غير موجودة محليًا'); },
+    async run() {
+      return json({
+        mode: process.env.ELOS_SERVER_MODE || 'local',
+        port: parseInt(process.env.ELOS_SERVER_PORT, 10) || 48572,
+        serverIP: process.env.ELOS_SERVER_IP || null,
+        clientMode: process.env.ELOS_CLIENT_MODE === 'true',
+        isNetworkMode: process.env.ELOS_SERVER_MODE === 'network',
+      });
+    },
   },
 
   // ══════════════════════════════════════════════════════════════════
@@ -2299,12 +2366,24 @@ const ROUTES = {
   'create-backup': {
     method: 'POST',
     async run(ctx, request) {
+      const no = backupGuard(ctx); if (no) return no;
       const body = await readBody(request);
       const dataDir = path.dirname(path.dirname(ctx.app.dbPath));
       const dir = path.join(dataDir, 'backups');
 
-      const wanted = body && body.customPath ? String(body.customPath).trim() : '';
-      const dest = wanted || path.join(dir, backupArchive.dailyName());
+      // customPath نصّي فقط (الأصل يتجاهل غير النصّي)؛ النسبي يُحسم داخل
+      // مجلد البيانات لا مجلد عمل العملية.
+      let wanted = body && typeof body.customPath === 'string' ? body.customPath.trim() : '';
+      if (wanted && !path.isAbsolute(wanted)) wanted = path.join(dataDir, wanted);
+      let dest = wanted;
+      if (!dest) {
+        dest = path.join(dir, backupArchive.dailyName());
+        // اسم الثانية الواحدة يتصادم (نسختان متتاليتان/متزامنتان): لاحقة
+        // ترتيبية بدل فشل — ولا كتابة فوق نسخة موجودة أبدًا.
+        for (let i = 2; fs.existsSync(dest); i += 1) {
+          dest = path.join(dir, backupArchive.dailyName().replace(/\.temo$/, `-${i}.temo`));
+        }
+      }
 
       let result;
       try {
@@ -2315,7 +2394,15 @@ const ROUTES = {
           appVersion: APP_VERSION,
         });
       } catch (err) {
-        return fail(`تعذّر إنشاء النسخة: ${err.message}`, 500);
+        try {
+          ctx.app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+            .run('BACKUP_FAILED', JSON.stringify({ type: 'manual', error: String(err.message || err).split(dest).join(path.basename(dest)) }),
+              ctx.session ? ctx.session.userId : null);
+        } catch (_e) { /* السجل لا يغيّر الرد */ }
+        const clean = String(err.message || err)
+          .replace(/[^\s]*\.snapshot-[^\s]*/g, '<snapshot>')
+          .split(dest).join(path.basename(dest));
+        return json({ success: false, error: clean });
       }
 
       // سجل النسخ — ملف JSON بجوار الملفات، لا جدول جديد في القاعدة.
@@ -2328,14 +2415,16 @@ const ROUTES = {
           user: ctx.session ? ctx.session.username || null : null,
         });
       } catch (_err) { /* السجل ليس شرطًا لصلاحية النسخة */ }
+      try {
+        ctx.app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+          .run('BACKUP_CREATED', JSON.stringify({ type: 'manual', file: result.path }),
+            ctx.session ? ctx.session.userId : null);
+      } catch (_e) { /* السجل لا يغيّر الرد */ }
 
       return json({
         success: true,
         file: result.path,
         pathForDisplay: result.path,
-        bytes: result.bytes,
-        sha256: result.sha256,
-        tables: result.manifest.tables.length,
       });
     },
   },
@@ -2344,12 +2433,21 @@ const ROUTES = {
   'backup-history': {
     method: 'GET',
     async run(ctx) {
-      const dataDir = path.dirname(path.dirname(ctx.app.dbPath));
-      const list = backupArchive.readIndex(path.join(dataDir, 'backups'));
-      const history = list
-        .slice()
-        .reverse()
-        .map((e) => ({ date: e.date, username: e.user, file: e.file, bytes: e.bytes }));
+      const no = backupGuard(ctx); if (no) return no;
+      // المصدر audit_log كما الأصل (db.js:3867): آخر 20 BACKUP_CREATED.
+      const rows = ctx.app.db.prepare(`
+        SELECT a.details, a.created_at, u.username
+        FROM audit_log a
+        LEFT JOIN users u ON u.id = a.user_id
+        WHERE a.action = 'BACKUP_CREATED'
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT 20
+      `).all();
+      const history = rows.map((r) => {
+        let details = {};
+        try { details = JSON.parse(r.details || '{}'); } catch (_e) { details = {}; }
+        return { date: r.created_at, username: r.username || 'نظام', file: details.file || '' };
+      });
       return json({ success: true, history });
     },
   },
@@ -3497,7 +3595,7 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return json(ctx.branches.setSyncToken(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return branchJson(() => ctx.branches.setSyncToken(p, { userId: ctx.session ? ctx.session.userId : null }));
     },
   },
 
@@ -3533,10 +3631,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.settings.saveBatch(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        role: ctx.session ? ctx.session.role : null,
-      }));
+      return settingsJson(() => ctx.settings.saveBatch(p, actorOfSettings(ctx)));
     },
   },
 
@@ -3545,10 +3640,20 @@ const ROUTES_METHOD = {
   'POST settings/first-setup': {
     method: 'POST',
     async run(ctx, request) {
+      // بعد اكتمال الإعداد: مدير فقط برسائل الأصل حرفًا (db.js:4043) —
+      // لا settings/write. قبلها: نافذة التنصيب العامة بقيود backend.
+      const done = ctx.settings.isSetupCompleted();
+      if (done) {
+        if (!ctx.session) {
+          return fail('الإعداد مكتمل بالفعل. هذه العملية تتطلب صلاحية المدير.', 401);
+        }
+        const no = adminOnly(ctx); if (no) return no;
+        const bound = Number(ctx.session.branchId) || 0;
+        if (bound > 0 && bound !== 1) return fail('إعدادات الشركة للفرع الرئيسي فقط', 403);
+      }
       const p = await readBody(request);
-      return json(ctx.settings.firstSetup(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-      }));
+      return settingsJson(() => ctx.settings.firstSetup(p,
+        actorOfSettings(ctx, { public: !done })));
     },
   },
 
@@ -4227,7 +4332,7 @@ const DYNAMIC = [
   // PUT /settings/:key — `raw: true` **ضروري**: المفتاح حساس لحالة الحروف
   // (`companyName` ≠ `companyname`)، والتطبيع كان يكتب مفتاحًا لا يقرأه أحد
   // ويرجّع 200 كأنه نجح (db.js:24062).
-  { re: /^settings\/([^/]+)$/, method: 'PUT', key: 'settings-update', raw: true },
+  { re: /^settings\/([^/]+)(?:\/.*)?$/, method: 'PUT', key: 'settings-update', raw: true },
   // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ──────────────
   { re: /^repair-parts\/(\d+)\/restore$/, method: 'POST', key: 'repair-part-restore' },
   { re: /^repair-parts\/([^/]+)$/, method: 'PUT', key: 'repair-part-update', raw: true },
@@ -4293,6 +4398,13 @@ const DYNAMIC = [
   { re: /^repairs\/(\d+)\/parts$/, method: 'GET', key: 'repair-parts-list' },
   // POST /repairs/:id/parts/reserve — db.js:40840 (`raw`: posInt يردّ نصًّا خامًا)
   { re: /^repairs\/([^/]+)\/parts\/reserve$/, method: 'POST', key: 'repair-part-reserve', raw: true },
+  // shift-closings/:id/details — db.js:19786: أي فعل، المعرّف parseInt
+  // (غير الرقمي 400 داخل المعالج)، والمقاطع الزائدة تُتجاهل.
+  { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'shift-closing-details', raw: true },
+  { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'shift-closing-details', raw: true },
+  { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'PUT', key: 'shift-closing-details', raw: true },
+  { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'PATCH', key: 'shift-closing-details', raw: true },
+  { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'DELETE', key: 'shift-closing-details', raw: true },
   { re: /^repair-day-closings\/(\d+)\/details$/, method: 'GET', key: 'repair-day-closing-details' },
   { re: /^repairs\/(\d+)$/, method: 'GET', key: 'repair-detail' },
   // ── الأقساط بمعرّف — db.js:24244 · 24265 · 24482 · 24594 · 24813 ──
@@ -4822,9 +4934,7 @@ const DYNAMIC_ROUTES = {
     method: 'PUT',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.settings.updateOne(ctx.params.id, p, {
-        userId: ctx.session ? ctx.session.userId : null,
-      }));
+      return settingsJson(() => ctx.settings.updateOne(ctx.params.id, p, actorOfSettings(ctx)));
     },
   },
 
@@ -5137,6 +5247,14 @@ const DYNAMIC_ROUTES = {
     },
   },
 
+  'shift-closing-details': {
+    method: '*',
+    async run(ctx) {
+      const r = ctx.views.shiftClosingDetails(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
   'repair-day-closing-details': {
     method: 'GET',
     async run(ctx) { return json(ctx.repairs.closingDetails(ctx.params.id)); },
@@ -5221,17 +5339,24 @@ const PUBLIC_ALWAYS = new Set([
   // بوّابة الإقلاع: تُسأل قبل وجود أي حساب، وقبل الدخول — فعامة دائمًا.
   // (عندهم داخل الكتلة السابقة لـrequireAuth — db.js:3695 قبل 4151.)
   'settings/check-setup',
-  // شاشة الترخيص تسبق الدخول، فلا جلسة بعد.
-  'license/status',
-  'license/machine-id',
-  'license/activate',
-  'license/start-trial',
-  'license/trial-status',
   // شاشة الدخول تنادي `users/active` قبل أي جلسة — والأصل يعفيها من
   // `requireAuth` صراحةً (`db/middleware.js:729`).
   'users/active',
 ]);
 const PUBLIC_UNTIL_SETUP = new Set(['users/setup-admin', 'settings/first-setup']);
+// مسارات قبل بوّابة requireAuth عندهم بفعلها وحده (db.js:2434-3605):
+// شاشة الترخيص تسبق الدخول، وإعداد الشبكة وفحص طوابع LAN يُسألان قبل
+// الجلسة. فعل آخر على نفس المسار يسقط للبوّابة كما عندهم (401 بلا جلسة).
+const PUBLIC_METHOD = new Map([
+  ['license/status', 'GET'],
+  ['license/machine-id', 'GET'],
+  ['license/activate', 'POST'],
+  ['license/start-trial', 'POST'],
+  ['license/trial-status', 'GET'],
+  ['license/addons', 'GET'],
+  ['api/network/current-config', 'GET'],
+  ['api/sync/check', 'POST'],
+]);
 
 /**
  * مسارات يعفيها الأصل من فحص الصلاحية المركزي (`db.js:4179-4187`).
@@ -5245,6 +5370,8 @@ const PUBLIC_UNTIL_SETUP = new Set(['users/setup-admin', 'settings/first-setup']
  * الأصل يسمح له بها صراحةً (هي أداة الكاشير لتأكيد مدير قبل عملية حساسة).
  */
 const AUTHZ_SKIP = new Set([
+  // PRE_GATE عندهم (middleware.js:586): حراسها داخل المعالج (مدير/رئيسي).
+  'create-backup', 'backup-history',
   'auth/verify', 'auth/verify-admin', 'session/keepalive',
   // db.js:4189 يعفي logout/auth/logout من الصلاحية المركزية (الجلسة لازمة
   // فقط) — بدونها الكاشير يُرفض 403 ولا تُدمَّر جلسته أصلًا.
@@ -5257,6 +5384,7 @@ const AUTHZ_SKIP = new Set([
 const AUTHZ_SKIP_METHOD = new Map([
   ['users/update-login', 'PUT'],
   ['users/setup-admin', 'POST'],
+  ['settings/first-setup', 'POST'],
 ]);
 
 /**
@@ -5449,13 +5577,15 @@ function createElosDb(deps) {
     const needsSetup = !PUBLIC_ALWAYS.has(route) && PUBLIC_UNTIL_SETUP.has(route)
       ? !ctx.settings.isSetupCompleted()
       : false;
-    const isPublic = PUBLIC_ALWAYS.has(route) || needsSetup;
+    // health عامة بـGET فقط (خادمهم يردّ على /health بلا فعل آخر).
+    const isPublic = (PUBLIC_ALWAYS.has(route) && !(route === 'health' && method !== 'GET'))
+      || PUBLIC_METHOD.get(route) === method || needsSetup;
 
     let session = null;
     // `users/setup-admin` يقرأ الجلسة إن وُجدت حتى وهو «عام» قبل رفع
     // العلامة: معالجُه يفرّق بين لا جلسة (401) وغير مدير (403) ومدير
     // يعيد الضبط — وبلا هذا كان المدير يُرفض في منتصف التنصيب.
-    if (!isPublic || route === 'users/setup-admin') {
+    if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup') {
       // requireAuth عندهم (middleware.js:749): جلسة حيّة لمستخدم معطّل/
       // محذوف ← تُحذف الجلسة والرد 403 لا 401. الفحص قبل session() لأنها
       // تحذف الصفّ عند القراءة.
@@ -5465,7 +5595,8 @@ function createElosDb(deps) {
       // POST setup-admin بلا جلسة يصل معالجَه ليردّ رسالة الإعداد المكتمل
       // 401 حرفًا (db.js:4099) لا رسالة البوابة العامة.
       if (!session && !isPublic
-          && !(route === 'users/setup-admin' && method === 'POST')) {
+          && !(route === 'users/setup-admin' && method === 'POST')
+          && !(route === 'settings/first-setup' && method === 'POST')) {
         return _peek === 'inactive'
           ? fail('الحساب غير نشط أو محذوف', 403)
           : fail('غير مصرح - يرجى تسجيل الدخول', 401);
@@ -5508,6 +5639,15 @@ function createElosDb(deps) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
       // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
+      // Batch17 expenses/closing: wrong method / unknown subroute falls
+      // to end of db.js -> 404 Route not found, not 501.
+      if (['expense-categories', 'expense-category-add', 'expense-category-toggle',
+        'expense-recurring', 'expense-recurring-update', 'expense-recurring-generate',
+        'expenses-list', 'expenses-summary', 'repair-day-closings'].includes(route)
+        || /^repair-day-closings\//.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|stocktakes|store|store-requests|branch-requests|branch-transfers)(\/|$)/.test(route)
         || /^repair-parts(\/|$)/.test(route)
         || /^repair-parts-(bulk-import|movements)(\/|$)/.test(route)
@@ -5632,6 +5772,15 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
+      // Batch17: wrong method / extra segment falls to end of db.js
+      // (404 Route not found) after auth+permission gates.
+      if (/^(license\/(status|machine-id|activate|start-trial|trial-status|addons)|wa-status|update-status|api\/sync\/check|api\/network\/current-config|branches\/(join-token|set-sync-token))(\/|$)/.test(route)
+          || ['settings', 'settings/check-setup', 'settings/first-setup',
+            'create-backup', 'backup-history', 'health'].includes(route)
+          || /^(settings|create-backup|backup-history|health)\//.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       counter(route, method, 'stub');
       // مسارات منفَّذة بطريقة أخرى: الأصل يسقط لآخر المعالج فيردّ
       // 404 Route not found لا 501.
@@ -5676,6 +5825,8 @@ function createElosDb(deps) {
         ctx.views.useBranch(session ? session.branchId : 0);
       }
       const response = await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      // ختم طابع الجدول لفحص LAN (db.js:43147 autoMarkModified).
+      try { syncCheckOf(ctx).autoMarkModified(route, method, response.status); } catch (_e) {}
       // تحذير allow_warn عندهم header على الرد الناجح (db.js:42946-42963):
       // أحداث الرصيد السالب التي سببها هذا الطلب وحده.
       if (mutating && dbConn && response.status >= 200 && response.status < 300) {
@@ -5741,5 +5892,5 @@ function isRegistered(route) {
 
 module.exports = {
   createElosDb, ROUTES, ROUTES_METHOD, DYNAMIC, ALIASES, isRegistered,
-  clientRow, inventoryRow, deviceRow, PUBLIC_ALWAYS, PUBLIC_UNTIL_SETUP,
+  clientRow, inventoryRow, deviceRow, PUBLIC_ALWAYS, PUBLIC_UNTIL_SETUP, PUBLIC_METHOD,
 };

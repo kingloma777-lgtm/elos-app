@@ -19,8 +19,10 @@ const {
 // (`RETURN_REFS`) وفرع واحد، فلا تعدّ الشاشة ما لا يُصلحه الزر.
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
 const loyalty = require('../backend/loyalty');
+const { isSensitiveSettingKey } = require('../backend/settings');
 const { registerSqlFunctions } = require('../backend/device-sku');
 const partnerDraws = require('../backend/partner-draws');
+const { roundMoney } = require('../backend/money');
 
 
 /**
@@ -172,6 +174,19 @@ function createViews({ app }) {
     return `${col} = ${me}`;
   }
 
+  /**
+   * بوّابة فتح تقفيلة بالمعرّف (shift-closings/:id/details ·
+   * repair-day-closings/:id/details): المربوط بفرع لا يفتح إلا فرعه،
+   * وجهاز فرع عادي لا يفتح إلا فرعه، وإدارة الجهاز الرئيسي تراجع أي فرع.
+   * الأصل يجلب بالمعرّف بلا أي نطاق (تسريب عبر الفروع) — لا يُنسخ.
+   */
+  function canAccessBranch(branchId) {
+    const b = Number(branchId) || 1;
+    if (branchOverride) return b === branchOverride;
+    if (!isHq()) return b === currentBranch();
+    return true;
+  }
+
   /** `mainWarehouseCond` عندهم (db.js:1890): الرئيسي بتاع الفرع المعروض. */
   function mainWarehouseCond(col, url, type) {
     const t = String(type || 'devices').replace(/[^a-z_]/g, '');
@@ -206,6 +221,19 @@ function createViews({ app }) {
     const category = url.searchParams.get('category');
     const me = currentBranch();
 
+    // ?key= يتقدّم على ?category= (db.js:23989: if key … else if category).
+    // المفاتيح السرّية لا تخرج أبدًا — لا في القائمة ولا منفردة (الأصل
+    // يحجبها عن القائمة ويعيدها للمدير منفردة؛ لا نكرّر الإفشاء).
+    if (key) {
+      if (isSensitiveSettingKey(key)) return { [key]: null };
+      const rows = conn.prepare(`
+        SELECT key, value FROM settings
+        WHERE key = ? AND (branch_id = 0 OR branch_id = ?)
+        ORDER BY branch_id
+      `).all(key, me);
+      return { [key]: rows.length ? coerce(rows[rows.length - 1].value) : null };
+    }
+
     // الشركة (branch_id = 0) ثم فرعي فوقها — نفس ترتيب الكاش عندهم.
     const rows = category
       ? conn.prepare(`
@@ -220,9 +248,9 @@ function createViews({ app }) {
         `).all(me);
 
     const map = {};
-    for (const r of rows) map[r.key] = coerce(r.value);
-
-    if (key) return { [key]: key in map ? map[key] : null };
+    for (const r of rows) {
+      if (!isSensitiveSettingKey(r.key)) map[r.key] = coerce(r.value);
+    }
     return map;
   }
 
@@ -2063,6 +2091,167 @@ function createViews({ app }) {
     return conn.prepare(
       `SELECT * FROM shift_closings WHERE ${where.join(' AND ')} ORDER BY closed_at DESC LIMIT ?`
     ).all(...args, limit);
+  }
+
+  /**
+   * GET /shift-closings/:id/details — db.js:19786 (وأي فعل، والمقطع
+   * الزائد يُتجاهل عندهم). أرجل الفواتير عندهم بلا فلتر فرع في بيع
+   * الأجهزة والإكسسوارات (تسريب فواتير فرع آخر لنفس المستخدم) — هنا
+   * كل الأرجل على فرع التقفيلة نفسها، وفتح تقفيلة فرع آخر محجوب
+   * لغير إدارة الرئيسي (`canAccessBranch`).
+   */
+  function shiftClosingDetails(rawId) {
+    const id = parseInt(rawId, 10);
+    if (!id) return { __status: 400, error: 'معرف التقفيل غير صحيح' };
+    const shift = conn.prepare('SELECT * FROM shift_closings WHERE id = ?').get(id);
+    if (!shift || !canAccessBranch(shift.branch_id)) {
+      return { __status: 404, error: 'تقفيل الشفت غير موجود' };
+    }
+    const userId = shift.user_id;
+    const toTime = shift.closed_at;
+    const shiftBranch = Number(shift.branch_id) || 1;
+    const shiftStamped = !!conn.prepare('SELECT 1 FROM cash_ledger WHERE shift_id = ? LIMIT 1').get(id);
+    let fromTime = null;
+    const prev = conn.prepare(`
+      SELECT closed_at FROM shift_closings
+      WHERE branch_id = ? AND id != ? AND closed_at < ?
+      ${userId != null ? ' AND user_id = ?' : ' AND (user_id = ? OR user_id IS NULL)'}
+      ORDER BY closed_at DESC LIMIT 1
+    `).get(shiftBranch, id, toTime, userId);
+    if (prev) fromTime = prev.closed_at;
+    else fromTime = (shift.shift_date || toTime.split(' ')[0]) + ' 00:00:00';
+    const ledgerScope = () => shiftStamped
+      ? { clause: ' AND branch_id = ? AND shift_id = ?', params: [shiftBranch, id] }
+      : (userId != null
+        ? { clause: ' AND branch_id = ? AND datetime(created_at) > datetime(?) AND datetime(created_at) <= datetime(?) AND user_id = ?', params: [shiftBranch, fromTime, toTime, userId] }
+        : { clause: ' AND branch_id = ? AND datetime(created_at) > datetime(?) AND datetime(created_at) <= datetime(?)', params: [shiftBranch, fromTime, toTime] });
+    const byInv = {};
+    const deviceRows = conn.prepare(`
+      SELECT s.invoice_number, s.sell_price, s.discount, d.purchase_cost, s.created_at,
+             TRIM(COALESCE(d.type,'') || ' ' || COALESCE(d.model,'')) as device_display_name
+      FROM sales s LEFT JOIN devices d ON s.device_id = d.id
+      WHERE s.branch_id = ? AND s.status != 'cancelled'
+        AND datetime(s.created_at) > datetime(?) AND datetime(s.created_at) <= datetime(?)
+      ${userId != null ? ' AND s.user_id = ?' : ''}
+    `).all(...[shiftBranch, fromTime, toTime, ...(userId != null ? [userId] : [])]);
+    deviceRows.forEach((r) => {
+      const inv = r.invoice_number || `SAL-${r.created_at}`;
+      if (!byInv[inv]) byInv[inv] = { total: 0, cost: 0, itemNames: [] };
+      const deviceName = (r.device_display_name && String(r.device_display_name).trim()) ? String(r.device_display_name).trim() : 'جهاز';
+      byInv[inv].itemNames.push(deviceName);
+      byInv[inv].total += (Number(r.sell_price) || 0) - (Number(r.discount) || 0);
+      byInv[inv].cost += Number(r.purchase_cost) || 0;
+    });
+    const accRows = conn.prepare(`
+      SELECT am.invoice_number, am.total_price, 0 as cost, am.created_at, COALESCE(a.name, '') as item_name
+      FROM accessory_movements am LEFT JOIN accessories a ON am.accessory_id = a.id
+      WHERE am.branch_id = ? AND am.type = 'sale'
+        AND datetime(am.created_at) > datetime(?) AND datetime(am.created_at) <= datetime(?)
+      ${userId != null ? ' AND am.user_id = ?' : ''}
+    `).all(...[shiftBranch, fromTime, toTime, ...(userId != null ? [userId] : [])]);
+    accRows.forEach((r) => {
+      const inv = r.invoice_number || `ACC-${r.created_at}`;
+      if (!byInv[inv]) byInv[inv] = { total: 0, cost: 0, itemNames: [] };
+      const accName = (r.item_name != null && String(r.item_name).trim()) ? String(r.item_name).trim() : 'إكسسوار';
+      byInv[inv].itemNames.push(accName);
+      byInv[inv].total += Number(r.total_price) || 0;
+      byInv[inv].cost += Number(r.cost) || 0;
+    });
+    const rpRows = conn.prepare(`
+      SELECT rps.invoice_number, rps.total_price, (rps.quantity * COALESCE(rps.cost_price, 0)) as cost,
+             rps.created_at, COALESCE(rp.name, '') as item_name
+      FROM repair_parts_pos_sales rps LEFT JOIN repair_parts rp ON rps.part_id = rp.id
+      WHERE rps.branch_id = ?
+        AND datetime(rps.created_at) > datetime(?) AND datetime(rps.created_at) <= datetime(?)
+      ${userId != null ? ' AND rps.user_id = ?' : ''}
+    `).all(...[shiftBranch, fromTime, toTime, ...(userId != null ? [userId] : [])]);
+    rpRows.forEach((r) => {
+      const inv = r.invoice_number || `RP-${r.created_at}`;
+      if (!byInv[inv]) byInv[inv] = { total: 0, cost: 0, itemNames: [] };
+      const partName = (r.item_name != null && String(r.item_name).trim()) ? String(r.item_name).trim() : 'قطعة غيار';
+      byInv[inv].itemNames.push(partName);
+      byInv[inv].total += Number(r.total_price) || 0;
+      byInv[inv].cost += Number(r.cost) || 0;
+    });
+    const invoices = [];
+    Object.entries(byInv).forEach(([invNum, o]) => {
+      invoices.push({
+        invoice_number: invNum,
+        items_summary: (o.itemNames || []).join('، ') || '-',
+        total: roundMoney(o.total, Number(readSetting('decimal_places') || 2)),
+        cost: roundMoney(o.cost, Number(readSetting('decimal_places') || 2)),
+        profit: roundMoney(o.total - o.cost, Number(readSetting('decimal_places') || 2)),
+      });
+    });
+    invoices.sort((a, b) => (a.invoice_number || '').localeCompare(b.invoice_number || ''));
+    let transfersOutTotal = 0; let transfersOutCash = 0;
+    let transfersOutMobile = 0; let transfersOutBank = 0;
+    const _toScope = ledgerScope();
+    conn.prepare(`
+      SELECT wallet_type, SUM(amount) as total FROM cash_ledger
+      WHERE ref LIKE 'money_transfer_out_%' AND kind = 'out' ${_toScope.clause}
+      GROUP BY wallet_type
+    `).all(..._toScope.params).forEach((r) => {
+      const t = Number(r.total || 0);
+      transfersOutTotal += t;
+      if ((r.wallet_type || 'cash') === 'mobile_wallet') transfersOutMobile += t;
+      else if ((r.wallet_type || 'cash') === 'bank') transfersOutBank += t;
+      else transfersOutCash += t;
+    });
+    const _commScope = ledgerScope();
+    const transferCommissionsTotal = Number(conn.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM cash_ledger
+      WHERE ref LIKE 'money_transfer_commission_%' AND kind = 'in' ${_commScope.clause}
+    `).get(..._commScope.params)?.total || 0);
+    let transfersDetails = [];
+    try {
+      transfersDetails = conn.prepare(`
+        SELECT mt.id, mt.transfer_type, mt.transfer_amount, mt.commission, mt.created_at,
+               mt.customer_name, mt.customer_phone, mt.direction
+        FROM money_transfers mt
+        WHERE mt.branch_id = ? AND datetime(mt.created_at) > datetime(?) AND datetime(mt.created_at) <= datetime(?)
+        ${shift.user_id != null ? ' AND mt.user_id = ?' : ''}
+        ORDER BY mt.created_at ASC
+      `).all(...[shiftBranch, fromTime, toTime, ...(shift.user_id != null ? [shift.user_id] : [])]);
+    } catch (_e) { transfersDetails = []; }
+    let computedTotalToSafe = Number(shift.total_to_safe || 0);
+    if (transferCommissionsTotal > 0) {
+      try {
+        const commRecords = conn.prepare(`
+          SELECT COUNT(*) as cnt FROM safe_transactions
+          WHERE category = 'إيرادات عمولات تحويلات' AND reference_type = 'shift_closing' AND reference_id = ?
+        `).get(id);
+        if (!commRecords || commRecords.cnt === 0) computedTotalToSafe += transferCommissionsTotal;
+      } catch (_e) { /* القيمة المخزنة */ }
+    }
+    const _swScope = ledgerScope();
+    const safeWithdrawsTotal = Number(conn.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM cash_ledger
+      WHERE ref = 'safe_withdraw' AND kind = 'in' ${_swScope.clause}
+    `).get(..._swScope.params)?.total || 0);
+    const _retScope = ledgerScope();
+    const returnsTotal = Number(conn.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM cash_ledger
+      WHERE ref IN ('return', 'accessory_return', 'repair_part_return') AND kind = 'out' ${_retScope.clause}
+    `).get(..._retScope.params)?.total || 0);
+    const _cpScope = ledgerScope();
+    const clientPaymentsTotal = Number(conn.prepare(`
+      SELECT COALESCE(SUM(amount), 0) as total FROM cash_ledger
+      WHERE ref LIKE 'client_payment_%' AND kind = 'in' ${_cpScope.clause}
+    `).get(..._cpScope.params)?.total || 0);
+    return {
+      shift, fromTime, toTime, invoices,
+      transfers_out_total: transfersOutTotal,
+      transfers_out_cash: transfersOutCash,
+      transfers_out_mobile: transfersOutMobile,
+      transfers_out_bank: transfersOutBank,
+      transfer_commissions_total: transferCommissionsTotal,
+      transfers_details: transfersDetails,
+      computed_total_to_safe: computedTotalToSafe,
+      safe_withdraws_total: safeWithdrawsTotal,
+      returns_total: returnsTotal,
+      client_payments_total: clientPaymentsTotal,
+    };
   }
 
   /**
@@ -5496,6 +5685,8 @@ function createViews({ app }) {
     repairs,
     purchases,
     shiftClosings,
+    shiftClosingDetails,
+    canAccessBranch,
     dashboardAlerts,
     drawerWalletsBalance,
     loyaltySummary,

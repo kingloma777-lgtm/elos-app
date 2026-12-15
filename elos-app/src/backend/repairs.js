@@ -1128,10 +1128,14 @@ class RepairBackend {
   }
 
   closingDetails(id) {
-    const closingId = posInt(id, 'معرف التقفيل غير صحيح');
+    const closingId = parseInt(id, 10);
     const closing = this.conn.prepare('SELECT * FROM repair_day_closings WHERE id = ?').get(closingId);
-    if (!closing) throw new NotFoundError('repair-day-closings', 'التقفيل غير موجود');
-    const closingDate = closing.closing_date;
+    // بوّابة الفرع: المربوط بفرع/جهاز غير رئيسي لا يفتح تقفيلة فرع آخر
+    // (الأصل يجلب بالمعرّف بلا نطاق — تسريب؛ هنا 404 كغير الموجود).
+    if (!closing || (this.views && typeof this.views.canAccessBranch === 'function'
+      && !this.views.canAccessBranch(Number(closing.branch_id) || 1))) {
+      throw new NotFoundError('repair-day-closings', 'closing', 'التقفيل غير موجود');
+    }
     const closedAt = closing.closed_at;
     const branch = Number(closing.branch_id) || 1;
 
@@ -1160,9 +1164,9 @@ class RepairBackend {
              END as effective_kind
       FROM repair_payments rp
       JOIN repair_tickets rt ON rp.ticket_id = rt.id
-      WHERE rp.created_at <= @closedAt ${sinceRp}
+      WHERE rt.branch_id = @branch AND rp.created_at <= @closedAt ${sinceRp}
       ORDER BY rp.created_at DESC
-    `).all(args);
+    `).all({ ...args, branch });
 
     const deliveredTickets = this.conn.prepare(`
       SELECT id, ticket_no, customer_name, device_model, device_brand, total_cost, delivered_at,
@@ -1205,7 +1209,6 @@ class RepairBackend {
       closing, payments, delivered_tickets: deliveredTickets,
       new_tickets: newTickets, deferred_tickets: deferredTickets,
       deferred_amount: deferredAmount, deferred_count: deferredTickets.length,
-      closing_date: closingDate,
     };
   }
 

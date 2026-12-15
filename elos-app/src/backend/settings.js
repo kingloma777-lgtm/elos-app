@@ -30,7 +30,7 @@
 
 const { ValidationError, NotFoundError, ForbiddenError } = require('./errors');
 const { withTransaction } = require('./tx');
-const { reqStr, num } = require('./text');
+const { reqStr, num, posInt } = require('./text');
 const country = require('./country');
 
 /**
@@ -67,8 +67,23 @@ function currentBranchId(db) {
 }
 
 /** نطاق المفتاح: 0 = الشركة كلها · رقم الفرع = هذا الفرع فقط */
-function settingScope(key, db) {
-  return BRANCH_SCOPED_SETTINGS.has(key) ? currentBranchId(db) : 0;
+function settingScope(key, db, actorBranchId) {
+  if (!BRANCH_SCOPED_SETTINGS.has(key)) return 0;
+  const bound = Number(actorBranchId) || 0;
+  return bound > 0 ? bound : currentBranchId(db);
+}
+
+/** مفاتيح سرّية — db.js:23890 عندهم. لا تُعاد قيمتها في أي ردّ أو سجلّ. */
+const SENSITIVE_SETTING_KEYS = new Set(['mobile_link_sync_token', 'mobile_link_password']);
+function isSensitiveSettingKey(key) {
+  const k = String(key || '').toLowerCase();
+  return SENSITIVE_SETTING_KEYS.has(k) || /_(?:token|secret|password)$/.test(k);
+}
+const maskSettingValue = (key, value) => (isSensitiveSettingKey(key) ? null : value);
+function maskChanges(p) {
+  const out = {};
+  for (const [k, v] of Object.entries(p || {})) out[k] = isSensitiveSettingKey(k) ? '<redacted>' : v;
+  return out;
 }
 
 /** قراءة إعداد بنطاقه الصحيح. يعيد نصًّا أو null. */
@@ -81,20 +96,40 @@ function readSetting(key, db) {
 }
 
 /** كتابة إعداد بنطاقه الصحيح — `ON CONFLICT (branch_id, key)` لا `(key)`. */
-function writeSetting(db, key, value, category, description) {
+function writeSetting(db, key, value, category, description, actorBranchId) {
+  // category/description غير المُرسلة لا تدوس الموجود (POST عندهم يكتب
+  // value+updated_at فقط)؛ الصفّ الجديد يأخذ 'general'/''.
   return db.prepare(`
     INSERT INTO settings (branch_id, key, value, category, description, updated_at)
-    VALUES (?, ?, ?, COALESCE(?, 'general'), ?, datetime('now', 'localtime'))
+    VALUES (?, ?, ?, COALESCE(?, 'general'), COALESCE(?, ''), datetime('now', 'localtime'))
     ON CONFLICT(branch_id, key) DO UPDATE SET
       value = excluded.value,
-      category = COALESCE(excluded.category, settings.category),
-      description = COALESCE(excluded.description, settings.description),
+      category = COALESCE(?, settings.category),
+      description = COALESCE(?, settings.description),
       updated_at = datetime('now', 'localtime')
   `).run(
-    settingScope(key, db), key, value,
+    settingScope(key, db, actorBranchId), key, value,
+    category === undefined ? null : category,
+    description === undefined ? null : description,
     category === undefined ? null : category,
     description === undefined ? null : description
   );
+}
+
+/**
+ * حارس كتابة الإعدادات: sync* والسرّية للمدير وحده (الأصل يحرس sync* في
+ * POST فقط ويترك PUT والسرّية مفتوحة لصاحب settings/write)، ومفاتيح
+ * الشركة لا يكتبها مستخدم مربوط بفرع غير الرئيسي — أثرها على كل الفروع.
+ */
+function guardSettingKeys(keys, actor = {}) {
+  const role = String(actor.role || '');
+  if (keys.some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k))) {
+    if (role !== 'admin') throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
+  }
+  const bound = Number(actor.branchId) || 0;
+  if (bound > 0 && bound !== 1 && keys.some((k) => !BRANCH_SCOPED_SETTINGS.has(k))) {
+    throw new ForbiddenError('settings', 'إعدادات الشركة للفرع الرئيسي فقط');
+  }
 }
 
 /** فئات المصروفات — نفس تصنيف الأصل (أي قيمة أخرى تسقط على `operating`). */
@@ -137,15 +172,16 @@ class SettingsBackend {
       throw new ValidationError('settings', 'value', 'قيمة الإعداد مطلوبة');
     }
 
+    guardSettingKeys([key], actor);
     const valueStr = typeof p.value === 'boolean' ? p.value.toString() : String(p.value);
 
     return this._tx(() => {
-      writeSetting(this.conn, key, valueStr, p.category || 'general', p.description || '');
+      writeSetting(this.conn, key, valueStr, p.category || 'general', p.description || '', actor.branchId);
       // اسم الشركة → اسم الفرع الرئيسي (db.js:24084). بدونها تبقى الفاتورة
       // تحمل اسمًا قديمًا في ترويسة الفرع بعد تغيير الاسم من الإعدادات.
       if (key === 'companyName') this._refreshHqBranchName();
-      this._audit('SETTING_UPDATED', { key, value: valueStr }, actor.userId);
-      return { success: true, message: `تم تحديث ${key}`, key, value: valueStr };
+      this._audit('SETTING_UPDATED', { key, value: maskSettingValue(key, valueStr) }, actor.userId);
+      return { success: true, message: `تم تحديث ${key}`, key, value: maskSettingValue(key, valueStr) };
     });
   }
 
@@ -186,12 +222,7 @@ class SettingsBackend {
       throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
     }
 
-    // ☁️ مفاتيح المزامنة للمدير وحده — نفس الشرط والرسالة (db/middleware.js:835).
-    if (Object.keys(p).some((k) => /^sync/i.test(String(k)))) {
-      if (String(actor.role || '') !== 'admin') {
-        throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
-      }
-    }
+    guardSettingKeys(Object.keys(p), actor);
 
     const hasCountry = Object.prototype.hasOwnProperty.call(p, 'country');
     const countryBefore = hasCountry ? String(readSetting('country', this.conn) || '') : '';
@@ -199,7 +230,7 @@ class SettingsBackend {
     return this._tx(() => {
       for (const [key, value] of Object.entries(p)) {
         const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
-        writeSetting(this.conn, key, valueStr);
+        writeSetting(this.conn, key, valueStr, undefined, undefined, actor.branchId);
       }
 
       if (Object.prototype.hasOwnProperty.call(p, 'companyName')) {
@@ -218,13 +249,13 @@ class SettingsBackend {
         }
       }
 
-      this._audit('SETTINGS_UPDATED', { keys: Object.keys(p), changes: p }, actor.userId);
+      this._audit('SETTINGS_UPDATED', { keys: Object.keys(p), changes: maskChanges(p) }, actor.userId);
 
+      void countryChanges;
       return {
         success: true,
         message: 'تم حفظ الإعدادات بنجاح',
         updatedKeys: Object.keys(p),
-        country_changes: countryChanges,
       };
     });
   }
@@ -288,14 +319,23 @@ class SettingsBackend {
    */
   firstSetup(payload = {}, actor = {}) {
     const p = payload || {};
-    if (!p || Object.keys(p).length === 0) {
+    if (!p || Array.isArray(p) || typeof p !== 'object' || Object.keys(p).length === 0) {
       throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
+    }
+    // النافذة العامة (قبل علامة الإكمال) لبيانات التنصيب فقط: لا مفاتيح
+    // سرّية ولا sync* بلا مصادقة — الأصل يقبلها فيُزرع توكن/كلمة مرور.
+    if (actor.public) {
+      if (Object.keys(p).some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k))) {
+        throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
+      }
+    } else {
+      guardSettingKeys(Object.keys(p), actor);
     }
 
     return this._tx(() => {
       for (const [key, value] of Object.entries(p)) {
         const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
-        writeSetting(this.conn, key, valueStr);
+        writeSetting(this.conn, key, valueStr, undefined, undefined, actor.branchId);
       }
       writeSetting(this.conn, 'setupCompleted', 'true');
       writeSetting(this.conn, 'setupDate', new Date().toISOString());
@@ -341,11 +381,11 @@ class SettingsBackend {
       }
 
       this._audit('FIRST_SETUP_COMPLETED', { keys: Object.keys(p) }, actor.userId);
+      void countryChanges;
       return {
         success: true,
         message: 'تم حفظ الإعدادات بنجاح',
         setupCompleted: true,
-        country_changes: countryChanges,
       };
     });
   }
@@ -365,8 +405,8 @@ class SettingsBackend {
 
   /** POST /expense-category-add — التكرار بالاسم مرفوض، والترتيب 10 خطوات. */
   addExpenseCategory(payload = {}, actor = {}) {
-    const p = payload || {};
-    const name = reqStr(p.name, 'اسم الفئة مطلوب', 'name');
+    const p = payload;
+    const name = reqStr(p.name, 'name_required', 'name');
     const kind = EXPENSE_KINDS.includes(p.kind) ? p.kind : 'operating';
 
     return this._tx(() => {
@@ -380,24 +420,21 @@ class SettingsBackend {
       const info = this.conn.prepare('INSERT INTO expense_categories(name, kind, sort) VALUES (?, ?, ?)')
         .run(name, kind, maxSort + 10);
 
-      this._audit('EXPENSE_CATEGORY_ADDED', { id: Number(info.lastInsertRowid), name, kind }, actor.userId);
       return { ok: true, id: Number(info.lastInsertRowid) };
     });
   }
 
   /** POST /expense-category-toggle — تبديل الحالة، وغير الموجود 404. */
   toggleExpenseCategory(payload = {}, actor = {}) {
-    const p = payload || {};
-    const id = num(p.id, 0);
-    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('settings', 'id', 'رقم الفئة غير صحيح');
+    const p = payload;
+    const id = posInt(p.id, 'invalid_id', 'id');
 
     return this._tx(() => {
       const cur = this.conn.prepare('SELECT id, name, is_active FROM expense_categories WHERE id = ?').get(id);
-      if (!cur) throw new NotFoundError('settings', `فئة المصروف #${id}`);
+      if (!cur) throw new NotFoundError('settings', 'expense-category', 'الفئة غير موجودة');
 
       const next = cur.is_active ? 0 : 1;
       this.conn.prepare('UPDATE expense_categories SET is_active = ? WHERE id = ?').run(next, id);
-      this._audit('EXPENSE_CATEGORY_TOGGLED', { id, is_active: next }, actor.userId);
       return { ok: true };
     });
   }
@@ -410,5 +447,7 @@ module.exports = {
   settingScope,
   readSetting,
   writeSetting,
+  isSensitiveSettingKey,
+  maskSettingValue,
   EXPENSE_KINDS,
 };
