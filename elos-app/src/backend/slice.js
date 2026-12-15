@@ -27,6 +27,7 @@ const { moneyDp, roundMoney } = require('./money');
 const { ensureWalletId, walletTypeFor, walletBalance } = require('./wallets');
 const { withTransaction } = require('./tx');
 const { nextInvoiceNumber } = require('./counters');
+const { accessorySaleRoute } = require('./sell-accessory');
 
 function reqString(field, v) {
   if (v === undefined || v === null || String(v).trim() === '') {
@@ -381,6 +382,15 @@ class SliceBackend {
   // ══════════════════════════════════════════════════════════════
   // قراءات
   // ══════════════════════════════════════════════════════════════
+  /**
+   * POST accessory-sale (db.js:27072) — عقد الريندرر كاملًا في
+   * sell-accessory.js: سعر/مدفوع صريحان، آجل، تقسيم محافظ، حجز
+   * معلّق، تكرار فاتورة. `createSale` أعلاه يبقى لقناة IPC الداخلية.
+   */
+  accessorySaleRoute(payload, session) {
+    return accessorySaleRoute(this.app, payload, session);
+  }
+
   listItems() {
     return this.conn.prepare(
       'SELECT id, name, category, purchase_price AS purchasePrice, sale_price AS salePrice, quantity FROM accessories ORDER BY id'
