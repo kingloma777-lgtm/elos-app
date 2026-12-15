@@ -2783,8 +2783,14 @@ function createViews({ app }) {
     `).all(...args);
   }
 
-  // ── purchase-invoices/:id — db.js:30461 ───────────────────────
-  function purchaseInvoice(id) {
+  // ── purchase-invoices/:id — db.js:30509 (4.3.1) ───────────────
+  // عزل الفرع (قاعدة المستخدم 2026-12-15: لا نكرّر تسرّبًا بين الفروع):
+  // الأصل يقيّد الأصناف بـ`branchScope('pii', url)` ولا يقيّد الترويسة،
+  // فغير الرئيسي يقرأ ترويسة فاتورة فرع آخر (المورد والمجاميع).
+  // هنا: غير الرئيسي + فاتورة فرع آخر = 404 «الفاتورة غير موجودة»
+  // (نفس ردّ المفقودة، بلا ترويسة ولا أصناف). الرئيسي كما الأصل
+  // بالحرف: إشراف على كل الفروع، والأصناف بنطاق العرض.
+  function purchaseInvoice(id, url) {
     const invoice = conn.prepare(`
       SELECT pi.*, s.name AS supplier_name, u.username AS created_by
       FROM purchase_invoices pi
@@ -2793,12 +2799,15 @@ function createViews({ app }) {
       WHERE pi.id = ?
     `).get(Number(id));
     if (!invoice) return { __status: 404, error: 'الفاتورة غير موجودة' };
+    if (!isHq() && Number(invoice.branch_id) !== currentBranch()) {
+      return { __status: 404, error: 'الفاتورة غير موجودة' };
+    }
 
     const items = conn.prepare(`
       SELECT pii.*, a.name AS accessory_name, a.category, a.brand, a.barcode
       FROM purchase_invoice_items pii
       LEFT JOIN accessories a ON pii.accessory_id = a.id
-      WHERE pii.invoice_id = ?
+      WHERE ${scope('pii', url)} AND pii.invoice_id = ?
       ORDER BY pii.id
     `).all(Number(id));
 

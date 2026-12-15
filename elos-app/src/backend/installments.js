@@ -80,6 +80,23 @@ class InstallmentBackend {
     return this._own(alias);
   }
 
+  /** فرع العرض الفعلي: فرع المستخدم المربوط إن وُجد، وإلا فرع الجهاز. */
+  _viewBranch() {
+    if (this.views && typeof this.views.currentBranch === 'function') {
+      return Number(this.views.currentBranch()) || 1;
+    }
+    return this._branch();
+  }
+
+  /** هل فرع العرض هو الرئيسي — `isHqDevice()` عندهم (db.js:286). */
+  _isHq() {
+    if (this.views && typeof this.views.isHq === 'function') return Boolean(this.views.isHq());
+    try {
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return false; }
+  }
+
   _audit(action, details, userId) {
     try {
       let uid = null;
@@ -964,6 +981,16 @@ class InstallmentBackend {
     };
     const [from, to] = RANGES[scope] || RANGES.all;
 
+    // 🔒 أمان (PARTIAL مقصود): استعلام الأصل (db.js:24970) بلا أي نطاق فرع،
+    // فجهاز فرع عادي كان يشوف أقساط كل الفروع باسم العميل ورقمه. إشراف
+    // الجهاز الرئيسي على كل الفروع سلوك أصلي مقصود فيبقى كما هو حرفيًا
+    // (و`branch_scope` يُتجاهل عنده كما عندهم)، وغير الرئيسي يُقصر على
+    // فرعه في القسط والعقد معًا، واسم/رقم عميل فرع آخر يُخفى من الـjoin.
+    const hq = this._isHq();
+    const me = this._viewBranch();
+    const clientGuard = hq ? '' : ' AND c.branch_id = pay.branch_id';
+    const branchGuard = hq ? '' : ` AND pay.branch_id = ${me} AND ipl.branch_id = ${me}`;
+
     let sql = `
       SELECT pay.id AS payment_id, pay.plan_id, pay.installment_number, pay.due_date,
              (pay.amount - COALESCE(pay.paid_amount,0)) AS amount,
@@ -976,8 +1003,8 @@ class InstallmentBackend {
                WHERE p2.plan_id = ipl.id AND p2.status = 'paid') AS paid_count
       FROM installment_payments pay
       JOIN installment_plans ipl ON ipl.id = pay.plan_id
-      LEFT JOIN clients c ON c.id = ipl.client_id
-      WHERE pay.status != 'paid' AND ipl.status = 'active'`;
+      LEFT JOIN clients c ON c.id = ipl.client_id${clientGuard}
+      WHERE pay.status != 'paid' AND ipl.status = 'active'${branchGuard}`;
     const args = [];
     if (from) { sql += ` AND pay.due_date >= ?`; args.push(from); }
     if (to) { sql += ` AND pay.due_date <= ?`; args.push(to); }
