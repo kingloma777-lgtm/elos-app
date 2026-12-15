@@ -1,9 +1,0 @@
-{
-  "deviceId": "11111111-2222-3333-4444-555555555555",
-  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "host": {
-    "address": "192.168.1.10",
-    "port": 48572
-  },
-  "pairedAt": "2026-01-01T09:00:00.000Z"
-}

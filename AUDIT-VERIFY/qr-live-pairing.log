@@ -1,0 +1,9 @@
+PAIRING_STATE: {
+  "tab": "connection",
+  "address": "—",
+  "qrcodeType": "function",
+  "isImg": false,
+  "isGif": false,
+  "html": "<span style=\"color:#888;font-size:12px;\">—</span>"
+}
+QR_PAIRING_LIVE: FAIL
