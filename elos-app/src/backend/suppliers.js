@@ -499,11 +499,32 @@ class SupplierBackend {
   supplierPayments(query = {}, url) {
     const date = String(query.date || new Date().toISOString().slice(0, 10));
 
+    // 🔒 أمان (PARTIAL مقصود، قاعدة المستخدم 2026-12-15: لا تسريب بين
+    // الفروع): الاستعلام الأساسي عندهم بلا نطاق فرع أصلًا، فجهاز غير
+    // رئيسي كان يشوف مدفوعات كل الفروع (والاحتياطي وحده كان منضبطًا
+    // بـ`branchScope`). هنا الأساسي يأخذ نفس نطاق العرض: غير الرئيسي
+    // فرعه وبس مهما طلب، والرئيسي فرعه افتراضيًا و`branch_scope=all`
+    // للكل وبرقم لفرع محدد — إشراف الرئيسي محفوظ صريحًا كما صُمّم
+    // `branchScope`، لا مخلوطًا افتراضيًا. واسم مورد فرع آخر على صف
+    // من فرعنا (بيانات غير متسقة) يُخفى على غير الرئيسي؛ الرئيسي كما
+    // الأصل. أثر جانبي مقصود: لو مدفوعات اليوم كلها من فرع آخر،
+    // الأساسي يفضى فيُقرأ احتياطي دفتر الخزنة لفرعنا بدل تسريبها.
+    const hq = this.views && typeof this.views.isHq === 'function'
+      ? this.views.isHq()
+      : (() => {
+        try {
+          const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
+          return Boolean(row && row.is_hq);
+        } catch (_e) { return this._branch() === 1; }
+      })();
+    const joinGuard = hq ? '' : ' AND s.branch_id = %ALIAS%.branch_id';
+
     const payments = this.conn.prepare(`
       SELECT st.*, s.name as supplier_name
       FROM supplier_transactions st
-      LEFT JOIN suppliers s ON s.id = st.supplier_id
-      WHERE st.type = 'payment' AND ${dateRangeSargable('st.created_at', '?', '?')}
+      LEFT JOIN suppliers s ON s.id = st.supplier_id${joinGuard.replace('%ALIAS%', 'st')}
+      WHERE ${this._scope('st', url)} AND st.type = 'payment'
+        AND ${dateRangeSargable('st.created_at', '?', '?')}
       ORDER BY st.created_at DESC
     `).all(date, date);
 
@@ -511,7 +532,7 @@ class SupplierBackend {
       return this.conn.prepare(`
         SELECT cl.*, s.name as supplier_name
         FROM cash_ledger cl
-        LEFT JOIN suppliers s ON cl.ref LIKE 'supplier_payment_' || s.id
+        LEFT JOIN suppliers s ON cl.ref LIKE 'supplier_payment_' || s.id${joinGuard.replace('%ALIAS%', 'cl')}
         WHERE ${this._scope('cl', url)} AND cl.ref LIKE 'supplier_payment_%'
           AND ${dateRangeSargable('cl.created_at', '?', '?')}
         ORDER BY cl.created_at DESC

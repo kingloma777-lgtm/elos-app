@@ -4110,11 +4110,12 @@ const DYNAMIC_ROUTES = {
   // المرحلة 15 — S1: مسارات التقارير بمعرّف.
   // ══════════════════════════════════════════════════════════════════
 
-  // GET /purchase-invoices/:id — db.js:30461 · `{invoice, items}`
+  // GET /purchase-invoices/:id — db.js:30509 (4.3.1) · `{invoice, items}`
+  // `url` لنطاق أصناف العرض كما الأصل؛ عزل الترويسة لغير الرئيسي في db-views.
   'purchase-invoices/detail': {
     method: 'GET',
-    async run(ctx) {
-      const r = ctx.views.purchaseInvoice(ctx.params.id);
+    async run(ctx, _request, url) {
+      const r = ctx.views.purchaseInvoice(ctx.params.id, url);
       if (r && r.__status) return fail(r.error, r.__status);
       return json(r);
     },
