@@ -1,0 +1,310 @@
+{
+  "generatedAt": "2026-12-13T05:10:08.566Z",
+  "total": 514,
+  "byStatus": {
+    "ROUTE_MISSING": 391,
+    "PRESENT_UNVERIFIED": 74,
+    "WRONG_METHOD": 24,
+    "PARTIAL_IMPLEMENTATION": 5,
+    "RESULT_CONTRACT_DIFFERENT": 3,
+    "FUNCTION_MISSING": 6,
+    "BUSINESS_LOGIC_DIFFERENT": 1,
+    "READ_ONLY": 3,
+    "EXACT_CODE_MATCH": 1,
+    "DATABASE_MAPPING_DIFFERENT": 6
+  },
+  "byDomain": {
+    "ACCESSORIES": {
+      "total": 16,
+      "byStatus": {
+        "ROUTE_MISSING": 8,
+        "PRESENT_UNVERIFIED": 3,
+        "WRONG_METHOD": 4,
+        "PARTIAL_IMPLEMENTATION": 1
+      }
+    },
+    "ACCOUNTS": {
+      "total": 5,
+      "byStatus": {
+        "ROUTE_MISSING": 1,
+        "RESULT_CONTRACT_DIFFERENT": 1,
+        "PRESENT_UNVERIFIED": 3
+      }
+    },
+    "AUDIT": {
+      "total": 1,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 1
+      }
+    },
+    "BACKUP": {
+      "total": 9,
+      "byStatus": {
+        "ROUTE_MISSING": 7,
+        "PRESENT_UNVERIFIED": 2
+      }
+    },
+    "BRANCHES": {
+      "total": 31,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 3,
+        "ROUTE_MISSING": 27,
+        "FUNCTION_MISSING": 1
+      }
+    },
+    "CLIENTS": {
+      "total": 20,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 2,
+        "RESULT_CONTRACT_DIFFERENT": 1,
+        "BUSINESS_LOGIC_DIFFERENT": 1,
+        "ROUTE_MISSING": 16
+      }
+    },
+    "DEVICES": {
+      "total": 31,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 5,
+        "ROUTE_MISSING": 26
+      }
+    },
+    "EMPLOYEES": {
+      "total": 45,
+      "byStatus": {
+        "ROUTE_MISSING": 44,
+        "PRESENT_UNVERIFIED": 1
+      }
+    },
+    "INSTALLMENTS": {
+      "total": 11,
+      "byStatus": {
+        "ROUTE_MISSING": 11
+      }
+    },
+    "INVENTORY": {
+      "total": 22,
+      "byStatus": {
+        "ROUTE_MISSING": 12,
+        "PRESENT_UNVERIFIED": 7,
+        "WRONG_METHOD": 3
+      }
+    },
+    "LICENCE": {
+      "total": 9,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 5,
+        "ROUTE_MISSING": 3,
+        "FUNCTION_MISSING": 1
+      }
+    },
+    "NOTIFICATIONS": {
+      "total": 11,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 1,
+        "ROUTE_MISSING": 9,
+        "FUNCTION_MISSING": 1
+      }
+    },
+    "OTHER": {
+      "total": 5,
+      "byStatus": {
+        "ROUTE_MISSING": 3,
+        "PRESENT_UNVERIFIED": 1,
+        "FUNCTION_MISSING": 1
+      }
+    },
+    "PARTNERS": {
+      "total": 17,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 3,
+        "ROUTE_MISSING": 14
+      }
+    },
+    "PURCHASES": {
+      "total": 29,
+      "byStatus": {
+        "ROUTE_MISSING": 19,
+        "PRESENT_UNVERIFIED": 7,
+        "WRONG_METHOD": 3
+      }
+    },
+    "REPAIRS": {
+      "total": 56,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 5,
+        "ROUTE_MISSING": 43,
+        "WRONG_METHOD": 8
+      }
+    },
+    "REPORTS": {
+      "total": 5,
+      "byStatus": {
+        "ROUTE_MISSING": 1,
+        "PRESENT_UNVERIFIED": 4
+      }
+    },
+    "SAFE": {
+      "total": 72,
+      "byStatus": {
+        "ROUTE_MISSING": 62,
+        "PRESENT_UNVERIFIED": 7,
+        "READ_ONLY": 2,
+        "WRONG_METHOD": 1
+      }
+    },
+    "SALES": {
+      "total": 24,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 4,
+        "ROUTE_MISSING": 16,
+        "PARTIAL_IMPLEMENTATION": 4
+      }
+    },
+    "SETTINGS": {
+      "total": 10,
+      "byStatus": {
+        "ROUTE_MISSING": 7,
+        "RESULT_CONTRACT_DIFFERENT": 1,
+        "WRONG_METHOD": 2
+      }
+    },
+    "SUPPLIERS": {
+      "total": 9,
+      "byStatus": {
+        "EXACT_CODE_MATCH": 1,
+        "ROUTE_MISSING": 7,
+        "PRESENT_UNVERIFIED": 1
+      }
+    },
+    "SYNC": {
+      "total": 20,
+      "byStatus": {
+        "ROUTE_MISSING": 18,
+        "FUNCTION_MISSING": 2
+      }
+    },
+    "USERS": {
+      "total": 32,
+      "byStatus": {
+        "ROUTE_MISSING": 20,
+        "DATABASE_MAPPING_DIFFERENT": 6,
+        "PRESENT_UNVERIFIED": 5,
+        "READ_ONLY": 1
+      }
+    },
+    "WAREHOUSES": {
+      "total": 24,
+      "byStatus": {
+        "PRESENT_UNVERIFIED": 4,
+        "WRONG_METHOD": 3,
+        "ROUTE_MISSING": 17
+      }
+    }
+  },
+  "newRoutes": 106,
+  "newWriteTables": [
+    "accessories",
+    "accessory_movements",
+    "audit_log",
+    "auth_sessions",
+    "auth_users",
+    "cash_ledger",
+    "clients",
+    "devices",
+    "invoice_counters",
+    "payment_wallets",
+    "sales",
+    "supplier_transactions"
+  ],
+  "origWriteTables": [
+    "accessories",
+    "accessory_movements",
+    "accessory_transactions",
+    "attendance_sessions",
+    "audit_log",
+    "bank_accounts",
+    "barcode_config",
+    "branch_item_request_replies",
+    "branch_item_requests",
+    "branches",
+    "cash_ledger",
+    "client_adjustments",
+    "clients",
+    "damaged_items",
+    "device_blacklist",
+    "devices",
+    "employee_advances",
+    "employee_attendance",
+    "employee_bonuses",
+    "employee_deductions",
+    "employee_salaries",
+    "employee_salary_deductions",
+    "employee_targets",
+    "employee_vacations",
+    "employees",
+    "expense_categories",
+    "installment_collections",
+    "installment_payments",
+    "installment_plans",
+    "invoice_counters",
+    "money_transfers",
+    "notification_counts",
+    "partner_profit_distributions",
+    "partner_transactions",
+    "partners",
+    "payment_wallets",
+    "pending_supabase_deletes",
+    "purchase_invoice_items",
+    "purchase_invoices",
+    "purchase_returns",
+    "purchases",
+    "reminders",
+    "repair_day_closings",
+    "repair_events",
+    "repair_invoice_items",
+    "repair_invoices",
+    "repair_parts",
+    "repair_parts_movements",
+    "repair_parts_pos_sales",
+    "repair_payments",
+    "repair_shift_closings",
+    "repair_status_history",
+    "repair_ticket_parts",
+    "repair_tickets",
+    "return_request_keys",
+    "safe_month_closings",
+    "safe_transaction_edits",
+    "safe_transaction_templates",
+    "safe_transactions",
+    "sales",
+    "sales_commissions",
+    "settings",
+    "shift_closings",
+    "sqlite_sequence",
+    "stocktake_adjustments",
+    "stocktake_items",
+    "stocktakes",
+    "supplier_transactions",
+    "suppliers",
+    "sync_control",
+    "sync_outbox",
+    "sync_state",
+    "technician_commissions",
+    "transfer_wallet_movements",
+    "transfer_wallets",
+    "user_permissions",
+    "user_shifts",
+    "users",
+    "wallet_sms_transfers",
+    "warehouse_items",
+    "warehouse_movements",
+    "warehouse_transactions",
+    "warehouse_transfer_receipts",
+    "warehouse_transfers",
+    "warehouses",
+    "whatsapp_campaign_recipients",
+    "whatsapp_campaigns",
+    "whatsapp_inbound_pending",
+    "whatsapp_send_queue"
+  ]
+}

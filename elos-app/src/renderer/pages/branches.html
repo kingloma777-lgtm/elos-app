@@ -1,0 +1,804 @@
+<!-- branches.html - SPA Fragment Page -->
+<style>
+  .branches-page-container {
+    width: 100%; max-width: 100%; margin: 0; padding: 20px 28px;
+    color: var(--text-primary); direction: rtl;
+  }
+  .branches-page-container * { box-sizing: border-box; }
+  .branches-page-container .branches-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 18px;
+  }
+  .branches-page-container .branches-title { margin: 0; font-size: 25px; font-weight: 900; }
+  .branches-page-container .branches-subtitle { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .branches-page-container .branch-btn, .branches-modal .branch-btn {
+    border: 0; border-radius: 10px; padding: 10px 15px; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 800; display: inline-flex;
+    align-items: center; justify-content: center; gap: 7px; transition: .2s ease;
+  }
+  .branches-page-container .branch-btn:hover:not(:disabled), .branches-modal .branch-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+  .branches-page-container .branch-btn:disabled, .branches-modal .branch-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .branches-page-container .branch-btn-primary, .branches-modal .branch-btn-primary { color: #fff; background: linear-gradient(135deg, var(--accent), #2563eb); }
+  .branches-page-container .branch-btn-secondary, .branches-modal .branch-btn-secondary { color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); }
+  .branches-page-container .branch-btn-success, .branches-modal .branch-btn-success { color: #fff; background: #059669; }
+  .branches-page-container .branch-btn-danger, .branches-modal .branch-btn-danger { color: #fff; background: #dc2626; }
+  .branches-page-container .branch-btn-warning, .branches-modal .branch-btn-warning { color: #111827; background: #f59e0b; }
+  .branches-page-container .branch-btn-sm, .branches-modal .branch-btn-sm { padding: 7px 10px; font-size: 11px; }
+  .branches-page-container .current-branch-card {
+    display: flex; align-items: center; gap: 17px; margin-bottom: 18px; padding: 20px;
+    background: linear-gradient(135deg, rgba(0,188,212,.16), rgba(37,99,235,.08));
+    border: 1px solid rgba(0,188,212,.35); border-radius: 16px;
+  }
+  .branches-page-container .current-icon {
+    width: 55px; height: 55px; flex: 0 0 55px; display: grid; place-items: center;
+    border-radius: 15px; color: #fff; background: linear-gradient(135deg, var(--accent), #2563eb); font-size: 26px;
+  }
+  .branches-page-container .current-label { color: var(--text-secondary); font-size: 12px; font-weight: 700; }
+  .branches-page-container .current-name { margin-top: 4px; font-size: 20px; font-weight: 900; }
+  .branches-page-container .current-code { direction: ltr; display: inline-block; margin-inline-start: 8px; color: var(--accent); }
+  .branches-page-container .sync-card {
+    margin-bottom: 18px; padding: 16px 20px; background: var(--bg-secondary);
+    border: 1px solid var(--border); border-radius: 16px;
+  }
+  .branches-page-container .sync-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .branches-page-container .sync-title { font-size: 15px; font-weight: 800; }
+  .branches-page-container .sync-body { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; font-size: 13px; }
+  .branches-page-container .sync-stat { display: flex; align-items: baseline; gap: 6px; }
+  .branches-page-container .sync-stat b { font-size: 16px; font-weight: 900; }
+  .branches-page-container .sync-label { color: var(--text-secondary); }
+  .branches-page-container .sync-pill {
+    padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  }
+  .branches-page-container .sync-pill.on { background: rgba(16,185,129,.16); color: #059669; }
+  .branches-page-container .sync-pill.off { background: rgba(107,114,128,.16); color: var(--text-secondary); }
+  .branches-page-container .sync-pill.warn { background: rgba(245,158,11,.18); color: #b45309; }
+  .branches-page-container .sync-pill.bad { background: rgba(239,68,68,.16); color: #b91c1c; }
+  .branches-page-container .sync-err { flex-basis: 100%; color: #b91c1c; font-size: 12px; }
+  .branches-page-container .branches-panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .branches-page-container .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--border); font-weight: 900; }
+  .branches-page-container .table-wrap { overflow-x: auto; }
+  .branches-page-container table { width: 100%; border-collapse: collapse; min-width: 850px; }
+  .branches-page-container th, .branches-page-container td { padding: 13px 14px; text-align: right; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .branches-page-container th { color: var(--text-secondary); background: var(--bg-tertiary); font-size: 12px; }
+  .branches-page-container tbody tr:last-child td { border-bottom: 0; }
+  .branches-page-container tbody tr:hover { background: rgba(148,163,184,.04); }
+  .branches-page-container .code-cell { direction: ltr; text-align: right; font-family: Consolas, monospace; font-weight: 800; }
+  .branches-page-container .branch-badge { display: inline-flex; padding: 4px 9px; margin: 2px; border-radius: 999px; font-size: 10px; font-weight: 900; white-space: nowrap; }
+  .branches-page-container .badge-active { color: #10b981; background: rgba(16,185,129,.14); }
+  .branches-page-container .badge-inactive { color: #ef4444; background: rgba(239,68,68,.14); }
+  .branches-page-container .badge-hq { color: #f59e0b; background: rgba(245,158,11,.14); }
+  .branches-page-container .badge-device { color: var(--accent); background: rgba(0,188,212,.14); }
+  .branches-page-container .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .branches-page-container .empty-row { padding: 50px 20px; text-align: center; color: var(--text-secondary); }
+  .branches-page-container .branches-error { display: none; margin-bottom: 14px; padding: 12px 15px; border: 1px solid rgba(239,68,68,.4); border-radius: 10px; color: #ef4444; background: rgba(239,68,68,.1); font-weight: 700; }
+  .branches-page-container .branches-error.show { display: block; }
+  .branches-page-container .branches-notice {
+    position: fixed; z-index: 2100; left: 24px; bottom: 24px; max-width: min(420px, calc(100vw - 48px));
+    padding: 13px 17px; border-radius: 12px; color: #fff; box-shadow: 0 12px 35px rgba(0,0,0,.35);
+    opacity: 0; transform: translateY(15px); pointer-events: none; transition: .22s ease;
+  }
+  .branches-page-container .branches-notice.show { opacity: 1; transform: translateY(0); }
+  .branches-page-container .branches-notice.success { background: #047857; }
+  .branches-page-container .branches-notice.error { background: #b91c1c; }
+
+  .branches-modal {
+    display: none; position: fixed; inset: 0; z-index: 2000; padding: 20px;
+    align-items: center; justify-content: center; color: var(--text-primary);
+    background: rgba(0,0,0,.72); backdrop-filter: blur(7px); direction: rtl;
+  }
+  .branches-modal.show { display: flex; }
+  .branches-modal .branches-modal-card { width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; background: var(--bg-secondary, #151921); border: 1px solid var(--border, #2a3441); border-radius: 16px; }
+  .branches-modal .branches-modal-card.confirm-card { max-width: 460px; }
+  .branches-modal .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 21px; border-bottom: 1px solid var(--border); }
+  .branches-modal .modal-head h3 { margin: 0; font-size: 18px; }
+  .branches-modal .modal-close { border: 0; width: 34px; height: 34px; border-radius: 9px; cursor: pointer; color: var(--text-primary); background: var(--bg-tertiary); font-size: 20px; }
+  .branches-modal .modal-body { padding: 21px; }
+  .branches-modal .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+  .branches-modal .form-group { margin-bottom: 15px; }
+  .branches-modal label { display: block; margin-bottom: 7px; color: var(--text-secondary); font-size: 12px; font-weight: 800; }
+  .branches-modal label.required::after { content: ' *'; color: #ef4444; }
+  .branches-modal input, .branches-modal textarea {
+    width: 100%; padding: 11px 13px; border: 1px solid var(--border); border-radius: 9px;
+    color: var(--text-primary); background: var(--bg-primary); font: inherit;
+  }
+  .branches-modal input::placeholder, .branches-modal textarea::placeholder { color: var(--text-muted, var(--text-secondary)); opacity: 1; }
+  .branches-modal input:focus, .branches-modal textarea:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,188,212,.13); }
+  .branches-modal textarea { min-height: 82px; resize: vertical; }
+  .branches-modal .branch-field { margin-bottom: 15px; }
+  .branches-modal .branch-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; padding-top: 14px; }
+  .branches-modal .modal-error { display: none; margin-bottom: 14px; padding: 11px; color: #ef4444; background: rgba(239,68,68,.1); border-radius: 9px; font-weight: 700; }
+  .branches-modal .modal-error.show { display: block; }
+  .branches-modal .modal-actions { display: flex; justify-content: flex-end; gap: 9px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .branches-modal .confirm-text { line-height: 1.8; white-space: pre-line; }
+
+  .branches-restart-lock {
+    position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; padding: 25px;
+    color: #fff; background: rgba(5,10,18,.96); direction: rtl; text-align: center;
+  }
+  .branches-restart-lock .lock-card { width: min(560px, 100%); padding: 34px; border: 1px solid rgba(245,158,11,.5); border-radius: 20px; background: #111827; box-shadow: 0 25px 80px rgba(0,0,0,.5); }
+  .branches-restart-lock .lock-icon { font-size: 50px; }
+  .branches-restart-lock h2 { margin: 14px 0 10px; color: #fbbf24; }
+  .branches-restart-lock p { margin: 0; line-height: 1.9; font-size: 16px; }
+
+  @media (max-width: 700px) {
+    .branches-page-container { padding: 15px; }
+    .branches-page-container .branches-header { align-items: flex-start; flex-direction: column; }
+    .branches-modal .form-row { grid-template-columns: 1fr; gap: 0; }
+  }
+</style>
+
+<div class="branches-page-container" id="branchesPage">
+  <div class="branches-header">
+    <div><h1 class="branches-title">إدارة الفروع</h1><p class="branches-subtitle">إضافة الفروع وربط هذا الجهاز بالفرع الذي يعمل منه</p></div>
+    <div style="display:flex;gap:9px">
+      <button class="branch-btn branch-btn-secondary admin-only" id="joinBranchBtn" type="button">🔗 اربط الجهاز كفرع</button>
+      <button class="branch-btn branch-btn-primary admin-only" id="newBranchBtn" type="button">＋ فرع جديد</button>
+    </div>
+  </div>
+  <div class="branches-error" id="branchesPageError"></div>
+  <section class="current-branch-card">
+    <div class="current-icon">🏢</div>
+    <div><div class="current-label">فرع هذا الجهاز</div><div class="current-name" id="currentBranchName">جاري التحميل…</div></div>
+  </section>
+  <section class="sync-card" id="syncCard">
+    <div class="sync-head">
+      <div class="sync-title">مزامنة الفروع</div>
+      <button class="branch-btn branch-btn-secondary admin-only" id="syncNowBtn" type="button">🔄 زامن الآن</button>
+    </div>
+    <div class="sync-body" id="syncBody">جاري القراءة…</div>
+  </section>
+
+  <section class="branches-panel">
+    <div class="panel-head">كل الفروع</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>الرمز</th><th>الاسم</th><th>التليفون</th><th>الحالة</th><th>التمييز</th><th class="admin-only">الإجراءات</th></tr></thead>
+        <tbody id="branchesTableBody"><tr><td colspan="6" class="empty-row">جاري تحميل الفروع…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="branches-notice" id="branchesNotice"></div>
+</div>
+
+<div class="branches-modal" id="branchFormModal" aria-hidden="true">
+  <div class="branches-modal-card" role="dialog" aria-modal="true" aria-labelledby="branchModalTitle">
+    <div class="modal-head"><h3 id="branchModalTitle">فرع جديد</h3><button class="modal-close" id="closeBranchModalBtn" type="button">×</button></div>
+    <form class="modal-body" id="branchForm">
+      <input type="hidden" id="branchId">
+      <div class="modal-error" id="branchFormError"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="required" for="branchName">اسم الفرع</label><input id="branchName" maxlength="100" required autocomplete="off"></div>
+        <div class="form-group"><label class="required" for="branchCode">رمز الفرع</label><input id="branchCode" maxlength="8" required autocomplete="off" dir="ltr" pattern="[A-Za-z0-9]+"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="branchPhone">التليفون</label><input id="branchPhone" maxlength="30" autocomplete="off" dir="ltr"></div>
+        <div class="form-group"><label for="branchAddress">العنوان</label><input id="branchAddress" maxlength="250" autocomplete="off"></div>
+      </div>
+      <div class="form-group"><label for="branchNotes">ملاحظات</label><textarea id="branchNotes" maxlength="1000"></textarea></div>
+      <div class="modal-actions"><button class="branch-btn branch-btn-secondary" id="cancelBranchBtn" type="button">إلغاء</button><button class="branch-btn branch-btn-primary" id="saveBranchBtn" type="submit">حفظ</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- كود ربط فرع — بيتعرض على جهاز الإدارة عشان يتقال في التليفون أو يتنسخ -->
+<div class="branches-modal" id="joinCodeModal" aria-hidden="true">
+  <div class="branches-modal-card confirm-card" role="dialog" aria-modal="true">
+    <div class="modal-body">
+      <h3 style="margin:0 0 6px;font-size:17px">كود ربط <span id="joinCodeBranch"></span></h3>
+      <p style="margin:0 0 14px;color:var(--text-secondary);font-size:12.5px">
+        قول الكود ده لجهاز الفرع (أو ابعته). هناك: صفحة الفروع ←
+        <b>«اربط الجهاز كفرع»</b> ← يكتبه ← خلاص.
+      </p>
+      <div class="branches-error" id="joinCodeErr"></div>
+      <div id="joinCodeValue" style="direction:ltr;text-align:center;font-family:Consolas,monospace;font-size:34px;font-weight:900;letter-spacing:5px;padding:16px 8px;border:1px dashed var(--border,#2a3441);border-radius:12px;background:rgba(16,185,129,.06)">…</div>
+      <div id="joinCodeExpiry" style="margin-top:9px;color:var(--text-secondary);font-size:11.5px;text-align:center"></div>
+      <p style="margin:12px 0 0;color:var(--text-secondary);font-size:11.5px">
+        الكود <b>لمرة واحدة</b> وبينتهي بعد <b>24 ساعة</b>. لو ضاع اطلب واحد
+        جديد من نفس الزر — القديم بيتلغي لوحده.
+      </p>
+      <!-- 🛡️ حادثة حقيقية: الكود اتولّد من جهاز الفرع واتكتب على نفس الجهاز،
+           فالفرع ربط نفسه بنفسه والرئيسي ماشافش بضاعته. الراوت بقى بيرفض ده،
+           والسطر ده بيمنع الغلطة من أولها. -->
+      <p style="margin:8px 0 0;color:#f59e0b;font-size:11.5px">
+        ⚠️ الكود ده بيتولّد من <b>جهاز الإدارة الرئيسي بس</b> (الجهاز اللي عليه
+        بيانات المحل)، وبيتكتب على <b>جهاز الفرع الجديد</b> — مش على نفس الجهاز.
+      </p>
+      <div class="branch-modal-actions" style="margin-top:14px">
+        <button class="branch-btn branch-btn-primary" id="joinCodeCopy" type="button">📋 نسخ</button>
+        <button class="branch-btn branch-btn-secondary" id="joinCodeClose" type="button">إغلاق</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="branches-modal" id="joinTokenModal" aria-hidden="true">
+  <div class="branches-modal-card confirm-card" role="dialog" aria-modal="true">
+    <div class="modal-body">
+      <h3 style="margin:0 0 6px;font-size:17px">توكن المزامنة (دعم فني)</h3>
+      <p style="margin:0 0 14px;color:var(--text-secondary);font-size:12.5px">
+        الطريقة العادية هي <b>كود الربط</b> من جدول الفروع. التوكن ده للدعم
+        الفني بس لما الكود مايشتغلش. <b>متبعتوش لحد بره المحل.</b>
+      </p>
+      <input type="text" id="tokenValue" readonly style="direction:ltr;font-family:Consolas,monospace;font-size:12px">
+      <div class="branch-modal-actions" style="margin-top:14px">
+        <button class="branch-btn branch-btn-primary" id="tokenCopy" type="button">📋 نسخ</button>
+        <button class="branch-btn branch-btn-secondary" id="tokenClose" type="button">إغلاق</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="branches-modal" id="joinBranchModal" aria-hidden="true">
+  <div class="branches-modal-card" role="dialog" aria-modal="true">
+    <div class="modal-body">
+    <h2 style="margin:0 0 6px;font-size:17px;font-weight:900">اربط الجهاز ده كفرع</h2>
+    <p style="margin:0 0 14px;color:var(--text-secondary);font-size:12.5px">
+      يتعمل على جهاز <b>الفرع</b> نفسه بعد ما الإدارة تكون ضافت الفرع عندها.
+      كل حركات الجهاز بعد كده هتتسجّل على الفرع ده. محتاج إعادة تشغيل.
+    </p>
+    <div class="branches-error" id="joinErr"></div>
+    <div class="branch-field">
+      <label for="joinCodeInput">كود الربط (من جهاز الإدارة)</label>
+      <input type="text" id="joinCodeInput" placeholder="ABCD-EFGH" maxlength="20" autocomplete="off"
+             style="direction:ltr;text-align:center;font-family:Consolas,monospace;font-size:26px;font-weight:900;letter-spacing:4px;text-transform:uppercase">
+      <div style="margin-top:5px;color:var(--text-secondary);font-size:11.5px">
+        من جهاز الإدارة: صفحة الفروع ← جدول الفروع ← «🔑 كود ربط جهاز الفرع».
+        رقم الفرع واسمه والمزامنة كلهم جوه الكود.
+      </div>
+    </div>
+
+    <!-- المعاينة: الكود بيقول على فرع إيه **قبل** أي كتابة على الجهاز -->
+    <div id="joinPreview" style="display:none;margin:0 0 14px;padding:12px 14px;border:1px solid rgba(16,185,129,.45);border-radius:12px;background:rgba(16,185,129,.08)">
+      <div style="font-size:12px;color:var(--text-secondary)">الجهاز ده هيبقى:</div>
+      <div id="joinPreviewName" style="font-size:19px;font-weight:900;margin:3px 0"></div>
+      <div id="joinPreviewShop" style="font-size:12px;color:var(--text-secondary)"></div>
+      <div style="margin-top:8px;font-size:11.5px;color:#f59e0b">
+        كل حركات الجهاز بعد كده هتتسجّل على الفرع ده، والبرنامج هيعمل ريستارت لوحده.
+      </div>
+
+      <!-- 📦 الجهاز عليه داتا؟ لازم يشوف الأرقام **قبل** ما يدوس اربط.
+           التحذير القديم («الحركات بعد كده») كان بيوحي بالعكس تماماً. -->
+      <div id="joinDataWarn" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid rgba(245,158,11,.5);border-radius:10px;background:rgba(245,158,11,.10)">
+        <div style="font-size:12.5px;font-weight:800;color:#f59e0b">📦 الجهاز ده عليه بيانات شغّالة</div>
+        <div id="joinDataList" style="margin-top:5px;font-size:12px;line-height:1.9"></div>
+        <div style="margin-top:7px;font-size:11.5px;color:var(--text-secondary)">
+          البيانات دي <b>هتتنقل معاك للفرع الجديد</b> وهتفضل شغّالة زي ما هي.
+          البرنامج هياخد <b>نسخة احتياطية كاملة</b> قبل الربط لوحده.
+        </div>
+        <div style="margin-top:5px;font-size:11.5px;color:var(--text-secondary)">
+          ⚠️ تاريخك القديم <b>مش هيظهر عند الإدارة</b> — اللي هيتزامن هو شغلك من بعد الربط.
+        </div>
+      </div>
+    </div>
+
+    <div class="branch-modal-actions">
+      <button class="branch-btn branch-btn-primary" id="joinCheck" type="button">تأكد من الكود</button>
+      <button class="branch-btn branch-btn-success" id="joinGo" type="button" style="display:none">اربط الجهاز</button>
+      <button class="branch-btn branch-btn-secondary" id="joinCancel" type="button">إلغاء</button>
+    </div>
+
+    <!-- الطريقة القديمة — للدعم الفني لما الكود مايشتغلش (نت/خدمة) -->
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;color:var(--text-secondary);font-size:12px">طريقة يدوية (دعم فني)</summary>
+      <div style="margin-top:10px">
+        <div class="branch-field">
+          <label for="joinBranchNo">رقم الفرع</label>
+          <input type="number" id="joinBranchNo" min="2" placeholder="2">
+        </div>
+        <div class="branch-field">
+          <label for="joinToken">توكن المزامنة</label>
+          <input type="text" id="joinToken" placeholder="الصقه هنا" style="direction:ltr">
+        </div>
+        <div class="branch-field">
+          <label for="joinBranchName">اسم الفرع (اختياري)</label>
+          <input type="text" id="joinBranchName" placeholder="فرع طنطا">
+        </div>
+        <div style="margin-bottom:8px;color:#f59e0b;font-size:11.5px">
+          ⚠️ الطريقة دي مابتتحققش من الفرع قبل الربط — رقم غلط معناه الجهاز
+          يتختم فرع تاني. استخدمها لو الكود مش متاح بس.
+        </div>
+        <button class="branch-btn branch-btn-secondary" id="joinManualGo" type="button">اربط يدوياً</button>
+        <button class="branch-btn branch-btn-secondary" id="showTokenBtn" type="button">🔑 اعرض توكن الجهاز ده</button>
+      </div>
+    </details>
+    </div>
+  </div>
+</div>
+
+<div class="branches-modal" id="branchConfirmModal" aria-hidden="true">
+  <div class="branches-modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="branchConfirmTitle">
+    <div class="modal-head"><h3 id="branchConfirmTitle">تأكيد الإجراء</h3><button class="modal-close" id="closeConfirmBtn" type="button">×</button></div>
+    <div class="modal-body"><div class="confirm-text" id="branchConfirmText"></div><div class="modal-error" id="branchConfirmError"></div><div class="modal-actions"><button class="branch-btn branch-btn-secondary" id="cancelConfirmBtn" type="button">إلغاء</button><button class="branch-btn branch-btn-danger" id="acceptConfirmBtn" type="button">تأكيد</button></div></div>
+  </div>
+</div>
+
+<script>
+window.init_branches = async function() {
+  'use strict';
+  let branches = [];
+  let currentBranchId = null;
+  let confirmAction = null;
+  let noticeTimer = null;
+  const isAdmin = !!(window.currentUser && window.currentUser.role === 'admin');
+  const byId = id => document.getElementById(id);
+  const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));
+
+  document.querySelectorAll('#branchesPage .admin-only').forEach(el => { el.style.display = isAdmin ? '' : 'none'; });
+
+  function showNotice(message, type) {
+    const el = byId('branchesNotice');
+    if (!el) return;
+    clearTimeout(noticeTimer);
+    el.textContent = String(message || '');
+    el.className = `branches-notice ${type || 'success'} show`;
+    noticeTimer = setTimeout(() => el.classList.remove('show'), 4500);
+  }
+
+  function showError(el, message) {
+    if (!el) return;
+    el.textContent = String(message || '');
+    el.classList.toggle('show', !!message);
+  }
+
+  async function request(route, options) {
+    const response = await fetch(`elos-db://${route}`, options);
+    const raw = await response.text();
+    let data = null;
+    try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = null; }
+    if (!response.ok || (data && data.success === false)) {
+      throw new Error((data && (data.error || data.message)) || raw || `تعذر تنفيذ الطلب (${response.status})`);
+    }
+    return data == null ? raw : data;
+  }
+
+  function modal(id, open) {
+    const el = byId(id);
+    if (!el) return;
+    el.classList.toggle('show', open);
+    el.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+
+  function renderCurrent(branch) {
+    const target = byId('currentBranchName');
+    if (!target) return;
+    target.innerHTML = branch
+      ? `${escapeHtml(branch.name)} <span class="current-code">${escapeHtml(branch.code)}</span>`
+      : 'لم يتم تحديد فرع لهذا الجهاز';
+  }
+
+  function renderTable() {
+    const tbody = byId('branchesTableBody');
+    if (!tbody) return;
+    if (!branches.length) {
+      tbody.innerHTML = `<tr><td colspan="${isAdmin ? 6 : 5}" class="empty-row">لا توجد فروع مسجلة</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = branches.map(branch => {
+      const active = Number(branch.is_active) === 1;
+      const current = Number(branch.id) === Number(currentBranchId);
+      const badges = [
+        Number(branch.is_hq) === 1 ? '<span class="branch-badge badge-hq">الرئيسي</span>' : '',
+        current ? '<span class="branch-badge badge-device">هذا الجهاز</span>' : ''
+      ].join('');
+      const actions = isAdmin ? `<td><div class="actions">
+        <button class="branch-btn branch-btn-secondary branch-btn-sm" type="button" data-action="edit" data-id="${Number(branch.id)}">تعديل</button>
+        <button class="branch-btn ${active ? 'branch-btn-danger' : 'branch-btn-success'} branch-btn-sm" type="button" data-action="toggle" data-id="${Number(branch.id)}">${active ? 'إيقاف' : 'تفعيل'}</button>
+        <button class="branch-btn branch-btn-primary branch-btn-sm" type="button" data-action="code" data-id="${Number(branch.id)}" ${(current || !active || Number(branch.is_hq) === 1) ? 'disabled' : ''}>🔑 كود ربط جهاز الفرع</button>
+        <button class="branch-btn branch-btn-warning branch-btn-sm" type="button" data-action="bind" data-id="${Number(branch.id)}" ${current ? 'disabled' : ''}>اربط هذا الجهاز بالفرع</button>
+        <button class="branch-btn branch-btn-danger branch-btn-sm" type="button" data-action="delete" data-id="${Number(branch.id)}" ${(current || Number(branch.is_hq) === 1) ? 'disabled' : ''}>🗑️ حذف</button>
+      </div></td>` : '';
+      return `<tr>
+        <td class="code-cell">${escapeHtml(branch.code)}</td><td><strong>${escapeHtml(branch.name)}</strong></td>
+        <td>${escapeHtml(branch.phone || '—')}</td><td><span class="branch-badge ${active ? 'badge-active' : 'badge-inactive'}">${active ? 'مفعّل' : 'موقوف'}</span></td>
+        <td>${badges || '—'}</td>${actions}</tr>`;
+    }).join('');
+  }
+
+  // ── حالة المزامنة ────────────────────────────────────────────────
+  // المهم إن الحالة تبقى **مفهومة**: «مقفولة» عند العميل بفرع واحد مش عطل،
+  // و«فيه تغييرات معلّقة» مع نت قاطع وضع طبيعي مؤقت مش فقد بيانات.
+  function timeAgo(iso) {
+    if (!iso) return 'لسه';
+    const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (s < 60) return 'من ' + s + ' ثانية';
+    if (s < 3600) return 'من ' + Math.round(s / 60) + ' دقيقة';
+    if (s < 86400) return 'من ' + Math.round(s / 3600) + ' ساعة';
+    return 'من ' + Math.round(s / 86400) + ' يوم';
+  }
+
+  function renderSync(s) {
+    const body = byId('syncBody');
+    const btn = byId('syncNowBtn');
+    if (!s) { body.textContent = 'تعذّر قراءة حالة المزامنة'; return; }
+
+    if (!s.enabled) {
+      // فرع واحد = المزامنة مش محتاجة أصلاً، مش معطّلة بعطل
+      body.innerHTML = '<span class="sync-pill off">غير مفعّلة</span>' +
+        '<span class="sync-label">المزامنة بتشتغل لوحدها أول ما تضيف فرع تاني — المحل دلوقتي فرع واحد.</span>';
+      if (btn) btn.style.display = 'none';
+      return;
+    }
+    if (btn) btn.style.display = '';
+
+    const pending = Number(s.pending || 0);
+    const failing = Number(s.consecutiveErrors || 0) > 0;
+    const pill = failing
+      ? '<span class="sync-pill bad">الاتصال متعذّر</span>'
+      : (pending ? '<span class="sync-pill warn">فيه تغييرات معلّقة</span>'
+                 : '<span class="sync-pill on">متزامن</span>');
+
+    const parts = [pill];
+    parts.push('<span class="sync-stat"><b>' + pending + '</b><span class="sync-label">تغيير لسه ما اترفعش</span></span>');
+    parts.push('<span class="sync-stat sync-label">آخر مزامنة ناجحة: ' +
+      (s.lastOkAt ? escapeHtml(timeAgo(s.lastOkAt)) : 'لسه ما حصلتش') + '</span>');
+    if (s.branch && s.branch.name) {
+      parts.push('<span class="sync-stat sync-label">الفرع: ' + escapeHtml(s.branch.name) + '</span>');
+    }
+    if (failing) {
+      // النت قاطع = التغييرات مستنية، مش ضايعة — لازم الرسالة تقول كده
+      parts.push('<div class="sync-err">تعذّر الاتصال بالخادم (' + Number(s.consecutiveErrors) +
+        ' محاولة). التغييرات محفوظة وهترفع لوحدها أول ما الاتصال يرجع.' +
+        (s.lastError ? ' — ' + escapeHtml(String(s.lastError)) : '') + '</div>');
+    }
+    if (!s.configured) {
+      parts.push('<div class="sync-err">رابط الخادم غير معيّن على هذا الجهاز — المزامنة مش هتشتغل.</div>');
+    }
+    body.innerHTML = parts.join('');
+  }
+
+  async function loadSync() {
+    try { renderSync(await request('branch-sync/status')); }
+    catch (e) { renderSync(null); }
+  }
+
+  async function loadData() {
+    showError(byId('branchesPageError'), '');
+    try {
+      const results = await Promise.all([request('branches'), request('branches/current')]);
+      branches = Array.isArray(results[0]) ? results[0] : [];
+      currentBranchId = results[1] && Number(results[1].branchId);
+      renderCurrent(results[1] && results[1].branch);
+      renderTable();
+    } catch (error) {
+      showError(byId('branchesPageError'), error.message);
+      renderCurrent(null);
+      branches = [];
+      renderTable();
+    }
+  }
+
+  function openForm(branch) {
+    if (!isAdmin) return;
+    byId('branchForm').reset();
+    showError(byId('branchFormError'), '');
+    byId('branchId').value = branch ? branch.id : '';
+    byId('branchModalTitle').textContent = branch ? 'تعديل الفرع' : 'فرع جديد';
+    byId('branchName').value = branch ? branch.name || '' : '';
+    byId('branchCode').value = branch ? branch.code || '' : '';
+    byId('branchPhone').value = branch ? branch.phone || '' : '';
+    byId('branchAddress').value = branch ? branch.address || '' : '';
+    byId('branchNotes').value = branch ? branch.notes || '' : '';
+    modal('branchFormModal', true);
+    setTimeout(() => byId('branchName').focus(), 0);
+  }
+
+  function closeForm() { modal('branchFormModal', false); showError(byId('branchFormError'), ''); }
+
+  function openConfirm(title, text, action, danger) {
+    if (!isAdmin) return;
+    confirmAction = action;
+    byId('branchConfirmTitle').textContent = title;
+    byId('branchConfirmText').textContent = text;
+    byId('acceptConfirmBtn').className = `branch-btn ${danger ? 'branch-btn-danger' : 'branch-btn-warning'}`;
+    showError(byId('branchConfirmError'), '');
+    modal('branchConfirmModal', true);
+  }
+
+  function closeConfirm() { confirmAction = null; modal('branchConfirmModal', false); showError(byId('branchConfirmError'), ''); }
+
+  function lockForRestart(message, autoRestart) {
+    window.__branchesRestartRequired = true;
+    const lock = document.createElement('div');
+    lock.className = 'branches-restart-lock';
+    lock.id = 'branchesRestartLock';
+    const note = autoRestart ? '<p style="opacity:.75;font-size:13px">هيقفل ويفتح لوحده خلال ثواني…</p>' : '';
+    lock.innerHTML = `<div class="lock-card"><div class="lock-icon">⚠️</div><h2>يلزم إعادة تشغيل البرنامج</h2><p>${escapeHtml(message || 'تم تغيير فرع هذا الجهاز. أغلق البرنامج وافتحه مرة أخرى قبل متابعة العمل.')}</p>${note}</div>`;
+    document.body.appendChild(lock);
+    const stop = event => { if (!lock.contains(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); } };
+    document.addEventListener('click', stop, true);
+    document.addEventListener('keydown', stop, true);
+    window.__branchesRestartStop = stop;
+    // إعادة التشغيل التلقائية: قبل كده كان مكتوب للمستخدم «اقفل البرنامج
+    // وافتحه» وهو قاعد قدام شاشة مقفولة — خطوة يدوية بلا سبب.
+    if (autoRestart) setTimeout(restartNow, 2500);
+  }
+
+  /** الصفحة ممكن تتحمّل جوه الـSPA أو جوه iframe — الاتنين مغطيين */
+  function restartNow() {
+    try {
+      if (window.authBridge && typeof window.authBridge.restartApp === 'function') {
+        window.authBridge.restartApp();
+        return;
+      }
+    } catch (_) {}
+    try { window.parent.postMessage({ type: 'elos-restart-app' }, '*'); } catch (_) {}
+  }
+
+  /** ABCDEFGH → ABCD-EFGH (أسهل في القراءة والنطق) */
+  function prettyCode(code) {
+    const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c;
+  }
+
+  // ── كود ربط فرع (على جهاز الإدارة) ──────────────────────────────
+  async function showJoinCode(branchId) {
+    const branch = branches.find(b => Number(b.id) === Number(branchId));
+    byId('joinCodeBranch').textContent = branch ? `«${branch.name}»` : '';
+    byId('joinCodeValue').textContent = '…';
+    byId('joinCodeExpiry').textContent = '';
+    showError(byId('joinCodeErr'), '');
+    modal('joinCodeModal', true);
+    try {
+      const r = await request('branches/join-code', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch_id: Number(branchId) }),
+      });
+      byId('joinCodeValue').textContent = prettyCode(r.code);
+      byId('joinCodeValue').dataset.raw = String(r.code || '');
+      if (r.expiresAt) {
+        const d = new Date(r.expiresAt);
+        byId('joinCodeExpiry').textContent = 'صالح لحد ' + d.toLocaleString('ar-EG');
+      }
+    } catch (e) {
+      byId('joinCodeValue').textContent = '—';
+      showError(byId('joinCodeErr'), e.message);
+    }
+  }
+
+  // انضمام: للجهاز الجديد في فرع، لما الإدارة تكون عملت الفرع عندها.
+  // بيتعمل على الجهاز اللي **هيبقى** الفرع، مش على جهاز الإدارة.
+  // ⚠️ من غير `prompt()`/`confirm()` الأصليين — بيجمّدوا الكتابة في Electron
+  //    (اتشالوا من 12 موقع في المشروع قبل كده).
+  byId('joinBranchBtn').addEventListener('click', () => {
+    if (!isAdmin) return;
+    resetJoinModal();
+    modal('joinBranchModal', true);
+    setTimeout(() => byId('joinCodeInput').focus(), 50);
+  });
+
+  function resetJoinModal() {
+    showError(byId('joinErr'), '');
+    byId('joinCodeInput').value = '';
+    byId('joinPreview').style.display = 'none';
+    byId('joinDataWarn').style.display = 'none';
+    byId('joinGo').style.display = 'none';
+    byId('joinCheck').style.display = '';
+    byId('joinBranchNo').value = '';
+  }
+
+  // كل تعديل في الكود بيلغي المعاينة — عشان مايتربطش على كود غير اللي اتأكد منه
+  byId('joinCodeInput').addEventListener('input', () => {
+    byId('joinPreview').style.display = 'none';
+    byId('joinGo').style.display = 'none';
+    byId('joinCheck').style.display = '';
+  });
+
+  // (1) تأكد: بيقرا الكود من الـhub **من غير ما يستهلكه**
+  byId('joinCheck').addEventListener('click', async () => {
+    const btn = byId('joinCheck');
+    const code = byId('joinCodeInput').value.trim();
+    showError(byId('joinErr'), '');
+    if (!code) { showError(byId('joinErr'), 'اكتب كود الربط'); return; }
+    btn.disabled = true;
+    try {
+      const r = await request('branches/join-preview', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      byId('joinPreviewName').textContent = `${r.branchName || 'فرع ' + r.branchId} (فرع رقم ${r.branchId})`;
+      byId('joinPreviewShop').textContent = r.shopName ? 'محل: ' + r.shopName : '';
+
+      // 📦 أرقام الداتا اللي على الجهاز — أول خمسة أنواع بس عشان يفضل مقروء
+      const ld = r.localData || {};
+      const warn = byId('joinDataWarn');
+      if (ld.hasData && (ld.items || []).length) {
+        byId('joinDataList').textContent =
+          ld.items.slice(0, 5).map(i => `${i.rows.toLocaleString('ar-EG')} ${i.label}`).join(' · ') +
+          (ld.items.length > 5 ? ` · وغيرهم (${ld.total.toLocaleString('ar-EG')} سجل إجمالاً)` : '');
+        warn.style.display = '';
+      } else {
+        warn.style.display = 'none';
+      }
+
+      byId('joinPreview').style.display = '';
+      byId('joinCheck').style.display = 'none';
+      byId('joinGo').style.display = '';
+    } catch (e) {
+      showError(byId('joinErr'), e.message);
+    } finally { btn.disabled = false; }
+  });
+
+  // (2) اربط: استهلاك الكود + تجربة المزامنة + الختم المحلي (كلها في الراوت)
+  byId('joinGo').addEventListener('click', async () => {
+    const btn = byId('joinGo');
+    const code = byId('joinCodeInput').value.trim();
+    showError(byId('joinErr'), '');
+    btn.disabled = true;
+    try {
+      const r = await request('branches/join-by-code', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      modal('joinBranchModal', false);
+      if (r && r.requiresRestart) lockForRestart(r.message, true);
+      else { showNotice(r.message || 'الجهاز مربوط بالفرع ده أصلاً', 'success'); await loadData(); }
+    } catch (e) {
+      showError(byId('joinErr'), e.message);
+    } finally { btn.disabled = false; }
+  });
+
+  // توكن الجهاز — دعم فني بس
+  byId('showTokenBtn').addEventListener('click', async () => {
+    if (!isAdmin) return;
+    try {
+      const r = await request('branches/join-token');
+      byId('tokenValue').value = r.token || '';
+      modal('joinTokenModal', true);
+      setTimeout(() => { byId('tokenValue').select(); }, 50);
+    } catch (e) { showNotice(e.message, 'error'); }
+  });
+  byId('tokenCopy').addEventListener('click', async () => {
+    const el = byId('tokenValue');
+    el.select();
+    try { await navigator.clipboard.writeText(el.value); showNotice('اتنسخ — الصقه في جهاز الفرع', 'success'); }
+    catch (_) { showNotice('اختاره وانسخه يدوي (Ctrl+C)', 'error'); }
+  });
+  byId('tokenClose').addEventListener('click', () => modal('joinTokenModal', false));
+
+  byId('joinCodeCopy').addEventListener('click', async () => {
+    const raw = byId('joinCodeValue').dataset.raw || '';
+    if (!raw) return;
+    try { await navigator.clipboard.writeText(prettyCode(raw)); showNotice('اتنسخ — ابعته لجهاز الفرع', 'success'); }
+    catch (_) { showNotice('انسخه يدوي', 'error'); }
+  });
+  byId('joinCodeClose').addEventListener('click', () => modal('joinCodeModal', false));
+
+  byId('joinCancel').addEventListener('click', () => modal('joinBranchModal', false));
+
+  // الطريقة اليدوية (دعم فني) — نفس المسار القديم بالظبط
+  byId('joinManualGo').addEventListener('click', async () => {
+    const btn = byId('joinManualGo');
+    const n = Number(byId('joinBranchNo').value);
+    showError(byId('joinErr'), '');
+    if (!Number.isInteger(n) || n < 2) { showError(byId('joinErr'), 'اكتب رقم فرع صحيح (2 أو أكبر)'); return; }
+    btn.disabled = true;
+    try {
+      // التوكن الأول: من غيره الفرع بينضم محلياً بس ومايتزامنش مع حد
+      const tok = byId('joinToken').value.trim();
+      if (tok) await request('branches/set-sync-token', { method: 'POST', body: JSON.stringify({ token: tok }) });
+      const r = await request('branches/join', {
+        method: 'POST', body: JSON.stringify({ branch_id: n, name: byId('joinBranchName').value.trim() || null }),
+      });
+      modal('joinBranchModal', false);
+      if (r && r.requiresRestart) lockForRestart(r.message, true);
+    } catch (e) {
+      showError(byId('joinErr'), e.message);
+    } finally { btn.disabled = false; }
+  });
+
+  byId('newBranchBtn').addEventListener('click', () => openForm(null));
+  byId('closeBranchModalBtn').addEventListener('click', closeForm);
+  byId('cancelBranchBtn').addEventListener('click', closeForm);
+  byId('closeConfirmBtn').addEventListener('click', closeConfirm);
+  byId('cancelConfirmBtn').addEventListener('click', closeConfirm);
+
+  byId('branchForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!isAdmin) return;
+    const id = Number(byId('branchId').value) || null;
+    const payload = {
+      name: byId('branchName').value.trim(), code: byId('branchCode').value.trim(),
+      phone: byId('branchPhone').value.trim(), address: byId('branchAddress').value.trim(), notes: byId('branchNotes').value.trim()
+    };
+    if (id) payload.id = id;
+    const save = byId('saveBranchBtn');
+    save.disabled = true;
+    showError(byId('branchFormError'), '');
+    try {
+      const saved = await request(id ? 'branches-update' : 'branches-add', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      closeForm();
+      showNotice(id ? 'تم تحديث بيانات الفرع' : 'تم إنشاء الفرع بنجاح', 'success');
+      await loadData(); await loadSync();
+      // فرع جديد = الخطوة الجاية دايماً هي ربط جهازه → الكود يطلع لوحده
+      // بدل ما المستخدم يدوّر عليه في زر تاني.
+      if (!id && saved && saved.id) await showJoinCode(Number(saved.id));
+    } catch (error) { showError(byId('branchFormError'), error.message); }
+    finally { save.disabled = false; }
+  });
+
+  byId('branchesTableBody').addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button || !isAdmin) return;
+    const branch = branches.find(item => Number(item.id) === Number(button.dataset.id));
+    if (!branch) return;
+    if (button.dataset.action === 'edit') { openForm(branch); return; }
+    if (button.dataset.action === 'code') { showJoinCode(Number(branch.id)); return; }
+    if (button.dataset.action === 'toggle') {
+      const activating = Number(branch.is_active) !== 1;
+      openConfirm(activating ? 'تفعيل الفرع' : 'إيقاف الفرع', `هل تريد ${activating ? 'تفعيل' : 'إيقاف'} فرع «${branch.name}»؟`, async () => {
+        await request('branches-update', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id: Number(branch.id), is_active: activating ? 1 : 0 }) });
+        showNotice(activating ? 'تم تفعيل الفرع' : 'تم إيقاف الفرع', 'success');
+        await loadData(); await loadSync();
+      }, !activating);
+      return;
+    }
+    // الحذف مسموح للفرع الفاضي بس — الباك اند بيرفض ويقول السبب، فالتأكيد
+    // هنا بيوضّح الفرق للمستخدم بدل ما يفاجأ برفض
+    if (button.dataset.action === 'delete') {
+      openConfirm('حذف الفرع نهائياً',
+        `هيتشال فرع «${branch.name}» (${branch.code}) خالص من القايمة.\n\n` +
+        'ده بيمشي بس لو الفرع مافيهوش أي حركة (اتعمل بالغلط). لو عليه بيانات ' +
+        'هيترفض وتستخدم «إيقاف» بدل الحذف.\n\n' +
+        '⚠️ لو فيه جهاز مربوط بالفرع ده وشغّال أوفلاين، أوقفه بدل ما تحذفه.',
+        async () => {
+          const result = await request('branches-delete', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id: Number(branch.id) }) });
+          showNotice(`تم حذف فرع «${(result && result.name) || branch.name}»`, 'success');
+          await loadData(); await loadSync();
+        }, true);
+      return;
+    }
+    if (button.dataset.action === 'bind') {
+      openConfirm('ربط الجهاز بالفرع', `سيتم ربط هذا الجهاز بفرع «${branch.name}» (${branch.code}).\nبعد التأكيد يجب إغلاق البرنامج وإعادة تشغيله قبل متابعة أي عمل.`, async () => {
+        const result = await request('branches/set-device', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ branch_id: Number(branch.id) }) });
+        if (result && result.requiresRestart) lockForRestart(result.message, true);
+        else { showNotice((result && result.message) || 'تم ربط الجهاز بالفرع', 'success'); await loadData(); await loadSync(); }
+      }, false);
+    }
+  });
+
+  byId('acceptConfirmBtn').addEventListener('click', async () => {
+    if (!confirmAction) return;
+    const button = byId('acceptConfirmBtn');
+    button.disabled = true;
+    showError(byId('branchConfirmError'), '');
+    try { const action = confirmAction; await action(); closeConfirm(); }
+    catch (error) { showError(byId('branchConfirmError'), error.message); }
+    finally { button.disabled = false; }
+  });
+
+  byId('syncNowBtn').addEventListener('click', async () => {
+    const btn = byId('syncNowBtn');
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = 'جاري المزامنة…';
+    try {
+      const r = await request('branch-sync/now', { method: 'POST', body: JSON.stringify({}) });
+      renderSync(r && r.status);
+      const res = (r && r.result) || {};
+      showNotice(res.error ? ('تعذّرت المزامنة: ' + res.error)
+        : ('تمت المزامنة — رُفع ' + (res.pushed || 0) + ' وطُبّق ' + (res.applied || 0)),
+        res.error ? 'error' : 'success');
+    } catch (e) {
+      showNotice(e.message, 'error');
+    } finally { btn.disabled = false; btn.textContent = old; }
+  });
+
+  await loadData();
+  await loadSync();
+  // تحديث دوري خفيف — بيتوقف مع الخروج من الصفحة (راجع cleanup تحت)
+  window.__branchesSyncTimer = setInterval(loadSync, 20000);
+};
+
+window.cleanup_branches = function() {
+  // ⚠️ لازم يتوقف حتى لو الصفحة اتقفلت وهي مقفولة لإعادة التشغيل — مؤقّت
+  //    فاضل شغال بعد الخروج بيفضل ينده على الشبكة بلا لازمة.
+  if (window.__branchesSyncTimer) {
+    clearInterval(window.__branchesSyncTimer);
+    window.__branchesSyncTimer = null;
+  }
+  if (window.__branchesRestartRequired) return;
+  const notice = document.getElementById('branchesNotice');
+  if (notice) notice.classList.remove('show');
+};
+</script>
+

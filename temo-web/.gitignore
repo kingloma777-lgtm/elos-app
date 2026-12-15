@@ -1,0 +1,19 @@
+node_modules/
+.env
+secrets/
+tmp/
+logs/
+*.log
+.DS_Store
+test/.tmp/
+# Screenshots that the report and the docs reference are part of the repo.
+docs/screenshots/*.png
+!docs/screenshots/landing-rtl.png
+!docs/screenshots/landing-rtl-mobile.png
+!docs/screenshots/op-accounts.png
+!docs/screenshots/op-account.png
+!docs/screenshots/merchant-home.png
+
+# Uploaded page images are user data, not source. The directory is kept.
+src/public/uploads/*
+!src/public/uploads/.gitkeep

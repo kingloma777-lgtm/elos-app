@@ -1,0 +1,43 @@
+{
+  "calls": [
+    {
+      "url": "elos-db://inventory-locations?kind=devices",
+      "method": "GET",
+      "status": 501,
+      "body": "{\"error\":\"المسار غير منفّذ: inventory-locations\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"inventory-locations\"}"
+    },
+    {
+      "url": "http://127.0.0.1:48572/api/sync/check",
+      "method": "POST",
+      "status": 503,
+      "body": "{\"error\":\"خدمة المزامنة السحابية غير موجودة محليًا\",\"code\":\"EXTERNAL_SERVICE\",\"service\":\"sync\"}"
+    },
+    {
+      "url": "http://127.0.0.1:48572/api/sync/check",
+      "method": "POST",
+      "status": 503,
+      "body": "{\"error\":\"خدمة المزامنة السحابية غير موجودة محليًا\",\"code\":\"EXTERNAL_SERVICE\",\"service\":\"sync\"}"
+    },
+    {
+      "url": "elos-db://clients",
+      "method": "GET",
+      "status": 200,
+      "body": "[]"
+    },
+    {
+      "url": "elos-db://check-imei/356789012345678",
+      "method": "GET",
+      "status": 501,
+      "body": "{\"error\":\"المسار غير منفّذ: check-imei/356789012345678\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"check-imei/356789012345678\"}"
+    },
+    {
+      "url": "elos-db://quick-add",
+      "method": "POST",
+      "status": 501,
+      "body": "{\"error\":\"المسار غير منفّذ: quick-add\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"quick-add\"}"
+    }
+  ],
+  "modalStillOpen": true,
+  "devices": [],
+  "dataDir": "C:\\Users\\eslam\\AppData\\Local\\Temp\\p2-ui-RosiyX\\data"
+}

@@ -1,0 +1,30 @@
+<%- include('../partials/head', { title: 'دخول التجار' }) %>
+<main class="auth">
+  <div class="auth-card">
+    <a class="brand" href="/"><img class="brand-icon" src="/brand/icon" alt="" width="30" height="30" /><span>تيمو</span></a>
+    <h1 class="mt-1">دخول التجار</h1>
+    <p class="sub">برقم الواتساب المسجل عندنا.</p>
+
+    <% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+    <form method="post" action="/m/login">
+      <div class="field">
+        <label for="whatsapp">رقم الواتساب</label>
+        <input id="whatsapp" name="whatsapp" inputmode="tel" required value="<%= whatsapp %>" placeholder="01012345678" />
+      </div>
+      <div class="field mt-1">
+        <label for="password">كلمة السر</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button class="btn btn-block" type="submit">دخول</button>
+    </form>
+
+    <p class="note-line">
+      <small>
+        أول مرة بتدخل؟ محتاج كود من الدعم ·
+        <a href="/m/first">دخول بالكود</a>
+      </small>
+    </p>
+  </div>
+</main>
+<%- include('../partials/foot') %>

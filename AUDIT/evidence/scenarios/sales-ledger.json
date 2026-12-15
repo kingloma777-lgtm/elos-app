@@ -1,0 +1,3302 @@
+{
+  "generatedAt": "2026-12-15T09:20:52.234Z",
+  "differingResponses": [],
+  "diffDetail": {},
+  "statusMismatches": [],
+  "readOnly": {
+    "ok": true,
+    "before": {
+      "ref": {
+        "sales": 4,
+        "purchases": 4,
+        "accessories": 2,
+        "accessory_movements": 5,
+        "repair_parts_pos_sales": 3,
+        "repair_parts_movements": 3,
+        "invoices": null
+      },
+      "new": {
+        "sales": 4,
+        "purchases": 4,
+        "accessories": 2,
+        "accessory_movements": 5,
+        "repair_parts_pos_sales": 3,
+        "repair_parts_movements": 3,
+        "invoices": null
+      }
+    },
+    "after": {
+      "ref": {
+        "sales": 4,
+        "purchases": 4,
+        "accessories": 2,
+        "accessory_movements": 5,
+        "repair_parts_pos_sales": 3,
+        "repair_parts_movements": 3,
+        "invoices": null
+      },
+      "new": {
+        "sales": 4,
+        "purchases": 4,
+        "accessories": 2,
+        "accessory_movements": 5,
+        "repair_parts_pos_sales": 3,
+        "repair_parts_movements": 3,
+        "invoices": null
+      }
+    }
+  },
+  "responses": {
+    "ilDevSales": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      },
+      "new": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      }
+    },
+    "ilDevSalesRange": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "label": "Samsung A1 64",
+        "qty": 1,
+        "invoices": 1,
+        "clients": 1,
+        "revenue": 900,
+        "cost": 600,
+        "profit": 300,
+        "return_fees": 0,
+        "avg_price": 900,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": "2026-12-01 10:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 1,
+            "total": 900
+          }
+        ]
+      },
+      "new": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "label": "Samsung A1 64",
+        "qty": 1,
+        "invoices": 1,
+        "clients": 1,
+        "revenue": 900,
+        "cost": 600,
+        "profit": 300,
+        "return_fees": 0,
+        "avg_price": 900,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": "2026-12-01 10:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 1,
+            "total": 900
+          }
+        ]
+      }
+    },
+    "ilDevSalesNone": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Apple|iPhone|256",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Apple iPhone 256",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 0,
+        "cost": 0,
+        "profit": 0,
+        "return_fees": 0,
+        "avg_price": 0,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      },
+      "new": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Apple|iPhone|256",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Apple iPhone 256",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 0,
+        "cost": 0,
+        "profit": 0,
+        "return_fees": 0,
+        "avg_price": 0,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      }
+    },
+    "ilDevPurch": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "purchases",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 3,
+        "invoices": 3,
+        "suppliers": 2,
+        "cost": 1750,
+        "avg_cost": 583.33,
+        "due_amount": 200,
+        "last_at": "2026-12-03 08:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 2,
+            "total": 1250
+          },
+          {
+            "name": "مورد نقدي",
+            "qty": 1,
+            "total": 500
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1250
+          },
+          {
+            "ym": "2026-11",
+            "qty": 1,
+            "total": 500
+          }
+        ]
+      },
+      "new": {
+        "kind": "devices",
+        "side": "purchases",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 3,
+        "invoices": 3,
+        "suppliers": 2,
+        "cost": 1750,
+        "avg_cost": 583.33,
+        "due_amount": 200,
+        "last_at": "2026-12-03 08:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 2,
+            "total": 1250
+          },
+          {
+            "name": "مورد نقدي",
+            "qty": 1,
+            "total": 500
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1250
+          },
+          {
+            "ym": "2026-11",
+            "qty": 1,
+            "total": 500
+          }
+        ]
+      }
+    },
+    "ilAccSales1": {
+      "status": 200,
+      "ref": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "كفر شفاف",
+        "qty": 4,
+        "invoices": 2,
+        "clients": 2,
+        "revenue": 220,
+        "cost": 80,
+        "profit": 140,
+        "return_fees": 0,
+        "avg_price": 55,
+        "returned_qty": 1,
+        "returned_amount": 60,
+        "last_at": "2026-12-04 11:00:00",
+        "top_clients": [
+          {
+            "name": "عميل جزئي",
+            "qty": 2,
+            "total": 120
+          },
+          {
+            "name": "عميل إكسسوار",
+            "qty": 2,
+            "total": 100
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 4,
+            "total": 220
+          }
+        ]
+      },
+      "new": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "كفر شفاف",
+        "qty": 4,
+        "invoices": 2,
+        "clients": 2,
+        "revenue": 220,
+        "cost": 80,
+        "profit": 140,
+        "return_fees": 0,
+        "avg_price": 55,
+        "returned_qty": 1,
+        "returned_amount": 60,
+        "last_at": "2026-12-04 11:00:00",
+        "top_clients": [
+          {
+            "name": "عميل جزئي",
+            "qty": 2,
+            "total": 120
+          },
+          {
+            "name": "عميل إكسسوار",
+            "qty": 2,
+            "total": 100
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 4,
+            "total": 220
+          }
+        ]
+      }
+    },
+    "ilAccSales2": {
+      "status": 200,
+      "ref": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 2,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "إكسسوار",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 5,
+        "cost": 0,
+        "profit": 5,
+        "return_fees": 5,
+        "avg_price": 0,
+        "returned_qty": 1,
+        "returned_amount": 80,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      },
+      "new": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 2,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "إكسسوار",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 5,
+        "cost": 0,
+        "profit": 5,
+        "return_fees": 5,
+        "avg_price": 0,
+        "returned_qty": 1,
+        "returned_amount": 80,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      }
+    },
+    "ilAccPurch1": {
+      "status": 200,
+      "ref": {
+        "kind": "accessories",
+        "side": "purchases",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "كفر شفاف",
+        "qty": 5,
+        "invoices": 1,
+        "suppliers": 1,
+        "cost": 100,
+        "avg_cost": 20,
+        "due_amount": 50,
+        "last_at": "2026-12-01 09:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 5,
+            "total": 100
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 5,
+            "total": 100
+          }
+        ]
+      },
+      "new": {
+        "kind": "accessories",
+        "side": "purchases",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "كفر شفاف",
+        "qty": 5,
+        "invoices": 1,
+        "suppliers": 1,
+        "cost": 100,
+        "avg_cost": 20,
+        "due_amount": 50,
+        "last_at": "2026-12-01 09:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 5,
+            "total": 100
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 5,
+            "total": 100
+          }
+        ]
+      }
+    },
+    "ilAccPurch2": {
+      "status": 200,
+      "ref": {
+        "kind": "accessories",
+        "side": "purchases",
+        "id": 2,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاحن",
+        "qty": 2,
+        "invoices": 1,
+        "suppliers": 1,
+        "cost": 60,
+        "avg_cost": 30,
+        "due_amount": 0,
+        "last_at": "2026-12-02 09:00:00",
+        "top_clients": [
+          {
+            "name": "بدون مورد",
+            "qty": 2,
+            "total": 60
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 60
+          }
+        ]
+      },
+      "new": {
+        "kind": "accessories",
+        "side": "purchases",
+        "id": 2,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاحن",
+        "qty": 2,
+        "invoices": 1,
+        "suppliers": 1,
+        "cost": 60,
+        "avg_cost": 30,
+        "due_amount": 0,
+        "last_at": "2026-12-02 09:00:00",
+        "top_clients": [
+          {
+            "name": "بدون مورد",
+            "qty": 2,
+            "total": 60
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 60
+          }
+        ]
+      }
+    },
+    "ilPartSales": {
+      "status": 200,
+      "ref": {
+        "kind": "repair_parts",
+        "side": "sales",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاشة",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 410,
+        "cost": 200,
+        "profit": 210,
+        "return_fees": 10,
+        "avg_price": 200,
+        "returned_qty": 2,
+        "returned_amount": 400,
+        "last_at": "2026-12-05 10:00:00",
+        "top_clients": [
+          {
+            "name": "عميل قطع",
+            "qty": 2,
+            "total": 400
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 400
+          }
+        ]
+      },
+      "new": {
+        "kind": "repair_parts",
+        "side": "sales",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاشة",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 410,
+        "cost": 200,
+        "profit": 210,
+        "return_fees": 10,
+        "avg_price": 200,
+        "returned_qty": 2,
+        "returned_amount": 400,
+        "last_at": "2026-12-05 10:00:00",
+        "top_clients": [
+          {
+            "name": "عميل قطع",
+            "qty": 2,
+            "total": 400
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 400
+          }
+        ]
+      }
+    },
+    "ilPartPurch": {
+      "status": 200,
+      "ref": {
+        "kind": "repair_parts",
+        "side": "purchases",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاشة",
+        "qty": 8,
+        "invoices": 2,
+        "suppliers": 2,
+        "cost": 690,
+        "avg_cost": 86.25,
+        "due_amount": null,
+        "last_at": "2026-12-02 09:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 5,
+            "total": 450
+          },
+          {
+            "name": "بدون مورد",
+            "qty": 3,
+            "total": 240
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 8,
+            "total": 690
+          }
+        ]
+      },
+      "new": {
+        "kind": "repair_parts",
+        "side": "purchases",
+        "id": 1,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "شاشة",
+        "qty": 8,
+        "invoices": 2,
+        "suppliers": 2,
+        "cost": 690,
+        "avg_cost": 86.25,
+        "due_amount": null,
+        "last_at": "2026-12-02 09:00:00",
+        "top_clients": [
+          {
+            "name": "مورد أول",
+            "qty": 5,
+            "total": 450
+          },
+          {
+            "name": "بدون مورد",
+            "qty": 3,
+            "total": 240
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 8,
+            "total": 690
+          }
+        ]
+      }
+    },
+    "ilAccNoId": {
+      "status": 400,
+      "ref": {
+        "error": "معرّف الصنف مطلوب"
+      },
+      "new": {
+        "error": "معرّف الصنف مطلوب"
+      }
+    },
+    "ilPartNoId": {
+      "status": 400,
+      "ref": {
+        "error": "معرّف الصنف مطلوب"
+      },
+      "new": {
+        "error": "معرّف الصنف مطلوب"
+      }
+    },
+    "ilDefaults": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      },
+      "new": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      }
+    },
+    "ilBadDates": {
+      "status": 200,
+      "ref": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      },
+      "new": {
+        "kind": "devices",
+        "side": "sales",
+        "id": "Samsung|A1|64",
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "Samsung A1 64",
+        "qty": 2,
+        "invoices": 2,
+        "clients": 1,
+        "revenue": 1720,
+        "cost": 900,
+        "profit": 820,
+        "return_fees": 20,
+        "avg_price": 850,
+        "returned_qty": 1,
+        "returned_amount": 700,
+        "last_at": "2026-12-03 09:00:00",
+        "top_clients": [
+          {
+            "name": "عميل أول",
+            "qty": 1,
+            "total": 900
+          },
+          {
+            "name": "بدون اسم",
+            "qty": 1,
+            "total": 800
+          }
+        ],
+        "months": [
+          {
+            "ym": "2026-12",
+            "qty": 2,
+            "total": 1700
+          }
+        ]
+      }
+    },
+    "ilAccNoRows": {
+      "status": 200,
+      "ref": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 999,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "إكسسوار",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 0,
+        "cost": 0,
+        "profit": 0,
+        "return_fees": 0,
+        "avg_price": 0,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      },
+      "new": {
+        "kind": "accessories",
+        "side": "sales",
+        "id": 999,
+        "from": "1970-01-01",
+        "to": "2999-12-31",
+        "label": "إكسسوار",
+        "qty": 0,
+        "invoices": 0,
+        "clients": 0,
+        "revenue": 0,
+        "cost": 0,
+        "profit": 0,
+        "return_fees": 0,
+        "avg_price": 0,
+        "returned_qty": 0,
+        "returned_amount": 0,
+        "last_at": null,
+        "top_clients": [],
+        "months": []
+      }
+    },
+    "invAll": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-102",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-04 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-102",
+              "sale_id": 2,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 180,
+              "discount": 0,
+              "paid_now": 180,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-04 11:00:00",
+              "payment_method": "cash",
+              "quantity": 3
+            }
+          ],
+          "total_amount": 180,
+          "total_paid": 180,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 3,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 2,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "222222222222222",
+              "price": 700,
+              "discount": 0,
+              "paid_now": 700,
+              "status": "returned",
+              "customer_name": "عميل تاني",
+              "customer_phone": "01000000002",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-15 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1700,
+          "total_paid": 1700,
+          "total_discount": 0,
+          "devices_count": 2,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "partially_returned"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-105",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-25 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-105",
+              "sale_id": 3,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-25 09:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "returned"
+        },
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-102",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-04 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-102",
+              "sale_id": 2,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 180,
+              "discount": 0,
+              "paid_now": 180,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-04 11:00:00",
+              "payment_method": "cash",
+              "quantity": 3
+            }
+          ],
+          "total_amount": 180,
+          "total_paid": 180,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 3,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 2,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "222222222222222",
+              "price": 700,
+              "discount": 0,
+              "paid_now": 700,
+              "status": "returned",
+              "customer_name": "عميل تاني",
+              "customer_phone": "01000000002",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-15 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1700,
+          "total_paid": 1700,
+          "total_discount": 0,
+          "devices_count": 2,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "partially_returned"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-105",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-25 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-105",
+              "sale_id": 3,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-25 09:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "returned"
+        },
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ]
+    },
+    "invRange": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1000,
+          "total_paid": 1000,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1000,
+          "total_paid": 1000,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ]
+    },
+    "invDay": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        }
+      ]
+    },
+    "invSearchName": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ]
+    },
+    "invSearchCustomer": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "completed"
+        }
+      ]
+    },
+    "invSearchNumber": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ]
+    },
+    "invSearchModel": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ]
+    },
+    "invSearchClient": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ]
+    },
+    "invBranch2": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-200",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-03 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-200",
+              "buyer_supplier_id": null,
+              "sale_id": 4,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "444444444444444",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-03 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-200",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-03 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-200",
+              "buyer_supplier_id": null,
+              "sale_id": 4,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "444444444444444",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-03 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        }
+      ]
+    },
+    "invBranchAll": {
+      "status": 200,
+      "ref": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-102",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-04 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-102",
+              "sale_id": 2,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 180,
+              "discount": 0,
+              "paid_now": 180,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-04 11:00:00",
+              "payment_method": "cash",
+              "quantity": 3
+            }
+          ],
+          "total_amount": 180,
+          "total_paid": 180,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 3,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-200",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-03 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-200",
+              "buyer_supplier_id": null,
+              "sale_id": 4,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "444444444444444",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-03 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 2,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "222222222222222",
+              "price": 700,
+              "discount": 0,
+              "paid_now": 700,
+              "status": "returned",
+              "customer_name": "عميل تاني",
+              "customer_phone": "01000000002",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-15 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1700,
+          "total_paid": 1700,
+          "total_discount": 0,
+          "devices_count": 2,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "partially_returned"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-105",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-25 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-105",
+              "sale_id": 3,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-25 09:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "returned"
+        },
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ],
+      "new": [
+        {
+          "invoice_number": "INV-104",
+          "customer_name": "عميل قطع",
+          "customer_phone": "01000000005",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-05 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-104",
+              "sale_id": 2,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 400,
+              "discount": 0,
+              "paid_now": 400,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-05 10:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 400,
+          "total_paid": 400,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 2,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-102",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-04 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-102",
+              "sale_id": 2,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 180,
+              "discount": 0,
+              "paid_now": 180,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-04 11:00:00",
+              "payment_method": "cash",
+              "quantity": 3
+            }
+          ],
+          "total_amount": 180,
+          "total_paid": 180,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 3,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-200",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-03 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-200",
+              "buyer_supplier_id": null,
+              "sale_id": 4,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "444444444444444",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-03 09:00:00",
+              "payment_method": "cash"
+            }
+          ],
+          "total_amount": 800,
+          "total_paid": 800,
+          "total_discount": 0,
+          "devices_count": 1,
+          "accessories_count": 0,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-101",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-12-02 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 3,
+              "item_type": "device",
+              "item_name": "Samsung A2",
+              "storage": "128",
+              "color": null,
+              "imei1": "333333333333333",
+              "price": 800,
+              "discount": 0,
+              "paid_now": 800,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 09:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "buyer_supplier_id": null,
+              "sale_id": 2,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "222222222222222",
+              "price": 700,
+              "discount": 0,
+              "paid_now": 700,
+              "status": "returned",
+              "customer_name": "عميل تاني",
+              "customer_phone": "01000000002",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-15 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-101",
+              "sale_id": 1,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "completed",
+              "customer_name": "عميل قطع",
+              "customer_phone": "01000000005",
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-12-02 10:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 1700,
+          "total_paid": 1700,
+          "total_discount": 0,
+          "devices_count": 2,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "partially_returned"
+        },
+        {
+          "invoice_number": "INV-100",
+          "customer_name": "اسم بيعة",
+          "customer_phone": "01000000001",
+          "client_id": 1,
+          "client_name": "عميل أول",
+          "created_at": "2026-12-01 10:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-100",
+              "buyer_supplier_id": null,
+              "sale_id": 1,
+              "item_type": "device",
+              "item_name": "Samsung A1",
+              "storage": "64",
+              "color": null,
+              "imei1": "111111111111111",
+              "price": 1000,
+              "discount": 100,
+              "paid_now": 900,
+              "status": "completed",
+              "customer_name": "اسم بيعة",
+              "customer_phone": "01000000001",
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 10:00:00",
+              "payment_method": "cash"
+            },
+            {
+              "invoice_number": "INV-100",
+              "sale_id": 1,
+              "item_type": "accessory",
+              "item_name": "كفر شفاف",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 100,
+              "discount": 0,
+              "paid_now": 100,
+              "status": "completed",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": 1,
+              "client_name": "عميل أول",
+              "created_at": "2026-12-01 11:00:00",
+              "payment_method": "cash",
+              "quantity": 2
+            }
+          ],
+          "total_amount": 1100,
+          "total_paid": 1000,
+          "total_discount": 100,
+          "devices_count": 1,
+          "accessories_count": 2,
+          "repair_parts_count": 0,
+          "status": "completed"
+        },
+        {
+          "invoice_number": "INV-105",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-25 09:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-105",
+              "sale_id": 3,
+              "item_type": "repair_part",
+              "item_name": "شاشة",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 200,
+              "discount": 0,
+              "paid_now": 200,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-25 09:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 200,
+          "total_paid": 200,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 0,
+          "repair_parts_count": 1,
+          "status": "returned"
+        },
+        {
+          "invoice_number": "INV-103",
+          "customer_name": "عميل نقدي",
+          "customer_phone": "",
+          "client_id": null,
+          "client_name": null,
+          "created_at": "2026-11-20 11:00:00",
+          "payment_method": "cash",
+          "items": [
+            {
+              "invoice_number": "INV-103",
+              "sale_id": 3,
+              "item_type": "accessory",
+              "item_name": "شاحن",
+              "storage": null,
+              "color": null,
+              "imei1": null,
+              "price": 80,
+              "discount": 0,
+              "paid_now": 80,
+              "status": "returned",
+              "customer_name": null,
+              "customer_phone": null,
+              "client_id": null,
+              "client_name": null,
+              "created_at": "2026-11-20 11:00:00",
+              "payment_method": "cash",
+              "quantity": 1
+            }
+          ],
+          "total_amount": 80,
+          "total_paid": 80,
+          "total_discount": 0,
+          "devices_count": 0,
+          "accessories_count": 1,
+          "repair_parts_count": 0,
+          "status": "returned"
+        }
+      ]
+    }
+  },
+  "log": [
+    {
+      "label": "ilDevSales",
+      "route": "item-ledger?kind=devices&side=sales&id=Samsung%7CA1%7C64",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilDevSalesRange",
+      "route": "item-ledger?kind=devices&side=sales&id=Samsung%7CA1%7C64&from=2026-12-01&to=2026-12-01",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilDevSalesNone",
+      "route": "item-ledger?kind=devices&side=sales&id=Apple%7CiPhone%7C256",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilDevPurch",
+      "route": "item-ledger?kind=devices&side=purchases&id=Samsung%7CA1%7C64",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccSales1",
+      "route": "item-ledger?kind=accessories&side=sales&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccSales2",
+      "route": "item-ledger?kind=accessories&side=sales&id=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccPurch1",
+      "route": "item-ledger?kind=accessories&side=purchases&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccPurch2",
+      "route": "item-ledger?kind=accessories&side=purchases&id=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilPartSales",
+      "route": "item-ledger?kind=repair_parts&side=sales&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilPartPurch",
+      "route": "item-ledger?kind=repair_parts&side=purchases&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccNoId",
+      "route": "item-ledger?kind=accessories&side=sales",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "ilPartNoId",
+      "route": "item-ledger?kind=repair_parts&side=purchases",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "ilDefaults",
+      "route": "item-ledger?kind=wat&side=nowhere&id=Samsung%7CA1%7C64",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilBadDates",
+      "route": "item-ledger?kind=devices&side=sales&id=Samsung%7CA1%7C64&from=xx&to=yy",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "ilAccNoRows",
+      "route": "item-ledger?kind=accessories&side=sales&id=999",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invAll",
+      "route": "invoices",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invRange",
+      "route": "invoices?from=2026-12-01&to=2026-12-02",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invDay",
+      "route": "invoices?from=2026-12-05&to=2026-12-05",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invSearchName",
+      "route": "invoices?search=%D8%B4%D8%A7%D8%AD%D9%86",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invSearchCustomer",
+      "route": "invoices?search=%D8%B9%D9%85%D9%8A%D9%84%20%D9%82%D8%B7%D8%B9",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invSearchNumber",
+      "route": "invoices?search=INV-100",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invSearchModel",
+      "route": "invoices?search=A2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invSearchClient",
+      "route": "invoices?search=%D8%B9%D9%85%D9%8A%D9%84%20%D8%A3%D9%88%D9%84",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invBranch2",
+      "route": "invoices?branch_scope=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "invBranchAll",
+      "route": "invoices?branch_scope=all",
+      "refStatus": 200,
+      "newStatus": 200
+    }
+  ]
+}

@@ -1,0 +1,2136 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إدارة الموظفين • ELOS System</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+  </script>
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- فحص تصادم .modal: المودالات التسعة فيها modal-body بالفعل؛ ثمانية فورمات
+       فوترها جوه الفورم، وprofileModal بلا form. لا لف إضافي مطلوب. -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+
+  <style>
+    :root {
+      --bg-primary: #0a0e14;
+      --bg-secondary: #151921;
+      --bg-tertiary: #1a1f29;
+      --card: #151921;
+      --text-primary: #e6e8ee;
+      --text-secondary: #8b93a6;
+      --muted: #6b7280;
+      --border: #1e2530;
+      --line: #1e2530;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+      --orange: #f97316;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-primary); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--accent) 0%, #1d4ed8 100%); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #60a5fa 0%, var(--accent) 100%); }
+    * { scrollbar-width: thin; scrollbar-color: var(--accent) var(--bg-primary); }
+
+    body { 
+      margin: 0; 
+      background: var(--bg-primary); 
+      color: var(--text-primary); 
+      font-family: system-ui, "Cairo", sans-serif; 
+      min-height: 100vh;
+      padding-bottom: 50px;
+    }
+    a { color: inherit; text-decoration: none; }
+    /* ═══════════════════════════════════════
+       📊 CONTAINER
+       ═══════════════════════════════════════ */
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+
+    /* ═══════════════════════════════════════
+       📑 TABS
+       ═══════════════════════════════════════ */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .tab {
+      padding: 10px 18px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab:hover {
+      border-color: rgba(59,130,246,0.4);
+      color: var(--accent);
+    }
+
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    /* ═══════════════════════════════════════
+       📦 PANELS
+       ═══════════════════════════════════════ */
+    .panel {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       🎯 SECTION HEADER
+       ═══════════════════════════════════════ */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ═══════════════════════════════════════
+       🔘 BUTTONS
+       ═══════════════════════════════════════ */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: white;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(59,130,246,0.4);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+      color: white;
+    }
+    .btn-success:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(16,185,129,0.4);
+    }
+
+    .btn-purple {
+      background: linear-gradient(135deg, var(--purple) 0%, #7c3aed 100%);
+      color: white;
+    }
+    .btn-purple:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(168,85,247,0.4);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    /* ═══════════════════════════════════════
+       📋 TABLE
+       ═══════════════════════════════════════ */
+    .table-wrapper {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 800px;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    th {
+      background: var(--bg-tertiary);
+      font-weight: 700;
+      color: var(--text-secondary);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    tr:hover { background: rgba(59,130,246,0.05); }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+    .empty-state-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+
+    /* ═══════════════════════════════════════
+       🏷️ STATUS BADGES
+       ═══════════════════════════════════════ */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-active { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-inactive { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .badge-suspended { background: rgba(245,158,11,0.15); color: var(--warning); }
+
+    .badge-present { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-absent { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .badge-late { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .badge-vacation { background: rgba(168,85,247,0.15); color: var(--purple); }
+    .badge-sick { background: rgba(236,72,153,0.15); color: var(--pink); }
+
+    .badge-pending { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .badge-approved { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-rejected { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .badge-paid { background: rgba(59,130,246,0.15); color: var(--accent); }
+
+    /* ═══════════════════════════════════════
+       🪟 MODAL
+       ═══════════════════════════════════════ */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.active { display: flex; }
+
+    .modal-content {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 600px;
+      max-height: 90vh;
+      overflow: hidden;
+      animation: modalIn 0.3s ease;
+    }
+
+    .modal-content.large { max-width: 900px; }
+    .modal-content.xlarge { max-width: 1200px; }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(-20px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: rgba(239,68,68,0.1);
+      color: var(--danger);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .close-btn:hover { background: var(--danger); color: white; }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      max-height: calc(90vh - 140px);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+
+    /* ═══════════════════════════════════════
+       📝 FORMS
+       ═══════════════════════════════════════ */
+    .form-group { margin-bottom: 16px; }
+
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .form-label.required::after {
+      content: ' *';
+      color: var(--danger);
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+
+    .form-textarea { min-height: 80px; resize: vertical; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .form-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .form-row-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    /* ═══════════════════════════════════════
+       💳 INFO CARDS
+       ═══════════════════════════════════════ */
+    .info-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .info-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      transition: all 0.3s ease;
+    }
+
+    .info-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .info-card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .info-card-icon.blue { background: rgba(59,130,246,0.15); }
+    .info-card-icon.green { background: rgba(16,185,129,0.15); }
+    .info-card-icon.purple { background: rgba(168,85,247,0.15); }
+    .info-card-icon.orange { background: rgba(249,115,22,0.15); }
+    .info-card-icon.pink { background: rgba(236,72,153,0.15); }
+
+    .info-card-content { flex: 1; }
+    .info-card-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+    .info-card-value { font-size: 20px; font-weight: 800; }
+
+    /* ═══════════════════════════════════════
+       👤 EMPLOYEE CARD (Profile)
+       ═══════════════════════════════════════ */
+    .employee-profile {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 20px;
+    }
+
+    .profile-sidebar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .profile-avatar {
+      width: 100px;
+      height: 100px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--purple) 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      margin: 0 auto 16px;
+      color: white;
+    }
+
+    .profile-name { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+    .profile-job { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+
+    .profile-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .profile-stat {
+      text-align: center;
+      padding: 12px;
+      background: var(--bg-tertiary);
+      border-radius: 8px;
+    }
+
+    .profile-stat-value { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .profile-stat-label { font-size: 10px; color: var(--text-secondary); margin-top: 4px; }
+
+    .profile-content {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ═══════════════════════════════════════
+       📊 SALARY CALCULATION BOX
+       ═══════════════════════════════════════ */
+    .salary-calc-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .salary-calc-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .salary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 13px;
+    }
+
+    .salary-row:last-child { border-bottom: none; }
+
+    .salary-row.total {
+      border-top: 2px solid var(--accent);
+      border-bottom: none;
+      margin-top: 10px;
+      padding-top: 14px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .salary-row.add { color: var(--success); }
+    .salary-row.sub { color: var(--danger); }
+
+    /* ═══════════════════════════════════════
+       📅 FILTERS
+       ═══════════════════════════════════════ */
+    .filters {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-group label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .filter-group select,
+    .filter-group input {
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    /* ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ */
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 24px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      font-size: 10px;
+      color: var(--muted);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+    }
+
+    /* ═══════════════════════════════════════
+       🔔 TOAST
+       ═══════════════════════════════════════ */
+    .toast {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 24px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      z-index: 2000;
+      animation: toastIn 0.3s ease;
+    }
+
+    .toast.success { background: var(--success); color: white; }
+    .toast.error { background: var(--danger); color: white; }
+    .toast.warning { background: var(--warning); color: white; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       📱 RESPONSIVE
+       ═══════════════════════════════════════ */
+    @media (max-width: 1024px) {
+      .employee-profile { grid-template-columns: 1fr; }
+      .form-row-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 16px; }
+      .form-row, .form-row-3, .form-row-4 { grid-template-columns: 1fr; }
+      .tabs { overflow-x: auto; flex-wrap: nowrap; }
+      .tab { white-space: nowrap; }
+    }
+    .employees-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    .employees-pager > div { display: flex; gap: 6px; }
+    .employees-pager button:disabled { opacity: .45; cursor: not-allowed; }
+    /* القالب الموحّد — حدود الصفحة والشريط والجداول */
+    .employees-page { max-width: none; padding: 16px 24px 28px; }
+    .employees-page .wh-head { margin-bottom: 10px; }
+    .employees-page .kpi-strip { height: 36px; min-height: 36px; margin-bottom: 10px; overflow-x: auto; }
+    .employees-page .kpi-chip { flex: 0 0 auto; }
+    .employees-page .tabs.wh-toolbar {
+      justify-content: flex-start;
+      gap: 6px;
+      margin: 0 0 10px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      overflow-x: auto;
+    }
+    .employees-page .tabs.wh-toolbar .tab {
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 999px !important;
+      white-space: nowrap;
+    }
+    .employees-page .section-header.wh-toolbar {
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 0;
+      background: transparent;
+      border: 0;
+    }
+    .employees-page .filters.wh-toolbar {
+      justify-content: flex-start;
+      align-items: flex-end;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+    }
+    .employees-page .wh-table th,
+    .employees-page .wh-table td { padding: 8px 10px; }
+    .employees-page .wh-table tbody tr { height: auto; }
+    .employees-page .wh-table th:last-child,
+    .employees-page .wh-table td.actions-cell {
+      width: 112px;
+      min-width: 112px;
+      max-width: 112px;
+    }
+    .employees-page .wh-row-actions { justify-content: center; }
+    .employees-page .wh-table-wrap { max-width: 100%; }
+    .employees-page .employees-pager { margin: 8px 2px 0; }
+    .employees-page .employees-pager .btn { border-radius: 8px !important; }
+    .employees-page .btn-primary {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+      color: #fff !important;
+    }
+    :root[data-theme="light"] .employees-page .wh-head .btn-secondary {
+      background: #f8fafc !important;
+      color: #334155 !important;
+      border-color: #cbd5e1 !important;
+    }
+    :root[data-theme="light"] .employees-page .tab.active {
+      color: #1e3a8a !important;
+    }
+    .employees-page .section-title,
+    .employees-page .tab,
+    .employees-page .btn { align-items: center; gap: 6px; }
+    .employees-page [data-lucide] { width: 15px; height: 15px; }
+  </style>
+  <link rel="stylesheet" href="responsive.css">
+</head>
+<body data-page="employees">
+<!-- ═══════════════════════════════════════
+       📊 MAIN CONTENT
+       ═══════════════════════════════════════ -->
+  <div class="container wh-wrap employees-page">
+    <div class="wh-head">
+      <div>
+        <div class="wh-title"><i data-lucide="users"></i> إدارة الموظفين والرواتب</div>
+        <div class="wh-sub">الموظفون والرواتب والسلف والإجازات والحضور في مكان واحد</div>
+      </div>
+      <div class="wh-head-actions">
+        <a href="./app.html#home" target="_top" class="btn btn-secondary"><i data-lucide="home"></i> الرئيسية</a>
+        <button class="btn btn-primary" onclick="openEmployeeModal()"><i data-lucide="user-plus"></i> إضافة موظف</button>
+      </div>
+    </div>
+
+    <div class="kpi-strip" id="employeesKpi">
+      <span class="kpi-chip" title="عدد الموظفين النشطين — من employees-stats">
+        <i data-lucide="users"></i><span>الموظفين</span><strong id="statEmployees">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--ready" title="التزام الرواتب الشهري حسب عقود الموظفين النشطين — مش المدفوع">
+        <i data-lucide="badge-dollar-sign"></i><span>رواتب الشهر (عقد)</span><strong id="statSalaries">0</strong>
+        <span class="kpi-cur" id="statSalariesPaid">مدفوع الشهر: 0</span>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--parts" title="عدد السلف النشطة — من employees-stats">
+        <i data-lucide="credit-card"></i><span>السلف النشطة</span><strong id="statAdvances">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--open" title="طلبات الإجازة المعلّقة — من employees-stats">
+        <i data-lucide="calendar-days"></i><span>طلبات الإجازة</span><strong id="statVacations">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--collections" title="الموظفون الحاضرون اليوم — من employees-stats">
+        <i data-lucide="clipboard-check"></i><span>حضور اليوم</span><strong id="statAttendance">0</strong>
+      </span>
+    </div>
+    <!-- Tabs -->
+    <div class="tabs wh-toolbar">
+      <div class="tab active" data-tab="employees" onclick="switchTab('employees')">
+        👥 الموظفين
+      </div>
+      <div class="tab" data-tab="salaries" onclick="switchTab('salaries')">
+        💰 الرواتب
+      </div>
+      <div class="tab" data-tab="advances" onclick="switchTab('advances')">
+        💳 السلف والعُهد
+      </div>
+      <div class="tab tab-advanced" data-tab="vacations" onclick="switchTab('vacations')">
+        🏖️ الإجازات
+      </div>
+      <div class="tab tab-advanced" data-tab="attendance" onclick="switchTab('attendance')">
+        📋 الحضور والانصراف
+      </div>
+      <div class="tab" data-tab="reports" onclick="switchTab('reports')">
+        📊 التقارير
+      </div>
+      <div class="tab" id="employeesModeToggle" onclick="toggleEmployeesSimpleMode()" style="margin-inline-start:auto;opacity:0.75" title="إظهار/إخفاء الحضور والإجازات">
+        ⚙️ <span id="employeesModeLabel">المزيد</span>
+      </div>
+    </div>
+
+    <!-- تنبيه انجراف الرواتب — **خارج** الهيدر عمدًا، لأن spa-mode بيخفي
+         الهيدر فأي تحذير جواه مش هيشوفه حد. -->
+    <div id="salaryDriftAlert" style="display:none;margin:0 0 12px;padding:10px 14px;border-radius:10px;
+         background:rgba(234,179,8,0.10);border:1px solid rgba(234,179,8,0.35);font-size:13px;font-weight:600"></div>
+
+    <!-- ═══════════════════════════════════════
+         👥 EMPLOYEES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="employeesPanel" class="panel active">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">👥 قائمة الموظفين</h2>
+        <div class="section-actions">
+          <button class="btn btn-primary" onclick="openEmployeeModal()">
+            ➕ إضافة موظف
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>البحث:</label>
+          <input type="text" id="searchEmployee" placeholder="اسم الموظف..." oninput="filterEmployees()">
+        </div>
+        <div class="filter-group">
+          <label>القسم:</label>
+          <select id="filterDepartment" onchange="filterEmployees()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="filterStatus" onchange="filterEmployees()">
+            <option value="">الكل</option>
+            <option value="active">نشط</option>
+            <option value="inactive">غير نشط</option>
+            <option value="suspended">معلق</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الموظف</th>
+                <th>الوظيفة</th>
+                <th>القسم</th>
+                <th>الهاتف</th>
+                <th>تاريخ التعيين</th>
+                <th>الراتب</th>
+                <th>رصيد الإجازات</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="employeesBody">
+              <tr>
+                <td colspan="10" class="empty-state">
+                  <div class="empty-state-icon">👥</div>
+                  <div>جاري التحميل...</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💰 SALARIES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="salariesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💰 سجل الرواتب</h2>
+        <div class="section-actions">
+          <button class="btn btn-success" onclick="openCalculateSalaryModal()">
+            🧮 حساب راتب شهري
+          </button>
+          <button class="btn btn-primary" onclick="openSalaryModal()">
+            💵 صرف راتب
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>بحث بالاسم:</label>
+          <input type="search" id="searchSalaryEmployee" placeholder="اسم الموظف..." oninput="filterSalaries()">
+        </div>
+        <div class="filter-group">
+          <label>الموظف:</label>
+          <select id="filterSalaryEmployee" onchange="filterSalaries()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الشهر:</label>
+          <select id="filterSalaryMonth" onchange="filterSalaries()">
+            <option value="">الكل</option>
+            <option value="01">يناير</option>
+            <option value="02">فبراير</option>
+            <option value="03">مارس</option>
+            <option value="04">أبريل</option>
+            <option value="05">مايو</option>
+            <option value="06">يونيو</option>
+            <option value="07">يوليو</option>
+            <option value="08">أغسطس</option>
+            <option value="09">سبتمبر</option>
+            <option value="10">أكتوبر</option>
+            <option value="11">نوفمبر</option>
+            <option value="12">ديسمبر</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>السنة:</label>
+          <input type="number" id="filterSalaryYear" value="" style="width:80px" onchange="filterSalaries()">
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الموظف</th>
+                <th>الشهر</th>
+                <th>الراتب الأساسي</th>
+                <th>البدلات</th>
+                <th>الحوافز</th>
+                <th title="صيانة + مبيعات + مكافأة تارجت">العمولات والحوافز</th>
+                <th>الخصومات</th>
+                <th>أقساط السلف</th>
+                <th>الصافي</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="salariesBody">
+              <tr>
+                <td colspan="11" class="empty-state">
+                  <div class="empty-state-icon">💰</div>
+                  <div>لا توجد رواتب</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="employees-pager" aria-live="polite">
+        <span id="salariesCap">معروض 0 من إجمالي 0</span>
+        <div>
+          <button type="button" id="salariesPrev" class="btn btn-sm" onclick="changeEmployeesPage('salaries', -1)">السابق</button>
+          <button type="button" id="salariesNext" class="btn btn-sm" onclick="changeEmployeesPage('salaries', 1)">التالي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💳 ADVANCES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="advancesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💳 السلف والخصومات والمكافآت</h2>
+        <div class="section-actions">
+          <button class="btn btn-purple" onclick="openAdvanceModal()">
+            🤝 إدّي سلفة
+          </button>
+          <button class="btn" style="background:var(--warning,#f59e0b);color:#fff" onclick="openDeductionModal()">
+            ➖ إدّي خصم
+          </button>
+          <button class="btn btn-success" onclick="openBonusModal()">
+            🎁 إدّي مكافأة
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="info-cards">
+        <div class="info-card">
+          <div class="info-card-icon purple">💳</div>
+          <div class="info-card-content">
+            <div class="info-card-label">السلف النشطة في الصفحة</div>
+            <div class="info-card-value" id="totalActiveAdvances">0</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-icon orange">💵</div>
+          <div class="info-card-content">
+            <div class="info-card-label">إجمالي مبالغ الصفحة</div>
+            <div class="info-card-value" id="totalAdvancesAmount">0</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-icon green">✅</div>
+          <div class="info-card-content">
+            <div class="info-card-label">المسدد في الصفحة</div>
+            <div class="info-card-value" id="totalPaidAdvances">0</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-icon pink">⏳</div>
+          <div class="info-card-content">
+            <div class="info-card-label">المتبقي في الصفحة</div>
+            <div class="info-card-value" id="totalRemainingAdvances">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>بحث بالاسم:</label>
+          <input type="search" id="searchAdvanceEmployee" placeholder="اسم الموظف..." oninput="filterAdvances()">
+        </div>
+        <div class="filter-group">
+          <label>الموظف:</label>
+          <select id="filterAdvanceEmployee" onchange="filterAdvances()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="filterAdvanceStatus" onchange="filterAdvances()">
+            <option value="">الكل</option>
+            <option value="pending">قيد الانتظار</option>
+            <option value="approved">موافق عليها</option>
+            <option value="active">نشطة (جاري السداد)</option>
+            <option value="paid">مسددة</option>
+            <option value="rejected">مرفوضة</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الموظف</th>
+                <th>المبلغ</th>
+                <th>عدد الأقساط</th>
+                <th>قيمة القسط</th>
+                <th>المسدد</th>
+                <th>المتبقي</th>
+                <th>تاريخ الطلب</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="advancesBody">
+              <tr>
+                <td colspan="10" class="empty-state">
+                  <div class="empty-state-icon">💳</div>
+                  <div>لا توجد سلف</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="employees-pager" aria-live="polite">
+        <span id="advancesCap">معروض 0 من إجمالي 0</span>
+        <div>
+          <button type="button" id="advancesPrev" class="btn btn-sm" onclick="changeEmployeesPage('advances', -1)">السابق</button>
+          <button type="button" id="advancesNext" class="btn btn-sm" onclick="changeEmployeesPage('advances', 1)">التالي</button>
+        </div>
+      </div>
+
+      <!-- الخصومات المعلّقة (تُخصم من الراتب) -->
+      <div style="margin-top:20px">
+        <h3 class="section-title" style="font-size:15px">➖ الخصومات المعلّقة <small style="color:var(--text-secondary);font-weight:400">(تُخصم من أول راتب)</small></h3>
+        <div class="table-wrapper">
+          <div class="table-scroll wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th><th>الموظف</th><th>المبلغ</th><th>السبب</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="deductionsBody">
+                <tr>
+                  <td colspan="7" class="empty-state">
+                    <div class="empty-state-icon">➖</div>
+                    <div>لا توجد خصومات</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🎁 المكافآت المعلّقة (تُضاف للراتب) -->
+      <div style="margin-top:20px">
+        <h3 class="section-title" style="font-size:15px">🎁 المكافآت المعلّقة <small style="color:var(--text-secondary);font-weight:400">(تُضاف لأول راتب)</small></h3>
+        <div class="table-wrapper">
+          <div class="table-scroll wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th><th>الموظف</th><th>المبلغ</th><th>السبب</th><th>الحالة</th><th>التاريخ</th><th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="bonusesBody">
+                <tr>
+                  <td colspan="7" class="empty-state">
+                    <div class="empty-state-icon">🎁</div>
+                    <div>لا توجد مكافآت</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🏖️ VACATIONS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="vacationsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🏖️ طلبات الإجازات</h2>
+        <div class="section-actions">
+          <button class="btn btn-success" onclick="openVacationModal()">
+            ➕ طلب إجازة جديدة
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>الموظف:</label>
+          <select id="filterVacationEmployee" onchange="filterVacations()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>النوع:</label>
+          <select id="filterVacationType" onchange="filterVacations()">
+            <option value="">الكل</option>
+            <option value="annual">سنوية</option>
+            <option value="sick">مرضية</option>
+            <option value="emergency">طارئة</option>
+            <option value="unpaid">بدون راتب</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="filterVacationStatus" onchange="filterVacations()">
+            <option value="">الكل</option>
+            <option value="pending">قيد الانتظار</option>
+            <option value="approved">موافق عليها</option>
+            <option value="rejected">مرفوضة</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الموظف</th>
+                <th>نوع الإجازة</th>
+                <th>من تاريخ</th>
+                <th>إلى تاريخ</th>
+                <th>عدد الأيام</th>
+                <th>السبب</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="vacationsBody">
+              <tr>
+                <td colspan="9" class="empty-state">
+                  <div class="empty-state-icon">🏖️</div>
+                  <div>لا توجد طلبات إجازة</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📋 ATTENDANCE PANEL
+         ═══════════════════════════════════════ -->
+    <div id="attendancePanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">📋 سجل الحضور والانصراف</h2>
+        <div class="section-actions">
+          <button class="btn btn-primary" onclick="openAttendanceModal()">
+            ➕ تسجيل حضور
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>بحث بالاسم:</label>
+          <input type="search" id="searchAttendanceEmployee" placeholder="اسم الموظف..." oninput="filterAttendance()">
+        </div>
+        <div class="filter-group">
+          <label>الموظف:</label>
+          <select id="filterAttendanceEmployee" onchange="filterAttendance()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>من تاريخ:</label>
+          <input type="date" id="filterAttendanceFrom" onchange="filterAttendance()">
+        </div>
+        <div class="filter-group">
+          <label>إلى تاريخ:</label>
+          <input type="date" id="filterAttendanceTo" onchange="filterAttendance()">
+        </div>
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="filterAttendanceStatus" onchange="filterAttendance()">
+            <option value="">الكل</option>
+            <option value="present">حاضر</option>
+            <option value="absent">غائب</option>
+            <option value="late">متأخر</option>
+            <option value="vacation">إجازة</option>
+            <option value="sick">مريض</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <div class="table-scroll wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الموظف</th>
+                <th>التاريخ</th>
+                <th>الفترات</th>
+                <th>إجمالي الساعات</th>
+                <th>الحالة</th>
+                <th>التأخير</th>
+                <th>ملاحظات</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceBody">
+              <tr>
+                <td colspan="10" class="empty-state">
+                  <div class="empty-state-icon">📋</div>
+                  <div>لا توجد سجلات</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="employees-pager" aria-live="polite">
+        <span id="attendanceCap">معروض 0 من إجمالي 0</span>
+        <div>
+          <button type="button" id="attendancePrev" class="btn btn-sm" onclick="changeEmployeesPage('attendance', -1)">السابق</button>
+          <button type="button" id="attendanceNext" class="btn btn-sm" onclick="changeEmployeesPage('attendance', 1)">التالي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📊 REPORTS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="reportsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">📊 التقارير</h2>
+      </div>
+
+      <div class="info-cards">
+        <div class="info-card" onclick="generatePayslipReport()" style="cursor:pointer">
+          <div class="info-card-icon blue">📄</div>
+          <div class="info-card-content">
+            <div class="info-card-label">كشف راتب موظف</div>
+            <div class="info-card-value" style="font-size:14px">تقرير تفصيلي</div>
+          </div>
+        </div>
+        <div class="info-card" onclick="generateMonthlySalaryReport()" style="cursor:pointer">
+          <div class="info-card-icon green">📊</div>
+          <div class="info-card-content">
+            <div class="info-card-label">تقرير رواتب شهري</div>
+            <div class="info-card-value" style="font-size:14px">جميع الموظفين</div>
+          </div>
+        </div>
+        <div class="info-card" onclick="generateAttendanceReport()" style="cursor:pointer">
+          <div class="info-card-icon purple">📋</div>
+          <div class="info-card-content">
+            <div class="info-card-label">تقرير الحضور</div>
+            <div class="info-card-value" style="font-size:14px">حسب الفترة</div>
+          </div>
+        </div>
+        <div class="info-card" onclick="generateAdvancesReport()" style="cursor:pointer">
+          <div class="info-card-icon orange">💳</div>
+          <div class="info-card-content">
+            <div class="info-card-label">تقرير السلف</div>
+            <div class="info-card-value" style="font-size:14px">المستحقات</div>
+          </div>
+        </div>
+        <div class="info-card" onclick="generateCommissionsReport()" style="cursor:pointer">
+          <div class="info-card-icon green">🔧</div>
+          <div class="info-card-content">
+            <div class="info-card-label">تقرير عمولات الصيانة</div>
+            <div class="info-card-value" style="font-size:14px">تذاكر وعمولة كل فني</div>
+          </div>
+        </div>
+        <div class="info-card" onclick="generateSalesCommissionsReport()" style="cursor:pointer">
+          <div class="info-card-icon blue">💰</div>
+          <div class="info-card-content">
+            <div class="info-card-label">تقرير عمولات المبيعات</div>
+            <div class="info-card-value" style="font-size:14px">فواتير وعمولة كل بائع + التارجت</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="reportContent" style="margin-top:20px"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ -->
+  <footer>
+    <span>Developed by ElOs | 4Accounting System © 2025</span>
+    <span>الموظفين v2.1 • نظام شامل للرواتب والسلف والإجازات</span>
+  </footer>
+
+  <!-- ═══════════════════════════════════════
+       🪟 EMPLOYEE MODAL
+       ═══════════════════════════════════════ -->
+  <div id="employeeModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">👤 <span id="employeeModalTitle">إضافة موظف جديد</span></h3>
+        <button class="close-btn" onclick="closeEmployeeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="employeeForm" onsubmit="handleEmployeeSubmit(event)">
+          <input type="hidden" id="employeeId">
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">اسم الموظف</label>
+              <input type="text" id="employeeName" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">رقم الهوية</label>
+              <input type="text" id="employeeNationalId" class="form-input">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">الهاتف</label>
+              <input type="tel" id="employeePhone" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">البريد الإلكتروني</label>
+              <input type="email" id="employeeEmail" class="form-input">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">الوظيفة</label>
+              <input type="text" id="employeeJobTitle" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">القسم</label>
+              <input type="text" id="employeeDepartment" class="form-input" list="departmentsList">
+              <datalist id="departmentsList"></datalist>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label required">نوع الراتب</label>
+              <select id="employeeSalaryType" class="form-select" onchange="toggleSalaryFields()">
+                <!-- القيمة monthly تاريخية = «راتب ثابت» (الدورة شهري/أسبوعي في الخانة اللي جنبها) -->
+                <option value="monthly">ثابت</option>
+                <option value="hourly">بالساعة</option>
+              </select>
+            </div>
+            <!-- 📅 دورة الراتب: الراتب والبدل «لكل دورة» (للموظف الأسبوعي = للأسبوع) -->
+            <div class="form-group">
+              <label class="form-label required">دورة الراتب</label>
+              <select id="employeePayCycle" class="form-select" onchange="toggleSalaryFields()">
+                <option value="monthly">شهري</option>
+                <option value="weekly">أسبوعي</option>
+              </select>
+            </div>
+            <div class="form-group" id="monthlySalaryGroup">
+              <label class="form-label required" id="employeeSalaryLabel">الراتب الشهري</label>
+              <input type="number" id="employeeSalary" class="form-input" step="0.01" min="0" required>
+            </div>
+            <div class="form-group" id="hourlyRateGroup" style="display:none">
+              <label class="form-label required">معدل الساعة</label>
+              <input type="number" id="employeeHourlyRate" class="form-input" step="0.01" min="0" value="0">
+            </div>
+            <!-- التلميح بعرض الصف كله (كان محشور تحت خانة الدورة في عمود تلت العرض) -->
+            <span class="form-hint" id="employeePayCycleHint" style="display:none;grid-column:1 / -1;margin-top:-6px"></span>
+            <div class="form-group">
+              <label class="form-label" id="employeeAllowancesLabel">البدلات الثابتة (شهرياً)</label>
+              <input type="number" id="employeeAllowances" class="form-input" step="0.01" min="0" value="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">نسبة عمولة الصيانة %</label>
+              <input type="number" id="employeeCommissionPct" class="form-input" step="0.5" min="0" max="100" value="0" placeholder="مثال: 10">
+            </div>
+          </div>
+
+          <!-- ⏰ مواعيد الحضور والانصراف وخصم التأخير (db/lateness.js) -->
+          <div class="form-section-title" style="margin-top:14px;font-weight:800;">⏰ مواعيد الحضور وخصم التأخير</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">ميعاد الحضور</label>
+              <input type="time" id="employeeShiftStart" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">ميعاد الانصراف</label>
+              <input type="time" id="employeeShiftEnd" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">فترة السماح (دقايق)</label>
+              <input type="number" id="employeeLateGrace" class="form-input" min="0" step="1" value="0" placeholder="مثال: 10">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">خصم التأخير</label>
+              <select id="employeeLateMode" class="form-input" onchange="toggleLateValue()">
+                <option value="none">بدون خصم (تسجيل التأخير بس)</option>
+                <option value="per_minute">لكل دقيقة تأخير</option>
+                <option value="per_hour">لكل ساعة تأخير (الساعة اللي بدأت بتتحسب)</option>
+                <option value="fixed">مبلغ ثابت عن اليوم</option>
+              </select>
+            </div>
+            <div class="form-group" id="employeeLateValueGroup">
+              <label class="form-label" id="employeeLateValueLabel">قيمة الخصم (ج.م)</label>
+              <input type="number" id="employeeLateValue" class="form-input" step="0.5" min="0" value="0">
+            </div>
+          </div>
+          <span class="form-hint" style="display:block;margin:-4px 0 10px;">لما الموظف يسجّل حضور، السيستم بيقارن بميعاده: جوّه السماح = حاضر، بعدها = متأخر وبيتسجّل الخصم تلقائيًا كخصم معلّق يدخل مرتب الشهر.</span>
+
+          <!-- 🔧 حافز الفني: نسبة دائمة أو تارجت شهري بعدد الأجهزة -->
+          <div style="background: rgba(59,130,246,0.06); border: 1px solid rgba(59,130,246,0.2); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:10px;">🔧 نظام حافز الصيانة (للفنيين — اختياري)</div>
+            <!-- وقت احتساب الحافز إعداد عام لكل الفنيين — بيتظبط من الإعدادات > الصيانة -->
+            <div id="repairCommissionTimingHint" style="font-size:12px; background:rgba(148,163,184,0.12); border-radius:8px; padding:7px 10px; margin-bottom:10px; line-height:1.7;"></div>
+            <div class="form-group">
+              <label class="form-label">نظام الحافز</label>
+              <select id="employeeRepairIncentiveMode" class="form-input" onchange="toggleRepairTargetFields()">
+                <option value="commission">نسبة دائمة من أجرة كل جهاز (النظام الحالي)</option>
+                <option value="target">تارجت شهري بعدد الأجهزة (مكافأة + حافز فوق التارجت)</option>
+              </select>
+            </div>
+            <div id="repairTargetFields" style="display:none">
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">🎯 التارجت الشهري (عدد أجهزة مُسلّمة)</label>
+                  <input type="number" id="employeeRepairTargetCount" class="form-input" step="1" min="0" value="0" placeholder="مثال: 100">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">مكافأة تحقيق التارجت</label>
+                  <input type="number" id="employeeRepairTargetReward" class="form-input" step="50" min="0" value="0" placeholder="مثال: 500">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label">حافز كل جهاز فوق التارجت</label>
+                  <select id="employeeRepairOverType" class="form-input">
+                    <option value="amount">مبلغ ثابت لكل جهاز</option>
+                    <option value="percent">% من أجرة الصيانة</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">قيمة الحافز</label>
+                  <input type="number" id="employeeRepairOverValue" class="form-input" step="0.5" min="0" value="0" placeholder="مثال: 20">
+                </div>
+              </div>
+              <span class="form-hint">لما يوصل الفني للتارجت بياخد المكافأة مرة واحدة في الشهر، وكل جهاز يسلّمه فوق التارجت بياخد عليه الحافز المحدد. نسبة العمولة الدائمة فوق بتتوقف في النظام ده.</span>
+            </div>
+          </div>
+
+          <!-- 💰 حوافز البائع: عمولة على ربح الفاتورة + تارجت شهري -->
+          <div style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.2); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:10px;">💰 حوافز البائع (للبائعين — اختياري)</div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">نسبة عمولة المبيعات % <span style="color:var(--text-secondary);font-weight:400;font-size:11px">(من ربح الفاتورة)</span></label>
+                <input type="number" id="employeeSalesPct" class="form-input" step="0.5" min="0" max="100" value="0" placeholder="مثال: 5">
+              </div>
+              <div class="form-group">
+                <label class="form-label">حساب المستخدم المرتبط <span style="color:var(--text-secondary);font-weight:400;font-size:11px">(المبيعات بتتسجل عليه)</span></label>
+                <select id="employeeLinkedUser" class="form-input">
+                  <option value="">— غير مرتبط —</option>
+                </select>
+                <span class="form-hint" id="employeeLinkedUserHint" style="display:none"></span>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">🎯 التارجت الشهري (قيمة مبيعات)</label>
+                <input type="number" id="employeeMonthlyTarget" class="form-input" step="100" min="0" value="0" placeholder="مثال: 100000">
+              </div>
+              <div class="form-group">
+                <label class="form-label">نطاق التارجت</label>
+                <select id="employeeTargetScope" class="form-input">
+                  <option value="all">الكل (أجهزة + إكسسوارات + قطع غيار)</option>
+                  <option value="device">الأجهزة فقط</option>
+                  <option value="accessory">الإكسسوارات فقط</option>
+                  <option value="repair_part">قطع الغيار فقط</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">مكافأة تحقيق التارجت</label>
+                <input type="number" id="employeeTargetReward" class="form-input" step="50" min="0" value="0" placeholder="مثال: 500">
+              </div>
+              <div class="form-group">
+                <label class="form-label">نسبة % على ما فوق التارجت</label>
+                <input type="number" id="employeeOverTargetPct" class="form-input" step="0.5" min="0" max="100" value="0" placeholder="مثال: 1">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">رصيد الإجازات السنوي</label>
+              <input type="number" id="employeeVacationBalance" class="form-input" min="0" value="21">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">تاريخ التعيين</label>
+              <input type="date" id="employeeHireDate" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الحالة</label>
+              <select id="employeeStatus" class="form-select">
+                <option value="active">نشط</option>
+                <option value="inactive">غير نشط</option>
+                <option value="suspended">معلق</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">العنوان</label>
+            <input type="text" id="employeeAddress" class="form-input">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ملاحظات</label>
+            <textarea id="employeeNotes" class="form-textarea"></textarea>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeEmployeeModal()">إلغاء</button>
+            <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 SALARY MODAL
+       ═══════════════════════════════════════ -->
+  <div id="salaryModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">💰 <span id="salaryModalTitle">إضافة راتب</span></h3>
+        <button class="close-btn" onclick="closeSalaryModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="salaryForm" onsubmit="handleSalarySubmit(event)">
+          <input type="hidden" id="salaryId">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">الموظف</label>
+              <div style="display:flex;gap:8px">
+                <select id="salaryEmployeeId" class="form-select" required onchange="loadEmployeeSalaryData()" style="flex:1">
+                  <option value="">-- اختر الموظف --</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="loadEmployeeSalaryData()" title="إعادة حساب من الحضور">
+                  🔄
+                </button>
+              </div>
+            </div>
+            <div class="form-group" id="salaryMonthGroup">
+              <label class="form-label required">الشهر/السنة</label>
+              <div class="form-row" style="gap:8px">
+                <select id="salaryMonth" class="form-select" required onchange="updateMidMonthWarning()">
+                  <option value="01">يناير</option>
+                  <option value="02">فبراير</option>
+                  <option value="03">مارس</option>
+                  <option value="04">أبريل</option>
+                  <option value="05">مايو</option>
+                  <option value="06">يونيو</option>
+                  <option value="07">يوليو</option>
+                  <option value="08">أغسطس</option>
+                  <option value="09">سبتمبر</option>
+                  <option value="10">أكتوبر</option>
+                  <option value="11">نوفمبر</option>
+                  <option value="12">ديسمبر</option>
+                </select>
+                <input type="number" id="salaryYear" class="form-input" required style="width:100px" onchange="updateMidMonthWarning()">
+              </div>
+            </div>
+            <!-- 📅 الموظف الأسبوعي: اختيار أسبوع بدل الشهر (js/pay-week.js) -->
+            <div class="form-group" id="salaryWeekGroup" style="display:none">
+              <label class="form-label required">الأسبوع</label>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button type="button" class="btn btn-sm btn-secondary" onclick="shiftSalaryWeek(-1)" title="الأسبوع اللي قبله">▶</button>
+                <div id="salaryWeekLabel" style="flex:1;text-align:center;font-weight:700;font-size:13px;line-height:1.5"></div>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="shiftSalaryWeek(1)" title="الأسبوع اللي بعده">◀</button>
+              </div>
+              <div id="salaryWeekStatus" style="font-size:11.5px;margin-top:4px;text-align:center"></div>
+              <input type="hidden" id="salaryWeekStart">
+            </div>
+          </div>
+
+          <!-- تنبيه: عمل الراتب قبل ما الشهر يخلص -->
+          <div id="salaryMidMonthWarn" style="display:none"></div>
+
+          <!-- معلومات الساعات (للموظفين بالراتب بالساعة) -->
+          <div id="salaryHoursInfo" style="display:none"></div>
+          
+          <!-- Salary Calculation Box -->
+          <div class="salary-calc-box">
+            <div class="salary-calc-title">🧮 حساب الراتب</div>
+
+            <!-- الأساسيات: تتملّى تلقائياً -->
+            <div class="form-row-4">
+              <div class="form-group">
+                <label class="form-label">الراتب الأساسي</label>
+                <input type="number" id="salaryBaseSalary" class="form-input" step="0.01" oninput="calculateSalary()">
+              </div>
+              <div class="form-group">
+                <label class="form-label">🔧 عمولة الصيانة</label>
+                <input type="number" id="salaryRepairCommission" class="form-input" step="0.01" value="0" oninput="calculateSalary()" readonly style="background:var(--surface);color:var(--success);font-weight:700">
+              </div>
+              <div class="form-group">
+                <label class="form-label">💰 عمولة المبيعات</label>
+                <input type="number" id="salarySalesCommission" class="form-input" step="0.01" value="0" oninput="calculateSalary()" readonly style="background:var(--surface);color:var(--success);font-weight:700">
+              </div>
+              <div class="form-group">
+                <label class="form-label">قسط السلفة (يُخصم)</label>
+                <input type="number" id="salaryAdvanceDeduction" class="form-input" step="0.01" value="0" readonly style="background:#1a1f29">
+              </div>
+            </div>
+
+            <!-- 🎯 حالة التارجت — تظهر للبائع اللي عنده تارجت (المكافأة بيحسبها السيرفر عند الحفظ) -->
+            <div id="salaryTargetInfo" style="display:none; padding:10px 12px; border-radius:10px; margin-bottom:8px; background: rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.25); font-size:13px; line-height:1.8;"></div>
+
+            <!-- الحقول النادرة مخفية تحت "تفاصيل أكثر" -->
+            <details class="salary-more" style="margin:6px 0">
+              <summary style="cursor:pointer;padding:8px 0;color:var(--accent);font-weight:600">➕ تفاصيل أكثر (بدلات / حوافز / خصومات / تأمينات)</summary>
+              <div class="form-row-4" style="margin-top:8px">
+                <div class="form-group">
+                  <label class="form-label">البدلات</label>
+                  <input type="number" id="salaryAllowances" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">الحوافز/المكافآت</label>
+                  <input type="number" id="salaryBonus" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">ساعات إضافية</label>
+                  <input type="number" id="salaryOvertime" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">خصم الغياب</label>
+                  <input type="number" id="salaryAbsenceDeduction" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">خصومات أخرى</label>
+                  <input type="number" id="salaryDeductions" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">التأمينات</label>
+                  <input type="number" id="salaryInsurance" class="form-input" step="0.01" value="0" oninput="calculateSalary()">
+                </div>
+              </div>
+            </details>
+
+            <div class="salary-row add">
+              <span>إجمالي الاستحقاقات</span>
+              <span id="totalEarnings">0.00 ج.م</span>
+            </div>
+            <div class="salary-row sub">
+              <span>إجمالي الخصومات</span>
+              <span id="totalDeductions">0.00 ج.م</span>
+            </div>
+            <div class="salary-row total">
+              <span>صافي الراتب</span>
+              <span id="netSalaryDisplay">0.00 ج.م</span>
+            </div>
+            <input type="hidden" id="salaryNetSalary">
+          </div>
+
+          <div class="form-group" style="margin-top:16px">
+            <label class="form-label">ملاحظات</label>
+            <textarea id="salaryNotes" class="form-textarea"></textarea>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeSalaryModal()">إلغاء</button>
+            <button type="submit" class="btn btn-success">💵 صرف الراتب</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 ADVANCE MODAL
+       ═══════════════════════════════════════ -->
+  <div id="advanceModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">💳 <span id="advanceModalTitle">طلب سلفة جديدة</span></h3>
+        <button class="close-btn" onclick="closeAdvanceModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="advanceForm" onsubmit="handleAdvanceSubmit(event)">
+          <input type="hidden" id="advanceId">
+
+          <div class="form-group">
+            <label class="form-label required">الموظف</label>
+            <select id="advanceEmployeeId" class="form-select" required onchange="updateAdvanceInstallmentLabel()">
+              <option value="">-- اختر الموظف --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label required">مبلغ السلفة</label>
+            <input type="number" id="advanceAmount" class="form-input" step="0.01" min="0" required oninput="calculateInstallment()">
+          </div>
+
+          <div style="font-size:12px;color:var(--text-secondary);margin:2px 0 8px">💡 الفلوس هتخرج من الخزينة فوراً، وتُخصم من الرواتب الجاية.</div>
+
+          <details style="margin:6px 0">
+            <summary style="cursor:pointer;padding:8px 0;color:var(--accent);font-weight:600">➕ تفاصيل أكثر (أقساط / تاريخ / سبب)</summary>
+            <div class="form-row" style="margin-top:8px">
+              <div class="form-group">
+                <label class="form-label">عدد الأقساط</label>
+                <input type="number" id="advanceInstallments" class="form-input" min="1" value="1" oninput="calculateInstallment()">
+              </div>
+              <div class="form-group">
+                <!-- 📅 القسط بيتخصم من كل راتب: شهري للشهري، أسبوعي للأسبوعي -->
+                <label class="form-label" id="advanceInstallmentLabel">قيمة القسط الشهري</label>
+                <input type="number" id="advanceInstallmentAmount" class="form-input" readonly style="background:#1a1f29;font-weight:bold;color:var(--accent)">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">تاريخ بدء الخصم</label>
+              <input type="date" id="advanceStartDate" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">سبب السلفة</label>
+              <textarea id="advanceReason" class="form-textarea" placeholder="اختياري..."></textarea>
+            </div>
+          </details>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeAdvanceModal()">إلغاء</button>
+            <button type="submit" class="btn btn-purple">🤝 إدّي السلفة</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 DEDUCTION MODAL (خصم يُخصم من الراتب)
+       ═══════════════════════════════════════ -->
+  <div id="deductionModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">➖ إدّي خصم</h3>
+        <button class="close-btn" onclick="closeDeductionModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="deductionForm" onsubmit="handleDeductionSubmit(event)">
+          <div class="form-group">
+            <label class="form-label required">الموظف</label>
+            <select id="deductionEmployeeId" class="form-select" required>
+              <option value="">-- اختر الموظف --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">مبلغ الخصم</label>
+            <input type="number" id="deductionAmount" class="form-input" step="0.01" min="0" required>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);margin:2px 0 8px">💡 الخصم بيقلّل الراتب فقط — مفيش كاش بيخرج. بيتخصم من أول راتب تصرفه للموظف.</div>
+          <div class="form-group">
+            <label class="form-label">السبب</label>
+            <textarea id="deductionReason" class="form-textarea" placeholder="غياب / تلفيات / جزاء ... (اختياري)"></textarea>
+          </div>
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeDeductionModal()">إلغاء</button>
+            <button type="submit" class="btn" style="background:var(--warning,#f59e0b);color:#fff">➖ سجّل الخصم</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       📄 PAYSLIP REPORT MODAL — اختيار موظف (أو الكل) قبل التقرير التفصيلي
+       ═══════════════════════════════════════ -->
+  <div id="payslipReportModal" class="modal">
+    <div class="modal-content" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📄 كشف راتب موظف</h3>
+        <button class="close-btn" onclick="closePayslipReportModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="payslipReportForm" onsubmit="event.preventDefault(); runPayslipReport();">
+          <div class="form-group">
+            <label class="form-label required">الموظف</label>
+            <select id="payslipEmployeeId" class="form-select" onchange="updatePayslipHint()">
+              <option value="all">👥 كل الموظفين — تقرير واحد مجمّع</option>
+            </select>
+            <div id="payslipHint" style="font-size:12px;color:var(--text-secondary);margin-top:6px;line-height:1.7"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">الشهر</label>
+              <select id="payslipMonth" class="form-select">
+                <option value="">كل الشهور</option>
+                <option value="01">يناير</option><option value="02">فبراير</option>
+                <option value="03">مارس</option><option value="04">أبريل</option>
+                <option value="05">مايو</option><option value="06">يونيو</option>
+                <option value="07">يوليو</option><option value="08">أغسطس</option>
+                <option value="09">سبتمبر</option><option value="10">أكتوبر</option>
+                <option value="11">نوفمبر</option><option value="12">ديسمبر</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">السنة</label>
+              <select id="payslipYear" class="form-select">
+                <option value="">كل السنوات</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closePayslipReportModal()">إلغاء</button>
+            <button type="submit" class="btn btn-primary">📄 عرض التقرير</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🎁 BONUS MODAL — مكافأة معلّقة تُضاف لأول راتب (مرآة الخصم)
+       ═══════════════════════════════════════ -->
+  <div id="bonusModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">🎁 إدّي مكافأة</h3>
+        <button class="close-btn" onclick="closeBonusModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="bonusForm" onsubmit="handleBonusSubmit(event)">
+          <div class="form-group">
+            <label class="form-label required">الموظف</label>
+            <select id="bonusEmployeeId" class="form-select" required>
+              <option value="">-- اختر الموظف --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label required">مبلغ المكافأة</label>
+            <input type="number" id="bonusAmount" class="form-input" step="0.01" min="0" required>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);margin:2px 0 8px">💡 المكافأة بتتسجل معلّقة — مفيش كاش بيخرج دلوقتي. بتتضاف تلقائياً على بند «الحوافز/المكافآت» في أول راتب يتحسب للموظف.</div>
+          <div class="form-group">
+            <label class="form-label">السبب</label>
+            <textarea id="bonusReason" class="form-textarea" placeholder="تميز في الشغل / مجهود إضافي / حافز انضباط ... (اختياري)"></textarea>
+          </div>
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeBonusModal()">إلغاء</button>
+            <button type="submit" class="btn btn-success">🎁 سجّل المكافأة</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 VACATION MODAL
+       ═══════════════════════════════════════ -->
+  <div id="vacationModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">🏖️ <span id="vacationModalTitle">طلب إجازة جديدة</span></h3>
+        <button class="close-btn" onclick="closeVacationModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="vacationForm" onsubmit="handleVacationSubmit(event)">
+          <input type="hidden" id="vacationId">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">الموظف</label>
+              <select id="vacationEmployeeId" class="form-select" required onchange="showVacationBalance()">
+                <option value="">-- اختر الموظف --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">رصيد الإجازات المتاح</label>
+              <input type="text" id="vacationBalance" class="form-input" readonly style="background:#1a1f29;color:var(--success);font-weight:bold" value="--">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label required">نوع الإجازة</label>
+            <select id="vacationType" class="form-select" required>
+              <option value="annual">سنوية (من الرصيد)</option>
+              <option value="sick">مرضية</option>
+              <option value="emergency">طارئة</option>
+              <option value="unpaid">بدون راتب</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">من تاريخ</label>
+              <input type="date" id="vacationFromDate" class="form-input" required onchange="calculateVacationDays()">
+            </div>
+            <div class="form-group">
+              <label class="form-label required">إلى تاريخ</label>
+              <input type="date" id="vacationToDate" class="form-input" required onchange="calculateVacationDays()">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">عدد الأيام</label>
+            <input type="number" id="vacationDays" class="form-input" readonly style="background:#1a1f29" value="0">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">السبب/ملاحظات</label>
+            <textarea id="vacationReason" class="form-textarea" placeholder="سبب طلب الإجازة..."></textarea>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeVacationModal()">إلغاء</button>
+            <button type="submit" class="btn btn-success">💾 تقديم الطلب</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 ATTENDANCE MODAL
+       ═══════════════════════════════════════ -->
+  <div id="attendanceModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 class="modal-title">📋 تسجيل حضور</h3>
+        <button class="close-btn" onclick="closeAttendanceModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="attendanceForm" onsubmit="handleAttendanceSubmit(event)">
+          <input type="hidden" id="attendanceId">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">الموظف</label>
+              <select id="attendanceEmployeeId" class="form-select" required>
+                <option value="">-- اختر الموظف --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label required">التاريخ</label>
+              <input type="date" id="attendanceDate" class="form-input" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">فترات الحضور (يمكن إضافة عدة فترات)</label>
+            <div id="attendanceSessionsContainer">
+              <div class="session-row" style="display:flex;gap:8px;margin-bottom:8px;align-items:flex-end">
+                <div style="flex:1">
+                  <label class="form-label" style="font-size:11px">وقت الحضور</label>
+                  <input type="time" class="form-input session-checkin" style="font-size:12px">
+                </div>
+                <div style="flex:1">
+                  <label class="form-label" style="font-size:11px">وقت الانصراف</label>
+                  <input type="time" class="form-input session-checkout" style="font-size:12px">
+                </div>
+                <button type="button" class="btn btn-sm btn-danger" onclick="removeSession(this)" style="height:38px">🗑️</button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="addSession()" style="margin-top:8px">➕ إضافة فترة أخرى</button>
+          </div>
+          
+          <!-- الطريقة القديمة (للتوافق) -->
+          <div class="form-row" style="display:none" id="legacyTimeRow">
+            <div class="form-group">
+              <label class="form-label">وقت الحضور</label>
+              <input type="time" id="attendanceCheckIn" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">وقت الانصراف</label>
+              <input type="time" id="attendanceCheckOut" class="form-input">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">الحالة</label>
+            <select id="attendanceStatus" class="form-select">
+              <option value="present">حاضر</option>
+              <option value="absent">غائب</option>
+              <option value="late">متأخر</option>
+              <option value="vacation">إجازة</option>
+              <option value="sick">مريض</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ملاحظات</label>
+            <textarea id="attendanceNotes" class="form-textarea"></textarea>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeAttendanceModal()">إلغاء</button>
+            <button type="submit" class="btn btn-primary">💾 حفظ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 EMPLOYEE PROFILE MODAL
+       ═══════════════════════════════════════ -->
+  <!-- ═══ كشف حساب الموظف ═══
+       بيعرض **رقمين منفصلين** عن قصد: الكاش اللي خرج فعلاً، والمستحق اللي
+       لسه ما اتصرفش. دمجهم في «رصيد» واحد بيخلق نفس الغموض اللي اتصلح في
+       باقي الشاشات — والسيرفر (`employee-statement`) بيرجّعهم منفصلين أصلاً. -->
+  <div id="empStatementModal" class="modal">
+    <div class="modal-content xlarge">
+      <div class="modal-header">
+        <h3 class="modal-title"><i data-lucide="scroll-text"></i> كشف حساب: <span id="esName"></span></h3>
+        <button class="close-btn" onclick="closeEmpStatement()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px">
+          <div class="form-group" style="margin:0"><label class="form-label">من</label>
+            <input type="date" id="esFrom" class="form-input" style="min-width:150px"></div>
+          <div class="form-group" style="margin:0"><label class="form-label">إلى</label>
+            <input type="date" id="esTo" class="form-input" style="min-width:150px"></div>
+          <button class="btn btn-primary" onclick="reloadEmpStatement()"><i data-lucide="refresh-cw"></i> تحديث</button>
+          <button class="btn btn-secondary" onclick="clearEmpStatementRange()">كل الفترات</button>
+          <button class="btn btn-secondary" onclick="printEmpStatement()"><i data-lucide="printer"></i> طباعة</button>
+        </div>
+
+        <div id="esSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px"></div>
+        <div id="esNote" style="font-size:12px;opacity:.7;margin:0 0 12px"></div>
+
+        <div class="table-wrapper"><div class="table-scroll">
+          <table class="wh-table" id="esTable">
+            <thead><tr><th>التاريخ</th><th>البند</th><th>البيان</th><th>النوع</th><th>المبلغ</th></tr></thead>
+            <tbody id="esBody"></tbody>
+          </table>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="profileModal" class="modal">
+    <div class="modal-content xlarge">
+      <div class="modal-header">
+        <h3 class="modal-title">👤 بطاقة الموظف</h3>
+        <button class="btn btn-sm btn-primary" onclick="openEmployeeDaySummary()" style="margin-inline-start:auto;margin-inline-end:10px;padding:6px 12px;font-size:13px" title="تذاكر وعمولة الفني في يوم محدد">📅 ملخص اليوم</button>
+        <input type="month" id="profileMonth" class="form-input" style="width:auto;padding:6px 10px;font-size:13px;margin-inline-end:12px" onchange="onProfileMonthChange()" title="شهر العرض">
+        <button class="close-btn" onclick="closeProfileModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="profileContent">
+        <!-- Will be filled dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <script src="js/form-flow.js"></script>
+  <script src="js/wh-row-menu.js"></script>
+  <!-- 📅 أسابيع الراتب الأسبوعي (نفس الملف بتاع السيرفر) -->
+  <script src="js/pay-week.js"></script>
+  <script src="./employees.js"></script>
+</body>
+</html>
+

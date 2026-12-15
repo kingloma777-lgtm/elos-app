@@ -1,0 +1,85 @@
+<%- include('../partials/panel-head', {
+  title: 'التشخيص',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>التشخيص</h1>
+    <div class="sub">الحالة اللي <span class="mono">/health</span> بيرجعها، وآخر تشغيل للكرون.</div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="k">النسخة</div><div class="v mono"><%= version %></div></div>
+  <div class="stat"><div class="k">Node</div><div class="v mono"><%= node %></div></div>
+  <div class="stat"><div class="k">قاعدة البيانات</div><div class="v mono"><%= dbName %></div></div>
+  <div class="stat"><div class="k">شغّال من</div><div class="v"><%= Math.floor(uptime / 60) %> دقيقة</div></div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>آخر تشغيلات الكرون</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>الوقت</th><th>التفاصيل</th></tr></thead>
+          <tbody>
+            <% recentCron.forEach(function (r) { %>
+            <tr>
+              <td class="mono"><%= r.id %></td>
+              <td class="mono"><%= helpers.dateTime(r.ran_at) %></td>
+              <td><span class="audit-detail mono"><%= r.detail ? JSON.stringify(r.detail) : '' %></span></td>
+            </tr>
+            <% }); %>
+            <% if (!recentCron.length) { %><tr><td colspan="3" class="text-soft">الكرون لسه ما اشتغلش.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2><span>آخر الحركات</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>الوقت</th><th>الحركة</th><th>الحساب</th><th>المنفّذ</th></tr></thead>
+          <tbody>
+            <% trail.forEach(function (a) { %>
+            <tr>
+              <td class="mono"><%= helpers.dateTime(a.at) %></td>
+              <td class="mono"><%= a.action %></td>
+              <td><%= a.shop_name || (a.account_id ? '#' + a.account_id : '—') %></td>
+              <td><%= a.actor_type %> #<%= a.actor_id || '—' %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>العدادات</span></h2>
+      <dl class="kv">
+        <dt>حسابات</dt><dd><%= counts.accounts %></dd>
+        <dt>فروع</dt><dd><%= counts.branches %></dd>
+        <dt>تراخيص</dt><dd><%= counts.licences %></dd>
+        <dt>دفعات</dt><dd><%= counts.payments %></dd>
+        <dt>طلبات</dt><dd><%= counts.leads %></dd>
+        <dt>سجل</dt><dd><%= counts.audit_rows %></dd>
+      </dl>
+    </section>
+    <section class="section-card">
+      <h2><span>حدود المضيف</span></h2>
+      <p class="mb-0"><small>
+        كل عملية بتتم في طلب HTTP واحد: مفيش طوابير، مفيش عمليات طويلة، والكرون كل
+        خمس دقايق. الاتصال بقاعدة البيانات محدود بـ ٥ اتصالات.
+      </small></p>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/panel-foot') %>

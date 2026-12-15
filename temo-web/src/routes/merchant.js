@@ -1,0 +1,491 @@
+'use strict';
+// Merchant panel. Identity is the WhatsApp number. There is no email, and we do
+// not run a WhatsApp gateway, so the first credential is a one-time code the
+// operator hands over out of band; the merchant then sets a password.
+//
+// Isolation rule: every branch and payment lookup carries account_id in its
+// WHERE clause. A miss is a 404 — never a 403 that confirms the id exists.
+const crypto = require('node:crypto');
+const express = require('express');
+const db = require('../db');
+const config = require('../config');
+const auth = require('../auth');
+const audit = require('../audit');
+const domain = require('../domain');
+const ratelimit = require('../ratelimit');
+
+const router = express.Router();
+const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+router.use(
+  ah(async (req, res, next) => {
+    const session = await auth.getSession(req);
+    if (session && session.actor_type === 'merchant') {
+      const account = await db.one(
+        'SELECT id, shop_name, owner_name, whatsapp, governorate, plan, status FROM accounts WHERE id = ?',
+        [session.actor_id]
+      );
+      if (account) {
+        req.account = account;
+        req.session = session;
+        res.locals.account = account;
+        res.locals.csrf = auth.csrfToken(session.token);
+        res.locals.hasPassword = Boolean(
+          await db.one('SELECT account_id FROM merchant_credentials WHERE account_id = ?', [account.id])
+        );
+      }
+    }
+    next();
+  })
+);
+
+function requireMerchant(req, res, next) {
+  if (!req.account) return res.redirect('/m/login');
+  if (!res.locals.hasPassword && req.path !== '/password') return res.redirect('/m/password');
+  next();
+}
+
+function requireCsrf(req, res, next) {
+  if (!req.session || !auth.checkCsrf(req, req.session)) {
+    return res.status(400).render('message', {
+      page: 'm',
+      title: 'الصفحة انتهت',
+      body: 'الفورم ده انتهى صلاحيته. حدّث الصفحة وجرّب تاني.',
+    });
+  }
+  next();
+}
+
+function supportHref(account) {
+  if (!config.supportWhatsapp) return null;
+  const text = `أهلًا، أنا ${account.shop_name} (حساب #${account.id}). محتاج مساعدة في Temo.`;
+  return domain.waLink(config.supportWhatsapp, text);
+}
+
+// A branch row from the DB carries the licence columns flat; branchState wants
+// one object. Keeping the mapping in one place stops the renew page and the
+// dashboard from disagreeing about the same branch.
+function stateOf(branch) {
+  if (!branch || !branch.licence_id) return 'unlicensed';
+  return domain.branchState({
+    status: branch.licence_status,
+    plan: branch.plan,
+    expires_at: branch.expires_at,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Sign in
+// ---------------------------------------------------------------------------
+router.get('/login', (req, res) => {
+  if (req.account) return res.redirect('/m');
+  res.render('m/login', { page: 'm', error: null, whatsapp: '' });
+});
+
+router.post(
+  '/login',
+  ah(async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const limit = await ratelimit.hit('m-login:' + ip, 10, 300);
+    if (!limit.allowed) {
+      return res.status(429).render('m/login', {
+        page: 'm',
+        error: 'محاولات كتير. استنى خمس دقايق وجرّب تاني.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+    const whatsapp = domain.normalizeWhatsapp(req.body.whatsapp);
+    const password = String(req.body.password || '');
+    const account = whatsapp
+      ? await db.one('SELECT id, shop_name, status FROM accounts WHERE whatsapp = ?', [whatsapp])
+      : null;
+    const creds = account
+      ? await db.one('SELECT * FROM merchant_credentials WHERE account_id = ?', [account.id])
+      : null;
+
+    if (!account || !creds || !(await auth.verifyPassword(password, creds.pass_hash))) {
+      return res.status(401).render('m/login', {
+        page: 'm',
+        error: 'الرقم أو كلمة السر غلط. لو أول مرة، استخدم الكود اللي بعتناه.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+    if (account.status === 'closed') {
+      return res.status(403).render('m/login', {
+        page: 'm',
+        error: 'الحساب ده مقفول. كلّم الدعم.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+
+    await db.q('UPDATE merchant_credentials SET last_login_at = ? WHERE account_id = ?', [
+      new Date(),
+      account.id,
+    ]);
+    await auth.createSession(res, 'merchant', account.id, req);
+    await audit.log({
+      actor_type: 'merchant',
+      actor_id: account.id,
+      account_id: account.id,
+      action: 'merchant.login',
+      detail: { ip },
+    });
+    res.redirect('/m');
+  })
+);
+
+// First use: number + operator-issued one-time code.
+router.get('/first', (req, res) => {
+  res.render('m/first', { page: 'm', error: null, whatsapp: req.query.w || '' });
+});
+
+router.post(
+  '/first',
+  ah(async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const limit = await ratelimit.hit('m-code:' + ip, 10, 300);
+    if (!limit.allowed) {
+      return res.status(429).render('m/first', {
+        page: 'm',
+        error: 'محاولات كتير. استنى خمس دقايق.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+    const whatsapp = domain.normalizeWhatsapp(req.body.whatsapp);
+    const code = String(req.body.code || '').trim().toUpperCase();
+    if (!whatsapp || !/^[A-F0-9]{8}$/.test(code)) {
+      return res.status(422).render('m/first', {
+        page: 'm',
+        error: 'اكتب رقم الواتساب والكود (٨ حروف/أرقام).',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+
+    const account = await db.one('SELECT id, shop_name FROM accounts WHERE whatsapp = ?', [whatsapp]);
+    if (!account) {
+      return res.status(404).render('m/first', {
+        page: 'm',
+        error: 'الرقم ده مش مسجل عندنا. سجّل من الصفحة الرئيسية.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+
+    const hash = crypto.createHash('sha256').update(code).digest('hex');
+    const row = await db.one(
+      `SELECT id FROM login_codes
+       WHERE account_id = ? AND code_hash = ? AND used_at IS NULL AND expires_at > UTC_TIMESTAMP()
+       ORDER BY id DESC LIMIT 1`,
+      [account.id, hash]
+    );
+    if (!row) {
+      return res.status(401).render('m/first', {
+        page: 'm',
+        error: 'الكود غلط أو انتهت صلاحيته. كلّم الدعم يبعتلك كود جديد.',
+        whatsapp: req.body.whatsapp || '',
+      });
+    }
+
+    await db.tx(async (conn) => {
+      await conn.query('UPDATE login_codes SET used_at = ? WHERE id = ?', [new Date(), row.id]);
+      await audit.record(conn, {
+        actor_type: 'merchant',
+        actor_id: account.id,
+        account_id: account.id,
+        action: 'merchant.code_used',
+        detail: { code_id: row.id, ip },
+      });
+    });
+
+    await auth.createSession(res, 'merchant', account.id, req);
+    res.redirect('/m/password');
+  })
+);
+
+router.get('/password', requireMerchant, (req, res) => {
+  res.render('m/password', { page: 'm', error: null });
+});
+
+router.post(
+  '/password',
+  requireMerchant,
+  requireCsrf,
+  ah(async (req, res) => {
+    const password = String(req.body.password || '');
+    const confirm = String(req.body.confirm || '');
+    if (password.length < 8) {
+      return res.status(422).render('m/password', {
+        page: 'm',
+        error: 'كلمة السر لازم ٨ حروف على الأقل.',
+      });
+    }
+    if (password !== confirm) {
+      return res.status(422).render('m/password', { page: 'm', error: 'الكلمتين مش زي بعض.' });
+    }
+    const hash = await auth.hashPassword(password);
+    const now = new Date();
+    await db.tx(async (conn) => {
+      // No VALUES() here: it is deprecated on MySQL 8.0.20+ and its behaviour
+      // under aliasing has already changed once. Passing the values twice costs
+      // nothing and means the same statement on both engines.
+      await conn.query(
+        `INSERT INTO merchant_credentials (account_id, pass_hash, set_at) VALUES (?,?,?)
+         ON DUPLICATE KEY UPDATE pass_hash = ?, set_at = ?`,
+        [req.account.id, hash, now, hash, now]
+      );
+      await audit.record(conn, {
+        actor_type: 'merchant',
+        actor_id: req.account.id,
+        account_id: req.account.id,
+        action: 'merchant.password_set',
+        detail: {},
+      });
+    });
+    res.redirect('/m');
+  })
+);
+
+router.post(
+  '/logout',
+  requireMerchant,
+  requireCsrf,
+  ah(async (req, res) => {
+    await auth.destroySession(req, res);
+    res.redirect('/m/login');
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+router.get(
+  '/',
+  requireMerchant,
+  ah(async (req, res) => {
+    const account = await domain.accountRollup(req.account.id);
+    domain.assertConsistent(account);
+    const branches = await domain.branchesOf(req.account.id);
+    const addons = await db.all(
+      'SELECT id, kind, seats, expires_at, status FROM addons WHERE account_id = ? ORDER BY id DESC',
+      [req.account.id]
+    );
+    const pending = await db.one(
+      "SELECT COUNT(*) AS n FROM payments WHERE account_id = ? AND state = 'pending'",
+      [req.account.id]
+    );
+    res.render('m/home', {
+      page: 'm',
+      account,
+      branches,
+      addons,
+      pendingCount: pending ? Number(pending.n) : 0,
+      support: supportHref(req.account),
+      addonPrice: Object.entries(config.prices.addons)[0]
+        ? {
+            kind: Object.entries(config.prices.addons)[0][0],
+            ...Object.entries(config.prices.addons)[0][1],
+            amount: domain.money(Object.entries(config.prices.addons)[0][1].amount_egp),
+          }
+        : null,
+      currency: config.prices.currency_label_ar,
+    });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Renew — amounts come from config, never from a template
+// ---------------------------------------------------------------------------
+router.get(
+  '/renew/:branchId(\\d+)',
+  requireMerchant,
+  ah(async (req, res, next) => {
+    const branch = await db.one(
+      `SELECT b.id, b.name, b.is_hq, l.id AS licence_id, l.plan, l.expires_at, l.status AS licence_status
+       FROM branches b LEFT JOIN licences l ON l.branch_id = b.id
+       WHERE b.id = ? AND b.account_id = ?`,
+      [Number(req.params.branchId), req.account.id]
+    );
+    if (!branch) return next(); // 404, not 403: nothing confirms the id exists
+
+    const options = Object.entries(config.prices.plans)
+      .filter(([key]) => key !== 'trial')
+      .map(([key, plan]) => ({
+        key,
+        label_ar: plan.label_ar,
+        amount: domain.money(plan.amount_egp),
+        per: plan.per,
+        days: plan.days,
+      }));
+
+    res.render('m/renew', {
+      page: 'm',
+      branch,
+      state: stateOf(branch),
+      options,
+      methods: config.prices.payment_methods,
+      targets: config.paymentTargets,
+      currency: config.prices.currency_label_ar,
+      error: null,
+      form: {},
+    });
+  })
+);
+
+router.post(
+  '/renew/:branchId(\\d+)',
+  requireMerchant,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const branch = await db.one(
+      `SELECT b.id, b.name, b.is_hq, l.id AS licence_id, l.plan, l.expires_at, l.status AS licence_status
+       FROM branches b JOIN licences l ON l.branch_id = b.id
+       WHERE b.id = ? AND b.account_id = ?`,
+      [Number(req.params.branchId), req.account.id]
+    );
+    if (!branch) return next();
+
+    const plan = String(req.body.plan || '');
+    const method = String(req.body.method || '');
+    const reference = String(req.body.reference || '').trim().slice(0, 120);
+    const options = Object.entries(config.prices.plans)
+      .filter(([key]) => key !== 'trial')
+      .map(([key, p]) => ({
+        key,
+        label_ar: p.label_ar,
+        amount: domain.money(p.amount_egp),
+        per: p.per,
+        days: p.days,
+      }));
+
+    if (!config.prices.plans[plan] || plan === 'trial') {
+      return res.status(422).render('m/renew', {
+        page: 'm',
+        branch,
+        state: stateOf(branch),
+        options,
+        methods: config.prices.payment_methods,
+        targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'اختار خطة.',
+        form: req.body,
+      });
+    }
+    if (!config.prices.payment_methods[method]) {
+      return res.status(422).render('m/renew', {
+        page: 'm',
+        branch,
+        state: stateOf(branch),
+        options,
+        methods: config.prices.payment_methods,
+        targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'اختار طريقة الدفع.',
+        form: req.body,
+      });
+    }
+    if (reference.length < 3) {
+      return res.status(422).render('m/renew', {
+        page: 'm',
+        branch,
+        state: stateOf(branch),
+        options,
+        methods: config.prices.payment_methods,
+        targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'اكتب رقم عملية الدفع (الريفيرنس) زي ما ظاهر في التطبيق.',
+        form: req.body,
+      });
+    }
+
+    const amount = domain.amountFor(plan);
+    const paymentId = await db.tx(async (conn) => {
+      const [pay] = await conn.query(
+        `INSERT INTO payments (account_id, branch_id, amount_egp, method, reference, received_at, recorded_by, state, note)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        [
+          req.account.id,
+          branch.id,
+          amount,
+          method,
+          reference,
+          new Date(),
+          'merchant:' + req.account.id,
+          'pending',
+          `خطة ${plan} لفرع ${branch.name}`,
+        ]
+      );
+      await audit.record(conn, {
+        actor_type: 'merchant',
+        actor_id: req.account.id,
+        account_id: req.account.id,
+        action: 'payment.declared',
+        detail: {
+          payment_id: pay.insertId,
+          branch_id: branch.id,
+          plan,
+          amount_egp: amount,
+          method,
+          reference,
+        },
+      });
+      return pay.insertId;
+    });
+
+    res.redirect('/m/renewals/' + paymentId);
+  })
+);
+
+// A declared payment is a renewal request until a human confirms the money
+// arrived. The route, the view and the heading all say "renewal", and the word
+// receipt is kept for the confirmed state only — see src/views/m/renewal.ejs.
+router.get(
+  '/renewals/:id(\\d+)',
+  requireMerchant,
+  ah(async (req, res, next) => {
+    const payment = await db.one(
+      `SELECT p.*, b.name AS branch_name FROM payments p
+       LEFT JOIN branches b ON b.id = p.branch_id AND b.account_id = p.account_id
+       WHERE p.id = ? AND p.account_id = ?`,
+      [Number(req.params.id), req.account.id]
+    );
+    if (!payment) return next();
+    res.render('m/renewal', {
+      page: 'm',
+      payment,
+      method: config.prices.payment_methods[payment.method],
+      targets: config.paymentTargets,
+      currency: config.prices.currency_label_ar,
+      support: supportHref(req.account),
+    });
+  })
+);
+
+router.get(
+  '/history',
+  requireMerchant,
+  ah(async (req, res) => {
+    const payments = await db.all(
+      'SELECT id, amount_egp, method, reference, received_at, state, note FROM payments WHERE account_id = ? ORDER BY id DESC LIMIT 100',
+      [req.account.id]
+    );
+    res.render('m/history', {
+      page: 'm',
+      payments,
+      methods: config.prices.payment_methods,
+      currency: config.prices.currency_label_ar,
+      support: supportHref(req.account),
+    });
+  })
+);
+
+router.get(
+  '/downloads',
+  requireMerchant,
+  ah(async (req, res) => {
+    const release = await db.one(
+      'SELECT version, released_at, url, sha256, notes FROM releases ORDER BY released_at DESC, id DESC LIMIT 1'
+    );
+    res.render('m/downloads', { page: 'm', release, support: supportHref(req.account) });
+  })
+);
+
+module.exports = router;

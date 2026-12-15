@@ -1,0 +1,39 @@
+<%- include('../partials/panel-head', {
+  title: 'إعادة ربط جهاز',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>إعادة ربط جهاز</h1>
+    <div class="sub"><%= licence.shop_name %> · <%= licence.branch_name %></div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/op/accounts/<%= licence.account_id %>">رجوع</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="alert alert-info">
+  البصمة الحالية:
+  <span class="mono"><%= licence.device_fingerprint || 'مفيش جهاز مربوط' %></span>
+  <div><small>
+    بعد فك الربط، أول جهاز يفعّل المفتاح هو اللي هيتقفل عليه. الترخيص نفسه مش بيتغير.
+  </small></div>
+</div>
+
+<form class="section-card" method="post" action="/op/licences/<%= licence.id %>/rekey">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <div class="field">
+    <label for="reason">سبب إعادة الربط (مطلوب)</label>
+    <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500"
+      placeholder="مثال: الجهاز اتغير بعد ما اتصلح"><%= reason %></textarea>
+  </div>
+  <div class="actions mt-12">
+    <button class="btn btn-danger" type="submit">فك الربط</button>
+    <a class="btn btn-ghost" href="/op/accounts/<%= licence.account_id %>">إلغاء</a>
+  </div>
+</form>
+
+<%- include('../partials/panel-foot') %>

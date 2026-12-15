@@ -1,0 +1,118 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+/**
+ * جسر الـpreload — 22 دالة و3 قيم، لا أكثر.
+ *
+ * القائمة ليست اختيارًا: هي حصيلة مسح ثابت للشجرة المُستضافة، موثّقة صفًّا
+ * بصفّ في `docs/preload-surface.md` مع `file:line` لأول نداء وعدد النداءات.
+ * `tests/preload.test.js` (t71) يقارن مفاتيح هذا الملف بمفاتيح ذلك المستند
+ * في الاتجاهين: لا اسم زائد، ولا اسم ناقص، ولا اسم مُعاد تسميته.
+ *
+ * ما لا يُعرَّض، ولماذا:
+ *   · `api` — يُعرّضه preload مرجعهم ثم يطمسه ريندررهم: `api.js:285` يكتب
+ *     `window.api = {…}`. عرضه هنا يجمّده (contextBridge يجمّد) فتفشل
+ *     الكتابة صامتةً وتنكسر كل قراءة في `api.js`. لذلك لا يُعرَّض.
+ *   · `elosWA` و`walletSmsBridge` — صفر نداء في الشجرة كلها.
+ *
+ * كل دالة غير منفّذة ترجع القيمة المحايدة لشكلها المُعلَن (`undefined` أو
+ * `Promise<null>`) وتُبلّغ عن نفسها بسطر واحد، فيُحصيها main ويضعها في
+ * `artifacts/phase9/stub-report.json`. لا دالة هنا تحسب أو تقرّب مبلغًا.
+ */
+
+const CHANNELS = Object.freeze({
+  appVersion: 'elos:app-version',
+  platform: 'elos:platform',
+  hit: 'elos:bridge-hit',
+});
+
+/** يُبلّغ main بكل نداء: منفّذ أو بديل. مفتاحه (global, method) كما في المستند. */
+function hit(global, method, kind) {
+  try {
+    ipcRenderer.send(CHANNELS.hit, { global, method, kind });
+  } catch (_err) {
+    /* لا نافذة بعد — لا شيء يُبلَّغ عنه */
+  }
+}
+
+/** دالة بديلة: تسجّل النداء وترجع القيمة المحايدة لشكلها. */
+const stub = (global, method, value) => (..._args) => {
+  hit(global, method, 'stub');
+  return value;
+};
+
+// ── قيم ────────────────────────────────────────────────────────────
+// ELOS_LOCAL_TOKEN: توكنهم يحمي مسار /mobile-link في خادمهم الشبكي، ولا
+// خادم عندنا. نصّ فارغ = «غير مهيّأ»، وكل قراءة عندهم تسقط إلى localStorage.
+let appVersion = '';
+let platform = '';
+try {
+  appVersion = String(ipcRenderer.sendSync(CHANNELS.appVersion) || '');
+} catch (_err) { appVersion = ''; }
+try {
+  platform = String(ipcRenderer.sendSync(CHANNELS.platform) || '');
+} catch (_err) { platform = ''; }
+
+contextBridge.exposeInMainWorld('ELOS_LOCAL_TOKEN', '');
+contextBridge.exposeInMainWorld('ELOS_APP_VERSION', appVersion);
+contextBridge.exposeInMainWorld('ELOS_PLATFORM', platform);
+
+// ── authBridge: 16 دالة ────────────────────────────────────────────
+contextBridge.exposeInMainWorld('authBridge', {
+  // المنفّذة الوحيدة: نسخة التطبيق — نصّ جاهز، لا حساب.
+  getAppVersion: () => {
+    hit('authBridge', 'getAppVersion', 'implemented');
+    return Promise.resolve(appVersion);
+  },
+
+  // نوافذ — لا نافذة في شريحتنا تُدار من هنا بعد
+  restartApp: stub('authBridge', 'restartApp', undefined),
+  quitApp: stub('authBridge', 'quitApp', undefined),
+  minimizeWindow: stub('authBridge', 'minimizeWindow', undefined),
+  maximizeToggleWindow: stub('authBridge', 'maximizeToggleWindow', undefined),
+  closeWindow: stub('authBridge', 'closeWindow', undefined),
+  navigateToLogin: stub('authBridge', 'navigateToLogin', undefined),
+
+  // فتح رابط خارجي — يُلغى عندنا: لا شبكة
+  openExternal: stub('authBridge', 'openExternal', undefined),
+
+  // جلسة ودخول — المرحلة 13: منفّذة. شاشتهم تنادي `sendLoginAttempt`
+  // وتنتظر `auth:login-success` أو `auth:login-error`؛ main يخدمهما من
+  // نفس دالة الدخول التي يخدمها `POST /login`.
+  sendLoginAttempt: (credentials) => {
+    hit('authBridge', 'sendLoginAttempt', 'implemented');
+    ipcRenderer.send('auth:login-attempt', credentials);
+  },
+  onLoginSuccess: (callback) => {
+    hit('authBridge', 'onLoginSuccess', 'implemented');
+    ipcRenderer.on('auth:login-success', (_event, data) => callback(data));
+  },
+  onLoginError: (callback) => {
+    hit('authBridge', 'onLoginError', 'implemented');
+    ipcRenderer.on('auth:login-error', (_event, data) => callback(data));
+  },
+  deviceCheckin: stub('authBridge', 'deviceCheckin', Promise.resolve(null)),
+
+  // تحديثات ونسخ احتياطية وإعداد عميل — خارج الشريحة
+  checkAppUpdate: stub('authBridge', 'checkAppUpdate', Promise.resolve(null)),
+  saveClientConfig: stub('authBridge', 'saveClientConfig', Promise.resolve(null)),
+  showBackupSaveDialog: stub('authBridge', 'showBackupSaveDialog', Promise.resolve({ canceled: true })),
+  showRestoreBackupDialog: stub('authBridge', 'showRestoreBackupDialog', Promise.resolve({ canceled: true })),
+});
+
+// ── printBridge: 5 دوال ────────────────────────────────────────────
+contextBridge.exposeInMainWorld('printBridge', {
+  printSilent: stub('printBridge', 'printSilent', undefined),
+  getPrinters: stub('printBridge', 'getPrinters', Promise.resolve([])),
+  openCashDrawer: stub('printBridge', 'openCashDrawer', Promise.resolve(null)),
+  exportPdf: stub('printBridge', 'exportPdf', Promise.resolve({ canceled: true })),
+  onPrintError: stub('printBridge', 'onPrintError', undefined),
+});
+
+// ── elosHeld: 1 دالة ───────────────────────────────────────────────
+contextBridge.exposeInMainWorld('elosHeld', {
+  panelOpen: stub('elosHeld', 'panelOpen', undefined),
+});
+
+module.exports = { CHANNELS };

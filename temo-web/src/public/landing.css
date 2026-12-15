@@ -1,0 +1,1396 @@
+/* ===========================================================================
+   Temo — the landing page, on its own.
+
+   This file is loaded only by `views/landing.ejs`, after `app.css`. That split
+   is deliberate: the panel and the policy pages do not pay for a single byte
+   of what is below, and the landing page stops inheriting panel decisions
+   (white cards, teal tints) that were never meant for a sales page.
+
+   Design language: ink + one gold. The page alternates ink bands and paper
+   bands so the eye always knows where a section starts, and every section
+   carries a numbered kicker so the page reads as a list of arguments rather
+   than a stack of boxes.
+
+   Motion rules, non-negotiable:
+
+     1. Only `transform` and `opacity` animate. Nothing here can trigger
+        layout, so a slow phone does not pay for the animation.
+     2. The page is complete with JavaScript off. Entrance animation on the
+        hero is pure CSS; scroll reveals are only hidden after `app.js` has
+        added `.js-anim` to <html>, and a 2.5s timer in that file reveals
+        everything if the observer never fires.
+     3. `prefers-reduced-motion: reduce` turns all of it off, and the page
+        still looks finished — every element sits in its final position.
+   =========================================================================== */
+
+:root {
+  --lp-ink: #0a1215;
+  --lp-ink-2: #0e1a1f;
+  --lp-ink-3: #12252b;
+  --lp-paper: #f6f2ea;
+  --lp-tint: #efe8db;
+  --lp-line: #e2d9c8;
+  --lp-line-soft: #ece5d8;
+
+  /* الذهبي على الحبر 8.1:1، وعلى الورق 5.6:1 — كلاهما يمرّ AA للنصّ الصغير. */
+  --lp-gold: #d7a13c;
+  --lp-gold-ink: #7a5310;
+  --lp-gold-tint: #f6ead2;
+
+  --lp-cream: #f4f1e9;
+  --lp-muted: #5a666d;
+  --lp-muted-dark: #a9b6bb;
+
+  --lp-ease: cubic-bezier(0.22, 0.68, 0.16, 1);
+  --lp-radius: 18px;
+  --lp-pad: clamp(3.4rem, 7vw, 6rem);
+}
+
+body {
+  background: var(--lp-paper);
+}
+
+.wrap {
+  width: min(1160px, 100% - 2.5rem);
+}
+
+/* ---------- topbar: the one line of news ---------- */
+.topbar {
+  background: var(--lp-ink-2);
+  color: var(--lp-gold);
+  font-size: 0.8rem;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.topbar .wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-block: 0.5rem;
+}
+
+/* block-level flex, لا inline-flex: النصّ الطويل يلتفّ داخل الشريط بدل أن
+   يتجاوزه ويُقطع تحت الرأس اللاصق (وهو ما كان يحدث على ٣٩٠ بكسل). */
+.topbar a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  inline-size: 100%;
+  color: inherit;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.topbar a::after {
+  content: "←";
+  font-size: 0.9em;
+  transition: transform 0.2s var(--lp-ease);
+}
+
+.topbar a:hover {
+  text-decoration: none;
+  color: #f0d9a8;
+}
+
+.topbar a:hover::after {
+  transform: translateX(-3px);
+}
+
+/* ---------- header ---------- */
+.site-head {
+  background: var(--lp-paper);
+  border-block-end: 1px solid var(--lp-line);
+}
+
+.site-head .wrap {
+  min-height: 72px;
+  gap: 1.75rem;
+}
+
+.brand {
+  color: var(--lp-ink);
+  font-size: 1.2rem;
+}
+
+.brand-mark {
+  background: var(--lp-ink);
+  color: var(--lp-gold);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+/* الشعار الطويل: الارتفاع هو ما يُضبط، والعرض يتبع النسبة — شعار بنسبة أخرى
+   لا يتشوّه، والارتفاع المحجوز يمنع القفزة عند التحميل. */
+.brand-has-logo {
+  padding-block: 0.2rem;
+}
+
+.brand-wordmark {
+  display: block;
+  block-size: 40px;
+  inline-size: auto;
+  max-inline-size: 210px;
+  object-fit: contain;
+}
+
+/* زرّ الرأس بلون الحبر وذهب النصّ: الذهبي الممتلئ محجوز لدعوة الهيرو، فلا
+   يتنافس زرّان على العين في أول شاشة. */
+.site-head .btn {
+  background: var(--lp-ink);
+  color: var(--lp-gold);
+  border-color: var(--lp-ink);
+}
+
+.site-head .btn:hover {
+  background: #16292f;
+  color: #e6b455;
+  border-color: #16292f;
+}
+
+.site-nav {
+  gap: 0.25rem;
+  font-size: 0.92rem;
+  /* القائمة بجوار العلامة، والزرّ وحده يأخذ الفراغ الباقي — لا فراغ في وسط
+     الرأس بين شعار عريض وقائمة معلّقة في النص. */
+  margin-inline-start: 0.5rem;
+}
+
+/* بدون قائمة (موبايل) الزرّ هو اللي يأخذ الفراغ. */
+.site-head .btn {
+  margin-inline-start: auto;
+}
+
+.site-nav a {
+  position: relative;
+  padding: 0.4rem 0.65rem;
+  border-radius: 999px;
+  color: var(--lp-muted);
+  transition: color 0.2s ease;
+}
+
+/* الشطبة الذهبية تنمو من جهة بداية السطر، لا من المنتصف. */
+.site-nav a::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.65rem;
+  inset-block-end: 0.15rem;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--lp-gold);
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.25s var(--lp-ease);
+}
+
+.site-nav a:hover {
+  color: var(--lp-ink);
+  text-decoration: none;
+}
+
+.site-nav a:hover::after {
+  transform: scaleX(1);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  border-radius: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  transition: transform 0.18s var(--lp-ease), background 0.18s ease,
+    box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.btn-lg {
+  padding: 0.78rem 1.6rem;
+  font-size: 1rem;
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.995);
+}
+
+/* الذهبي أساس الصفحة: نصّ داكن عليه، لا أبيض. */
+.hero .btn,
+.is-ink .btn,
+.plan.is-featured .btn {
+  background: var(--lp-gold);
+  color: #1b1204;
+  border-color: var(--lp-gold);
+  box-shadow: 0 10px 24px -14px rgba(215, 161, 60, 0.9);
+}
+
+.hero .btn:hover,
+.is-ink .btn:hover,
+.plan.is-featured .btn:hover {
+  background: #e6b455;
+  color: #1b1204;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--lp-ink);
+  border-color: var(--lp-line);
+}
+
+.btn-ghost:hover {
+  background: #fff;
+  color: var(--lp-ink);
+  border-color: #cfc4ae;
+}
+
+.hero .btn-ghost,
+.is-ink .btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--lp-cream);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+.hero .btn-ghost:hover,
+.is-ink .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- section frame ---------- */
+.section {
+  padding-block: var(--lp-pad);
+  position: relative;
+}
+
+.section.is-ink {
+  background: var(--lp-ink);
+  color: var(--lp-cream);
+}
+
+.section.is-ink h2,
+.section.is-ink h3 {
+  color: #fbf8f2;
+}
+
+.section.is-tint {
+  background: var(--lp-tint);
+  border-block: 1px solid var(--lp-line);
+}
+
+.section-head {
+  max-width: 58ch;
+  margin-block-end: clamp(2rem, 4vw, 3rem);
+}
+
+.section.is-ink .section-head p {
+  color: var(--lp-muted-dark);
+}
+
+.section-head p {
+  font-size: 1.02rem;
+  max-width: 54ch;
+}
+
+.section-head h2 {
+  margin-block-end: 0.6rem;
+  position: relative;
+  padding-block-end: 0.85rem;
+}
+
+/* خطّ ذهبي يُرسم تحت العنوان عند الظهور — علامة بداية القسم. */
+.section-head h2::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  inline-size: 64px;
+  block-size: 3px;
+  border-radius: 3px;
+  background: var(--lp-gold);
+  transform: scaleX(1);
+  transform-origin: right center;
+}
+
+.js-anim .section-head h2::after {
+  transform: scaleX(0);
+}
+
+.js-anim .section-head.in h2::after {
+  transform: scaleX(1);
+  transition: transform 0.75s var(--lp-ease) 0.15s;
+}
+
+/* الترقيم: ٠١، ٠٢… يجعل الصفحة قائمة حجج لا كومة صناديق. */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block-end: 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--lp-gold-ink);
+}
+
+.kicker i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.85rem;
+  block-size: 1.85rem;
+  border-radius: 8px;
+  background: var(--lp-gold-tint);
+  border: 1px solid #e7d4ae;
+  color: var(--lp-gold-ink);
+  font-size: 0.76rem;
+}
+
+.section.is-ink .kicker {
+  color: var(--lp-gold);
+}
+
+.section.is-ink .kicker i {
+  background: rgba(215, 161, 60, 0.12);
+  border-color: rgba(215, 161, 60, 0.35);
+  color: var(--lp-gold);
+}
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  background: var(--lp-ink);
+  color: var(--lp-cream);
+  border-block-end: 0;
+  padding-block: clamp(3rem, 6vw, 5rem) clamp(3rem, 6vw, 4.6rem);
+}
+
+/* وهج ذهبي واحد، ثابت، لا يتحرك — يعطي عمقًا بلا تكلفة رسم. */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -30%;
+  inset-inline-end: -10%;
+  inline-size: 70%;
+  block-size: 120%;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side,
+    rgba(215, 161, 60, 0.16),
+    rgba(215, 161, 60, 0.05) 55%,
+    transparent 75%
+  );
+  pointer-events: none;
+}
+
+/* شبكة رقيقة: عمق بصري بلا صورة ولا طلب شبكة. */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: radial-gradient(70% 60% at 50% 30%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000 40%, transparent 100%);
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+  gap: clamp(2rem, 4vw, 3.6rem);
+  align-items: center;
+}
+
+.eyebrow {
+  background: rgba(215, 161, 60, 0.1);
+  border: 1px solid rgba(215, 161, 60, 0.3);
+  color: var(--lp-gold);
+  font-size: 0.76rem;
+  padding: 0.3rem 0.85rem;
+  margin-block-end: 1.1rem;
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 4.1vw, 3.35rem);
+  line-height: 1.32;
+  letter-spacing: 0;
+  margin-block-end: 0.7rem;
+  color: #fdfbf6;
+  text-wrap: balance;
+}
+
+.lede {
+  font-size: 1.1rem;
+  line-height: 1.85;
+  color: #c3ccc9;
+  max-width: 46ch;
+  margin-block-end: 1rem;
+}
+
+.hero-proof {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  color: var(--lp-gold);
+  margin-block-end: 0;
+  padding-block: 0.75rem;
+  border-block: 1px solid rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-proof::before {
+  content: "◆";
+  font-size: 0.7em;
+  line-height: 2.2;
+  color: var(--lp-gold);
+}
+
+.hero-actions {
+  margin-block-start: 1.6rem;
+  gap: 0.7rem;
+}
+
+.hero-note {
+  color: #9aa7ab;
+  font-size: 0.82rem;
+  margin-block-start: 1rem;
+}
+
+.hero-note span[aria-hidden="true"] {
+  color: var(--lp-gold);
+}
+
+.hero-frame {
+  position: relative;
+}
+
+/* إطاران خلفيان: عمق بلا واجهة مزيفة. */
+.hero-frame::before,
+.hero-frame::after {
+  content: "";
+  position: absolute;
+  inset: 6% 4%;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transform: rotate(-4deg) translateY(10px);
+  z-index: -1;
+}
+
+.hero-frame::after {
+  inset: 3% 2%;
+  transform: rotate(2.5deg) translateY(6px);
+  border-color: rgba(215, 161, 60, 0.18);
+}
+
+/* ---------- the screen frame (hero + screens) ---------- */
+.shot {
+  position: relative;
+  border-radius: 16px;
+  background: #0c171b;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 40px 70px -40px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 255, 255, 0.07) inset;
+  overflow: hidden;
+}
+
+.shot-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.8rem;
+  background: rgba(255, 255, 255, 0.045);
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.shot-dot {
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.shot-dot:first-child {
+  background: rgba(215, 161, 60, 0.55);
+}
+
+.shot-url {
+  flex: 1;
+  margin-inline-start: 0.6rem;
+  padding: 0.1rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.66);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shot-body {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #081013;
+}
+
+.shot-body img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+/* ---------- placeholder: a reserved slot, never a fake interface ----------
+   المساحة دي محجوزة لصورة حقيقية. لا صفوف ولا أرقام ولا واجهة مرسومة —
+   خطوط مائلة واسم الشاشة فقط، فلا يمكن أن يُقرأ شيء هنا كبيانات. */
+.shot-ph {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  block-size: 100%;
+  padding: 1.2rem;
+  text-align: center;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.024) 0 12px,
+    rgba(255, 255, 255, 0) 12px 24px
+  );
+}
+
+.shot-ph::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px dashed rgba(215, 161, 60, 0.24);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.shot-ph-icon {
+  inline-size: 34px;
+  block-size: 34px;
+  color: var(--lp-gold);
+  opacity: 0.85;
+}
+
+.shot-ph-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #e9e4d8;
+}
+
+.shot-ph-note {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.66);
+  letter-spacing: 0.02em;
+}
+
+/* لمعة واحدة تمرّ على المكان المحجوز عند ظهوره — تقول «فاضي، مش معطّل». */
+.shot-ph::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 45%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(255, 255, 255, 0.055),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-12deg);
+  pointer-events: none;
+}
+
+.js-anim .in .shot-ph::after {
+  animation: shot-sweep 1.5s var(--lp-ease) 0.25s 1 both;
+}
+
+/* ---------- facts ---------- */
+.facts {
+  background: var(--lp-ink-2);
+  border-block: 1px solid rgba(255, 255, 255, 0.07);
+  padding-block: clamp(1.5rem, 3vw, 2.1rem);
+  color: var(--lp-cream);
+}
+
+.facts-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.fact {
+  position: relative;
+  text-align: center;
+  padding-inline: 0.5rem;
+}
+
+.fact + .fact::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 12%;
+  inline-size: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.fact strong {
+  display: block;
+  font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--lp-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.fact span {
+  font-size: 0.8rem;
+  color: var(--lp-muted-dark);
+}
+
+/* ---------- pain: four panels sharing hairlines ---------- */
+.pain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: var(--lp-line);
+  border: 1px solid var(--lp-line);
+  border-radius: var(--lp-radius);
+  overflow: hidden;
+}
+
+.pain {
+  background: #fff;
+  padding: clamp(1.3rem, 2.4vw, 1.9rem);
+  transition: background 0.25s ease;
+}
+
+.pain:hover {
+  background: #fffdf8;
+}
+
+.pain h3 {
+  font-size: 1.05rem;
+  margin-block-end: 0.4rem;
+}
+
+.pain h3::before {
+  content: "—";
+  color: var(--lp-gold);
+  margin-inline-end: 0.45rem;
+  font-weight: 800;
+}
+
+.pain p {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: 0.94rem;
+}
+
+/* ---------- modules ---------- */
+.grid-3 {
+  gap: 1rem;
+}
+
+.card {
+  border-radius: var(--lp-radius);
+  border: 1px solid var(--lp-line);
+  transition: transform 0.25s var(--lp-ease), box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.module-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.4rem;
+  background: #fff;
+}
+
+.module-card:hover {
+  transform: translateY(-4px);
+  border-color: #d9c9a8;
+  box-shadow: 0 24px 40px -30px rgba(10, 18, 21, 0.55);
+}
+
+.module-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.9rem;
+}
+
+.icon-chip {
+  background: var(--lp-gold-tint);
+  color: var(--lp-gold-ink);
+  border-radius: 12px;
+  margin: 0;
+  transition: transform 0.3s var(--lp-ease);
+}
+
+.module-card:hover .icon-chip {
+  transform: rotate(-6deg) scale(1.05);
+}
+
+.module-card h3 {
+  font-size: 1.08rem;
+  margin-block-end: 0.35rem;
+}
+
+.module-card p {
+  color: var(--lp-muted);
+  font-size: 0.93rem;
+  line-height: 1.8;
+}
+
+.module-card.is-soon {
+  background: transparent;
+  border-style: dashed;
+  border-color: #d5c9b2;
+}
+
+.module-card.is-soon .icon-chip {
+  background: #e7dfcf;
+  color: #6c6353;
+}
+
+.module-card.is-soon h3 {
+  color: #3a3a34;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge-live {
+  background: var(--lp-gold-tint);
+  border-color: #e7d4ae;
+  color: var(--lp-gold-ink);
+}
+
+.badge-live::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: #2f8a5b;
+}
+
+.badge-soon {
+  background: #ece6da;
+  border-color: #ded4c1;
+  color: #6b6355;
+}
+
+/* ---------- screens ---------- */
+.screens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.screen {
+  margin: 0;
+}
+
+.screen .shot {
+  transition: transform 0.4s var(--lp-ease), box-shadow 0.4s ease;
+}
+
+.screen:hover .shot {
+  transform: translateY(-4px);
+  box-shadow: 0 46px 70px -40px rgba(0, 0, 0, 1), 0 1px 0 rgba(255, 255, 255, 0.09) inset;
+}
+
+.screen figcaption {
+  margin-block-start: 0.7rem;
+  font-size: 0.86rem;
+  color: var(--lp-muted-dark);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.screen figcaption::before {
+  content: "";
+  inline-size: 16px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--lp-gold);
+  flex: none;
+}
+
+.screen.is-tilted .shot {
+  transform: rotate(-1.1deg);
+}
+
+.screen.is-tilted:hover .shot {
+  transform: rotate(-1.1deg) translateY(-4px);
+}
+
+/* ---------- why ---------- */
+.why-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 clamp(1.5rem, 3vw, 3rem);
+}
+
+.why {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding-block: 1.4rem;
+  border-block-start: 1px solid var(--lp-line);
+}
+
+/* خمسة بنود في عمودين تترك السادس فارغًا؛ البند الأخير يأخذ العرض كله بدل
+   أن يبدو الصفّ ناقصًا. */
+.why:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.why-n {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--lp-gold-ink);
+  font-variant-numeric: tabular-nums;
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #e2d2b0;
+  background: #fff;
+  flex: none;
+}
+
+.why h3 {
+  font-size: 1.02rem;
+  margin-block-end: 0.25rem;
+}
+
+.why p {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: 0.93rem;
+}
+
+/* ---------- plans ---------- */
+.plans {
+  gap: 1.1rem;
+}
+
+.plan {
+  background: var(--lp-ink-2);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--lp-radius);
+  color: var(--lp-cream);
+  transition: transform 0.28s var(--lp-ease), border-color 0.28s ease,
+    box-shadow 0.28s ease;
+}
+
+.plan:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.plan.is-featured {
+  border-color: rgba(215, 161, 60, 0.55);
+  box-shadow: 0 0 0 1px rgba(215, 161, 60, 0.55), 0 30px 60px -40px rgba(215, 161, 60, 0.7);
+  background: linear-gradient(180deg, rgba(215, 161, 60, 0.07), transparent 42%),
+    var(--lp-ink-3);
+}
+
+.plan h3 {
+  color: #fbf8f2;
+}
+
+.plan .tag {
+  background: rgba(215, 161, 60, 0.16);
+  color: var(--lp-gold);
+}
+
+.plan .price {
+  color: var(--lp-gold);
+  font-size: 2.15rem;
+}
+
+.plan .price small {
+  color: var(--lp-muted-dark);
+}
+
+.plan .per {
+  color: var(--lp-muted-dark);
+}
+
+.plan ul {
+  color: #c6cfcc;
+}
+
+.plan li::before {
+  color: var(--lp-gold);
+}
+
+.addon-strip {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--lp-cream);
+}
+
+.addon-strip small {
+  color: var(--lp-muted-dark);
+}
+
+.addon-strip .amount {
+  color: var(--lp-gold);
+}
+
+/* ---------- steps ---------- */
+.steps-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(1rem, 2.4vw, 2rem);
+}
+
+/* خطّ منقّط يصل الخطوات، يُرسم من بداية الصفحة (يمين) لآخرها. */
+.steps-row::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 17px;
+  block-size: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    #d8cbb2 0 7px,
+    transparent 7px 14px
+  );
+  transform: scaleX(1);
+  transform-origin: right center;
+  z-index: 0;
+}
+
+.js-anim .steps-row::before {
+  transform: scaleX(0);
+}
+
+.js-anim .steps-row.in::before {
+  transform: scaleX(1);
+  transition: transform 1.1s var(--lp-ease) 0.1s;
+}
+
+.step {
+  position: relative;
+  z-index: 1;
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.step .n {
+  display: grid;
+  place-items: center;
+  inline-size: 35px;
+  block-size: 35px;
+  border-radius: 50%;
+  background: var(--lp-paper);
+  border: 1px solid #dccfaf;
+  color: var(--lp-gold-ink);
+  font-size: 0.9rem;
+  margin-block-end: 0.9rem;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+.step:hover .n {
+  background: var(--lp-gold);
+  border-color: var(--lp-gold);
+  color: #1b1204;
+}
+
+.step h3 {
+  font-size: 1rem;
+  margin-block: 0 0.3rem;
+}
+
+.step p {
+  color: var(--lp-muted);
+  font-size: 0.92rem;
+}
+
+/* ---------- start: the form on ink ---------- */
+.lead {
+  border-radius: var(--lp-radius);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 40px 70px -50px rgba(0, 0, 0, 0.9);
+}
+
+.grid-start {
+  gap: clamp(1.8rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.is-ink .text-soft,
+.is-ink .alert-info {
+  color: #c3ccc9;
+}
+
+.is-ink .alert-info {
+  background: rgba(215, 161, 60, 0.1);
+  border-color: rgba(215, 161, 60, 0.3);
+  color: #ecd6a8;
+}
+
+.note-line {
+  margin-block: 0.7rem 0 0;
+}
+
+/* ---------- faq ---------- */
+.faq details {
+  border-block-end: 1px solid var(--lp-line);
+}
+
+.faq details:first-child {
+  border-block-start: 1px solid var(--lp-line);
+}
+
+.faq summary {
+  padding-block: 0.25rem;
+  transition: color 0.2s ease;
+}
+
+.faq summary:hover {
+  color: var(--lp-gold-ink);
+}
+
+.faq summary::before {
+  color: var(--lp-gold-ink);
+}
+
+/* ---------- footer ---------- */
+.site-foot {
+  background: var(--lp-ink-2);
+  color: var(--lp-muted-dark);
+  border-block-start: 0;
+  /* الزرّ العائم يقف في زاوية الصفحة الأخيرة؛ المساحة دي تخلّي روابط التذييل
+     فوقه بدل ما يغطّيها. */
+  padding-block: 2.4rem 4.6rem;
+}
+
+/* على ٣٩٠ بكسل تنضغط روابط التذييل الأربعة في سطرين مكسورين بلا هذا الالتفاف. */
+.site-foot nav {
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+}
+
+/* على أرضية داكنة الشعار الطويل يظهر كصندوق أبيض، فالتذييل يستخدم المربّع. */
+.foot-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.foot-icon {
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  flex: none;
+}
+
+.site-foot a {
+  color: #cfd7d4;
+}
+
+.site-foot a:hover {
+  color: var(--lp-gold);
+}
+
+/* ---------- sticky WhatsApp ---------- */
+.wa-sticky {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  /* الطرف المقابل للعلامة: الزرّ العائم كان يجلس فوق شعار التذييل في نفس الزاوية. */
+  inset-inline-end: 1.25rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.62rem 1.05rem;
+  border-radius: 999px;
+  background: var(--lp-ink);
+  color: var(--lp-cream);
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 1px solid rgba(215, 161, 60, 0.45);
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.75);
+  transition: transform 0.2s var(--lp-ease), background 0.2s ease;
+}
+
+.wa-sticky:hover {
+  text-decoration: none;
+  background: #14262c;
+  transform: translateY(-2px);
+}
+
+.wa-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: 50%;
+  background: var(--lp-gold);
+  color: #1b1204;
+}
+
+/* ===========================================================================
+   Motion
+   =========================================================================== */
+
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lp-frame-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotate(2deg) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(-1.3deg) scale(1);
+  }
+}
+
+@keyframes shot-sweep {
+  from {
+    transform: translateX(-140%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(340%) skewX(-12deg);
+  }
+}
+
+/* 1. الهيرو يظهر بترتيب القراءة، بلا انتظار أي سكربت. */
+.hero-copy > * {
+  animation: lp-rise 0.7s var(--lp-ease) both;
+}
+
+.hero-copy > :nth-child(1) {
+  animation-delay: 0.04s;
+}
+.hero-copy > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.hero-copy > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+.hero-copy > :nth-child(4) {
+  animation-delay: 0.28s;
+}
+.hero-copy > :nth-child(5) {
+  animation-delay: 0.36s;
+}
+.hero-copy > :nth-child(6) {
+  animation-delay: 0.44s;
+}
+
+.hero-frame {
+  animation: lp-frame-in 1s var(--lp-ease) 0.18s both;
+}
+
+/* 2. الأقسام تظهر عند الوصول إليها. مخفيّة فقط بعد أن يضيف السكربت `.js-anim`. */
+.js-anim [data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+.js-anim [data-reveal].in {
+  animation: lp-rise 0.62s var(--lp-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* تأخير متتابع داخل الشبكة: ٦٠ ملّي بين البطاقة والتالية. */
+.stagger > :nth-child(1) {
+  --d: 0ms;
+}
+.stagger > :nth-child(2) {
+  --d: 60ms;
+}
+.stagger > :nth-child(3) {
+  --d: 120ms;
+}
+.stagger > :nth-child(4) {
+  --d: 180ms;
+}
+.stagger > :nth-child(5) {
+  --d: 240ms;
+}
+.stagger > :nth-child(6) {
+  --d: 300ms;
+}
+.stagger > :nth-child(7) {
+  --d: 360ms;
+}
+.stagger > :nth-child(8) {
+  --d: 420ms;
+}
+.stagger > :nth-child(9) {
+  --d: 480ms;
+}
+
+/* 3. من طلب حركة أقل يحصل على الصفحة كاملة، ساكنة. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy > *,
+  .hero-frame,
+  .js-anim [data-reveal],
+  .js-anim [data-reveal].in,
+  .js-anim .in .shot-ph::after,
+  .wa-sticky {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .hero-frame {
+    transform: rotate(-1.3deg);
+  }
+
+  .js-anim [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .js-anim .section-head h2::after,
+  .js-anim .steps-row::before {
+    transform: scaleX(1);
+    transition: none !important;
+  }
+
+  .screen.is-tilted .shot,
+  .screen:hover .shot,
+  .module-card:hover,
+  .plan:hover {
+    transform: none;
+  }
+}
+
+/* ===========================================================================
+   Responsive — one breakpoint at 900px, one at 620px.
+   =========================================================================== */
+
+@media (max-width: 980px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 2.4rem;
+  }
+
+  .hero-frame {
+    order: 2;
+  }
+
+  .screens {
+    grid-template-columns: 1fr;
+  }
+
+  .screen:first-child {
+    grid-row: auto;
+  }
+
+  .steps-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.6rem 1.2rem;
+  }
+
+  .steps-row::before {
+    display: none;
+  }
+
+  .why-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .site-nav {
+    display: none;
+  }
+
+  /* بدون قائمة، الزرّ يأخذ المساحة الفارغة بدل أن يلتصق بالشعار. */
+  .site-head .btn {
+    margin-inline-start: auto;
+  }
+
+  .site-head .wrap {
+    min-height: 62px;
+  }
+
+  .facts-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.1rem 0.5rem;
+  }
+
+  .fact:nth-child(3)::before {
+    display: none;
+  }
+
+  .pain-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .grid-3,
+  .grid-2,
+  .plans {
+    grid-template-columns: 1fr;
+  }
+
+  .plan.is-featured {
+    order: -1;
+  }
+
+  .lead-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wa-sticky {
+    inset-inline: 0.9rem;
+    inset-block-end: 0.9rem;
+    justify-content: center;
+  }
+
+  /* الزرّ ثابت فوق الصفحة؛ التذييل يأخذ مساحته فلا يغطّي آخر رابط. */
+  .site-foot {
+    padding-block-end: 5.5rem;
+  }
+
+  .site-foot .wrap {
+    gap: 0.9rem;
+  }
+
+  .topbar {
+    font-size: 0.74rem;
+  }
+}

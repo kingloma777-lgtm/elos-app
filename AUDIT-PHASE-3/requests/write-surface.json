@@ -1,0 +1,726 @@
+[
+  {
+    "route": "accessories",
+    "ref": 500,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: accessories",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "accessories-bulk-import",
+    "ref": 400,
+    "refMsg": "يجب إضافة صنف واحد على الأقل",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: accessories-bulk-import",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "accessories/average-prices",
+    "ref": 200,
+    "refMsg": "يجب تحديد صنفين على الأقل",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: accessories/average-prices",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "accessory-sale",
+    "ref": 400,
+    "refMsg": "معرف الإكسسوار مطلوب",
+    "new": 400,
+    "newMsg": "«itemId» لا يقل عن 1",
+    "verdict": "SAME STATUS"
+  },
+  {
+    "route": "account-adjustment-add",
+    "ref": 400,
+    "refMsg": "نوع الحساب غير صحيح",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: account-adjustment-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "account-adjustment-delete",
+    "ref": 400,
+    "refMsg": "نوع الحساب غير صحيح",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: account-adjustment-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "api/network/configure",
+    "ref": 200,
+    "refMsg": "هذا المسار لم يعد مستخدماً. يتم حفظ إعدادات الشبكة عبر التطبيق مباشرة.",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: api/network/configure",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "api/network/pairing-pin/regenerate",
+    "ref": 200,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: api/network/pairing-pin/regenerate",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "archive-device",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: archive-device",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "auth/logout",
+    "skipped": "destructive"
+  },
+  {
+    "route": "auth/verify",
+    "skipped": "destructive"
+  },
+  {
+    "route": "auth/verify-admin",
+    "skipped": "destructive"
+  },
+  {
+    "route": "bank-accounts/sync-wallets",
+    "ref": 200,
+    "refMsg": "تم إنشاء 0 محفظة للحسابات البنكية",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: bank-accounts/sync-wallets",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "branch-scope",
+    "ref": 200,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: branch-scope",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "branch-sync/now",
+    "ref": 200,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: branch-sync/now",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "buy-device-from-customer",
+    "ref": 400,
+    "refMsg": "اسم الزبون مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: buy-device-from-customer",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "cash-ledger",
+    "ref": 400,
+    "refMsg": "المبلغ يجب أن يكون أكبر من صفر",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: cash-ledger",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "clear-all-data",
+    "skipped": "destructive"
+  },
+  {
+    "route": "clients-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 400,
+    "newMsg": "اسم العميل مطلوب",
+    "verdict": "SAME STATUS"
+  },
+  {
+    "route": "clients-bulk-import",
+    "ref": 400,
+    "refMsg": "لا توجد بيانات للاستيراد",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: clients-bulk-import",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "clients-delete",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: clients-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "clients-payment",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: clients-payment",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "clients-payout",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: clients-payout",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "cloud-backup/upload-now",
+    "ref": 200,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: cloud-backup/upload-now",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "delete-device",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: delete-device",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "delete-sale",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: delete-sale",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "devices/average-prices",
+    "ref": 200,
+    "refMsg": "يجب تحديد جهازين على الأقل",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: devices/average-prices",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "drawer-employee-advance",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: drawer-employee-advance",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-advance-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-advance-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-attendance-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-attendance-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-bonus-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-bonus-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-clock",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-clock",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-deduction-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-deduction-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-salary-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-salary-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-salary-deduction-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-salary-deduction-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "employee-vacation-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: employee-vacation-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "expense-category-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: expense-category-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "expense-category-toggle",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: expense-category-toggle",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "expense-recurring-generate",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: expense-recurring-generate",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "expense-recurring-update",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: expense-recurring-update",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "installment-create",
+    "ref": 500,
+    "refMsg": "فشل في إنشاء العقد: undefined",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: installment-create",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "installment-plans",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: installment-plans",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "inventory-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: inventory-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "inventory-bulk-add",
+    "ref": 400,
+    "refMsg": "نوع الجهاز مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: inventory-bulk-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "inventory-min-stock",
+    "ref": 400,
+    "refMsg": "الصنف مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: inventory-min-stock",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "invoice-seller",
+    "ref": 400,
+    "refMsg": "رقم الفاتورة مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: invoice-seller",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "license/activate",
+    "skipped": "destructive"
+  },
+  {
+    "route": "loyalty-redeem",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: loyalty-redeem",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "partner-calculate-profits",
+    "ref": 400,
+    "refMsg": "حدّد month بصيغة YYYY-MM أو from/to بصيغة YYYY-MM-DD",
+    "new": 400,
+    "newMsg": "حدّد month بصيغة YYYY-MM أو from/to بصيغة YYYY-MM-DD",
+    "verdict": "SAME STATUS"
+  },
+  {
+    "route": "pos-checkout",
+    "ref": 400,
+    "refMsg": "السلة فارغة",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: pos-checkout",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "purchase-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: purchase-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "purchase-attachments",
+    "ref": 400,
+    "refMsg": "رقم عملية الشراء مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: purchase-attachments",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "purchase-edit",
+    "ref": 400,
+    "refMsg": "مفيش توريدات للتعديل",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: purchase-edit",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "purchase-return",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: purchase-return",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "quick-add",
+    "ref": 400,
+    "refMsg": "model_required",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: quick-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repair-part-sale",
+    "ref": 400,
+    "refMsg": "معرف قطعة الغيار مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repair-part-sale",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repair-parts",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repair-parts",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repair-parts/average-prices",
+    "ref": 200,
+    "refMsg": "يجب تحديد قطعتين على الأقل",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repair-parts/average-prices",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repair-track/enable",
+    "ref": 200,
+    "refMsg": "خدمة المزامنة مش متضبطة على الجهاز ده (ELOS_SYNC_PROXY_URL).",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repair-track/enable",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repairs/close-day",
+    "ref": 200,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repairs/close-day",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "repairs/open-day",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: repairs/open-day",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "restore/download",
+    "skipped": "destructive"
+  },
+  {
+    "route": "return-invoice",
+    "ref": 400,
+    "refMsg": "رقم الفاتورة مطلوب",
+    "new": 404,
+    "newMsg": "لا توجد عناصر قابلة للإرجاع في هذه الفاتورة",
+    "verdict": "DIFFERENT"
+  },
+  {
+    "route": "return-sale",
+    "ref": 400,
+    "refMsg": "",
+    "new": 404,
+    "newMsg": "الفاتورة مش موجودة",
+    "verdict": "DIFFERENT"
+  },
+  {
+    "route": "safe-month-close",
+    "ref": 400,
+    "refMsg": "صيغة الشهر لازم تكون YYYY-MM",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-month-close",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-month-reopen",
+    "ref": 500,
+    "refMsg": "فشل فتح الشهر",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-month-reopen",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-to-drawer-transfer",
+    "ref": 400,
+    "refMsg": "المبلغ غير صحيح",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-to-drawer-transfer",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transaction-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transaction-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transaction-delete",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transaction-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transaction-edit",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transaction-edit",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transaction-templates",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transaction-templates",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transactions-bulk-delete",
+    "ref": 400,
+    "refMsg": "لا توجد معاملات محددة",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transactions-bulk-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "safe-transfer-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: safe-transfer-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "sell",
+    "ref": 400,
+    "refMsg": "",
+    "new": 400,
+    "newMsg": "الحقل «deviceId» مطلوب",
+    "verdict": "SAME STATUS"
+  },
+  {
+    "route": "session-terminate",
+    "skipped": "destructive"
+  },
+  {
+    "route": "session/keepalive",
+    "skipped": "destructive"
+  },
+  {
+    "route": "settings",
+    "ref": 400,
+    "refMsg": "لا توجد بيانات للحفظ",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: settings",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "settings/first-setup",
+    "skipped": "destructive"
+  },
+  {
+    "route": "shift-close",
+    "ref": 400,
+    "refMsg": "لا توجد حركات لتقفيلها - الدرج فارغ",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: shift-close",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "suppliers-add",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: suppliers-add",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "suppliers-bulk-import",
+    "ref": 400,
+    "refMsg": "لا توجد بيانات للاستيراد",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: suppliers-bulk-import",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "suppliers-delete",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: suppliers-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "suppliers-payment",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: suppliers-payment",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "trade-in-device",
+    "ref": 400,
+    "refMsg": "اسم الزبون مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: trade-in-device",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-create",
+    "ref": 400,
+    "refMsg": "نوع التحويل مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-create",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-delete",
+    "ref": 400,
+    "refMsg": "فشل إلغاء التحويل: undefined",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-to-cash-drawer",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-to-cash-drawer",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-wallet",
+    "ref": 400,
+    "refMsg": "اسم المحفظة مطلوب",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-wallet",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-wallet-adjust",
+    "ref": 400,
+    "refMsg": "فشل تعديل الرصيد: undefined",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-wallet-adjust",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "transfer-wallet-delete",
+    "ref": 400,
+    "refMsg": "فشل حذف المحفظة: undefined",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: transfer-wallet-delete",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "update-device",
+    "ref": 400,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: update-device",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "users",
+    "skipped": "destructive"
+  },
+  {
+    "route": "users/setup-admin",
+    "skipped": "destructive"
+  },
+  {
+    "route": "wa-enqueue",
+    "ref": 200,
+    "refMsg": "خدمة واتساب غير مفعّلة",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: wa-enqueue",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "wallet-sms-resolve",
+    "ref": 400,
+    "refMsg": "فشل حسم رسالة المحفظة: undefined",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: wallet-sms-resolve",
+    "verdict": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "warehouse-transfers/bulk",
+    "ref": 500,
+    "refMsg": "",
+    "new": 501,
+    "newMsg": "المسار غير منفّذ: warehouse-transfers/bulk",
+    "verdict": "NOT IMPLEMENTED"
+  }
+]

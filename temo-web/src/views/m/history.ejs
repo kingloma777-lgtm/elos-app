@@ -1,0 +1,45 @@
+<%- include('../partials/panel-head', {
+  title: 'الدفعات',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: [
+    { href: '/m', label: 'الرئيسية' },
+    { href: '/m/history', label: 'الدفعات' },
+    { href: '/m/downloads', label: 'التحميل' }
+  ]
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>سجل الدفعات</h1>
+    <div class="sub"><%= payments.length %> دفعة</div>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>#</th><th class="num">المبلغ</th><th>الطريقة</th><th>المرجع</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% payments.forEach(function (p) { %>
+      <tr>
+        <td class="mono"><%= p.id %></td>
+        <td class="num"><%= helpers.money(p.amount_egp) %></td>
+        <td class="nowrap"><%= methods[p.method] ? methods[p.method].label_ar : p.method %></td>
+        <td class="mono"><%= p.reference %></td>
+        <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
+        <td><span class="badge badge-<%= p.state %>"><%= { pending: 'قيد المراجعة', confirmed: 'مؤكدة', refunded: 'مستردة' }[p.state] %></span></td>
+        <td>
+          <%# The word follows the state: pending is a request, confirmed is a receipt. %>
+          <a class="btn btn-sm btn-ghost" href="/m/renewals/<%= p.id %>"><%= p.state === 'confirmed' ? 'إيصال' : 'طلب تجديد' %></a>
+        </td>
+      </tr>
+      <% }); %>
+      <% if (!payments.length) { %><tr><td colspan="7" class="text-soft">مفيش دفعات لسه.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/panel-foot') %>

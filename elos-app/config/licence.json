@@ -1,0 +1,7 @@
+{
+  "_note": "Where the desktop app asks about licences. The base URL is configuration, not code: the same build points at a local instance during development and at the deployed host in the field.",
+  "_override": "ELOS_LICENCE_URL replaces baseUrl without touching this file.",
+  "baseUrl": "http://127.0.0.1:3000",
+  "timeoutMs": 8000,
+  "_timeoutNote": "A slow answer is the same as no answer: the app sells and retries. Keep this short — it runs before the shell opens."
+}

@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مرحباً بك • إعداد النظام</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+
+  <link rel="stylesheet" href="styles/first-setup-screen.css">
+  <link rel="stylesheet" href="responsive.css">
+  <!-- Lucide Icons (نفس مكتبة باقي الشاشات للاتساق) -->
+  <script src="icons/lucide.min.js"></script>
+</head>
+<body>
+  <!-- شريط علوي مخصص — النافذة بقت frame: false زي باقي شاشات البرنامج.
+       مفيش زرار إغلاق: الإعداد مايتخطّاش، والخروج بيقفل التطبيق. -->
+  <div class="setup-titlebar">
+    <div class="setup-titlebar-left">
+      <button class="setup-titlebar-btn" onclick="minimizeSetupWindow()" title="تصغير">&#8722;</button>
+    </div>
+    <div class="setup-titlebar-center">إعداد النظام لأول مرة</div>
+    <div class="setup-titlebar-right"><span class="setup-titlebar-brand">ELOS</span></div>
+  </div>
+
+  <!-- Animated Background -->
+  <div class="bg-animation">
+    <div class="bg-gradient"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <div class="setup-container">
+    <div class="wizard-card">
+      <!-- Header -->
+      <div class="wizard-header">
+        <div class="wizard-logo"><img src="assets/elos-icon-128.png" alt="ELOS"></div>
+        <div class="wizard-header-text">
+          <h1 class="wizard-title">مرحباً بك في ELOS</h1>
+          <p class="wizard-subtitle">إعداد النظام لأول مرة — بضع خطوات وتبدأ. تقدر تعدّل أي حاجة لاحقاً من الإعدادات.</p>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-section">
+        <div class="progress-steps">
+          <div class="progress-line">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+          </div>
+          
+          <div class="step-item active" data-step="1">
+            <div class="step-circle">1</div>
+            <span class="step-label">محلك</span>
+          </div>
+          <div class="step-item" data-step="2">
+            <div class="step-circle">2</div>
+            <span class="step-label">طريقة شغلك</span>
+          </div>
+          <div class="step-item" data-step="3">
+            <div class="step-circle">3</div>
+            <span class="step-label">حسابك</span>
+          </div>
+          <div class="step-item" data-step="4">
+            <div class="step-circle">4</div>
+            <span class="step-label">المراجعة</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <div class="wizard-content">
+        <!-- Step 1: Company Info -->
+        <div class="wizard-step active" data-step="1">
+          <div class="step-header">
+            <h2 class="step-title">
+              <div class="step-title-icon"><i data-lucide="building"></i></div>
+              معلومات محلك
+            </h2>
+            <p class="step-description">البيانات دي بتظهر على كل فاتورة وتقرير.</p>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label"><span class="required">*</span>اسم المحل</label>
+              <input type="text" class="form-input" id="companyName" placeholder="مثال: شركة النجاح للتجارة">
+              <span class="form-hint">💡 ده كمان اسم فرعك الأول في البرنامج</span>
+            </div>
+
+            <!-- 📞 التليفون والعنوان **بيتطبعوا على كل فاتورة**
+                 (receipt-builder.js · pos.js وغيرهم). المعالج كان بيسأل عن
+                 «وصف النشاط» اللي مالوش قارئ، وبيسيب دول للعميل يكتشفهم. -->
+            <div class="form-group">
+              <label class="form-label">تليفون المحل</label>
+              <input type="tel" class="form-input" id="companyPhone" placeholder="01xxxxxxxxx" dir="ltr">
+              <span class="form-hint">📄 بيتطبع على الفاتورة</span>
+            </div>
+
+            <div class="form-group full-width">
+              <label class="form-label">عنوان المحل</label>
+              <input type="text" class="form-input" id="companyAddress" placeholder="مثال: 15 شارع الجمهورية — طنطا">
+              <span class="form-hint">📄 بيتطبع على الفاتورة</span>
+            </div>
+
+            <div class="form-group full-width">
+              <label class="form-label">شعار المحل</label>
+              <div class="logo-upload-area">
+                <div class="logo-preview" id="logoPreview">
+                  <div class="logo-placeholder">
+                    <div class="logo-placeholder-icon">🖼️</div>
+                    <div class="logo-placeholder-text">لا يوجد شعار</div>
+                  </div>
+                </div>
+                <div class="logo-upload-info">
+                  <input type="file" id="logoInput" accept="image/*" hidden>
+                  <input type="hidden" id="companyLogo">
+                  <button type="button" class="logo-upload-btn" onclick="document.getElementById('logoInput').click()">
+                    📤 رفع شعار
+                  </button>
+                  <p class="logo-upload-hint">
+                    📌 الصيغ المدعومة: PNG, JPG, WEBP<br>
+                    📌 الحد الأقصى للحجم: 2 ميجابايت<br>
+                    📌 الأبعاد المُوصى بها: 200×200 بكسل
+                  </p>
+                  <button type="button" class="logo-remove-btn" id="logoRemoveBtn" style="display:none" onclick="removeLogo()">
+                    🗑️ إزالة الشعار
+                  </button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Step 2: Regional Settings -->
+        <div class="wizard-step" data-step="2">
+          <div class="step-header">
+            <h2 class="step-title">
+              <div class="step-title-icon"><i data-lucide="store"></i></div>
+              طريقة شغلك
+            </h2>
+            <p class="step-description">الإجابات دي بتفصّل البرنامج على محلك — وكلها بتتغيّر بعدين من الإعدادات.</p>
+          </div>
+
+          <!-- 🏪 نوع النشاط — ده **بيخفي أقسام** فعلاً مش بس بيغيّر افتراضيات.
+               الإخفاء تبسيط واجهة مش صلاحية، وبيترجع من الإعدادات ← عام. -->
+          <div class="form-group">
+            <label class="form-label">المحل بيشتغل إيه؟</label>
+            <div class="options-grid">
+              <label class="option-card">
+                <input type="radio" name="businessType" value="both" checked>
+                <div class="option-content">
+                  <div class="option-icon">🏪</div>
+                  <div class="option-title">بيع وصيانة</div>
+                  <div class="option-desc">كل الأقسام شغّالة</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="businessType" value="sales">
+                <div class="option-content">
+                  <div class="option-icon">🛒</div>
+                  <div class="option-title">بيع بس</div>
+                  <div class="option-desc">قسم الصيانة هيتخفي — قطع الغيار بتفضل</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="businessType" value="repairs">
+                <div class="option-content">
+                  <div class="option-icon">🔧</div>
+                  <div class="option-title">صيانة بس</div>
+                  <div class="option-desc">نقطة البيع والأجهزة والتحويلات والأقساط هتتخفي</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- 🏢 الفروع -->
+          <div class="form-group">
+            <label class="form-label">عندك كام فرع؟</label>
+            <div class="options-grid">
+              <label class="option-card">
+                <input type="radio" name="branchMode" value="single" checked>
+                <div class="option-content">
+                  <div class="option-icon">1️⃣</div>
+                  <div class="option-title">فرع واحد</div>
+                  <div class="option-desc">أقسام الفروع هتتخفي</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="branchMode" value="multi">
+                <div class="option-content">
+                  <div class="option-icon">🏢</div>
+                  <div class="option-title">أكتر من فرع</div>
+                  <div class="option-desc">إدارة الفروع وتحويلاتها</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- 🏷️ الجملة — بيتحكم في ظهور توجل «قطاعي/جملة» في نقطة البيع -->
+          <div class="form-group">
+            <label class="form-label">بتبيع جملة كمان؟</label>
+            <div class="options-grid">
+              <label class="option-card">
+                <input type="radio" name="wholesaleEnabled" value="false" checked>
+                <div class="option-content">
+                  <div class="option-icon">🧾</div>
+                  <div class="option-title">قطاعي بس</div>
+                  <div class="option-desc">سعر واحد لكل صنف</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="wholesaleEnabled" value="true">
+                <div class="option-content">
+                  <div class="option-icon">📦</div>
+                  <div class="option-title">قطاعي وجملة</div>
+                  <div class="option-desc">توجل التسعير بيظهر في نقطة البيع</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- 🖨️ ورق الفاتورة -->
+          <div class="form-group">
+            <label class="form-label">الفاتورة بتطبعها على إيه؟</label>
+            <div class="options-grid">
+              <label class="option-card">
+                <input type="radio" name="posInvoicePaper" value="thermal" checked>
+                <div class="option-content">
+                  <div class="option-icon">🧾</div>
+                  <div class="option-title">حراري 80مم</div>
+                  <div class="option-desc">الرول العادي</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="posInvoicePaper" value="a4">
+                <div class="option-content">
+                  <div class="option-icon">📄</div>
+                  <div class="option-title">A4</div>
+                  <div class="option-desc">فاتورة رسمية</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">العملة الافتراضية</label>
+            <div class="options-grid">
+              <label class="option-card">
+                <input type="radio" name="currency" value="ج.م" checked>
+                <div class="option-content">
+                  <div class="option-icon">🇪🇬</div>
+                  <div class="option-title">جنيه مصري</div>
+                  <div class="option-desc">EGP - ج.م</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="currency" value="ر.س">
+                <div class="option-content">
+                  <div class="option-icon">🇸🇦</div>
+                  <div class="option-title">ريال سعودي</div>
+                  <div class="option-desc">SAR - ر.س</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="currency" value="د.إ">
+                <div class="option-content">
+                  <div class="option-icon">🇦🇪</div>
+                  <div class="option-title">درهم إماراتي</div>
+                  <div class="option-desc">AED - د.إ</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="currency" value="$">
+                <div class="option-content">
+                  <div class="option-icon">🇺🇸</div>
+                  <div class="option-title">دولار أمريكي</div>
+                  <div class="option-desc">USD - $</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="currency" value="€">
+                <div class="option-content">
+                  <div class="option-icon">🇪🇺</div>
+                  <div class="option-title">يورو</div>
+                  <div class="option-desc">EUR - €</div>
+                </div>
+              </label>
+              <label class="option-card">
+                <input type="radio" name="currency" value="د.ك">
+                <div class="option-content">
+                  <div class="option-icon">🇰🇼</div>
+                  <div class="option-title">دينار كويتي</div>
+                  <div class="option-desc">KWD - د.ك</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-top: 32px">
+            <div class="form-group">
+              <label class="form-label">تنسيق التاريخ</label>
+              <select class="form-input" id="dateFormat">
+                <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2025)</option>
+                <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2025)</option>
+                <option value="YYYY-MM-DD">YYYY-MM-DD (2025-12-31)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 🗑️ خطوتا «المخزون» و«التفضيلات» اتشالوا.
+             الـ11 مفتاح اللي كانوا فيهم (lowStockThreshold · defaultMinStock ·
+             lowStockAlert · preventZeroStock · autoTrackStock · autoPrint ·
+             confirmDelete · autoSave · notifications · sounds · autoBackup)
+             **مالهمش ولا قارئ واحد** في البرنامج — العميل كان بيظبطهم
+             ومايحصلش حاجة. أخطر تلاتة كانوا بيكتبوا أسماء غلط أصلاً:
+               lowStockThreshold  → البرنامج بيقرا stockThreshold
+               preventZeroStock   → البرنامج بيقرا preventNegativeStock
+               sounds             → نقطة البيع بتقرا pos_sounds
+             اللي يحتاجهم فعلاً بيلاقيهم في الإعدادات موصولين صح. -->
+        <div class="wizard-step" data-step="3">
+          <div class="step-header">
+            <h2 class="step-title">
+              <div class="step-title-icon"><i data-lucide="user"></i></div>
+              المستخدم الرئيسي
+            </h2>
+            <p class="step-description">قم بإعداد حساب المسؤول الرئيسي للنظام. هذا الحساب سيكون له كامل الصلاحيات.</p>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label"><span class="required">*</span>اسم المستخدم</label>
+              <input type="text" class="form-input" id="adminUsername" placeholder="admin" value="admin">
+              <span class="form-hint">سيُستخدم لتسجيل الدخول</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الاسم الكامل</label>
+              <input type="text" class="form-input" id="adminFullName" placeholder="مثال: أحمد محمد">
+            </div>
+            <div class="form-group">
+              <label class="form-label"><span class="required">*</span>كلمة المرور</label>
+              <input type="password" class="form-input" id="adminPassword" placeholder="••••">
+              <span class="form-hint">4 خانات على الأقل — بتتكتب كل يوم في المحل</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label"><span class="required">*</span>تأكيد كلمة المرور</label>
+              <input type="password" class="form-input" id="adminPasswordConfirm" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+              <label class="form-label">البريد الإلكتروني (اختياري)</label>
+              <input type="email" class="form-input" id="adminEmail" placeholder="admin@company.com">
+              <span class="form-hint">لاستعادة كلمة المرور</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label">رقم الهاتف (اختياري)</label>
+              <input type="tel" class="form-input" id="adminPhone" placeholder="01xxxxxxxxx">
+            </div>
+          </div>
+
+          <!-- ═══ 📧 بريد المحل — بوابة الاسترجاع ═════════════════════════
+               حاجة تانية خالص عن حساب المستخدم فوق: ده مش دخول للبرنامج،
+               ده إثبات إن المحل بتاعك. لو ما اتسجّلش هنا، المحل بيفضل شغّال
+               عادي — بس من غير أي طريق يرجّع بيه داتاه لو الجهاز باظ.
+               (اتحط هنا مش كخطوة لوحدها عشان الويزارد مايتغيّرش هيكلياً.) -->
+          <div style="margin-top: 28px; padding: 18px; border: 1px solid rgba(245,158,11,0.35); background: rgba(245,158,11,0.06); border-radius: 12px;">
+            <div style="font-weight: 800; color: #f59e0b; margin-bottom: 6px;">📧 بريد المحل — عشان تقدر تسترجع بياناتك</div>
+            <p style="font-size: 13px; line-height: 1.8; margin: 0 0 14px; opacity: .9;">
+              البريد ده <b>مش بيدخل البرنامج</b> — دخولك اليومي بيفضل بالاسم وكلمة المرور اللي فوق.
+              بيتسجّل مرة واحدة، ولو الجهاز باظ أو اتسرق بيبقى هو الحاجة الوحيدة اللي تثبت إن المحل بتاعك.
+              <br>⚠️ اختر كلمة مرور <b>جديدة خاصة بالبرنامج</b> — مش كلمة مرور بريدك الحقيقية.
+            </p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label">بريد المحل</label>
+                <input type="email" class="form-input" id="shopEmail" placeholder="you@gmail.com" dir="ltr">
+                <span class="form-hint">تقدر تسجّله بعدين من الإعدادات ← البيانات</span>
+              </div>
+              <div class="form-group">
+                <label class="form-label">كلمة مرور بريد المحل</label>
+                <input type="password" class="form-input" id="shopEmailPassword" placeholder="••••••••">
+                <span class="form-hint">8 أحرف على الأقل، فيها حرف ورقم</span>
+              </div>
+            </div>
+            <div id="shopEmailNote" style="margin-top: 8px; font-size: 13px;"></div>
+          </div>
+        </div>
+
+        <!-- Step 6: Summary -->
+        <div class="wizard-step" data-step="4">
+          <div class="step-header">
+            <h2 class="step-title">
+              <div class="step-title-icon"><i data-lucide="clipboard-check"></i></div>
+              مراجعة الإعدادات
+            </h2>
+            <p class="step-description">راجع الإعدادات التي اخترتها قبل الحفظ. يمكنك الرجوع لتعديل أي إعداد.</p>
+          </div>
+
+          <div class="summary-section">
+            <h3 class="summary-title">محلك</h3>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <div class="summary-icon">🏢</div>
+                <div class="summary-content">
+                  <div class="summary-label">اسم المحل</div>
+                  <div class="summary-value" id="summaryCompanyName">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">📞</div>
+                <div class="summary-content">
+                  <div class="summary-label">التليفون</div>
+                  <div class="summary-value" id="summaryPhone">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">📍</div>
+                <div class="summary-content">
+                  <div class="summary-label">العنوان</div>
+                  <div class="summary-value" id="summaryAddress">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">🖼️</div>
+                <div class="summary-content">
+                  <div class="summary-label">الشعار</div>
+                  <div class="summary-value" id="summaryLogo">لم يتم رفعه</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-section">
+            <h3 class="summary-title">الإعدادات الإقليمية</h3>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <div class="summary-icon">💰</div>
+                <div class="summary-content">
+                  <div class="summary-label">العملة</div>
+                  <div class="summary-value" id="summaryCurrency">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">📅</div>
+                <div class="summary-content">
+                  <div class="summary-label">تنسيق التاريخ</div>
+                  <div class="summary-value" id="summaryDateFormat">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-section">
+            <h3 class="summary-title">طريقة شغلك</h3>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <div class="summary-icon">🏪</div>
+                <div class="summary-content">
+                  <div class="summary-label">النشاط</div>
+                  <div class="summary-value" id="summaryBusinessType">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">🏢</div>
+                <div class="summary-content">
+                  <div class="summary-label">الفروع</div>
+                  <div class="summary-value" id="summaryBranchMode">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">🏷️</div>
+                <div class="summary-content">
+                  <div class="summary-label">التسعير</div>
+                  <div class="summary-value" id="summaryWholesale">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">🖨️</div>
+                <div class="summary-content">
+                  <div class="summary-label">ورق الفاتورة</div>
+                  <div class="summary-value" id="summaryPaper">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-section">
+            <h3 class="summary-title">حسابك</h3>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <div class="summary-icon">👤</div>
+                <div class="summary-content">
+                  <div class="summary-label">اسم المستخدم</div>
+                  <div class="summary-value" id="summaryAdmin">-</div>
+                </div>
+              </div>
+              <div class="summary-card">
+                <div class="summary-icon">📧</div>
+                <div class="summary-content">
+                  <div class="summary-label">بريد المحل</div>
+                  <div class="summary-value" id="summaryShopEmail">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 💡 الباقي مكانه الإعدادات — والعميل لازم يعرف إنها موجودة -->
+          <p class="summary-rest">
+            باقي الإعدادات (المخزون · الطابعة · الأقساط · النقاط) كلها تحت
+            <b>الإعدادات</b> جوه البرنامج — وكل اللي فوق ده كمان بيتغيّر
+            من هناك في أي وقت.
+          </p>
+        </div>
+
+        <!-- شاشة «تمام» — مش خطوة في المؤشر -->
+        <div class="wizard-step" data-step="5">
+          <div class="success-screen">
+            <div class="success-animation">✓</div>
+            <h2 class="success-title">🎉 تم إعداد النظام بنجاح!</h2>
+            <p class="success-message">
+              تهانينا! النظام جاهز للاستخدام الآن.<br>
+              يمكنك البدء في إضافة المنتجات والعملاء وإجراء عمليات البيع.
+            </p>
+            
+            <div class="success-features">
+              <div class="success-feature">
+                <span class="success-feature-icon">✓</span>
+                <span>تم حفظ الإعدادات</span>
+              </div>
+              <div class="success-feature">
+                <span class="success-feature-icon">✓</span>
+                <span>تم إنشاء المستخدم</span>
+              </div>
+              <div class="success-feature">
+                <span class="success-feature-icon">✓</span>
+                <span>النظام جاهز</span>
+              </div>
+            </div>
+
+            <!-- ⚠️ بريد المحل ما اتسجّلش — بيبان هنا بدل ما يعدّي صامت -->
+            <div id="setupMailWarn" class="mail-warn" style="display:none;">
+              <div class="mail-warn-title">⚠️ بريد المحل ما اتربطش</div>
+              <div class="mail-warn-text" id="setupMailWarnText"></div>
+              <p class="mail-warn-hint">
+                باقي الإعداد اتحفظ عادي. تقدر تربط البريد بعدين من
+                <b>الإعدادات ← البيانات</b> — وده اللي بيشغّل النسخة
+                السحابية واسترجاع الحساب.
+              </p>
+              <button class="btn-start" id="setupMailContinue">كمّل من غيره</button>
+            </div>
+
+            <button class="btn-start" onclick="finishSetup()">
+              <span>🚀</span>
+              <span>ابدأ استخدام النظام</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="wizard-footer" id="wizardFooter">
+        <div class="footer-left">
+          <span class="step-counter" id="stepCounter">الخطوة 1 من 6</span>
+        </div>
+        <div class="footer-right">
+          <button class="btn btn-secondary" id="prevBtn" onclick="prevStep()" disabled>
+            <span>→</span>
+            <span>السابق</span>
+          </button>
+          <button class="btn btn-primary" id="nextBtn" onclick="nextStep()">
+            <span>التالي</span>
+            <span>←</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/first-setup-screen.js"></script>
+</body>
+</html>
+

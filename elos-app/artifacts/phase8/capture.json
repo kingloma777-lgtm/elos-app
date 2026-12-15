@@ -1,0 +1,262 @@
+{
+  "seeded": {
+    "item": true,
+    "itemId": 1,
+    "stock": true,
+    "client": true,
+    "clientId": 1,
+    "device": true,
+    "deviceId": 1
+  },
+  "frameApi": {
+    "src": "pages/sale.html",
+    "loaded": true,
+    "elos": "object",
+    "keys": [
+      "channels",
+      "status",
+      "state",
+      "createItem",
+      "stockIn",
+      "movements",
+      "sale",
+      "returnLookup",
+      "returnSubmit",
+      "ledger",
+      "deviceList",
+      "deviceCreate",
+      "deviceSell",
+      "clientList",
+      "clientGet",
+      "clientCreate",
+      "inventoryList"
+    ],
+    "text": "\n  \n    \n      \n        البيع\n        إكسسوار بالكمية، أو جهاز بوحدة واحدة — والخصم على الجهاز وحده.\n      \n      لا أصن"
+  },
+  "saleScreen": {
+    "drawer": "0.00",
+    "items": "1",
+    "sales": "0.00",
+    "clients": 2
+  },
+  "sale": {
+    "invoice": "ACC-000001",
+    "item": "كابل شحن Type-C",
+    "client": "أحمد علي",
+    "qty": "3",
+    "price": "40.00",
+    "total": "120.00",
+    "stockBefore": "15",
+    "stockAfter": "12",
+    "drawerBefore": "0.00",
+    "drawerAfter": "120.00"
+  },
+  "deviceSale": {
+    "invoice": "SAL-000001",
+    "label": "Apple - iPhone 13 - 128GB - أسود",
+    "client": "أحمد علي",
+    "net": "700.00",
+    "status": "مباع"
+  },
+  "open": {
+    "item": "كابل شحن Type-C",
+    "openQty": "3",
+    "paid": "120.00",
+    "unitCap": "40.00",
+    "invoiceCap": "120.00",
+    "drawer": "820.00",
+    "capNoteHidden": true
+  },
+  "ret": {
+    "invoice": "RET-000001",
+    "sale": "ACC-000001",
+    "refund": "40.00",
+    "remaining": "80.00",
+    "stockBefore": "12",
+    "stockAfter": "13",
+    "drawerBefore": "820.00",
+    "drawerAfter": "780.00"
+  },
+  "deviceOpen": {
+    "item": "Apple - iPhone 13 - 128GB - أسود",
+    "openQty": "1",
+    "paid": "700.00",
+    "unitCap": "700.00",
+    "invoiceCap": "700.00",
+    "qtyHidden": true,
+    "unitCapLabel": "المتبقي من المدفوع"
+  },
+  "deviceReturn": {
+    "invoice": "RET-000002",
+    "sale": "SAL-000001",
+    "refund": "700.00",
+    "remaining": "0.00",
+    "stockBefore": "—",
+    "stockAfter": "—",
+    "drawerAfter": "80.00"
+  },
+  "inventory": {
+    "count": "2 صنف",
+    "rows": 2,
+    "first": [
+      "جهاز",
+      "Apple - iPhone 13 - 128GB - أسود",
+      "مستعمل",
+      "356789012345678",
+      "700.00",
+      "1",
+      "في المخزون"
+    ],
+    "heads": [
+      "النوع",
+      "الصنف",
+      "الوصف",
+      "الإيمي / الباركود",
+      "السعر",
+      "المتاح",
+      "الحالة"
+    ],
+    "kinds": [
+      "all",
+      "device",
+      "accessory"
+    ]
+  },
+  "clients": {
+    "count": "عميل واحد",
+    "rows": 1,
+    "first": [
+      "1",
+      "أحمد علي",
+      "01001234567",
+      "المعادي — القاهرة",
+      "0.00",
+      "1",
+      "2026-12-11 02:14:26",
+      "فتح"
+    ],
+    "heads": [
+      "#",
+      "اسم العميل",
+      "رقم الموبايل",
+      "العنوان",
+      "الرصيد الحالي",
+      "عدد الفواتير",
+      "تاريخ الإضافة",
+      "",
+      "رقم الفاتورة",
+      "النوع",
+      "الإجمالي",
+      "المدفوع",
+      "الحالة",
+      "التاريخ"
+    ]
+  },
+  "clientOpen": {
+    "name": "أحمد علي",
+    "phone": "01001234567",
+    "balance": "0.00",
+    "invoices": "1",
+    "rows": 2,
+    "detailHidden": false
+  },
+  "shell": {
+    "dock": 45,
+    "built": [
+      "sale",
+      "returns",
+      "clients-list",
+      "inventory-list"
+    ],
+    "soon": 41,
+    "soonLabel": "الرئيسية — قيد التنفيذ",
+    "soonRows": [
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875,
+      59.1875
+    ],
+    "tabs": [
+      "sale",
+      "returns",
+      "inventory-list",
+      "clients-list"
+    ],
+    "activeTab": "clients-list",
+    "title": "دليل العملاء",
+    "size": [
+      1440,
+      900
+    ],
+    "itemWidth": 60,
+    "itemHeight": 59.1875,
+    "widest": [
+      {
+        "key": "storage-accessories",
+        "w": 172
+      },
+      {
+        "key": "shortages",
+        "w": 147
+      },
+      {
+        "key": "accessory-purchases",
+        "w": 146
+      },
+      {
+        "key": "storage-devices",
+        "w": 137
+      },
+      {
+        "key": "accessory-sales",
+        "w": 136
+      }
+    ],
+    "navScroll": 4183,
+    "navClient": 1416,
+    "css": "60px | 0 0 auto",
+    "sheets": [
+      "app://elos/styles/tokens.css",
+      "app://elos/styles/shell.css",
+      "app://elos/styles/toast.css"
+    ],
+    "navCss": "60px"
+  }
+}

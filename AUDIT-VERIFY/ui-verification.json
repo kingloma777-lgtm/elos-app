@@ -1,0 +1,940 @@
+{
+  "generatedAt": "2026-12-15T10:35:51.384Z",
+  "routesInRegistry": 41,
+  "captured": 41,
+  "errors": 0,
+  "underConstructionRoutes": [],
+  "routesWithVisibleErrors": [],
+  "runtimeExceptions": [],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: net::ERR_BLOCKED_BY_CLIENT",
+      "url": "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://api/sync/check"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 501 (Not Implemented)",
+      "url": "elos-db://branch-sync/status"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    }
+  ],
+  "results": [
+    {
+      "route": "home",
+      "index": 1,
+      "navigation": "router",
+      "state": {
+        "hash": "#home",
+        "bodyLen": 989,
+        "bodySample": "ELOS\nالرئيسية\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🏠\nالرئيسية\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nأرقام الفترة\nاليوم\nالأسبوع\nالشهر\nتحديث\nمبيعات اليوم\n0 ج.م\nأمس: ",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\01-home.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "pos",
+      "index": 2,
+      "navigation": "router",
+      "state": {
+        "hash": "#pos",
+        "bodyLen": 373,
+        "bodySample": "ELOS\nنقطة البيع\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🛒\nنقطة البيع\nشراء جهاز\nاستبدال\nمرتجع\nاستلام من عميل\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\n",
+        "iframe": {
+          "len": 432,
+          "sample": "الأجهزة\n0\nالإكسسوارات\n0\nقطع الغيار\n0\nالتسعير:\nقطاعي\nمتاح للبيع\n0\nفي السلة\n0\nإجمالي السلة\n0.00\nج.م\nكل الحالات\nجديد\nكالجديد\nمستعمل\nعاطل\nالكل\nApple\nSamsung\nOppo\nXiaomi\nRealme\nVivo\nHua",
+          "title": "نقطة البيع (POS) • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\02-pos.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "inventory",
+      "index": 3,
+      "navigation": "router",
+      "state": {
+        "hash": "#inventory",
+        "bodyLen": 340,
+        "bodySample": "ELOS\nمخزون الأجهزة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📱\nمخزون الأجهزة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون",
+        "iframe": {
+          "len": 492,
+          "sample": "مخزون الأجهزة\nكل الأجهزة المسجّلة في المخزن الرئيسي\nإضافة جهاز\nإضافة متعددة\nقيمة التكلفة\n0\nج.م\nالبيع المتوقع\n0\nج.م\nالأجهزة المعروضة\n0\nكل الشركات\nApple\nSamsung\nOppo\nRealme\nVivo\nHuaw",
+          "title": "المخزون • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\03-inventory.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "accessories",
+      "index": 4,
+      "navigation": "router",
+      "state": {
+        "hash": "#accessories",
+        "bodyLen": 336,
+        "bodySample": "ELOS\nالإكسسوارات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🎧\nالإكسسوارات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالم",
+        "iframe": {
+          "len": 455,
+          "sample": "مخزون الإكسسوارات\nإكسسوارات الموبايل المسجّلة في المخزن\nأصناف متعددة\nإضافة صنف\nإضافة كمية\nقيمة التكلفة\n0\nج.م\nالبيع المتوقع\n0\nج.م\nالأصناف المعروضة\n0\nإجمالي القطع\n0\nكل الفئات\nكل الحا",
+          "title": "مخزون الاكسسوارات - ELOS Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\04-accessories.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "storage-accessories",
+      "index": 5,
+      "navigation": "router",
+      "state": {
+        "hash": "#storage-accessories",
+        "bodyLen": 364,
+        "bodySample": "ELOS\nمخزن الإكسسوارات التخزيني\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🎧\nمخزن الإكسسوارات التخزيني\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nا",
+        "iframe": {
+          "len": 455,
+          "sample": "مخزون الإكسسوارات\nإكسسوارات الموبايل المسجّلة في المخزن\nأصناف متعددة\nإضافة صنف\nإضافة كمية\nقيمة التكلفة\n0\nج.م\nالبيع المتوقع\n0\nج.م\nالأصناف المعروضة\n0\nإجمالي القطع\n0\nكل الفئات\nكل الحا",
+          "title": "مخزون الاكسسوارات - ELOS Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\05-storage-accessories.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "storage-assets",
+      "index": 6,
+      "navigation": "router",
+      "state": {
+        "hash": "#storage-assets",
+        "bodyLen": 353,
+        "bodySample": "ELOS\nمخزن الأصول الثابتة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🏛️\nمخزن الأصول الثابتة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nال",
+        "iframe": {
+          "len": 264,
+          "sample": "الأصول الثابتة\nأصول رأس المال\nأثاث وعدة الشغل والأجهزة الثابتة — قيمتها بالتكلفة بتدخل رأس المال ومابتتهلكش.\nإضافة أصل\nإجمالي القيمة (بالتكلفة)\n—\nج.م\nعدد الأصول\n—\nكل الفئات\nالنتائج",
+          "title": "مخزن الأصول الثابتة - ELOS Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\06-storage-assets.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "warehouses",
+      "index": 7,
+      "navigation": "router",
+      "state": {
+        "hash": "#warehouses",
+        "bodyLen": 328,
+        "bodySample": "ELOS\nالمخازن\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🏭\nالمخازن\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nال",
+        "iframe": {
+          "len": 268,
+          "sample": "المخازن\n0 مخزن · المخزون كله فوق الحد الأدنى\nالجرد\nإضافة مخزن تخزين\nرأس المال المخزني\n0\nج.م\nالأصناف\n0\nإجمالي الكمية\n0\nالمخازن\n0\nمفيش مخازن في قاعدة البيانات\nابدأ بالمخازن الافتراضي",
+          "title": "ELOS • إدارة المخازن"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\07-warehouses.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "repair-parts",
+      "index": 8,
+      "navigation": "router",
+      "state": {
+        "hash": "#repair-parts",
+        "bodyLen": 344,
+        "bodySample": "ELOS\nمخزن قطع الغيار\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔧\nمخزن قطع الغيار\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالم",
+        "iframe": {
+          "len": 421,
+          "sample": "مخزن قطع الغيار\nقطع غيار الصيانة المسجّلة في المخزن\nأصناف متعددة\nإضافة قطعة\nقيمة التكلفة\n0\nج.م\nالبيع المتوقع\n0\nج.م\nالقطع المعروضة\n0\nإجمالي القطع\n0\nكل الفئات\nكل الماركات\nكل الألوان\n",
+          "title": "مخزن قطع الغيار • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\08-repair-parts.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "damaged-items",
+      "index": 9,
+      "navigation": "router",
+      "state": {
+        "hash": "#damaged-items",
+        "bodyLen": 339,
+        "bodySample": "ELOS\nتقرير الهالك\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🗑️\nتقرير الهالك\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\n",
+        "iframe": {
+          "len": 332,
+          "sample": "تقرير الهالك\nالأصناف اللي اتعلّمت تالفة واتخصمت من المخزون — القيمة محسوبة كخسارة (نقص رأس المال بالتكلفة).\nطباعة\nإجمالي الخسارة\n0\nج.م\nأجهزة\n0\nج.م\nإكسسوارات\n0\nج.م\nقطع غيار\n0\nج.م\nمن",
+          "title": "تقرير الهالك • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\09-damaged-items.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "sales",
+      "index": 10,
+      "navigation": "router",
+      "state": {
+        "hash": "#sales",
+        "bodyLen": 330,
+        "bodySample": "ELOS\nالمبيعات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📈\nالمبيعات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\n",
+        "iframe": {
+          "len": 277,
+          "sample": "مبيعات الأجهزة\nسجل عمليات بيع الأجهزة\nتحديث\nالعمليات\n0\nالإجمالي\n0\nج.م\nصافي الربح\n0\nج.م\nمتوسط البيعة\n0\nج.م\nاليوم\nآخر أسبوع\nهذا الشهر\nآخر 30 يوم\nفترة مخصصة…\nكل الأنواع\nكل الحالات\nمكت",
+          "title": "مبيعات الأجهزة • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\10-sales.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "purchases",
+      "index": 11,
+      "navigation": "router",
+      "state": {
+        "hash": "#purchases",
+        "bodyLen": 332,
+        "bodySample": "ELOS\nالمشتريات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📥\nالمشتريات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعا",
+        "iframe": {
+          "len": 429,
+          "sample": "مشتريات الأجهزة\nسجل توريدات الأجهزة ومرتجعاتها\nجهاز واحد\nأجهزة مختلفة\nدفعة واحدة\nمرتجع\nتحديث\nالتوريدات\n0\nالأجهزة الموردة\n0\nالتكلفة\n0\nج.م\nهذا الشهر\n0\nج.م\nبالمخزن\n0\nكل التوريدات\nالتو",
+          "title": "مشتريات الأجهزة | ELOS"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\11-purchases.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "clients",
+      "index": 12,
+      "navigation": "router",
+      "state": {
+        "hash": "#clients",
+        "bodyLen": 328,
+        "bodySample": "ELOS\nالعملاء\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n👥\nالعملاء\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nال",
+        "iframe": {
+          "len": 473,
+          "sample": "إدارة العملاء\n0 عميل · معروض 0–0 · صفحة 1 من 1\nالرئيسية\nإضافة عميل\nتصدير\nالمديونيات Excel\nاستيراد\nالعملاء\n0\nالذمم\n0 ج.م\n0 عميل\nتحصيلات اليوم\n0 ج.م\nأعلى مديونية\n0\n—\nجدد الشهر\n0\nمتوس",
+          "title": "ELOS • إدارة العملاء"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\12-clients.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "suppliers",
+      "index": 13,
+      "navigation": "router",
+      "state": {
+        "hash": "#suppliers",
+        "bodyLen": 330,
+        "bodySample": "ELOS\nالموردين\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🚚\nالموردين\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\n",
+        "iframe": {
+          "len": 335,
+          "sample": "إدارة الموردين\n0 مورد · معروض 0–0 · صفحة 1 من 1\nالرئيسية\nالمشتريات\nإضافة مورد\nتحديث\nتصدير\nالأرصدة Excel\nاستيراد\nالموردين\n0\nالمستحقات\n0.00\nلنا عندهم\n0.00\nمدفوعات اليوم\n0.00\nالكل\nمست",
+          "title": "إدارة الموردين | ElOs"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\13-suppliers.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "safe",
+      "index": 14,
+      "navigation": "router",
+      "state": {
+        "hash": "#safe",
+        "bodyLen": 328,
+        "bodySample": "ELOS\nالخزينة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🏦\nالخزينة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nال",
+        "iframe": {
+          "len": 565,
+          "sample": "الكاش في المحل\n0 ج.م\nرصيد الخزينة\n0.00\nكل المحافظ\nدرج الكاش\n0.00\nمن غير تقفيلة سابقة\nصافي اليوم\n0\nداخل − خارج\nإيداع\nسحب\nتحويل بين المحافظ\nتسجيل مصروف\nتحويل لدرج الكاش\nنظرة اليوم\nال",
+          "title": "الخزينة • ELOS System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\14-safe.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "expenses",
+      "index": 15,
+      "navigation": "router",
+      "state": {
+        "hash": "#expenses",
+        "bodyLen": 332,
+        "bodySample": "ELOS\nالمصروفات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🧾\nالمصروفات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعا",
+        "iframe": {
+          "len": 469,
+          "sample": "المصروفات\n0 قيد · إجمالي 0 ج.م\nإضافة مصروف\nالمتكررة\nإدارة الرواتب\nالفئات\nExcel\nPDF\nإجمالي الفترة\n0 ج.م\nتشغيلية\n0 ج.م\nرواتب\n0 ج.م\nسحب شخصي\n0 ج.م\nعدد القيود\n0\nاليوم\nهذا الشهر\nالكل\nمن",
+          "title": "ELOS • المصروفات"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\15-expenses.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "general-accounts",
+      "index": 16,
+      "navigation": "router",
+      "state": {
+        "hash": "#general-accounts",
+        "bodyLen": 344,
+        "bodySample": "ELOS\nالحسابات العامة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📊\nالحسابات العامة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالم",
+        "iframe": {
+          "len": 1568,
+          "sample": "الحسابات العامة\n0 عميل · 0 مورد · 0 شريك · الكاش في المحل 0\nالرئيسية\nتحديث\n👥\nذمم العملاء (مدين)\n0\n0 مدين من 0\nعرض التفاصيل →\n🚚\nمستحق الموردين (دائن)\n0\n0 مورد\nعرض التفاصيل →\n🏦\nرص",
+          "title": "الحسابات العامة • ELOS System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\16-general-accounts.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "employees",
+      "index": 17,
+      "navigation": "router",
+      "state": {
+        "hash": "#employees",
+        "bodyLen": 333,
+        "bodySample": "ELOS\nالموظفين\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n👨‍💼\nالموظفين\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيع",
+        "iframe": {
+          "len": 416,
+          "sample": "إدارة الموظفين والرواتب\nالموظفون والرواتب والسلف والإجازات والحضور في مكان واحد\nالرئيسية\nإضافة موظف\nالموظفين\n0\nرواتب الشهر (عقد)\n0\nمدفوع الشهر: 0\nالسلف النشطة\n0\nطلبات الإجازة\n0\nحضو",
+          "title": "إدارة الموظفين • ELOS System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\17-employees.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "users",
+      "index": 18,
+      "navigation": "router",
+      "state": {
+        "hash": "#users",
+        "bodyLen": 334,
+        "bodySample": "ELOS\nالمستخدمين\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔐\nالمستخدمين\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبي",
+        "iframe": {
+          "len": 652,
+          "sample": "إدارة المستخدمين\n\nالحسابات والصلاحيات والجلسات الفعلية\n\nإضافة مستخدم\nإجمالي المستخدمين\n3\nنشط\n3\nالمدراء\n1\nالكاشير\n1\nمتصل الآن\n1\n المستخدمين\n🔐 الصلاحيات\n سجل النشاط\n🖥️ الجلسات النش",
+          "title": "إدارة المستخدمين • ELOS System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\18-users.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "reports",
+      "index": 19,
+      "navigation": "router",
+      "state": {
+        "hash": "#reports",
+        "bodyLen": 330,
+        "bodySample": "ELOS\nالتقارير\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📊\nالتقارير\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\n",
+        "iframe": {
+          "len": 1375,
+          "sample": "التقارير والتحليلات\n\nمتابعة الأداء والمخزون والحركة المالية من مصدر واحد\n\nيومي وملخص\nالتقرير اليومي\nالتقرير الشهري\nلوحة التحكم\nالمخزون\nالأجهزة\nالإكسسوارات\nقطع الغيار\nالمخزون المنخف",
+          "title": "التقارير والتحليلات • ELOS ERP System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\19-reports.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "settings",
+      "index": 20,
+      "navigation": "router",
+      "state": {
+        "hash": "#settings",
+        "bodyLen": 332,
+        "bodySample": "ELOS\nالإعدادات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n⚙️\nالإعدادات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعا",
+        "iframe": {
+          "len": 1888,
+          "sample": "🔍\nالأساسيات\n🏢\nعام\n🖨️\nالطباعة\n🧾\nالفواتير\nالشغل اليومي\n💳\nالمحافظ والحسابات\n⚙️\nسياسات التشغيل\n💬\nواتساب\nالنظام\n🌐\nالاتصال والأجهزة\n💾\nالبيانات\n🔑\nالترخيص والبرنامج\n🏢\nعام\nاسم الم",
+          "title": "الإعدادات • ELOS System"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\20-settings.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "blacklist",
+      "index": 21,
+      "navigation": "router",
+      "state": {
+        "hash": "#blacklist",
+        "bodyLen": 544,
+        "bodySample": "ELOS\nالبلاك ليست\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🚫\nالبلاك ليست\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\n🚫\nالبلاك ليست - الأجهزة المسروقة\n0\nإجمالي المسجل\n0\nنشط\n\ud83d",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\21-blacklist.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "storage-devices",
+      "index": 22,
+      "navigation": "router",
+      "state": {
+        "hash": "#storage-devices",
+        "bodyLen": 356,
+        "bodySample": "ELOS\nمخزن الأجهزة التخزيني\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📱\nمخزن الأجهزة التخزيني\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات",
+        "iframe": {
+          "len": 492,
+          "sample": "مخزون الأجهزة\nكل الأجهزة المسجّلة في المخزن الرئيسي\nإضافة جهاز\nإضافة متعددة\nقيمة التكلفة\n0\nج.م\nالبيع المتوقع\n0\nج.م\nالأجهزة المعروضة\n0\nكل الشركات\nApple\nSamsung\nOppo\nRealme\nVivo\nHuaw",
+          "title": "المخزون • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\22-storage-devices.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "purchases-general",
+      "index": 23,
+      "navigation": "router",
+      "state": {
+        "hash": "#purchases-general",
+        "bodyLen": 346,
+        "bodySample": "ELOS\nالمشتريات العامة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📊\nالمشتريات العامة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nا",
+        "iframe": {
+          "len": 311,
+          "sample": "المشتريات العامة\nكل التوريدات في سجل واحد — أجهزة وإكسسوارات وقطع غيار\nتحديث\nالعمليات\n0\nالقطع\n0\nالإجمالي\n0\nج.م\nالمدفوع\n0\nج.م\nالمتبقي\n0\nج.م\nاليوم\nآخر أسبوع\nهذا الشهر\nهذه السنة\nآخر 6",
+          "title": "المشتريات العامة • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\23-purchases-general.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "accessory-purchases",
+      "index": 24,
+      "navigation": "router",
+      "state": {
+        "hash": "#accessory-purchases",
+        "bodyLen": 352,
+        "bodySample": "ELOS\nمشتريات الإكسسوارات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🎧\nمشتريات الإكسسوارات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأ",
+        "iframe": {
+          "len": 424,
+          "sample": "توريدات الإكسسوارات\nسجل توريدات الإكسسوارات ومرتجعاتها\nصنف واحد\nأصناف مختلفة\nمرتجع\nتحديث\nالتوريدات\n0\nالفواتير\n0\nالتكلفة\n0\nج.م\nهذا الشهر\n0\nج.م\nالمرتجعات\n0\nج.م\nكل التوريدات\nالفواتير\n",
+          "title": "توريدات الإكسسوارات | ELOS"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\24-accessory-purchases.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "repair-parts-purchases",
+      "index": 25,
+      "navigation": "router",
+      "state": {
+        "hash": "#repair-parts-purchases",
+        "bodyLen": 350,
+        "bodySample": "ELOS\nمشتريات قطع الغيار\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔧\nمشتريات قطع الغيار\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقس",
+        "iframe": {
+          "len": 422,
+          "sample": "توريدات قطع الغيار\nسجل توريدات قطع الغيار ومرتجعاتها\nصنف واحد\nأصناف مختلفة\nمرتجع\nتحديث\nالتوريدات\n0\nالفواتير\n0\nالتكلفة\n0\nج.م\nهذا الشهر\n0\nج.م\nالمرتجعات\n0\nج.م\nكل التوريدات\nالفواتير\nال",
+          "title": "توريدات قطع الغيار | ELOS"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\25-repair-parts-purchases.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "sales-general",
+      "index": 26,
+      "navigation": "router",
+      "state": {
+        "hash": "#sales-general",
+        "bodyLen": 344,
+        "bodySample": "ELOS\nالمبيعات العامة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📊\nالمبيعات العامة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالم",
+        "iframe": {
+          "len": 334,
+          "sample": "المبيعات العامة\nكل عمليات البيع من الأنواع الأربعة في مكان واحد\nتحديث\nالعمليات\n0\nالإجمالي\n0\nج.م\nصافي الربح\n0\nج.م\nمتوسط العملية\n0\nج.م\nاليوم\nآخر أسبوع\nهذا الشهر\nآخر 30 يوم\nفترة مخصصة",
+          "title": "المبيعات العامة • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\26-sales-general.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "accessory-sales",
+      "index": 27,
+      "navigation": "router",
+      "state": {
+        "hash": "#accessory-sales",
+        "bodyLen": 350,
+        "bodySample": "ELOS\nمبيعات الإكسسوارات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🎧\nمبيعات الإكسسوارات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقس",
+        "iframe": {
+          "len": 308,
+          "sample": "مبيعات الإكسسوارات\nسجل عمليات بيع ومرتجعات الإكسسوارات\nتحديث\nالعمليات\n0\nالإجمالي\n0\nج.م\nصافي الربح\n0\nج.م\nالقطع المباعة\n0\nاليوم\nآخر أسبوع\nهذا الشهر\nآخر 30 يوم\nكل الفترات\nفترة مخصصة…\n",
+          "title": "مبيعات الإكسسوار • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\27-accessory-sales.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "repair-parts-sales",
+      "index": 28,
+      "navigation": "router",
+      "state": {
+        "hash": "#repair-parts-sales",
+        "bodyLen": 348,
+        "bodySample": "ELOS\nمبيعات قطع الغيار\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔧\nمبيعات قطع الغيار\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط",
+        "iframe": {
+          "len": 335,
+          "sample": "مبيعات قطع الغيار\nقطع الغيار المباعة من نقطة البيع ومن تذاكر الصيانة\nتحديث\nالعمليات\n0\nالإجمالي\n0\nج.م\nصافي الربح\n0\nج.م\nالقطع المباعة\n0\nاليوم\nآخر أسبوع\nهذا الشهر\nآخر 30 يوم\nكل الفترا",
+          "title": "مبيعات قطع الغيار • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\28-repair-parts-sales.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "reminders",
+      "index": 29,
+      "navigation": "router",
+      "state": {
+        "hash": "#reminders",
+        "bodyLen": 649,
+        "bodySample": "ELOS\nالتذكيرات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n⏰\nالتذكيرات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\n📋\n0\nالكل\n⏳\n0\nقيد الانتظار\n📅\n0\nاليوم\n🔥\n0\nعاجل\n✅\n0\nمكتمل\n📋 ك",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\29-reminders.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "partners",
+      "index": 30,
+      "navigation": "router",
+      "state": {
+        "hash": "#partners",
+        "bodyLen": 568,
+        "bodySample": "ELOS\nالشركاء\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🤝\nالشركاء\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nإدارة الشركاء\nالاستثمارات ونسب الشراكة وتوزيعات الأرباح\nالشركاء\n0",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\30-partners.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "branches",
+      "index": 31,
+      "navigation": "router",
+      "state": {
+        "hash": "#branches",
+        "bodyLen": 597,
+        "bodySample": "ELOS\nالفروع\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🏢\nالفروع\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nإدارة الفروع\n\nإضافة الفروع وربط هذا الجهاز بالفرع الذي يعمل منه\n\n🔗",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\31-branches.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "branch-transfers",
+      "index": 32,
+      "navigation": "router",
+      "state": {
+        "hash": "#branch-transfers",
+        "bodyLen": 659,
+        "bodySample": "ELOS\nتحويلات الفروع\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📦\nتحويلات الفروع\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nتحويلات الفروع\n\nإرسال بضاعة لفرع تاني، واستلام الوا",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\32-branch-transfers.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "archive",
+      "index": 33,
+      "navigation": "router",
+      "state": {
+        "hash": "#archive",
+        "bodyLen": 329,
+        "bodySample": "ELOS\nالأرشيف\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🗄️\nالأرشيف\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nا",
+        "iframe": {
+          "len": 58,
+          "sample": "الأجهزة\n0\nالتكلفة\n0\nالمبيعات\n0\n📦\nلا توجد أجهزة في الأرشيف",
+          "title": "الأرشيف • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\33-archive.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "help",
+      "index": 34,
+      "navigation": "router",
+      "state": {
+        "hash": "#help",
+        "bodyLen": 340,
+        "bodySample": "ELOS\nدليل المستخدم\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📖\nدليل المستخدم\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون",
+        "iframe": {
+          "len": 10675,
+          "sample": "🚀\nالبداية السريعة\n🛒\nنقطة البيع\n📱\nالمخزون\n👥\nالعملاء\n🔧\nالصيانة\n💰\nالمحافظ\n🏪\nالمخازن\n💵\nالرواتب\n🎯\nالحوافز والعمولات\n🤝\nالشركاء\n🔄\nالتحويلات\n📅\nالأقساط\n⭐\nنقاط الولاء\n📋\nالجرد وا",
+          "title": "ELOS - دليل المستخدم"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\34-help.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "repairs",
+      "index": 35,
+      "navigation": "router",
+      "state": {
+        "hash": "#repairs",
+        "bodyLen": 328,
+        "bodySample": "ELOS\nالصيانة\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔧\nالصيانة\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nال",
+        "iframe": {
+          "len": 511,
+          "sample": "تذاكر مفتوحة\n0\nجاهز للتسليم\n0\nتحصيلات الشيفت\n0\nج.م\nإيراد الشيفت\n0\nج.م\nقائمة تذاكر الصيانة\nالأصل فقط\nالتعديلات فقط\nالكل\nاستلام دفعة\nمصروف صيانة\nدفع لمورد\nعمولة فني\nتفاصيل الشفت\nتقري",
+          "title": "الصيانة • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\35-repairs.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "transfers",
+      "index": 36,
+      "navigation": "router",
+      "state": {
+        "hash": "#transfers",
+        "bodyLen": 332,
+        "bodySample": "ELOS\nالتحويلات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n🔄\nالتحويلات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعا",
+        "iframe": {
+          "len": 1031,
+          "sample": "التحويلات المالية\nإجمالي الأرصدة\n0.00\nج.م\nعمولة اليوم\n0.00\nج.م\nإيداعات اليوم\n0.00\nج.م\nسحوبات اليوم\n0.00\nج.م\nعمليات اليوم\n0\nالمحافظ والأرصدة\nسداد آجل\nتقرير اليومية\nتقفيل اليومية\n+ م",
+          "title": "التحويلات • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\36-transfers.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "installments",
+      "index": 37,
+      "navigation": "router",
+      "state": {
+        "hash": "#installments",
+        "bodyLen": 328,
+        "bodySample": "ELOS\nالأقساط\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📋\nالأقساط\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nال",
+        "iframe": {
+          "len": 285,
+          "sample": "إدارة الأقساط\nمتأخرات\n0.00\nج.م\nمستحق اليوم\n0.00\nج.م\nمحصّل الشهر\n0.00\nج.م\nالمتبقي على العملاء\n0.00\nج.م\nأرباح الفوايد\n0.00\nج.م\nعقود نشطة\n0\nالتحصيل\nالعقود\nعقد جديد\n؟\nطابور التحصيل\nمتأ",
+          "title": "الأقساط • ElOs Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\37-installments.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "stocktake",
+      "index": 38,
+      "navigation": "router",
+      "state": {
+        "hash": "#stocktake",
+        "bodyLen": 324,
+        "bodySample": "ELOS\nالجرد\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📋\nالجرد\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\nالرئيسية\nنقطة البيع\nالصيانة\nالتحويلات\nالأقساط\nالمخزون\nالمبيعات\nالمشتر",
+        "iframe": {
+          "len": 339,
+          "sample": "إدارة الجرد\nمطابقة الرصيد الفعلي بالمسجّل — الفرق بيترحّل للمخزون والعجز بيتسجّل هالك.\nجرد جديد\nجاري الجرد\n0\nمكتمل\n0\nكل الحالات\nجاري الجرد\nمكتمل\nملغي\nكل المخازن\nمافيش عمليات جرد لس",
+          "title": "الجرد - ELOS Accounting"
+        },
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\38-stocktake.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "marketing",
+      "index": 39,
+      "navigation": "router",
+      "state": {
+        "hash": "#marketing",
+        "bodyLen": 617,
+        "bodySample": "ELOS\nحملات واتساب\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📣\nحملات واتساب\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\n❌ خدمة واتساب غير مفعّلة — فعّلها من الإعدادات عشان الح",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\39-marketing.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "debts",
+      "index": 40,
+      "navigation": "router",
+      "state": {
+        "hash": "#debts",
+        "bodyLen": 794,
+        "bodySample": "ELOS\nالمديونيات\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n💸\nالمديونيات\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\n💸 المديونيات\n❌ خدمة واتساب مش متفعّلة — فعّلها من الإعدادا",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\40-debts.png",
+      "status": "CAPTURED"
+    },
+    {
+      "route": "shortages",
+      "index": 41,
+      "navigation": "router",
+      "state": {
+        "hash": "#shortages",
+        "bodyLen": 756,
+        "bodySample": "ELOS\nالنواقص وطلبات التوريد\n─\n☐\n✕\nELOS\n🌤️ مساء الخير\n📦\nالنواقص وطلبات التوريد\nبحث\nCtrl+K\nالثلاثاء 15 ديسمبر\n12:35 PM\nالبلاك ليست\nوضع فاتح\nرجوع\n📦 النواقص وطلبات التوريد\nالنواقص\nا",
+        "iframe": null,
+        "visibleErrors": [],
+        "underConstruction": false
+      },
+      "screenshot": "D:\\temo\\AUDIT-VERIFY\\ui-shots\\41-shortages.png",
+      "status": "CAPTURED"
+    }
+  ]
+}

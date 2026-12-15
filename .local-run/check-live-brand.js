@@ -1,0 +1,11 @@
+const fs = require('fs');
+const h = fs.readFileSync('D:/temo/.local-run/live.html', 'utf8');
+const one = (re) => (re.exec(h) || [])[1] || null;
+console.log('wordmark img:', /class="brand-wordmark"/.test(h));
+console.log('wordmark src:', one(/class="brand-wordmark"[\s\S]{0,200}?src="([^"]+)"/));
+console.log('footer icon:', one(/class="foot-icon"[\s\S]{0,160}?src="([^"]+)"/));
+console.log('json-ld logo:', one(/"logo":"([^"]+)"/));
+console.log('og:image:', one(/<meta property="og:image" content="([^"]+)"/));
+console.log('og:image:alt:', one(/<meta property="og:image:alt" content="([^"]+)"/));
+console.log('placeholders:', (h.match(/shot-ph"/g) || []).length);
+console.log('text mark gone:', !h.includes('class="brand-mark"'));

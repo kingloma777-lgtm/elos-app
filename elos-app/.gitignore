@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+data/
+tmp/
+tmp-focus/
+*.db
+*.db-wal
+*.db-shm
+*.bak
+.DS_Store
+Thumbs.db
+.workbuddy-ai/
+tmp-run*/

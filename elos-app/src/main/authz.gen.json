@@ -1,0 +1,3036 @@
+{
+  "_generated": "tools/authz-map.js — لا يُحرَّر باليد",
+  "_from": [
+    "elos-full/db/middleware.js",
+    "src/renderer/spa/app.js",
+    "src/renderer/spa/router.js",
+    "src/renderer/app.html"
+  ],
+  "counts": {
+    "strings": 41,
+    "resources": 25,
+    "pages": 16,
+    "capabilities": 10,
+    "pseudo": 4,
+    "dock": 39,
+    "authzRoutes": 173,
+    "prefixRules": 76,
+    "authzPrefixRules": 13,
+    "sessionScoped": 5
+  },
+  "resources": [
+    "accessories",
+    "analytics",
+    "archive",
+    "blacklist",
+    "cash_ledger",
+    "clients",
+    "dashboard",
+    "devices",
+    "employees",
+    "expenses",
+    "inventory",
+    "marketing",
+    "partners",
+    "purchases",
+    "reminders",
+    "repair_parts",
+    "repairs",
+    "reports",
+    "safe",
+    "sales",
+    "settings",
+    "suppliers",
+    "transfers",
+    "users",
+    "warehouses"
+  ],
+  "pages": [
+    "cash.html",
+    "clients.html",
+    "employees.html",
+    "index.html",
+    "inventory.html",
+    "partners.html",
+    "pos.html",
+    "purchases.html",
+    "reminders.html",
+    "repairs.html",
+    "reports.html",
+    "sales.html",
+    "settings.html",
+    "suppliers.html",
+    "transfers.html",
+    "users.html"
+  ],
+  "pseudo": [
+    "auth",
+    "session",
+    "setup",
+    "unknown"
+  ],
+  "capabilities": [
+    "canDeleteRecords",
+    "canEditPrices",
+    "canEditSettings",
+    "canExport",
+    "canManageUsers",
+    "canViewCash",
+    "canViewCashDrawer",
+    "canViewPosInvoices",
+    "canViewReports",
+    "maxDiscountPercent"
+  ],
+  "routes": {
+    "session": {
+      "session": true
+    },
+    "session/keepalive": {
+      "session": true
+    },
+    "verify-admin": {
+      "session": true
+    },
+    "my-sales-target": {
+      "session": true
+    },
+    "branch-scopes": {
+      "session": true
+    },
+    "employees-basic": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger",
+            "repairs",
+            "employees",
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "summary": {
+      "requires": [
+        {
+          "res": [
+            "dashboard"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "dashboard-kpis": {
+      "requires": [
+        {
+          "res": [
+            "dashboard"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "profit-statement": {
+      "requires": [
+        {
+          "res": [
+            "reports",
+            "dashboard",
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "dashboard-alerts": {
+      "requires": [
+        {
+          "res": [
+            "dashboard"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "dashboard-timeseries": {
+      "requires": [
+        {
+          "res": [
+            "dashboard"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "dashboard-extra-profits": {
+      "requires": [
+        {
+          "res": [
+            "reports",
+            "dashboard"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "debtors": {
+      "requires": [
+        {
+          "res": [
+            "clients"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "debtors/remind": {
+      "requires": [
+        {
+          "res": [
+            "clients"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "shortages": {
+      "requires": [
+        {
+          "res": [
+            "inventory",
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "shortages/summary": {
+      "requires": [
+        {
+          "res": [
+            "dashboard",
+            "inventory",
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "shortages/catalog-search": {
+      "requires": [
+        {
+          "res": [
+            "inventory",
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "purchase-orders": {
+      "requires": [
+        {
+          "res": [
+            "purchases",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "purchase-orders-save": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "purchase-orders-mark-sent": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "purchase-orders-delete": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "transfers-daily-report": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "transfers-closing-preview": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "transfers-closings": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "transfers-closing": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "transfers-close-shift": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "transfers-deferred-debtors": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "transfers-deferred-repay": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "transfers-deferred-repay-void": {
+      "requires": [
+        {
+          "res": [
+            "transfers"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "reports-pricing-margin": {
+      "requires": [
+        {
+          "res": [
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "zakat-business-snapshot": {
+      "requires": [
+        {
+          "res": [
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "vat-report": {
+      "requires": [
+        {
+          "res": [
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "supplier-sales-report": {
+      "requires": [
+        {
+          "res": [
+            "reports",
+            "suppliers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "export-csv": {
+      "requires": [
+        {
+          "res": [
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "safe-balance": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "safe-transactions": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "safe-report": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "safe-reconciliation": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "cash-in-shop": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "cash-drawer-balance": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "wallet-transactions": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "check-wallet-balance": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "loans-outstanding": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "user-shift/current": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "user-shift/ledger": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "user-shift/open": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-transaction-add": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-month-closings": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "safe-month-close": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-month-reopen": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-transaction-edit": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-transfer-add": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "transfer-to-cash-drawer": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "safe-transaction-delete": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "safe-transactions-bulk-delete": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "safe-transaction-templates": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "repair-day-closings": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger",
+            "repairs"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "general-accounts-summary": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger",
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "inventory-cost-changes": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger",
+            "reports"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "bank-accounts": {
+      "requires": [
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "bank-accounts/sync-wallets": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "repairs/shift-suppliers": {
+      "requires": [
+        {
+          "res": [
+            "repairs"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "repairs/shift-supplier-payment": {
+      "requires": [
+        {
+          "res": [
+            "repairs"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "repairs/day-report": {
+      "requires": [
+        {
+          "res": [
+            "repairs"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "repairs/damaged-parts": {
+      "requires": [
+        {
+          "res": [
+            "repairs",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "supplier-transactions": {
+      "requires": [
+        {
+          "res": [
+            "suppliers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "supplier-payments": {
+      "requires": [
+        {
+          "res": [
+            "suppliers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "account-adjustments": {
+      "requires": [
+        {
+          "res": [
+            "clients",
+            "suppliers"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "account-adjustment-add": {
+      "requires": [
+        {
+          "res": [
+            "clients",
+            "suppliers"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "account-adjustment-delete": {
+      "requires": [
+        {
+          "res": [
+            "clients",
+            "suppliers"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "account-receipt": {
+      "requires": [
+        {
+          "res": [
+            "clients",
+            "suppliers"
+          ],
+          "action": "write"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "account-disbursement": {
+      "requires": [
+        {
+          "res": [
+            "clients",
+            "suppliers"
+          ],
+          "action": "write"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-transactions": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-distributions": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-statement": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-transaction-add": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-calculate-profits": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-confirm-distribution": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-distribution-pay": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "write"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-distribution-cancel": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "delete"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-monthly-draw-set": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-draws-due": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-draws": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "partner-draw-pay": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "write"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "partner-draw-cancel": {
+      "requires": [
+        {
+          "res": [
+            "partners"
+          ],
+          "action": "delete"
+        },
+        {
+          "res": [
+            "cash_ledger"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "expense-categories": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "expense-recurring": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "expense-category-add": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "expense-category-toggle": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "expense-recurring-update": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "expense-recurring-generate": {
+      "requires": [
+        {
+          "res": [
+            "expenses"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "installment-plans": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "installment-create": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "installment-update": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "installment-delete": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "installment-due": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "installment-stats": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "installment-breakdown": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "pos-checkout": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "invoice-seller": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "return-sale": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "accessory-return": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "edit-invoice-item": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "cancel-sale": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "delete-sale": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "old-returns-status": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "item-ledger": {
+      "requires": [
+        {
+          "res": [
+            "sales",
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "held-invoices": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "GET held-settings": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "PUT held-settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "POST held-settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "held-purchases": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "purchase-add": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "pos-purchase": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "purchase-return": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "accessory-purchase-return": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "purchase-returns": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "accessory-purchase-returns": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "accessory-purchases": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "item-purchases-stats": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "bulk-purchase-reverse": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "purchase-edit": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "GET purchase-attachments": {
+      "requires": [
+        {
+          "res": [
+            "purchases",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST purchase-attachments": {
+      "requires": [
+        {
+          "res": [
+            "purchases"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "GET purchase-invoices": {
+      "requires": [
+        {
+          "res": [
+            "purchases",
+            "accessories"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST purchase-invoices": {
+      "requires": [
+        {
+          "res": [
+            "accessories"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "quick-add": {
+      "requires": [
+        {
+          "res": [
+            "devices"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "update-device": {
+      "requires": [
+        {
+          "res": [
+            "devices"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "archive-device": {
+      "requires": [
+        {
+          "res": [
+            "devices"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "delete-device": {
+      "requires": [
+        {
+          "res": [
+            "devices"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "global-device-search": {
+      "requires": [
+        {
+          "res": [
+            "devices",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "damaged-items": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "stocktakes": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": null
+        }
+      ]
+    },
+    "assets-add": {
+      "requires": [
+        {
+          "res": [
+            "accessories"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "meta/accessories-columns": {
+      "requires": [
+        {
+          "res": [
+            "accessories"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "attendance-sessions": {
+      "requires": [
+        {
+          "res": [
+            "employees"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "attendance-session-add": {
+      "requires": [
+        {
+          "res": [
+            "employees"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branches/current": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-sync/status": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "sync/cloud-accuracy": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branches/join-token": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "repair-track/enable": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "qr": {
+      "requires": [
+        {
+          "res": [
+            "repairs",
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branches-add": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches-update": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches-delete": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "delete"
+        }
+      ]
+    },
+    "branches/join": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches/join-code": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches/join-preview": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches/join-by-code": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches/set-device": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branches/set-sync-token": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branch-sync/now": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branch-scope": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branch-transfers/my-warehouses": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-transfers/items": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-transfers/incoming": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-transfers/in-transit": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-transfers/send": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branch-search": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-requests/create": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "branch-requests/outgoing": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-requests/incoming": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "branch-requests/incoming-count": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "barcode-config": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "invoice-counters": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "shop-email/snooze": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "integrity-check": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "fix-old-returns": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "audit-log": {
+      "requires": [
+        {
+          "res": [
+            "users"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "sessions": {
+      "requires": [
+        {
+          "res": [
+            "users"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "session-terminate": {
+      "requires": [
+        {
+          "res": [
+            "users"
+          ],
+          "action": "write"
+        }
+      ]
+    }
+  },
+  "authzPrefixRules": [
+    {
+      "prefix": "attendance-session-update/",
+      "res": [
+        "employees"
+      ],
+      "action": "write",
+      "method": null
+    },
+    {
+      "prefix": "attendance-session-delete/",
+      "res": [
+        "employees"
+      ],
+      "action": "delete",
+      "method": null
+    },
+    {
+      "prefix": "safe-transaction-templates/",
+      "res": [
+        "cash_ledger"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "branch-transfers/",
+      "res": [
+        "inventory"
+      ],
+      "action": "write",
+      "method": null
+    },
+    {
+      "prefix": "branch-requests/",
+      "res": [
+        "inventory"
+      ],
+      "action": "write",
+      "method": null
+    },
+    {
+      "prefix": "invoice-counters/",
+      "res": [
+        "settings"
+      ],
+      "action": "write",
+      "method": null
+    },
+    {
+      "prefix": "barcode-config/",
+      "res": [
+        "settings"
+      ],
+      "action": "write",
+      "method": null
+    },
+    {
+      "prefix": "invoice-by-code/",
+      "res": [
+        "sales"
+      ],
+      "action": "read",
+      "method": null
+    },
+    {
+      "prefix": "held-invoices/",
+      "res": [
+        "sales"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "held-purchases/",
+      "res": [
+        "purchases"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "return-lookup/",
+      "res": [
+        "sales"
+      ],
+      "action": "read",
+      "method": null
+    },
+    {
+      "prefix": "check-imei/",
+      "res": [
+        "devices",
+        "inventory",
+        "purchases",
+        "blacklist"
+      ],
+      "action": "read",
+      "method": null
+    },
+    {
+      "prefix": "device/",
+      "res": [
+        "devices"
+      ],
+      "action": "delete",
+      "method": null
+    }
+  ],
+  "prefixRules": [
+    [
+      "users",
+      "users"
+    ],
+    [
+      "devices",
+      "devices"
+    ],
+    [
+      "device-brands",
+      "devices"
+    ],
+    [
+      "device-history",
+      "devices"
+    ],
+    [
+      "accessory-history",
+      "accessories"
+    ],
+    [
+      "repair-part-history",
+      "repair_parts"
+    ],
+    [
+      "product-search",
+      "inventory"
+    ],
+    [
+      "sales",
+      "sales"
+    ],
+    [
+      "purchases",
+      "purchases"
+    ],
+    [
+      "buy-device-from-customer",
+      "purchases"
+    ],
+    [
+      "trade-in-device",
+      "purchases"
+    ],
+    [
+      "cash_ledger",
+      "cash_ledger"
+    ],
+    [
+      "cash-ledger",
+      "cash_ledger"
+    ],
+    [
+      "client-statement",
+      "clients"
+    ],
+    [
+      "client-recent",
+      "clients"
+    ],
+    [
+      "clients",
+      "clients"
+    ],
+    [
+      "suppliers",
+      "suppliers"
+    ],
+    [
+      "partners",
+      "partners"
+    ],
+    [
+      "expenses",
+      "expenses"
+    ],
+    [
+      "inventory",
+      "inventory"
+    ],
+    [
+      "warehouses",
+      "warehouses"
+    ],
+    [
+      "accessories",
+      "accessories"
+    ],
+    [
+      "warehouse-items",
+      "warehouses"
+    ],
+    [
+      "accessory-movements",
+      "accessories"
+    ],
+    [
+      "warehouse-movements",
+      "warehouses"
+    ],
+    [
+      "warehouse-transfers",
+      "warehouses"
+    ],
+    [
+      "sell",
+      "sales"
+    ],
+    [
+      "invoices",
+      "sales"
+    ],
+    [
+      "invoice-number",
+      "sales"
+    ],
+    [
+      "invoice/",
+      "sales"
+    ],
+    [
+      "return-invoice",
+      "sales"
+    ],
+    [
+      "accessory-sale",
+      "sales"
+    ],
+    [
+      "marketing-audience",
+      "marketing"
+    ],
+    [
+      "wa-campaign",
+      "marketing"
+    ],
+    [
+      "employees-basic",
+      "cash_ledger"
+    ],
+    [
+      "drawer-employee-advance",
+      "cash_ledger"
+    ],
+    [
+      "employee",
+      "employees"
+    ],
+    [
+      "technician-commissions",
+      "employees"
+    ],
+    [
+      "sales-commissions",
+      "employees"
+    ],
+    [
+      "drawer-wallets",
+      "cash_ledger"
+    ],
+    [
+      "drawer-guard-balance",
+      "cash_ledger"
+    ],
+    [
+      "wallet-balance",
+      "cash_ledger"
+    ],
+    [
+      "payment-wallets",
+      "cash_ledger"
+    ],
+    [
+      "main-safe",
+      "cash_ledger"
+    ],
+    [
+      "safe-to-drawer",
+      "cash_ledger"
+    ],
+    [
+      "money-transfer",
+      "cash_ledger"
+    ],
+    [
+      "transfer-wallet",
+      "transfers"
+    ],
+    [
+      "transfer-create",
+      "transfers"
+    ],
+    [
+      "transfer-delete",
+      "transfers"
+    ],
+    [
+      "transfer-breakdown",
+      "transfers"
+    ],
+    [
+      "transfers-",
+      "transfers"
+    ],
+    [
+      "wallet-sms",
+      "transfers"
+    ],
+    [
+      "shift-close",
+      "cash_ledger"
+    ],
+    [
+      "shift-closings",
+      "cash_ledger"
+    ],
+    [
+      "cash-balance",
+      "cash_ledger"
+    ],
+    [
+      "check-cash-balance",
+      "cash_ledger"
+    ],
+    [
+      "current-user",
+      "dashboard"
+    ],
+    [
+      "dashboard",
+      "dashboard"
+    ],
+    [
+      "update-status",
+      "dashboard"
+    ],
+    [
+      "wa-status",
+      "dashboard"
+    ],
+    [
+      "wa-enqueue",
+      "sales"
+    ],
+    [
+      "analytics",
+      "analytics"
+    ],
+    [
+      "reports",
+      "reports"
+    ],
+    [
+      "blacklist",
+      "blacklist"
+    ],
+    [
+      "reminders",
+      "reminders"
+    ],
+    [
+      "login",
+      "auth"
+    ],
+    [
+      "logout",
+      "auth"
+    ],
+    [
+      "auth/",
+      "auth"
+    ],
+    [
+      "setup/",
+      "setup"
+    ],
+    [
+      "settings",
+      "settings"
+    ],
+    [
+      "repairs",
+      "repairs"
+    ],
+    [
+      "repair-part",
+      "repairs"
+    ],
+    [
+      "repair-parts-sales",
+      "repairs"
+    ],
+    [
+      "loyalty-redeem",
+      "sales"
+    ],
+    [
+      "loyalty-adjust",
+      "settings"
+    ],
+    [
+      "loyalty",
+      "clients"
+    ]
+  ],
+  "pagePrimary": {
+    "index.html": "dashboard",
+    "pos.html": "sales",
+    "inventory.html": "inventory",
+    "sales.html": "sales",
+    "purchases.html": "purchases",
+    "clients.html": "clients",
+    "suppliers.html": "suppliers",
+    "cash.html": "cash_ledger",
+    "employees.html": "employees",
+    "users.html": "users",
+    "partners.html": "partners",
+    "reports.html": "reports",
+    "settings.html": "settings",
+    "reminders.html": "reminders",
+    "repairs.html": "repairs",
+    "transfers.html": "transfers"
+  },
+  "family": {
+    "home": "index.html",
+    "pos": "pos.html",
+    "sales": "sales.html",
+    "sales-general": "sales.html",
+    "accessory-sales": "sales.html",
+    "repair-parts-sales": "sales.html",
+    "installments": "sales.html",
+    "purchases": "purchases.html",
+    "purchases-general": "purchases.html",
+    "accessory-purchases": "purchases.html",
+    "repair-parts-purchases": "purchases.html",
+    "inventory": "inventory.html",
+    "warehouses": "inventory.html",
+    "accessories": "inventory.html",
+    "repair-parts": "inventory.html",
+    "storage-assets": "inventory.html",
+    "stocktake": "inventory.html",
+    "damaged-items": "inventory.html",
+    "archive": "inventory.html",
+    "branch-transfers": "inventory.html",
+    "clients": "clients.html",
+    "marketing": "clients.html",
+    "debts": "clients.html",
+    "shortages": "inventory.html",
+    "suppliers": "suppliers.html",
+    "safe": "cash.html",
+    "expenses": "cash.html",
+    "general-accounts": "cash.html",
+    "employees": "employees.html",
+    "reports": "reports.html",
+    "settings": "settings.html",
+    "users": "settings.html",
+    "branches": "settings.html",
+    "repairs": "repairs.html",
+    "reminders": "reminders.html",
+    "partners": "partners.html",
+    "transfers": "transfers.html"
+  },
+  "templates": {
+    "admin": {
+      "homePage": "index.html",
+      "pages": [
+        "*"
+      ],
+      "resources": {
+        "*": {
+          "read": true,
+          "write": true,
+          "delete": true
+        }
+      },
+      "capabilities": {
+        "canManageUsers": true,
+        "canViewReports": true,
+        "canEditSettings": true,
+        "canDeleteRecords": true,
+        "canViewCash": true,
+        "canExport": true,
+        "canViewCashDrawer": true,
+        "canViewPosInvoices": true,
+        "canEditPrices": true,
+        "maxDiscountPercent": 0
+      }
+    },
+    "cashier": {
+      "homePage": "pos.html",
+      "pages": [
+        "pos.html",
+        "clients.html",
+        "inventory.html",
+        "repairs.html",
+        "transfers.html"
+      ],
+      "resources": {
+        "devices": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "sales": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "purchases": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "cash_ledger": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "clients": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "expenses": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "inventory": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "warehouses": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "accessories": {
+          "read": true,
+          "write": true,
+          "delete": true
+        },
+        "blacklist": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "reminders": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "repairs": {
+          "read": true,
+          "write": true,
+          "delete": false
+        },
+        "transfers": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "settings": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "dashboard": {
+          "read": true,
+          "write": false,
+          "delete": false
+        }
+      },
+      "capabilities": {
+        "canManageUsers": false,
+        "canViewReports": false,
+        "canEditSettings": false,
+        "canDeleteRecords": false,
+        "canViewCash": false,
+        "canExport": false,
+        "canViewCashDrawer": true,
+        "canViewPosInvoices": true,
+        "canEditPrices": true,
+        "maxDiscountPercent": 0
+      }
+    },
+    "viewer": {
+      "homePage": "inventory.html",
+      "pages": [
+        "inventory.html",
+        "reports.html"
+      ],
+      "resources": {
+        "devices": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "sales": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "purchases": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "cash_ledger": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "clients": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "suppliers": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "partners": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "expenses": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "dashboard": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "analytics": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "reports": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "inventory": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "warehouses": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "accessories": {
+          "read": true,
+          "write": false,
+          "delete": false
+        },
+        "settings": {
+          "read": true,
+          "write": false,
+          "delete": false
+        }
+      },
+      "capabilities": {
+        "canManageUsers": false,
+        "canViewReports": true,
+        "canEditSettings": false,
+        "canDeleteRecords": false,
+        "canViewCash": false,
+        "canExport": false,
+        "canViewCashDrawer": true,
+        "canViewPosInvoices": true,
+        "canEditPrices": true,
+        "maxDiscountPercent": 0
+      }
+    }
+  },
+  "dock": [
+    {
+      "n": 1,
+      "route": "home",
+      "label": "الرئيسية",
+      "permissions": [],
+      "resource": "dashboard",
+      "page": "index.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1651
+    },
+    {
+      "n": 2,
+      "route": "pos",
+      "label": "نقطة البيع",
+      "permissions": [
+        "sales"
+      ],
+      "resource": "sales",
+      "page": "pos.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1654
+    },
+    {
+      "n": 3,
+      "route": "repairs",
+      "label": "الصيانة",
+      "permissions": [
+        "repairs"
+      ],
+      "resource": "repairs",
+      "page": "repairs.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1657
+    },
+    {
+      "n": 4,
+      "route": "transfers",
+      "label": "التحويلات",
+      "permissions": [
+        "transfers"
+      ],
+      "resource": "transfers",
+      "page": "transfers.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1660
+    },
+    {
+      "n": 5,
+      "route": "installments",
+      "label": "الأقساط",
+      "permissions": [
+        "sales"
+      ],
+      "resource": "sales",
+      "page": "sales.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1663
+    },
+    {
+      "n": 6,
+      "route": "warehouses",
+      "label": "المخازن",
+      "permissions": [
+        "warehouses"
+      ],
+      "resource": "warehouses",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1677
+    },
+    {
+      "n": 7,
+      "route": "inventory",
+      "label": "الأجهزة",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1679
+    },
+    {
+      "n": 8,
+      "route": "accessories",
+      "label": "الإكسسوارات",
+      "permissions": [
+        "accessories"
+      ],
+      "resource": "accessories",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1680
+    },
+    {
+      "n": 9,
+      "route": "repair-parts",
+      "label": "مخزن قطع الغيار",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": "admin",
+      "registered": true,
+      "line": 1681
+    },
+    {
+      "n": 10,
+      "route": "storage-assets",
+      "label": "الأصول الثابتة",
+      "permissions": [
+        "accessories"
+      ],
+      "resource": "accessories",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1682
+    },
+    {
+      "n": 11,
+      "route": "stocktake",
+      "label": "الجرد",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1685
+    },
+    {
+      "n": 12,
+      "route": "damaged-items",
+      "label": "تقرير الهالك",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1686
+    },
+    {
+      "n": 13,
+      "route": "sales-general",
+      "label": "المبيعات العامة",
+      "permissions": [
+        "sales"
+      ],
+      "resource": "sales",
+      "page": "sales.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1695
+    },
+    {
+      "n": 14,
+      "route": "sales",
+      "label": "مبيعات الأجهزة",
+      "permissions": [
+        "sales"
+      ],
+      "resource": "sales",
+      "page": "sales.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1696
+    },
+    {
+      "n": 15,
+      "route": "accessory-sales",
+      "label": "مبيعات الإكسسوارات",
+      "permissions": [
+        "sales"
+      ],
+      "resource": "sales",
+      "page": "sales.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1697
+    },
+    {
+      "n": 16,
+      "route": "repair-parts-sales",
+      "label": "مبيعات قطع الغيار",
+      "permissions": [
+        "repairs"
+      ],
+      "resource": "repairs",
+      "page": "sales.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1698
+    },
+    {
+      "n": 17,
+      "route": "purchases-general",
+      "label": "المشتريات العامة",
+      "permissions": [
+        "purchases"
+      ],
+      "resource": "purchases",
+      "page": "purchases.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1707
+    },
+    {
+      "n": 18,
+      "route": "purchases",
+      "label": "مشتريات الأجهزة",
+      "permissions": [
+        "purchases"
+      ],
+      "resource": "purchases",
+      "page": "purchases.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1708
+    },
+    {
+      "n": 19,
+      "route": "accessory-purchases",
+      "label": "مشتريات الإكسسوارات",
+      "permissions": [
+        "purchases"
+      ],
+      "resource": "purchases",
+      "page": "purchases.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1709
+    },
+    {
+      "n": 20,
+      "route": "repair-parts-purchases",
+      "label": "مشتريات قطع الغيار",
+      "permissions": [
+        "purchases"
+      ],
+      "resource": "purchases",
+      "page": "purchases.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1710
+    },
+    {
+      "n": 21,
+      "route": "general-accounts",
+      "label": "الحسابات العامة",
+      "permissions": [],
+      "resource": "cash_ledger",
+      "page": "cash.html",
+      "dataPermission": "admin",
+      "registered": true,
+      "line": 1719
+    },
+    {
+      "n": 22,
+      "route": "safe",
+      "label": "الخزينة",
+      "permissions": [
+        "cash_ledger"
+      ],
+      "resource": "cash_ledger",
+      "page": "cash.html",
+      "dataPermission": "safe",
+      "registered": true,
+      "line": 1720
+    },
+    {
+      "n": 23,
+      "route": "expenses",
+      "label": "المصروفات",
+      "permissions": [
+        "cash_ledger"
+      ],
+      "resource": "cash_ledger",
+      "page": "cash.html",
+      "dataPermission": "safe",
+      "registered": true,
+      "line": 1721
+    },
+    {
+      "n": 24,
+      "route": "clients",
+      "label": "العملاء",
+      "permissions": [],
+      "resource": "clients",
+      "page": "clients.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1722
+    },
+    {
+      "n": 25,
+      "route": "marketing",
+      "label": "حملات واتساب",
+      "permissions": [
+        "marketing"
+      ],
+      "resource": "marketing",
+      "page": "clients.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1723
+    },
+    {
+      "n": 26,
+      "route": "debts",
+      "label": "المديونيات",
+      "permissions": [
+        "clients"
+      ],
+      "resource": "clients",
+      "page": "clients.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1724
+    },
+    {
+      "n": 27,
+      "route": "shortages",
+      "label": "النواقص",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1725
+    },
+    {
+      "n": 28,
+      "route": "suppliers",
+      "label": "الموردين",
+      "permissions": [
+        "suppliers"
+      ],
+      "resource": "suppliers",
+      "page": "suppliers.html",
+      "dataPermission": "suppliers",
+      "registered": true,
+      "line": 1726
+    },
+    {
+      "n": 29,
+      "route": "employees",
+      "label": "الموظفين",
+      "permissions": [
+        "employees"
+      ],
+      "resource": "employees",
+      "page": "employees.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1735
+    },
+    {
+      "n": 30,
+      "route": "users",
+      "label": "المستخدمين",
+      "permissions": [
+        "users"
+      ],
+      "resource": "users",
+      "page": "settings.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1736
+    },
+    {
+      "n": 31,
+      "route": "partners",
+      "label": "الشركاء",
+      "permissions": [
+        "partners"
+      ],
+      "resource": "partners",
+      "page": "partners.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1737
+    },
+    {
+      "n": 32,
+      "route": "branches",
+      "label": "الفروع",
+      "permissions": [
+        "settings"
+      ],
+      "resource": "settings",
+      "page": "settings.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1738
+    },
+    {
+      "n": 33,
+      "route": "branch-transfers",
+      "label": "تحويلات الفروع",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1739
+    },
+    {
+      "n": 34,
+      "route": "reports",
+      "label": "التقارير",
+      "permissions": [
+        "reports"
+      ],
+      "resource": "reports",
+      "page": "reports.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1740
+    },
+    {
+      "n": 35,
+      "route": "settings",
+      "label": "الإعدادات",
+      "permissions": [
+        "settings"
+      ],
+      "resource": "settings",
+      "page": "settings.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1741
+    },
+    {
+      "n": 36,
+      "route": "reminders",
+      "label": "التذكيرات",
+      "permissions": [],
+      "resource": "reminders",
+      "page": "reminders.html",
+      "dataPermission": null,
+      "registered": true,
+      "line": 1750
+    },
+    {
+      "n": 37,
+      "route": "archive",
+      "label": "الأرشيف",
+      "permissions": [
+        "inventory"
+      ],
+      "resource": "inventory",
+      "page": "inventory.html",
+      "dataPermission": "archive",
+      "registered": true,
+      "line": 1751
+    },
+    {
+      "n": 38,
+      "route": "blacklist",
+      "label": "البلاك ليست",
+      "permissions": [],
+      "resource": "blacklist",
+      "page": null,
+      "dataPermission": null,
+      "registered": true,
+      "line": 1752
+    },
+    {
+      "n": 39,
+      "route": "help",
+      "label": "دليل المستخدم",
+      "permissions": [],
+      "resource": null,
+      "page": null,
+      "dataPermission": null,
+      "registered": true,
+      "line": 1753
+    }
+  ]
+}

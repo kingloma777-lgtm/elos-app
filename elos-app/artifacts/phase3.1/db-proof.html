@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>Phase 3.1 — دليل القاعدة</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; padding:26px 32px; background:#0f1115; color:#e6e8ec;
+         font-family:"Segoe UI","Noto Naskh Arabic",Tahoma,sans-serif; }
+  h1 { font-size:21px; margin:0 0 4px; }
+  .sub { color:#8b93a1; font-size:12.5px; margin-bottom:18px; line-height:1.7; }
+  h2 { font-size:14px; margin:0 0 8px; color:#cfd6e4; font-weight:600; }
+  section { background:#161a21; border:1px solid #242a34; border-radius:10px; padding:13px 15px; margin-bottom:12px; }
+  .sql { font-family:Consolas,monospace; direction:ltr; text-align:left; font-size:11px;
+         color:#7fb3ff; background:#0d1015; border-radius:6px; padding:7px 9px; margin:0 0 9px;
+         white-space:pre-wrap; }
+  table { border-collapse:collapse; width:100%; font-family:Consolas,monospace; font-size:12px; direction:ltr; }
+  th, td { border-bottom:1px solid #242a34; padding:5px 8px; text-align:left; }
+  th { color:#8b93a1; font-weight:600; background:#11151b; }
+  td.null { color:#e06c75; font-weight:700; }
+  .meta { color:#6f7787; font-size:11px; margin:7px 0 0; }
+  .ok { color:#4ade80; font-weight:600; }
+  .db { color:#8b93a1; font-size:11px; letter-spacing:.04em; margin:20px 0 8px; text-transform:uppercase; }
+</style></head><body>
+  <h1>Phase 3.1 — دليل من القاعدة نفسها</h1>
+  <div class="sub">
+    قاعدتان مبنيتان من الصفر داخل مجلدين مؤقتين.<br>
+    القاعدة 1: صنف كابل شحن Type-C (تكلفة 25 · بيع 40 · كمية 10) + بيع 3×40=120 ثم 2×40=80.<br>
+    القاعدة 2: صنف واقي شاشة (بيع 19.995 · كمية 12) + بيع 3 مرات تحت KWD ثم EGP.
+  </div>
+  <div class="db">القاعدة 1 — wallet / cash_ledger</div>
+  
+  <section>
+    <h2>cash_ledger — كل قيد يقف على محفظة</h2>
+    <pre class="sql">SELECT id, kind, amount, ref, wallet_type, wallet_id, shift_id, branch_id FROM cash_ledger ORDER BY id</pre>
+    <table>
+      <thead><tr><th>id</th><th>kind</th><th>amount</th><th>ref</th><th>wallet_type</th><th>wallet_id</th><th>shift_id</th><th>branch_id</th></tr></thead>
+      <tbody><tr><td class="">1</td><td class="">in</td><td class="">120</td><td class="">accessory_sale_2</td><td class="">cash</td><td class="">1</td><td class="null">NULL</td><td class="">1</td></tr><tr><td class="">2</td><td class="">in</td><td class="">80</td><td class="">accessory_sale_3</td><td class="">cash</td><td class="">1</td><td class="null">NULL</td><td class="">1</td></tr></tbody>
+    </table>
+    <p class="meta">2 صف</p>
+  </section>
+  <section>
+    <h2>payment_wallets — محفظة واحدة فقط، لم تُنشأ ثانية</h2>
+    <pre class="sql">SELECT id, name, type, is_active, is_default, branch_id FROM payment_wallets ORDER BY id</pre>
+    <table>
+      <thead><tr><th>id</th><th>name</th><th>type</th><th>is_active</th><th>is_default</th><th>branch_id</th></tr></thead>
+      <tbody><tr><td class="">1</td><td class="">الخزنة النقدية</td><td class="">cash</td><td class="">1</td><td class="">1</td><td class="">1</td></tr></tbody>
+    </table>
+    <p class="meta">1 صف</p>
+  </section>
+  <section>
+    <h2>t11 — مجموع النقد مجمّعًا بالمحفظة لليوم (صف واحد)</h2>
+    <pre class="sql">SELECT wallet_id, SUM(CASE WHEN kind='in' THEN amount ELSE -amount END) AS total, count(*) AS entries FROM cash_ledger WHERE date(created_at)=date('now','localtime') GROUP BY wallet_id</pre>
+    <table>
+      <thead><tr><th>wallet_id</th><th>total</th><th>entries</th></tr></thead>
+      <tbody><tr><td class="">1</td><td class="">200</td><td class="">2</td></tr></tbody>
+    </table>
+    <p class="meta">1 صف</p>
+  </section>
+  <section>
+    <h2>invoice_counters — بعد بيعين ناجحين</h2>
+    <pre class="sql">SELECT branch_id, type, prefix, last_number, padding FROM invoice_counters</pre>
+    <table>
+      <thead><tr><th>branch_id</th><th>type</th><th>prefix</th><th>last_number</th><th>padding</th></tr></thead>
+      <tbody><tr><td class="">1</td><td class="">accessory_sale</td><td class="">ACC-</td><td class="">2</td><td class="">6</td></tr></tbody>
+    </table>
+    <p class="meta">1 صف</p>
+  </section>
+  <div class="db">القاعدة 2 — منازل العملة</div>
+  
+  <section>
+    <h2>t12 — نفس الصنف (19.995 × 3): الصف الأول تحت KWD، الثاني تحت EGP</h2>
+    <pre class="sql">SELECT id, total_price, unit_price, -quantity AS qty, invoice_number FROM accessory_movements WHERE type='sale' ORDER BY id</pre>
+    <table>
+      <thead><tr><th>id</th><th>total_price</th><th>unit_price</th><th>qty</th><th>invoice_number</th></tr></thead>
+      <tbody><tr><td class="">2</td><td class="">59.985</td><td class="">19.995</td><td class="">3</td><td class="">ACC-000001</td></tr><tr><td class="">3</td><td class="">59.99</td><td class="">19.995</td><td class="">3</td><td class="">ACC-000002</td></tr></tbody>
+    </table>
+    <p class="meta">2 صف</p>
+  </section>
+  <section>
+    <h2>ما أعادته الدالة نفسها</h2>
+    <pre class="sql">s1.total = 120   s2.total = 80   walletId = 1
+KWD 3 × 19.995 = 59.985
+EGP 3 × 19.995 = 59.99</pre>
+    <p class="meta"><span class="ok">59.985</span> ثلاث منازل لـ KWD · <span class="ok">59.99</span> منزلتان لـ EGP</p>
+  </section>
+</body></html>

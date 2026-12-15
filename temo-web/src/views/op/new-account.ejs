@@ -1,0 +1,59 @@
+<%- include('../partials/panel-head', {
+  title: 'حساب جديد',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>حساب جديد</h1>
+    <div class="sub">الحساب بيبدأ بفرع رئيسي وترخيص واحد.</div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/op">رجوع</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<form class="section-card" method="post" action="/op/accounts">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <div class="grid grid-2">
+    <div class="field">
+      <label for="shop_name">اسم المحل</label>
+      <input id="shop_name" name="shop_name" required maxlength="160" value="<%= (form && form.shop_name) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="owner_name">اسم المالك</label>
+      <input id="owner_name" name="owner_name" required maxlength="160" value="<%= (form && form.owner_name) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="whatsapp">رقم الواتساب</label>
+      <input id="whatsapp" name="whatsapp" required maxlength="24" value="<%= (form && form.whatsapp) || '' %>" placeholder="01012345678" />
+      <span class="hint">هو الهوية الأساسية للحساب، ولازم يكون فريد.</span>
+    </div>
+    <div class="field">
+      <label for="governorate">المحافظة</label>
+      <select id="governorate" name="governorate">
+        <option value="">—</option>
+        <% governorates.forEach(function (g) { %>
+        <option value="<%= g %>" <%= form && form.governorate === g ? 'selected' : '' %>><%= g %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="plan">خطة الفرع الأول</label>
+      <select id="plan" name="plan">
+        <% Object.entries(prices.plans).forEach(function ([key, p]) { %>
+        <option value="<%= key %>" <%= form && form.plan === key ? 'selected' : '' %>><%= p.label_ar %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="branch_name">اسم الفرع</label>
+      <input id="branch_name" name="branch_name" maxlength="160" value="<%= (form && form.branch_name) || 'الفرع الرئيسي' %>" />
+    </div>
+  </div>
+  <button class="btn mt-12" type="submit">إنشاء الحساب والترخيص</button>
+</form>
+
+<%- include('../partials/panel-foot') %>

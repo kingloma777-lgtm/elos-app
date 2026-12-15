@@ -1,0 +1,70 @@
+<%- include('../partials/panel-head', {
+  title: 'النسخ',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>النسخ</h1>
+    <div class="sub">آخر نسخة منشورة هي اللي <span class="mono">/api/releases/latest</span> بيرجعها.</div>
+  </div>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>النسخة</th><th>النشر</th><th>أقل نسخة مدعومة</th><th>إجباري</th><th>الرابط</th><th>sha256</th></tr>
+    </thead>
+    <tbody>
+      <% releases.forEach(function (r) { %>
+      <tr>
+        <td class="mono"><%= r.version %></td>
+        <td><%= helpers.dateTime(r.released_at) %></td>
+        <td class="mono"><%= r.min_supported %></td>
+        <td><%= r.forced ? 'أيوه' : 'لأ' %></td>
+        <td><a href="<%= r.url %>" rel="noopener" class="mono"><%= r.url.length > 42 ? r.url.slice(0, 42) + '…' : r.url %></a></td>
+        <td class="mono"><%= r.sha256.slice(0, 16) %>…</td>
+      </tr>
+      <% }); %>
+      <% if (!releases.length) { %><tr><td colspan="6" class="text-soft">مفيش نسخ منشورة.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<form class="section-card mt-1" method="post" action="/op/releases">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <h2><span>نشر نسخة</span></h2>
+  <div class="grid grid-2">
+    <div class="field">
+      <label for="version">رقم النسخة</label>
+      <input id="version" name="version" required placeholder="1.4.2" value="<%= (form && form.version) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="min_supported">أقل نسخة مدعومة</label>
+      <input id="min_supported" name="min_supported" required placeholder="1.3.0" value="<%= (form && form.min_supported) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="url">رابط التحميل</label>
+      <input id="url" name="url" required placeholder="https://..." value="<%= (form && form.url) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="sha256">sha256 (٦٤ حرف)</label>
+      <input id="sha256" name="sha256" required maxlength="64" value="<%= (form && form.sha256) || '' %>" />
+    </div>
+  </div>
+  <div class="field mt-1">
+    <label for="notes">ملاحظات</label>
+    <input id="notes" name="notes" maxlength="500" value="<%= (form && form.notes) || '' %>" />
+  </div>
+  <label class="check-row mt-1">
+    <input type="checkbox" name="forced" value="1" />
+    <span>تحديث إجباري</span>
+  </label>
+  <button class="btn mt-12" type="submit">نشر</button>
+</form>
+
+<%- include('../partials/panel-foot') %>

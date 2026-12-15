@@ -1,0 +1,42 @@
+{
+  "marketing": {
+    "frames": [
+      "app://elos/app.html#marketing",
+      "app://elos/pos.html?spa=1&theme=dark"
+    ],
+    "len": 0,
+    "body": null,
+    "err": null,
+    "console": []
+  },
+  "debts": {
+    "frames": [
+      "app://elos/app.html#debts",
+      "app://elos/pos.html?spa=1&theme=dark"
+    ],
+    "len": 0,
+    "body": null,
+    "err": null,
+    "console": []
+  },
+  "branches": {
+    "frames": [
+      "app://elos/app.html#branches",
+      "app://elos/pos.html?spa=1&theme=dark"
+    ],
+    "len": 0,
+    "body": null,
+    "err": null,
+    "console": []
+  },
+  "reminders": {
+    "frames": [
+      "app://elos/app.html#reminders",
+      "app://elos/pos.html?spa=1&theme=dark"
+    ],
+    "len": 0,
+    "body": null,
+    "err": null,
+    "console": []
+  }
+}

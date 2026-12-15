@@ -1,0 +1,65 @@
+{
+  "audit": {
+    "startedAt": "2026-12-12T23:15:00+02:00",
+    "workspace": "D:/temo/AUDIT",
+    "method": "both systems executed from their own code; databases snapshotted and never modified in place"
+  },
+  "reference": {
+    "name": "ELOS Accounting",
+    "version": "4.2.0",
+    "productVersion": "4.2.0.0",
+    "installDir": "C:/Program Files/ELOS/ELOS Accounting",
+    "exe": "C:/Program Files/ELOS/ELOS Accounting/ELOS Accounting.exe",
+    "exeBytes": 188830208,
+    "exeBuilt": "2026-12-03T22:47:08",
+    "asar": "C:/Program Files/ELOS/ELOS Accounting/resources/app.asar",
+    "asarBytes": 78319954,
+    "asarSha256": "74A8D2D8D245A23D6DF162954F7929FC54D6EFA6070A10FB974554D54A2C72F9",
+    "sourceTree": "D:/elos-full",
+    "sourceTreeCommit": "d165eaa",
+    "sourceTreeStatus": "clean except .workbuddy-ai/memory",
+    "asarVsTree": "274/274 files identical after CRLF->LF and trailing-newline normalisation",
+    "dataDir": "D:/ELOS_Data",
+    "database": "D:/ELOS_Data/elos.db",
+    "databaseBytes": 2527232,
+    "tables": 114,
+    "integrity": "ok",
+    "runtime": "Electron (packaged), node integration in main process",
+    "howToRun": "double-click ELOS Accounting.exe (already running in this session, window title 'ELOS - الرئيسية')"
+  },
+  "rebuilt": {
+    "name": "elos-app",
+    "version": "0.1.0",
+    "path": "D:/temo/elos-app",
+    "commit": "6883191",
+    "treeStatus": "clean",
+    "electron": "45.7.0",
+    "node": "22.23.4 (host), Electron 45 bundles Node 24",
+    "database": "D:/temo/elos-app/data/db/elos.db",
+    "databaseBytes": 2543616,
+    "tables": 119,
+    "metaDatabase": "D:/temo/elos-app/data/db/elos.meta.db",
+    "integrity": "ok",
+    "howToRun": "npm start (electron .) in D:/temo/elos-app",
+    "testSuite": "271/271 pass (npm test, 205s, run in this audit)",
+    "renderer": "207/207 files byte-identical to D:/elos-full/renderer"
+  },
+  "siblingSystem": {
+    "name": "temo-web",
+    "path": "D:/temo/temo-web",
+    "commit": "48f6792",
+    "note": "the web/landing/operator-panel product; not part of the desktop comparison, listed because it shares the brand and the licence server"
+  },
+  "isolation": {
+    "originalSnapshot": "D:/temo/AUDIT/evidence/db/original.snapshot.db",
+    "rebuiltSnapshot": "D:/temo/AUDIT/evidence/db/new.snapshot.db",
+    "method": "better-sqlite3 online backup (reads through WAL), source opened read-only",
+    "liveDataTouched": false
+  },
+  "routeSurface": {
+    "referenceDistinctRouteLiterals": 389,
+    "referenceWriteHandlers": { "POST": 207, "PUT": 23, "DELETE": 15, "total": 245 },
+    "rebuiltRegistered": { "total": 93, "GET": 75, "POST": 16, "PUT": 2, "DELETE": 0 },
+    "rebuiltWriteRatio": "18/245 = 7.3%"
+  }
+}

@@ -1,0 +1,5879 @@
+{
+  "generatedAt": "2026-12-13T05:37:23.948Z",
+  "rawOccurrences": 539,
+  "duplicateKeys": 1,
+  "uniqueOperations": 538,
+  "uniqueRouteNames": 470,
+  "byKind": {
+    "exact": 418,
+    "prefix": 78,
+    "regex": 42
+  },
+  "byMethod": {
+    "POST": 245,
+    "GET": 252,
+    "PUT": 23,
+    "DELETE": 16,
+    "PATCH": 2
+  },
+  "byFile": {
+    "db.js": 525,
+    "db/held-invoices.js": 11,
+    "db/held-purchases.js": 2
+  },
+  "withDiscriminator": 25,
+  "singleStatementHandlers": 2,
+  "rejectedCount": 76,
+  "rejectedByReason": {
+    "NEGATED_GATE": 4,
+    "DELEGATION_GATE": 1,
+    "NO_RESPONSE": 71
+  },
+  "duplicates": [
+    {
+      "key": "exact|auth/login|POST",
+      "kept": "db.js:4212",
+      "dropped": "db.js:23101"
+    }
+  ],
+  "rejected": [
+    {
+      "file": "db.js",
+      "line": 2383,
+      "why": "NEGATED_GATE",
+      "cond": "!route.startsWith('license/') && req.method !== 'GET'"
+    },
+    {
+      "file": "db.js",
+      "line": 2401,
+      "why": "NEGATED_GATE",
+      "cond": "!route.startsWith('license/') && req.method === 'GET'"
+    },
+    {
+      "file": "db.js",
+      "line": 4203,
+      "why": "DELEGATION_GATE",
+      "cond": "route === 'held-invoices' || route.startsWith('held-invoices/') || route === 'held-settings' || route.startsWith('held-purchases')"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1300,
+      "why": "NEGATED_GATE",
+      "cond": "!(route === 'held-invoices' || route.startsWith('held-invoices/') || route === 'held-settings')"
+    },
+    {
+      "file": "db/held-purchases.js",
+      "line": 592,
+      "why": "NEGATED_GATE",
+      "cond": "!(route === 'held-purchases' || route.startsWith('held-purchases/'))"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 613,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('users')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 614,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('devices')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 615,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'device-brands'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 616,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('device-history')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 617,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('accessory-history')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 618,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('repair-part-history')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 620,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'product-search'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 621,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('sales')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 622,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('purchases')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 623,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('buy-device-from-customer')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 624,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('trade-in-device')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 625,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('cash_ledger')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 626,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('cash-ledger')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 627,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('client-statement')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 628,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('client-recent')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 629,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('clients')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 630,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('suppliers')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 631,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('partners')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 632,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('expenses')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 633,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('inventory')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 634,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('warehouses')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 635,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('accessories')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 636,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('warehouse-items')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 637,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('accessory-movements')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 638,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('warehouse-movements')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 639,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('warehouse-transfers')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 640,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('sell')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 641,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('invoices')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 642,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('invoice-number')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 643,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('invoice/')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 644,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('return-invoice')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 645,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('accessory-sale')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 648,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'marketing-audience' || route.startsWith('wa-campaign')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 651,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'employees-basic'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 653,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('drawer-employee-advance')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 655,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('employee')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 657,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'technician-commissions' || route === 'sales-commissions'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 658,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('drawer-wallets')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 659,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'drawer-guard-balance'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 660,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('wallet-balance')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 661,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('payment-wallets')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 662,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('main-safe')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 663,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('safe-to-drawer')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 664,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('money-transfer')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 667,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('transfer-wallet')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 668,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'transfer-create' || route === 'transfer-delete' || route === 'transfer-breakdown'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 669,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('transfers-')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 670,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('wallet-sms')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 671,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('shift-close')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 672,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('shift-closings')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 673,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'cash-balance'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 674,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'check-cash-balance'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 675,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('current-user')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 676,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'dashboard'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 677,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'update-status'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 680,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'wa-status'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 681,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'wa-enqueue'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 682,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'analytics'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 683,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'reports'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 684,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('blacklist')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 685,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('reminders')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 686,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'login' || route === 'logout' || route.startsWith('auth/')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 687,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('setup/')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 688,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('settings')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 689,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('repairs')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 690,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('repair-part')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 691,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('repair-parts-sales')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 694,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'loyalty-redeem'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 695,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'loyalty-adjust'"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 696,
+      "why": "NO_RESPONSE",
+      "cond": "route.startsWith('loyalty')"
+    },
+    {
+      "file": "db/middleware.js",
+      "line": 729,
+      "why": "NO_RESPONSE",
+      "cond": "route === 'login' || route === 'auth/login' || route.startsWith('setup/') || route === 'users/active'"
+    }
+  ],
+  "operations": [
+    {
+      "file": "db.js",
+      "line": 26591,
+      "kind": "exact",
+      "route": "accessories-bulk-import",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessories-bulk-import|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 26736,
+      "kind": "exact",
+      "route": "accessories/average-prices",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessories/average-prices|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5623,
+      "kind": "exact",
+      "route": "accessories",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessories|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 26277,
+      "kind": "exact",
+      "route": "accessories",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessories|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29797,
+      "kind": "exact",
+      "route": "accessory-movements",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-movements|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29982,
+      "kind": "exact",
+      "route": "accessory-movements",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-movements|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 12080,
+      "kind": "exact",
+      "route": "accessory-purchase-return",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-purchase-return|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 10197,
+      "kind": "exact",
+      "route": "accessory-purchase-returns",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-purchase-returns|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29748,
+      "kind": "exact",
+      "route": "accessory-purchases",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-purchases|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 27333,
+      "kind": "exact",
+      "route": "accessory-return",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-return|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 27072,
+      "kind": "exact",
+      "route": "accessory-sale",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-sale|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 26997,
+      "kind": "exact",
+      "route": "accessory-sales",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|accessory-sales|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 13717,
+      "kind": "exact",
+      "route": "account-adjustment-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|account-adjustment-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13812,
+      "kind": "exact",
+      "route": "account-adjustment-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|account-adjustment-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13774,
+      "kind": "exact",
+      "route": "account-adjustments",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|account-adjustments|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 13576,
+      "kind": "exact",
+      "route": "account-disbursement",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|account-disbursement|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13576,
+      "kind": "exact",
+      "route": "account-receipt",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|account-receipt|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3605,
+      "kind": "exact",
+      "route": "api/lock/acquire",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/lock/acquire|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3657,
+      "kind": "exact",
+      "route": "api/lock/check",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/lock/check|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3675,
+      "kind": "exact",
+      "route": "api/lock/list",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/lock/list|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3633,
+      "kind": "exact",
+      "route": "api/lock/release",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/lock/release|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3284,
+      "kind": "exact",
+      "route": "api/network/block-client",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/block-client|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3227,
+      "kind": "exact",
+      "route": "api/network/client-heartbeat",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/client-heartbeat|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2979,
+      "kind": "exact",
+      "route": "api/network/client-info",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/client-info|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3356,
+      "kind": "exact",
+      "route": "api/network/configure",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/configure|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3048,
+      "kind": "exact",
+      "route": "api/network/connected-clients",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/connected-clients|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3335,
+      "kind": "exact",
+      "route": "api/network/current-config",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/current-config|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3446,
+      "kind": "exact",
+      "route": "api/network/discover",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/discover|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3304,
+      "kind": "exact",
+      "route": "api/network/local-ips",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/local-ips|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3199,
+      "kind": "exact",
+      "route": "api/network/pairing-pin/regenerate",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/pairing-pin/regenerate|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3188,
+      "kind": "exact",
+      "route": "api/network/pairing-pin",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/pairing-pin|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3427,
+      "kind": "exact",
+      "route": "api/network/ping",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/ping|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3090,
+      "kind": "exact",
+      "route": "api/network/register-client",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/register-client|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3266,
+      "kind": "exact",
+      "route": "api/network/remove-client",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/remove-client|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3246,
+      "kind": "exact",
+      "route": "api/network/rename-client",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/rename-client|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3366,
+      "kind": "exact",
+      "route": "api/network/test-connection",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/network/test-connection|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3573,
+      "kind": "exact",
+      "route": "api/sync/check",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/sync/check|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3593,
+      "kind": "exact",
+      "route": "api/sync/timestamps",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|api/sync/timestamps|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10000,
+      "kind": "exact",
+      "route": "archive-device",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|archive-device|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 26457,
+      "kind": "exact",
+      "route": "assets-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|assets-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21967,
+      "kind": "exact",
+      "route": "attendance-session-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|attendance-session-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21952,
+      "kind": "exact",
+      "route": "attendance-sessions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|attendance-sessions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23300,
+      "kind": "exact",
+      "route": "audit-log",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|audit-log|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4212,
+      "kind": "exact",
+      "route": "auth/login",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/login|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4327,
+      "kind": "exact",
+      "route": "auth/logout",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/logout|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2721,
+      "kind": "exact",
+      "route": "auth/owner-login",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/owner-login|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2820,
+      "kind": "exact",
+      "route": "auth/owner-reset/apply",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/owner-reset/apply|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2785,
+      "kind": "exact",
+      "route": "auth/owner-reset/request",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/owner-reset/request|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2796,
+      "kind": "exact",
+      "route": "auth/owner-reset/verify",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/owner-reset/verify|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4386,
+      "kind": "exact",
+      "route": "auth/verify-admin",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/verify-admin|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4341,
+      "kind": "exact",
+      "route": "auth/verify",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|auth/verify|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3861,
+      "kind": "exact",
+      "route": "backup-history",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|backup-history|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41598,
+      "kind": "exact",
+      "route": "bank-accounts/sync-wallets",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|bank-accounts/sync-wallets|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 41497,
+      "kind": "exact",
+      "route": "bank-accounts",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|bank-accounts|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41525,
+      "kind": "exact",
+      "route": "bank-accounts",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|bank-accounts|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 35213,
+      "kind": "exact",
+      "route": "barcode-config",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|barcode-config|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23725,
+      "kind": "exact",
+      "route": "blacklist",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|blacklist|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23754,
+      "kind": "exact",
+      "route": "blacklist",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|blacklist|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16020,
+      "kind": "exact",
+      "route": "branch-requests/create",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-requests/create|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16074,
+      "kind": "exact",
+      "route": "branch-requests/incoming-count",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-requests/incoming-count|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16067,
+      "kind": "exact",
+      "route": "branch-requests/incoming",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-requests/incoming|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16061,
+      "kind": "exact",
+      "route": "branch-requests/outgoing",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-requests/outgoing|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16126,
+      "kind": "exact",
+      "route": "branch-scope",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-scope|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16118,
+      "kind": "exact",
+      "route": "branch-scope",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-scope|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16132,
+      "kind": "exact",
+      "route": "branch-scopes",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-scopes|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15957,
+      "kind": "exact",
+      "route": "branch-search",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-search|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16405,
+      "kind": "exact",
+      "route": "branch-sync/now",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-sync/now|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16384,
+      "kind": "exact",
+      "route": "branch-sync/status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-sync/status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16181,
+      "kind": "exact",
+      "route": "branch-transfers/in-transit",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/in-transit|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16166,
+      "kind": "exact",
+      "route": "branch-transfers/incoming",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/incoming|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15743,
+      "kind": "exact",
+      "route": "branch-transfers/items",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/items|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15775,
+      "kind": "exact",
+      "route": "branch-transfers/my-warehouses",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/my-warehouses|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15790,
+      "kind": "exact",
+      "route": "branch-transfers/send-sku",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/send-sku|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15841,
+      "kind": "exact",
+      "route": "branch-transfers/send",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branch-transfers/send|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14942,
+      "kind": "exact",
+      "route": "branches-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15202,
+      "kind": "exact",
+      "route": "branches-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14978,
+      "kind": "exact",
+      "route": "branches-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14936,
+      "kind": "exact",
+      "route": "branches/current",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/current|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15447,
+      "kind": "exact",
+      "route": "branches/join-by-code",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/join-by-code|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15356,
+      "kind": "exact",
+      "route": "branches/join-code",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/join-code|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15406,
+      "kind": "exact",
+      "route": "branches/join-preview",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/join-preview|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15028,
+      "kind": "exact",
+      "route": "branches/join-token",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/join-token|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 15127,
+      "kind": "exact",
+      "route": "branches/join",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/join|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15658,
+      "kind": "exact",
+      "route": "branches/set-device",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/set-device|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 15046,
+      "kind": "exact",
+      "route": "branches/set-sync-token",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches/set-sync-token|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14928,
+      "kind": "exact",
+      "route": "branches",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|branches|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 11804,
+      "kind": "exact",
+      "route": "bulk-purchase-reverse",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|bulk-purchase-reverse|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 33109,
+      "kind": "exact",
+      "route": "buy-device-from-customer",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|buy-device-from-customer|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 9850,
+      "kind": "exact",
+      "route": "cancel-sale",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cancel-sale|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19575,
+      "kind": "exact",
+      "route": "cash-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cash-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31622,
+      "kind": "exact",
+      "route": "cash-drawer-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cash-drawer-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19492,
+      "kind": "exact",
+      "route": "cash-in-shop",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cash-in-shop|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 13965,
+      "kind": "exact",
+      "route": "cash-ledger",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cash-ledger|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 14042,
+      "kind": "exact",
+      "route": "cash-ledger",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cash-ledger|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5147,
+      "kind": "exact",
+      "route": "check-cash-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|check-cash-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5112,
+      "kind": "exact",
+      "route": "check-wallet-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|check-wallet-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3906,
+      "kind": "exact",
+      "route": "clear-all-data",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clear-all-data|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13870,
+      "kind": "exact",
+      "route": "client-recent",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|client-recent|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 13859,
+      "kind": "exact",
+      "route": "client-statement",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|client-statement|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 12926,
+      "kind": "exact",
+      "route": "clients-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 12978,
+      "kind": "exact",
+      "route": "clients-bulk-import",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-bulk-import|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13125,
+      "kind": "exact",
+      "route": "clients-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13185,
+      "kind": "exact",
+      "route": "clients-payment",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-payment|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13483,
+      "kind": "exact",
+      "route": "clients-payout",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-payout|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13047,
+      "kind": "exact",
+      "route": "clients-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 12640,
+      "kind": "exact",
+      "route": "clients/top",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients/top|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 12692,
+      "kind": "exact",
+      "route": "clients",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|clients|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3821,
+      "kind": "exact",
+      "route": "cloud-backup/status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cloud-backup/status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3838,
+      "kind": "exact",
+      "route": "cloud-backup/upload-now",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|cloud-backup/upload-now|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 3791,
+      "kind": "exact",
+      "route": "create-backup",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|create-backup|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 33087,
+      "kind": "exact",
+      "route": "current-user-role",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|current-user-role|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5545,
+      "kind": "exact",
+      "route": "damaged-items",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|damaged-items|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 18037,
+      "kind": "exact",
+      "route": "dashboard-alerts",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|dashboard-alerts|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 32243,
+      "kind": "exact",
+      "route": "dashboard-extra-profits",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|dashboard-extra-profits|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 17718,
+      "kind": "exact",
+      "route": "dashboard-kpis",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|dashboard-kpis|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 17903,
+      "kind": "exact",
+      "route": "dashboard-timeseries",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|dashboard-timeseries|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29318,
+      "kind": "exact",
+      "route": "debtors/remind",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|debtors/remind|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29277,
+      "kind": "exact",
+      "route": "debtors",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|debtors|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10020,
+      "kind": "exact",
+      "route": "delete-device",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|delete-device|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 9921,
+      "kind": "exact",
+      "route": "delete-sale",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|delete-sale|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5575,
+      "kind": "exact",
+      "route": "device-brands",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|device-brands|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 11068,
+      "kind": "exact",
+      "route": "devices/average-prices",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|devices/average-prices|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5586,
+      "kind": "exact",
+      "route": "devices",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|devices|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22228,
+      "kind": "exact",
+      "route": "drawer-employee-advance",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|drawer-employee-advance|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 32156,
+      "kind": "exact",
+      "route": "drawer-guard-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|drawer-guard-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31876,
+      "kind": "exact",
+      "route": "drawer-wallets-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|drawer-wallets-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 9235,
+      "kind": "exact",
+      "route": "edit-invoice-item",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|edit-invoice-item|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 22988,
+      "kind": "exact",
+      "route": "employee-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22146,
+      "kind": "exact",
+      "route": "employee-advance-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-advance-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22107,
+      "kind": "exact",
+      "route": "employee-advances",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-advances|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21903,
+      "kind": "exact",
+      "route": "employee-attendance-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-attendance-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21813,
+      "kind": "exact",
+      "route": "employee-attendance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-attendance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22137,
+      "kind": "exact",
+      "route": "employee-availability",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-availability|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22441,
+      "kind": "exact",
+      "route": "employee-bonus-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-bonus-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22425,
+      "kind": "exact",
+      "route": "employee-bonuses",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-bonuses|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21867,
+      "kind": "exact",
+      "route": "employee-clock",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-clock|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22815,
+      "kind": "exact",
+      "route": "employee-day-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-day-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22383,
+      "kind": "exact",
+      "route": "employee-deduction-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-deduction-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22469,
+      "kind": "exact",
+      "route": "employee-deductions-apply",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-deductions-apply|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22367,
+      "kind": "exact",
+      "route": "employee-deductions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-deductions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21383,
+      "kind": "exact",
+      "route": "employee-salaries",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-salaries|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21417,
+      "kind": "exact",
+      "route": "employee-salary-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-salary-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21750,
+      "kind": "exact",
+      "route": "employee-salary-deduction-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-salary-deduction-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21740,
+      "kind": "exact",
+      "route": "employee-salary-deductions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-salary-deductions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22900,
+      "kind": "exact",
+      "route": "employee-sales-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-sales-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21250,
+      "kind": "exact",
+      "route": "employee-statement",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-statement|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22506,
+      "kind": "exact",
+      "route": "employee-vacation-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-vacation-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22485,
+      "kind": "exact",
+      "route": "employee-vacations",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employee-vacations|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21204,
+      "kind": "exact",
+      "route": "employees-basic",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employees-basic|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22028,
+      "kind": "exact",
+      "route": "employees-stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employees-stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 21209,
+      "kind": "exact",
+      "route": "employees",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|employees|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19133,
+      "kind": "exact",
+      "route": "expense-categories",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-categories|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19141,
+      "kind": "exact",
+      "route": "expense-category-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-category-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19152,
+      "kind": "exact",
+      "route": "expense-category-toggle",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-category-toggle|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19086,
+      "kind": "exact",
+      "route": "expense-recurring-generate",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-recurring-generate|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19074,
+      "kind": "exact",
+      "route": "expense-recurring-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-recurring-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19057,
+      "kind": "exact",
+      "route": "expense-recurring",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expense-recurring|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19223,
+      "kind": "exact",
+      "route": "expenses-list",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expenses-list|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19247,
+      "kind": "exact",
+      "route": "expenses-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|expenses-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 17613,
+      "kind": "exact",
+      "route": "export-csv",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|export-csv|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31751,
+      "kind": "exact",
+      "route": "fix-old-returns",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|fix-old-returns|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 32743,
+      "kind": "exact",
+      "route": "general-accounts-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|general-accounts-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4562,
+      "kind": "exact",
+      "route": "global-device-search",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|global-device-search|GET"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1327,
+      "kind": "exact",
+      "route": "held-invoices/legacy-import",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": false,
+      "key": "exact|held-invoices/legacy-import|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1328,
+      "kind": "exact",
+      "route": "held-invoices/mark-paid-manually",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": false,
+      "key": "exact|held-invoices/mark-paid-manually|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1322,
+      "kind": "exact",
+      "route": "held-invoices",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-invoices|GET"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1322,
+      "kind": "exact",
+      "route": "held-invoices",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-invoices|POST"
+    },
+    {
+      "file": "db/held-purchases.js",
+      "line": 597,
+      "kind": "exact",
+      "route": "held-purchases",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-purchases|GET"
+    },
+    {
+      "file": "db/held-purchases.js",
+      "line": 597,
+      "kind": "exact",
+      "route": "held-purchases",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-purchases|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1305,
+      "kind": "exact",
+      "route": "held-settings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-settings|GET"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1305,
+      "kind": "exact",
+      "route": "held-settings",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-settings|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1305,
+      "kind": "exact",
+      "route": "held-settings",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|held-settings|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 24988,
+      "kind": "exact",
+      "route": "installment-breakdown",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-breakdown|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 24664,
+      "kind": "exact",
+      "route": "installment-create",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-create|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 24925,
+      "kind": "exact",
+      "route": "installment-due",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-due|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 24187,
+      "kind": "exact",
+      "route": "installment-plans",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-plans|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 24107,
+      "kind": "exact",
+      "route": "installment-plans",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-plans|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 24885,
+      "kind": "exact",
+      "route": "installment-stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|installment-stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5133,
+      "kind": "exact",
+      "route": "integrity-check",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|integrity-check|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10413,
+      "kind": "exact",
+      "route": "inventory-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 10524,
+      "kind": "exact",
+      "route": "inventory-bulk-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-bulk-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 32733,
+      "kind": "exact",
+      "route": "inventory-cost-changes",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-cost-changes|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4979,
+      "kind": "exact",
+      "route": "inventory-group-units",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-group-units|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4917,
+      "kind": "exact",
+      "route": "inventory-groups",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-groups|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5019,
+      "kind": "exact",
+      "route": "inventory-locations",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-locations|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4963,
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-min-stock|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4966,
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-min-stock|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5007,
+      "kind": "exact",
+      "route": "inventory-sku-by-code",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-sku-by-code|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5001,
+      "kind": "exact",
+      "route": "inventory-skus-of",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-skus-of|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5035,
+      "kind": "exact",
+      "route": "inventory-stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory-stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4625,
+      "kind": "exact",
+      "route": "inventory",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|inventory|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23610,
+      "kind": "exact",
+      "route": "invoice-counters",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|invoice-counters|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 7603,
+      "kind": "exact",
+      "route": "invoice-seller",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|invoice-seller|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 7949,
+      "kind": "exact",
+      "route": "invoices",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|invoices|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6861,
+      "kind": "exact",
+      "route": "item-ledger",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|item-ledger|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6726,
+      "kind": "exact",
+      "route": "item-purchases-stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|item-purchases-stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2442,
+      "kind": "exact",
+      "route": "license/activate",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/activate|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2936,
+      "kind": "exact",
+      "route": "license/addons",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/addons|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2942,
+      "kind": "exact",
+      "route": "license/check-user-limit",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/check-user-limit|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2428,
+      "kind": "exact",
+      "route": "license/machine-id",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/machine-id|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2853,
+      "kind": "exact",
+      "route": "license/start-trial",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/start-trial|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2909,
+      "kind": "exact",
+      "route": "license/status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2460,
+      "kind": "exact",
+      "route": "license/transfer-info",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/transfer-info|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2479,
+      "kind": "exact",
+      "route": "license/transfer",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/transfer|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2896,
+      "kind": "exact",
+      "route": "license/trial-status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|license/trial-status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 18537,
+      "kind": "exact",
+      "route": "loans-outstanding",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|loans-outstanding|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4212,
+      "kind": "exact",
+      "route": "login",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|login|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4327,
+      "kind": "exact",
+      "route": "logout",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|logout|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13455,
+      "kind": "exact",
+      "route": "loyalty-adjust",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|loyalty-adjust|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13366,
+      "kind": "exact",
+      "route": "loyalty-redeem",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|loyalty-redeem|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 13329,
+      "kind": "exact",
+      "route": "loyalty-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|loyalty-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 13354,
+      "kind": "exact",
+      "route": "loyalty-transactions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|loyalty-transactions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 32274,
+      "kind": "exact",
+      "route": "main-safe-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|main-safe-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29050,
+      "kind": "exact",
+      "route": "marketing-audience",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|marketing-audience|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 26138,
+      "kind": "exact",
+      "route": "meta/accessories-columns",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|meta/accessories-columns|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 27950,
+      "kind": "exact",
+      "route": "money-transfer",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|money-transfer|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28157,
+      "kind": "exact",
+      "route": "money-transfers-summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|money-transfers-summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28114,
+      "kind": "exact",
+      "route": "money-transfers",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|money-transfers|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22943,
+      "kind": "exact",
+      "route": "my-sales-target",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|my-sales-target|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31830,
+      "kind": "exact",
+      "route": "old-returns-status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|old-returns-status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16855,
+      "kind": "exact",
+      "route": "partner-calculate-profits",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-calculate-profits|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 17223,
+      "kind": "exact",
+      "route": "partner-confirm-distribution",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-confirm-distribution|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 17583,
+      "kind": "exact",
+      "route": "partner-distribution-cancel",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-distribution-cancel|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 17505,
+      "kind": "exact",
+      "route": "partner-distribution-pay",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-distribution-pay|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 17480,
+      "kind": "exact",
+      "route": "partner-distributions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-distributions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16503,
+      "kind": "exact",
+      "route": "partner-draw-cancel",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-draw-cancel|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16462,
+      "kind": "exact",
+      "route": "partner-draw-pay",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-draw-pay|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16442,
+      "kind": "exact",
+      "route": "partner-draws-due",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-draws-due|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16447,
+      "kind": "exact",
+      "route": "partner-draws",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-draws|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16427,
+      "kind": "exact",
+      "route": "partner-monthly-draw-set",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-monthly-draw-set|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 17364,
+      "kind": "exact",
+      "route": "partner-statement",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-statement|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16740,
+      "kind": "exact",
+      "route": "partner-transaction-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-transaction-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16712,
+      "kind": "exact",
+      "route": "partner-transactions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partner-transactions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16519,
+      "kind": "exact",
+      "route": "partners-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partners-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16662,
+      "kind": "exact",
+      "route": "partners-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partners-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16610,
+      "kind": "exact",
+      "route": "partners-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partners-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 16417,
+      "kind": "exact",
+      "route": "partners",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|partners|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41253,
+      "kind": "exact",
+      "route": "payment-wallets",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|payment-wallets|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41314,
+      "kind": "exact",
+      "route": "payment-wallets",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|payment-wallets|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 7666,
+      "kind": "exact",
+      "route": "pos-checkout",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|pos-checkout|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5258,
+      "kind": "exact",
+      "route": "pos-purchase",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|pos-purchase|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 10748,
+      "kind": "exact",
+      "route": "product-search",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|product-search|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 17709,
+      "kind": "exact",
+      "route": "profit-statement",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|profit-statement|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 11192,
+      "kind": "exact",
+      "route": "purchase-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 11148,
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-attachments|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 11165,
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-attachments|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 11467,
+      "kind": "exact",
+      "route": "purchase-edit",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-edit|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 30382,
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-invoices|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31291,
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-invoices|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29552,
+      "kind": "exact",
+      "route": "purchase-orders-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-orders-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29535,
+      "kind": "exact",
+      "route": "purchase-orders-mark-sent",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-orders-mark-sent|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29515,
+      "kind": "exact",
+      "route": "purchase-orders-save",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-orders-save|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29494,
+      "kind": "exact",
+      "route": "purchase-orders",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-orders|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 11873,
+      "kind": "exact",
+      "route": "purchase-return",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-return|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 10109,
+      "kind": "exact",
+      "route": "purchase-returns",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchase-returns|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6653,
+      "kind": "exact",
+      "route": "purchases-feed-details",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchases-feed-details|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6506,
+      "kind": "exact",
+      "route": "purchases-feed",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchases-feed|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10296,
+      "kind": "exact",
+      "route": "purchases",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|purchases|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23901,
+      "kind": "exact",
+      "route": "qr",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|qr|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5810,
+      "kind": "exact",
+      "route": "quick-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|quick-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18275,
+      "kind": "exact",
+      "route": "reminders-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reminders-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18315,
+      "kind": "exact",
+      "route": "reminders-complete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reminders-complete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18322,
+      "kind": "exact",
+      "route": "reminders-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reminders-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18294,
+      "kind": "exact",
+      "route": "reminders-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reminders-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18262,
+      "kind": "exact",
+      "route": "reminders",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reminders|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 39212,
+      "kind": "exact",
+      "route": "repair-day-closings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-day-closings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 27525,
+      "kind": "exact",
+      "route": "repair-part-sale",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-part-sale|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 39646,
+      "kind": "exact",
+      "route": "repair-parts-bulk-import",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-bulk-import|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 39843,
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-movements|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 39941,
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-movements|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 27816,
+      "kind": "exact",
+      "route": "repair-parts-pos-sales",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-pos-sales|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 12446,
+      "kind": "exact",
+      "route": "repair-parts-purchase-return",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-purchase-return|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 10241,
+      "kind": "exact",
+      "route": "repair-parts-purchase-returns",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-purchase-returns|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 39883,
+      "kind": "exact",
+      "route": "repair-parts-purchases",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-purchases|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6102,
+      "kind": "exact",
+      "route": "repair-parts-sales-feed",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-sales-feed|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 40533,
+      "kind": "exact",
+      "route": "repair-parts-sales",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts-sales|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 39775,
+      "kind": "exact",
+      "route": "repair-parts/average-prices",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts/average-prices|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 39358,
+      "kind": "exact",
+      "route": "repair-parts",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 39559,
+      "kind": "exact",
+      "route": "repair-parts",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-parts|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23921,
+      "kind": "exact",
+      "route": "repair-track/enable",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repair-track/enable|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 34851,
+      "kind": "exact",
+      "route": "repairs-batch",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs-batch|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 35067,
+      "kind": "exact",
+      "route": "repairs-customer-suggest",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs-customer-suggest|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 35857,
+      "kind": "exact",
+      "route": "repairs-warranty-check",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs-warranty-check|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 34614,
+      "kind": "exact",
+      "route": "repairs/attachments",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/attachments|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 37073,
+      "kind": "exact",
+      "route": "repairs/client-batch-payment",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/client-batch-payment|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38275,
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/close-day|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 38557,
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/close-day|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 34216,
+      "kind": "exact",
+      "route": "repairs/damaged-parts",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/damaged-parts|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 34306,
+      "kind": "exact",
+      "route": "repairs/day-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/day-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 37494,
+      "kind": "exact",
+      "route": "repairs/invoice-number",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/invoice-number|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 37698,
+      "kind": "exact",
+      "route": "repairs/invoices",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/invoices|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 33999,
+      "kind": "exact",
+      "route": "repairs/kpis",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/kpis|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 38774,
+      "kind": "exact",
+      "route": "repairs/open-day",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/open-day|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38213,
+      "kind": "exact",
+      "route": "repairs/pay-tech-commission",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/pay-tech-commission|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38191,
+      "kind": "exact",
+      "route": "repairs/pending-commissions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/pending-commissions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 38034,
+      "kind": "exact",
+      "route": "repairs/shift-cash",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-cash|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 33731,
+      "kind": "exact",
+      "route": "repairs/shift-details",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-details|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 38089,
+      "kind": "exact",
+      "route": "repairs/shift-expense",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-expense|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38058,
+      "kind": "exact",
+      "route": "repairs/shift-fund",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-fund|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38160,
+      "kind": "exact",
+      "route": "repairs/shift-supplier-payment",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-supplier-payment|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38135,
+      "kind": "exact",
+      "route": "repairs/shift-suppliers",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift-suppliers|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 37858,
+      "kind": "exact",
+      "route": "repairs/shift/close",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift/close|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 37921,
+      "kind": "exact",
+      "route": "repairs/shift/closings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift/closings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 37788,
+      "kind": "exact",
+      "route": "repairs/shift/preview",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/shift/preview|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 33664,
+      "kind": "exact",
+      "route": "repairs/stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 34134,
+      "kind": "exact",
+      "route": "repairs/summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs/summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 34405,
+      "kind": "exact",
+      "route": "repairs",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 34635,
+      "kind": "exact",
+      "route": "repairs",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|repairs|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 7242,
+      "kind": "exact",
+      "route": "reports-pricing-margin",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|reports-pricing-margin|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2636,
+      "kind": "exact",
+      "route": "restore/cancel",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/cancel|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2504,
+      "kind": "exact",
+      "route": "restore/claim",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/claim|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2552,
+      "kind": "exact",
+      "route": "restore/cloud-list",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/cloud-list|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 2573,
+      "kind": "exact",
+      "route": "restore/download",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/download|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2616,
+      "kind": "exact",
+      "route": "restore/reset-confirm",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/reset-confirm|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2605,
+      "kind": "exact",
+      "route": "restore/reset-request",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/reset-request|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 2632,
+      "kind": "exact",
+      "route": "restore/status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|restore/status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 8496,
+      "kind": "exact",
+      "route": "return-invoice",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|return-invoice|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 9707,
+      "kind": "exact",
+      "route": "return-sale",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|return-sale|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19498,
+      "kind": "exact",
+      "route": "safe-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 32496,
+      "kind": "exact",
+      "route": "safe-month-close",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-month-close|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 32456,
+      "kind": "exact",
+      "route": "safe-month-closings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-month-closings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 32559,
+      "kind": "exact",
+      "route": "safe-month-reopen",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-month-reopen|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19288,
+      "kind": "exact",
+      "route": "safe-reconciliation",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-reconciliation|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19396,
+      "kind": "exact",
+      "route": "safe-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 33439,
+      "kind": "exact",
+      "route": "safe-to-drawer-transfer",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-to-drawer-transfer|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18559,
+      "kind": "exact",
+      "route": "safe-transaction-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transaction-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18834,
+      "kind": "exact",
+      "route": "safe-transaction-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transaction-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18906,
+      "kind": "exact",
+      "route": "safe-transaction-edit",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transaction-edit|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19028,
+      "kind": "exact",
+      "route": "safe-transaction-templates",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transaction-templates|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19031,
+      "kind": "exact",
+      "route": "safe-transaction-templates",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transaction-templates|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18979,
+      "kind": "exact",
+      "route": "safe-transactions-bulk-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transactions-bulk-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18335,
+      "kind": "exact",
+      "route": "safe-transactions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transactions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 18742,
+      "kind": "exact",
+      "route": "safe-transfer-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|safe-transfer-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22879,
+      "kind": "exact",
+      "route": "sales-commissions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sales-commissions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6237,
+      "kind": "exact",
+      "route": "sales-general-feed",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sales-general-feed|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6399,
+      "kind": "exact",
+      "route": "sales-general-stats",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sales-general-stats|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 6385,
+      "kind": "exact",
+      "route": "sales-return-fees",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sales-return-fees|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5923,
+      "kind": "exact",
+      "route": "sales",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sales|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 7309,
+      "kind": "exact",
+      "route": "sell",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sell|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4485,
+      "kind": "exact",
+      "route": "session-terminate",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|session-terminate|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4422,
+      "kind": "exact",
+      "route": "session/keepalive",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|session/keepalive|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4404,
+      "kind": "exact",
+      "route": "session",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|session|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4454,
+      "kind": "exact",
+      "route": "sessions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sessions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3695,
+      "kind": "exact",
+      "route": "settings/check-setup",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|settings/check-setup|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4034,
+      "kind": "exact",
+      "route": "settings/first-setup",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|settings/first-setup|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23945,
+      "kind": "exact",
+      "route": "settings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|settings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23987,
+      "kind": "exact",
+      "route": "settings",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|settings|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23050,
+      "kind": "exact",
+      "route": "setup/create-admin",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|setup/create-admin|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23041,
+      "kind": "exact",
+      "route": "setup/status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|setup/status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 20004,
+      "kind": "exact",
+      "route": "shift-close",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shift-close|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 19735,
+      "kind": "exact",
+      "route": "shift-closings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shift-closings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 18253,
+      "kind": "exact",
+      "route": "shop-email/snooze",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shop-email/snooze|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29477,
+      "kind": "exact",
+      "route": "shortages/catalog-search",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shortages/catalog-search|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29452,
+      "kind": "exact",
+      "route": "shortages/summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shortages/summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29460,
+      "kind": "exact",
+      "route": "shortages",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|shortages|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41777,
+      "kind": "exact",
+      "route": "stocktakes",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|stocktakes|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41862,
+      "kind": "exact",
+      "route": "stocktakes",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|stocktakes|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 4526,
+      "kind": "exact",
+      "route": "summary",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|summary|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 14729,
+      "kind": "exact",
+      "route": "supplier-payments",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|supplier-payments|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 14761,
+      "kind": "exact",
+      "route": "supplier-sales-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|supplier-sales-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 14608,
+      "kind": "exact",
+      "route": "supplier-transactions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|supplier-transactions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 14206,
+      "kind": "exact",
+      "route": "suppliers-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14247,
+      "kind": "exact",
+      "route": "suppliers-bulk-import",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers-bulk-import|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14359,
+      "kind": "exact",
+      "route": "suppliers-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14449,
+      "kind": "exact",
+      "route": "suppliers-payment",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers-payment|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14312,
+      "kind": "exact",
+      "route": "suppliers-update",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers-update|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 14104,
+      "kind": "exact",
+      "route": "suppliers",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|suppliers|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 16394,
+      "kind": "exact",
+      "route": "sync/cloud-accuracy",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|sync/cloud-accuracy|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 3716,
+      "kind": "exact",
+      "route": "system-info",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|system-info|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22762,
+      "kind": "exact",
+      "route": "technician-commissions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|technician-commissions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 33313,
+      "kind": "exact",
+      "route": "trade-in-device",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|trade-in-device|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28696,
+      "kind": "exact",
+      "route": "transfer-breakdown",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-breakdown|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28401,
+      "kind": "exact",
+      "route": "transfer-create",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-create|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28526,
+      "kind": "exact",
+      "route": "transfer-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18461,
+      "kind": "exact",
+      "route": "transfer-to-cash-drawer",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-to-cash-drawer|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28326,
+      "kind": "exact",
+      "route": "transfer-wallet-adjust",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-wallet-adjust|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28590,
+      "kind": "exact",
+      "route": "transfer-wallet-delete",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-wallet-delete|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28294,
+      "kind": "exact",
+      "route": "transfer-wallet",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-wallet|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28196,
+      "kind": "exact",
+      "route": "transfer-wallets",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfer-wallets|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28826,
+      "kind": "exact",
+      "route": "transfers-close-shift",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-close-shift|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28808,
+      "kind": "exact",
+      "route": "transfers-closing-preview",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-closing-preview|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28852,
+      "kind": "exact",
+      "route": "transfers-closing",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-closing|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28840,
+      "kind": "exact",
+      "route": "transfers-closings",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-closings|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28795,
+      "kind": "exact",
+      "route": "transfers-daily-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-daily-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28869,
+      "kind": "exact",
+      "route": "transfers-deferred-debtors",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-deferred-debtors|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28900,
+      "kind": "exact",
+      "route": "transfers-deferred-repay-void",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-deferred-repay-void|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28882,
+      "kind": "exact",
+      "route": "transfers-deferred-repay",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-deferred-repay|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28625,
+      "kind": "exact",
+      "route": "transfers-list",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-list|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28761,
+      "kind": "exact",
+      "route": "transfers-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|transfers-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10946,
+      "kind": "exact",
+      "route": "update-device",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|update-device|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 33066,
+      "kind": "exact",
+      "route": "update-status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|update-status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19675,
+      "kind": "exact",
+      "route": "user-shift/current",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|user-shift/current|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19711,
+      "kind": "exact",
+      "route": "user-shift/ledger",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|user-shift/ledger|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19639,
+      "kind": "exact",
+      "route": "user-shift/open",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|user-shift/open|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23163,
+      "kind": "exact",
+      "route": "users/active",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users/active|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 4087,
+      "kind": "exact",
+      "route": "users/setup-admin",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users/setup-admin|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23251,
+      "kind": "exact",
+      "route": "users/update-login",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users/update-login|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 23176,
+      "kind": "exact",
+      "route": "users",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23202,
+      "kind": "exact",
+      "route": "users",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 23273,
+      "kind": "exact",
+      "route": "users",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|users|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 32371,
+      "kind": "exact",
+      "route": "vat-report",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|vat-report|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5173,
+      "kind": "exact",
+      "route": "verify-admin",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|verify-admin|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29179,
+      "kind": "exact",
+      "route": "wa-campaign-action",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wa-campaign-action|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29108,
+      "kind": "exact",
+      "route": "wa-campaign-add",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wa-campaign-add|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 29159,
+      "kind": "exact",
+      "route": "wa-campaigns",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wa-campaigns|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 28941,
+      "kind": "exact",
+      "route": "wa-enqueue",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wa-enqueue|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 28928,
+      "kind": "exact",
+      "route": "wa-status",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wa-status|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 32176,
+      "kind": "exact",
+      "route": "wallet-balance",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wallet-balance|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29580,
+      "kind": "exact",
+      "route": "wallet-sms-list",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wallet-sms-list|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 29648,
+      "kind": "exact",
+      "route": "wallet-sms-resolve",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wallet-sms-resolve|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 18385,
+      "kind": "exact",
+      "route": "wallet-transactions",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|wallet-transactions|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 30302,
+      "kind": "exact",
+      "route": "warehouse-items",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouse-items|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 25819,
+      "kind": "exact",
+      "route": "warehouse-transfers/bulk",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouse-transfers/bulk|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 25527,
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouse-transfers|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 25555,
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouse-transfers|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 25068,
+      "kind": "exact",
+      "route": "warehouses",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouses|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 25325,
+      "kind": "exact",
+      "route": "warehouses",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|warehouses|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 32599,
+      "kind": "exact",
+      "route": "zakat-business-snapshot",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "exact|zakat-business-snapshot|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 26931,
+      "kind": "prefix",
+      "route": "accessories/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|accessories/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 26245,
+      "kind": "prefix",
+      "route": "accessories/",
+      "method": "GET",
+      "discriminator": "incl:/movements",
+      "isBlock": true,
+      "key": "prefix|accessories/|GET|incl:/movements"
+    },
+    {
+      "file": "db.js",
+      "line": 26802,
+      "kind": "prefix",
+      "route": "accessories/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|accessories/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 10828,
+      "kind": "prefix",
+      "route": "accessory-history/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|accessory-history/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 22008,
+      "kind": "prefix",
+      "route": "attendance-session-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|attendance-session-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21991,
+      "kind": "prefix",
+      "route": "attendance-session-update/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|attendance-session-update/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 35223,
+      "kind": "prefix",
+      "route": "barcode-config/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|barcode-config/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 23821,
+      "kind": "prefix",
+      "route": "blacklist/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|blacklist/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 23792,
+      "kind": "prefix",
+      "route": "blacklist/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|blacklist/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 16084,
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "method": "POST",
+      "discriminator": "ends:/cancel",
+      "isBlock": true,
+      "key": "prefix|branch-requests/|POST|ends:/cancel"
+    },
+    {
+      "file": "db.js",
+      "line": 16097,
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "method": "POST",
+      "discriminator": "ends:/decline",
+      "isBlock": true,
+      "key": "prefix|branch-requests/|POST|ends:/decline"
+    },
+    {
+      "file": "db.js",
+      "line": 16195,
+      "kind": "prefix",
+      "route": "branch-transfers/",
+      "method": "POST",
+      "discriminator": "ends:/receive",
+      "isBlock": true,
+      "key": "prefix|branch-transfers/|POST|ends:/receive"
+    },
+    {
+      "file": "db.js",
+      "line": 23655,
+      "kind": "prefix",
+      "route": "check-imei/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|check-imei/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10868,
+      "kind": "prefix",
+      "route": "device-history/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|device-history/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10068,
+      "kind": "prefix",
+      "route": "device/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|device/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 22306,
+      "kind": "prefix",
+      "route": "employee-advance-approve/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-advance-approve/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22340,
+      "kind": "prefix",
+      "route": "employee-advance-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-advance-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22318,
+      "kind": "prefix",
+      "route": "employee-advance-pay/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-advance-pay/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22312,
+      "kind": "prefix",
+      "route": "employee-advance-reject/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-advance-reject/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22014,
+      "kind": "prefix",
+      "route": "employee-attendance-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-attendance-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22457,
+      "kind": "prefix",
+      "route": "employee-bonus-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-bonus-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22399,
+      "kind": "prefix",
+      "route": "employee-deduction-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-deduction-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22962,
+      "kind": "prefix",
+      "route": "employee-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21785,
+      "kind": "prefix",
+      "route": "employee-salary-deduction-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-salary-deduction-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 21716,
+      "kind": "prefix",
+      "route": "employee-salary-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-salary-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22557,
+      "kind": "prefix",
+      "route": "employee-salary-pay/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-salary-pay/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22656,
+      "kind": "prefix",
+      "route": "employee-update/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-update/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22523,
+      "kind": "prefix",
+      "route": "employee-vacation-approve/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-vacation-approve/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22548,
+      "kind": "prefix",
+      "route": "employee-vacation-delete/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-vacation-delete/|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 22542,
+      "kind": "prefix",
+      "route": "employee-vacation-reject/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|employee-vacation-reject/|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1330,
+      "kind": "prefix",
+      "route": "held-invoices/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|held-invoices/|GET"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1330,
+      "kind": "prefix",
+      "route": "held-invoices/",
+      "method": "PATCH",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|held-invoices/|PATCH"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1330,
+      "kind": "prefix",
+      "route": "held-invoices/",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|held-invoices/|POST"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "line": 1330,
+      "kind": "prefix",
+      "route": "held-invoices/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|held-invoices/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 8192,
+      "kind": "prefix",
+      "route": "invoice-by-code/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|invoice-by-code/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23620,
+      "kind": "prefix",
+      "route": "invoice-counters/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|invoice-counters/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 23576,
+      "kind": "prefix",
+      "route": "invoice-number/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|invoice-number/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 8234,
+      "kind": "prefix",
+      "route": "invoice/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|invoice/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 10781,
+      "kind": "prefix",
+      "route": "repair-part-history/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repair-part-history/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 40382,
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repair-parts/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 40440,
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "method": "POST",
+      "discriminator": "ends:/adjust",
+      "isBlock": true,
+      "key": "prefix|repair-parts/|POST|ends:/adjust"
+    },
+    {
+      "file": "db.js",
+      "line": 40300,
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repair-parts/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 36650,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 35262,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 35336,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "ends:/adjustments",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET|ends:/adjustments"
+    },
+    {
+      "file": "db.js",
+      "line": 35365,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "ends:/aggregates",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET|ends:/aggregates"
+    },
+    {
+      "file": "db.js",
+      "line": 35559,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "ends:/events",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET|ends:/events"
+    },
+    {
+      "file": "db.js",
+      "line": 40474,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "ends:/parts",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET|ends:/parts"
+    },
+    {
+      "file": "db.js",
+      "line": 36855,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "GET",
+      "discriminator": "ends:/payments",
+      "isBlock": true,
+      "key": "prefix|repairs/|GET|ends:/payments"
+    },
+    {
+      "file": "db.js",
+      "line": 35437,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/create-adjustment",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/create-adjustment"
+    },
+    {
+      "file": "db.js",
+      "line": 35580,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/events",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/events"
+    },
+    {
+      "file": "db.js",
+      "line": 37526,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/generate-invoice",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/generate-invoice"
+    },
+    {
+      "file": "db.js",
+      "line": 41092,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/parts/damage-charge",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/parts/damage-charge"
+    },
+    {
+      "file": "db.js",
+      "line": 37141,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/payments",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/payments"
+    },
+    {
+      "file": "db.js",
+      "line": 37283,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "ends:/redeem-loyalty",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|ends:/redeem-loyalty"
+    },
+    {
+      "file": "db.js",
+      "line": 40786,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "incl:/parts/cancel",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|incl:/parts/cancel"
+    },
+    {
+      "file": "db.js",
+      "line": 40902,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "incl:/parts/damaged",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|incl:/parts/damaged"
+    },
+    {
+      "file": "db.js",
+      "line": 41170,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "incl:/parts/deduct",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|incl:/parts/deduct"
+    },
+    {
+      "file": "db.js",
+      "line": 40850,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "incl:/parts/price",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|incl:/parts/price"
+    },
+    {
+      "file": "db.js",
+      "line": 40680,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "POST",
+      "discriminator": "incl:/parts/reserve",
+      "isBlock": true,
+      "key": "prefix|repairs/|POST|incl:/parts/reserve"
+    },
+    {
+      "file": "db.js",
+      "line": 35619,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 35891,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "PUT",
+      "discriminator": "ends:/status",
+      "isBlock": true,
+      "key": "prefix|repairs/|PUT|ends:/status"
+    },
+    {
+      "file": "db.js",
+      "line": 37337,
+      "kind": "prefix",
+      "route": "repairs/",
+      "method": "PUT",
+      "discriminator": "ends:/total_cost",
+      "isBlock": true,
+      "key": "prefix|repairs/|PUT|ends:/total_cost"
+    },
+    {
+      "file": "db.js",
+      "line": 35114,
+      "kind": "prefix",
+      "route": "repairs/by-barcode/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/by-barcode/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 38963,
+      "kind": "prefix",
+      "route": "repairs/day-locked/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/day-locked/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 37739,
+      "kind": "prefix",
+      "route": "repairs/invoices/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|repairs/invoices/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 8143,
+      "kind": "prefix",
+      "route": "return-lookup/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|return-lookup/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19124,
+      "kind": "prefix",
+      "route": "safe-transaction-templates/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|safe-transaction-templates/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 24053,
+      "kind": "prefix",
+      "route": "settings/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|settings/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 4182,
+      "kind": "prefix",
+      "route": "setup/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|setup/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 19755,
+      "kind": "prefix",
+      "route": "shift-closings/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|shift-closings/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23520,
+      "kind": "prefix",
+      "route": "users/",
+      "method": "DELETE",
+      "discriminator": "incl:/permissions",
+      "isBlock": true,
+      "key": "prefix|users/|DELETE|incl:/permissions"
+    },
+    {
+      "file": "db.js",
+      "line": 23373,
+      "kind": "prefix",
+      "route": "users/",
+      "method": "PUT",
+      "discriminator": "incl:/permissions",
+      "isBlock": true,
+      "key": "prefix|users/|PUT|incl:/permissions"
+    },
+    {
+      "file": "db.js",
+      "line": 30337,
+      "kind": "prefix",
+      "route": "warehouse-items/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|warehouse-items/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 26106,
+      "kind": "prefix",
+      "route": "warehouse-transfers/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|warehouse-transfers/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 25473,
+      "kind": "prefix",
+      "route": "warehouses/",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|warehouses/|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 25299,
+      "kind": "prefix",
+      "route": "warehouses/",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|warehouses/|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 25431,
+      "kind": "prefix",
+      "route": "warehouses/",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "prefix|warehouses/|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 26876,
+      "kind": "regex",
+      "route": "^accessories/\\d+/add-quantity$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^accessories/\\d+/add-quantity$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5485,
+      "kind": "regex",
+      "route": "^accessories/\\d+/damage$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^accessories/\\d+/damage$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 26965,
+      "kind": "regex",
+      "route": "^accessories/\\d+/movements$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^accessories/\\d+/movements$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31528,
+      "kind": "regex",
+      "route": "^accessory-movements/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^accessory-movements/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 41719,
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^bank-accounts/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 41644,
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^bank-accounts/\\d+$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41670,
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^bank-accounts/\\d+$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 5457,
+      "kind": "regex",
+      "route": "^devices/\\d+/scrap$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^devices/\\d+/scrap$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 5420,
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^devices/\\d+$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 5430,
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "method": "PATCH",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^devices/\\d+$|PATCH"
+    },
+    {
+      "file": "db.js",
+      "line": 24594,
+      "kind": "regex",
+      "route": "^installment-delete/(\\d+)$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^installment-delete/(\\d+)$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 24265,
+      "kind": "regex",
+      "route": "^installment-pay/(\\d+)$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^installment-pay/(\\d+)$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 24244,
+      "kind": "regex",
+      "route": "^installment-plans/(\\d+)$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^installment-plans/(\\d+)$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 24813,
+      "kind": "regex",
+      "route": "^installment-settle/(\\d+)$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^installment-settle/(\\d+)$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 24482,
+      "kind": "regex",
+      "route": "^installment-update/(\\d+)$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^installment-update/(\\d+)$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 41450,
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^payment-wallets/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 41377,
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^payment-wallets/\\d+$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 41403,
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^payment-wallets/\\d+$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 31332,
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+/cancel$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^purchase-invoices/\\d+/cancel$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 31419,
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^purchase-invoices/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 30462,
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^purchase-invoices/\\d+$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 31312,
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^purchase-invoices/\\d+$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 11709,
+      "kind": "regex",
+      "route": "^purchases/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^purchases/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 39234,
+      "kind": "regex",
+      "route": "^repair-day-closings/(\\d+)/details$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^repair-day-closings/(\\d+)/details$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 40204,
+      "kind": "regex",
+      "route": "^repair-parts-movements/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^repair-parts-movements/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 5515,
+      "kind": "regex",
+      "route": "^repair-parts/\\d+/damage$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^repair-parts/\\d+/damage$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 38992,
+      "kind": "regex",
+      "route": "^repairs/(\\d+)/refund$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^repairs/(\\d+)/refund$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42348,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/commit-counted$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/commit-counted$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42494,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/complete$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/complete$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42204,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count-batch$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/count-batch$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42152,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/count$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42078,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items/\\d+$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/items/\\d+$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 42010,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/items$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 42221,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/status$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/status$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 42691,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/variance-report$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/variance-report$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 42306,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/zero-uncounted$",
+      "method": "POST",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+/zero-uncounted$|POST"
+    },
+    {
+      "file": "db.js",
+      "line": 42655,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 41834,
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^stocktakes/\\d+$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23505,
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "method": "DELETE",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^users/(\\d+)/permissions$|DELETE"
+    },
+    {
+      "file": "db.js",
+      "line": 23449,
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^users/(\\d+)/permissions$|GET"
+    },
+    {
+      "file": "db.js",
+      "line": 23472,
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "method": "PUT",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^users/(\\d+)/permissions$|PUT"
+    },
+    {
+      "file": "db.js",
+      "line": 23349,
+      "kind": "regex",
+      "route": "^users/\\d+/activity$",
+      "method": "GET",
+      "discriminator": "",
+      "isBlock": true,
+      "key": "regex|^users/\\d+/activity$|GET"
+    }
+  ]
+}

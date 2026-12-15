@@ -1,0 +1,254 @@
+{
+  "steps": [
+    {
+      "step": "login",
+      "ref": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "sessionId": "8dc81a8850b8d5f2ad857c223f6d293daf14c78e8c3f7d176507d2cf2de605ca",
+          "user": {
+            "id": 1,
+            "username": "admin",
+            "displayName": "المدير",
+            "role": "admin",
+            "permissions": {
+              "homePage": "index.html",
+              "pages": [
+                "*"
+              ],
+              "resources": {
+                "*": {
+                  "read": true,
+                  "write": true,
+                  "delete": true
+                }
+              },
+              "capabilities": {
+                "canManageUsers": true,
+                "canViewReports": true,
+                "canEditSettings": true,
+                "canDeleteRecords": true,
+                "canViewCash": true,
+                "canExport": true,
+                "canViewCashDrawer": true,
+                "canViewPosInvoices": true,
+                "canEditPrices": true,
+                "maxDiscountPercent": 0
+              }
+            },
+            "last_login": "2026-12-12 23:21:58"
+          }
+        },
+        "text": "{\"success\":true,\"sessionId\":\"8dc81a8850b8d5f2ad857c223f6d293daf14c78e8c3f7d176507d2cf2de605ca\",\"user\":{\"id\":1,\"username\":\"admin\",\"displayName\":\"المدير\",\"role\":\"admin\",\"permissions\":{\"homePage\":\"index.html\",\"pages\":[\"*\"],\"resources\":{\"*\":{\"read\":true,\"write\":true,\"delete\":true}},\"capabilities\":{\"canManageUsers\":true,\"canViewReports\":true,\"canEditSettings\":true,\"canDeleteRecords\":true,\"canViewCash\":true,\"canExport\":true,\"canViewCashDrawer\":true,\"canViewPosInvoices\":true,\"canEditPrices\":true,\"maxDiscountPercent\":0}},\"last_login\":\"2026-12-12 23:21:58\"}}"
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "sessionId": "120f9d1dbc463fe8c676bdabea5a71a9509351388cd573a15b5985f6bb336428",
+          "user": {
+            "id": 1,
+            "username": "AUDITOR",
+            "displayName": "Auditor",
+            "role": "admin",
+            "permissions": {
+              "homePage": "index.html",
+              "pages": [
+                "*"
+              ],
+              "resources": {
+                "*": {
+                  "read": true,
+                  "write": true,
+                  "delete": true
+                }
+              },
+              "capabilities": {
+                "canManageUsers": true,
+                "canViewReports": true,
+                "canEditSettings": true,
+                "canDeleteRecords": true,
+                "canViewCash": true,
+                "canExport": true,
+                "canViewCashDrawer": true,
+                "canViewPosInvoices": true,
+                "canEditPrices": true,
+                "maxDiscountPercent": 0
+              }
+            },
+            "last_login": "2026-12-12 23:21:58"
+          }
+        },
+        "text": "{\"success\":true,\"sessionId\":\"120f9d1dbc463fe8c676bdabea5a71a9509351388cd573a15b5985f6bb336428\",\"user\":{\"id\":1,\"username\":\"AUDITOR\",\"displayName\":\"Auditor\",\"role\":\"admin\",\"permissions\":{\"homePage\":\"index.html\",\"pages\":[\"*\"],\"resources\":{\"*\":{\"read\":true,\"write\":true,\"delete\":true}},\"capabilities\":{\"canManageUsers\":true,\"canViewReports\":true,\"canEditSettings\":true,\"canDeleteRecords\":true,\"canViewCash\":true,\"canExport\":true,\"canViewCashDrawer\":true,\"canViewPosInvoices\":true,\"canEditPrices\":true,\"maxDiscountPercent\":0}},\"last_login\":\"2026-12-12 23:21:58\"}}"
+      }
+    },
+    {
+      "step": "POST accessories (add item)",
+      "ref": {
+        "status": 200,
+        "json": {
+          "success": true,
+          "id": 1,
+          "short_code": "500000",
+          "message": "تم إضافة \"كابل شحن Type-C\" بنجاح"
+        },
+        "text": "{\"success\":true,\"id\":1,\"short_code\":\"500000\",\"message\":\"تم إضافة \\\"كابل شحن Type-C\\\" بنجاح\"}"
+      },
+      "new": {
+        "status": 501,
+        "json": {
+          "error": "المسار غير منفّذ: accessories",
+          "code": "NOT_IMPLEMENTED",
+          "route": "accessories"
+        },
+        "text": "{\"error\":\"المسار غير منفّذ: accessories\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"accessories\"}"
+      }
+    },
+    {
+      "step": "GET accessories",
+      "ref": {
+        "status": 200,
+        "json": [
+          {
+            "id": 1,
+            "warehouse_id": 2,
+            "name": "كابل شحن Type-C",
+            "category": "",
+            "brand": "",
+            "model": "",
+            "compatible_models": "",
+            "barcode": "500000",
+            "sku": null,
+            "code": "",
+            "condition": "جديد",
+            "purchase_price": 25,
+            "sale_price": 40,
+            "sell_price": 0,
+            "wholesale_price": 0,
+            "quantity": 10,
+            "min_stock": 5,
+            "max_stock": 100,
+            "reorder_point": 10,
+            "supplier_id": null,
+            "location": null,
+            "image_url": "",
+            "color": "",
+            "size": "",
+            "weight": "",
+            "notes": "",
+            "status": "متاح",
+            "is_active": 1,
+            "created_at": "2026-12-12 23:21:58",
+            "updated_at": "2026-12-12 23:21:58",
+            "short_code": "500000",
+            "branch_id": 1,
+            "last_movement_at": "2026-12-12 23:21:58"
+          }
+        ],
+        "text": "[{\"id\":1,\"warehouse_id\":2,\"name\":\"كابل شحن Type-C\",\"category\":\"\",\"brand\":\"\",\"model\":\"\",\"compatible_models\":\"\",\"barcode\":\"500000\",\"sku\":null,\"code\":\"\",\"condition\":\"جديد\",\"purchase_price\":25,\"sale_price\":40,\"sell_price\":0,\"wholesale_price\":0,\"quantity\":10,\"min_stock\":5,\"max_stock\":100,\"reorder_point\":10,\"supplier_id\":null,\"location\":null,\"image_url\":\"\",\"color\":\"\",\"size\":\"\",\"weight\":\"\",\"notes\":\"\",\"status\":\"متاح\",\"is_active\":1,\"created_at\":\"2026-12-12 23:21:58\",\"updated_at\":\"2026-12-12 23:21:58\",\"short_code\":\"500000\",\"branch_id\":1,\"last_movement_at\":\"2026-12-12 23:21:58\"}]"
+      },
+      "new": {
+        "status": 200,
+        "json": [],
+        "text": "[]"
+      }
+    },
+    {
+      "step": "POST clients-add",
+      "ref": {
+        "status": 200,
+        "json": {
+          "ok": true,
+          "id": 1
+        },
+        "text": "{\"ok\":true,\"id\":1}"
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "ok": true,
+          "id": 1
+        },
+        "text": "{\"ok\":true,\"id\":1}"
+      }
+    },
+    {
+      "step": "GET clients",
+      "ref": {
+        "status": 200,
+        "json": [
+          {
+            "id": 1,
+            "name": "أحمد علي",
+            "phone": "01001234567",
+            "address": "القاهرة",
+            "created_at": "2026-12-12 23:21:58",
+            "credit_limit": 0,
+            "category": "regular",
+            "client_type": "sales",
+            "effective_type": "sales",
+            "last_visit": null,
+            "visit_count": 0,
+            "notes": null,
+            "opening_balance": 0,
+            "loyalty_points": 0,
+            "balance": 0,
+            "invoice_count": 0,
+            "total_purchases": 0,
+            "last_activity": null
+          }
+        ],
+        "text": "[{\"id\":1,\"name\":\"أحمد علي\",\"phone\":\"01001234567\",\"address\":\"القاهرة\",\"created_at\":\"2026-12-12 23:21:58\",\"credit_limit\":0,\"category\":\"regular\",\"client_type\":\"sales\",\"effective_type\":\"sales\",\"last_visit\":null,\"visit_count\":0,\"notes\":null,\"opening_balance\":0,\"loyalty_points\":0,\"balance\":0,\"invoice_count\":0,\"total_purchases\":0,\"last_activity\":null}]"
+      },
+      "new": {
+        "status": 200,
+        "json": [
+          {
+            "id": 1,
+            "name": "أحمد علي",
+            "phone": "01001234567",
+            "address": "القاهرة",
+            "balance": 0,
+            "category": "regular",
+            "client_type": "sales",
+            "visit_count": 0,
+            "created_at": "2026-12-12 23:21:58",
+            "last_visit": "2026-12-12 23:21:58",
+            "is_active": 1,
+            "invoice_count": 0
+          }
+        ],
+        "text": "[{\"id\":1,\"name\":\"أحمد علي\",\"phone\":\"01001234567\",\"address\":\"القاهرة\",\"balance\":0,\"category\":\"regular\",\"client_type\":\"sales\",\"visit_count\":0,\"created_at\":\"2026-12-12 23:21:58\",\"last_visit\":\"2026-12-12 23:21:58\",\"is_active\":1,\"invoice_count\":0}]"
+      }
+    }
+  ],
+  "stateA": {
+    "accessories": [
+      {
+        "id": 1,
+        "name": "كابل شحن Type-C",
+        "quantity": 10,
+        "purchase_price": 25,
+        "sale_price": 40
+      }
+    ],
+    "clients": [
+      {
+        "id": 1,
+        "name": "أحمد علي",
+        "phone": "01001234567"
+      }
+    ]
+  },
+  "stateB": {
+    "accessories": [],
+    "clients": [
+      {
+        "id": 1,
+        "name": "أحمد علي",
+        "phone": "01001234567"
+      }
+    ]
+  }
+}

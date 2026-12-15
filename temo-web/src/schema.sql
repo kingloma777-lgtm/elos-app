@@ -1,0 +1,335 @@
+-- Temo web — schema v1
+-- Target: MariaDB 11.4 (Namecheap Stellar) and MySQL 8.4 (local verification).
+-- Every statement is idempotent so `npm run migrate` is safe to re-run.
+-- All timestamps are stored in UTC as DATETIME; the app formats them.
+
+-- ---------------------------------------------------------------------------
+-- Operators (the person who runs the business). Passwords are scrypt hashes
+-- produced by node:crypto — never plaintext, never reversible.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS operators (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username      VARCHAR(64)  NOT NULL,
+  pass_hash     VARCHAR(255) NOT NULL,
+  role          ENUM('owner','support') NOT NULL DEFAULT 'owner',
+  disabled      TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at    DATETIME     NOT NULL,
+  last_login_at DATETIME     NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_operators_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Server-side sessions. A signed cookie carries a random token; the token is
+-- looked up here, so a Passenger restart or a second process loses nothing.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS sessions (
+  token       CHAR(43)     NOT NULL,
+  actor_type  ENUM('operator','merchant') NOT NULL,
+  actor_id    INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL,
+  expires_at  DATETIME     NOT NULL,
+  ip          VARCHAR(64)  NULL,
+  user_agent  VARCHAR(255) NULL,
+  PRIMARY KEY (token),
+  KEY ix_sessions_expiry (expires_at),
+  KEY ix_sessions_actor (actor_type, actor_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Accounts — one shop. WhatsApp is the primary identity (unique).
+-- No expiry column on purpose: an account's expiry is derived from its
+-- branches in src/domain.js and never stored twice.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS accounts (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  shop_name     VARCHAR(160) NOT NULL,
+  owner_name    VARCHAR(160) NOT NULL,
+  whatsapp      VARCHAR(24)  NOT NULL,
+  governorate   VARCHAR(64)  NULL,
+  plan          ENUM('trial','annual','lifetime') NOT NULL DEFAULT 'trial',
+  status        ENUM('active','suspended','closed') NOT NULL DEFAULT 'active',
+  created_at    DATETIME     NOT NULL,
+  -- reserved so a mobile app later is additive, not a rewrite
+  store_id      VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_accounts_whatsapp (whatsapp),
+  KEY ix_accounts_status (status),
+  KEY ix_accounts_store (store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS branches (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id   INT UNSIGNED NOT NULL,
+  name         VARCHAR(160) NOT NULL,
+  licence_id   INT UNSIGNED NULL,
+  pairing_code VARCHAR(16)  NULL,
+  is_hq        TINYINT(1)   NOT NULL DEFAULT 0,
+  created_at   DATETIME     NOT NULL,
+  store_id     VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  KEY ix_branches_account (account_id),
+  UNIQUE KEY uq_branches_pairing (pairing_code),
+  KEY ix_branches_store (store_id),
+  CONSTRAINT fk_branches_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One licence belongs to exactly one branch: branch_id is UNIQUE.
+-- `key` is a reserved word in both engines, so the column is licence_key.
+CREATE TABLE IF NOT EXISTS licences (
+  id                      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  branch_id               INT UNSIGNED NOT NULL,
+  plan                    ENUM('trial','annual','lifetime') NOT NULL,
+  started_at              DATETIME     NOT NULL,
+  expires_at              DATETIME     NULL,
+  update_entitlement_until DATETIME    NULL,
+  status                  ENUM('active','expired','suspended','revoked') NOT NULL DEFAULT 'active',
+  licence_key             CHAR(28)     NOT NULL,
+  activated_at            DATETIME     NULL,
+  device_fingerprint      VARCHAR(128) NULL,
+  device_install_id       VARCHAR(64)  NULL,
+  device_parts            VARCHAR(512) NULL,
+  store_id                VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_licences_branch (branch_id),
+  UNIQUE KEY uq_licences_key (licence_key),
+  KEY ix_licences_status (status),
+  KEY ix_licences_expiry (expires_at),
+  KEY ix_licences_store (store_id),
+  CONSTRAINT fk_licences_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS addons (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id INT UNSIGNED NOT NULL,
+  kind       ENUM('mobile_seat') NOT NULL,
+  seats      INT UNSIGNED NOT NULL DEFAULT 1,
+  expires_at DATETIME     NULL,
+  status     ENUM('active','expired','cancelled') NOT NULL DEFAULT 'active',
+  created_at DATETIME     NOT NULL,
+  store_id   VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  KEY ix_addons_account (account_id),
+  KEY ix_addons_store (store_id),
+  CONSTRAINT fk_addons_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Manual money only: InstaPay, Vodafone Cash, bank transfer. No gateway.
+CREATE TABLE IF NOT EXISTS payments (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id  INT UNSIGNED NOT NULL,
+  amount_egp  DECIMAL(10,2) NOT NULL,
+  method      ENUM('instapay','vodafone_cash','bank') NOT NULL,
+  reference   VARCHAR(120) NOT NULL,
+  received_at DATETIME     NOT NULL,
+  recorded_by VARCHAR(80)  NOT NULL,
+  state       ENUM('pending','confirmed','refunded') NOT NULL DEFAULT 'pending',
+  note        VARCHAR(255) NULL,
+  branch_id   INT UNSIGNED NULL,
+  store_id    VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  KEY ix_payments_account (account_id),
+  KEY ix_payments_state (state),
+  KEY ix_payments_branch (branch_id),
+  KEY ix_payments_store (store_id),
+  CONSTRAINT fk_payments_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS audit (
+  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  actor_type ENUM('operator','merchant','system') NOT NULL,
+  actor_id   INT UNSIGNED NULL,
+  account_id INT UNSIGNED NULL,
+  action     VARCHAR(64)  NOT NULL,
+  detail     JSON         NULL,
+  reason     VARCHAR(500) NULL,
+  `at`       DATETIME     NOT NULL,
+  store_id   VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  KEY ix_audit_account (account_id, `at`),
+  KEY ix_audit_action (action, `at`),
+  KEY ix_audit_actor (actor_type, actor_id),
+  KEY ix_audit_store (store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS releases (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  version       VARCHAR(32)  NOT NULL,
+  released_at   DATETIME     NOT NULL,
+  min_supported VARCHAR(32)  NOT NULL,
+  forced        TINYINT(1)   NOT NULL DEFAULT 0,
+  url           VARCHAR(255) NOT NULL,
+  sha256        CHAR(64)     NOT NULL,
+  notes         VARCHAR(500) NULL,
+  created_at    DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_releases_version (version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS leads (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  shop_name   VARCHAR(160) NOT NULL,
+  whatsapp    VARCHAR(24)  NOT NULL,
+  governorate VARCHAR(64)  NULL,
+  source      VARCHAR(40)  NOT NULL DEFAULT 'landing',
+  created_at  DATETIME     NOT NULL,
+  state       ENUM('new','contacted','won','dropped') NOT NULL DEFAULT 'new',
+  note        VARCHAR(255) NULL,
+  store_id    VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  KEY ix_leads_state (state, created_at),
+  KEY ix_leads_whatsapp (whatsapp),
+  KEY ix_leads_store (store_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Merchant credentials. There is no email infrastructure, so the first
+-- credential is an operator-issued one-time code; the merchant then sets a
+-- password. See MERCHANT-AUTH.md for the reasoning.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS merchant_credentials (
+  account_id    INT UNSIGNED NOT NULL,
+  pass_hash     VARCHAR(255) NOT NULL,
+  set_at        DATETIME     NOT NULL,
+  last_login_at DATETIME     NULL,
+  PRIMARY KEY (account_id),
+  CONSTRAINT fk_mcred_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_codes (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id INT UNSIGNED NOT NULL,
+  code_hash  CHAR(64)     NOT NULL,
+  expires_at DATETIME     NOT NULL,
+  used_at    DATETIME     NULL,
+  issued_by  INT UNSIGNED NULL,
+  created_at DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_codes_account (account_id, used_at),
+  CONSTRAINT fk_codes_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Five-minute cron bookkeeping. Each run writes exactly one row, which is the
+-- proof that cron works on the host.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS cron_runs (
+  id      BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  job     VARCHAR(40) NOT NULL,
+  ran_at  DATETIME    NOT NULL,
+  detail  JSON        NULL,
+  PRIMARY KEY (id),
+  KEY ix_cron_job (job, ran_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Rate limiting without Redis. One row per bucket, atomic upsert.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket       VARCHAR(180) NOT NULL,
+  window_start DATETIME     NOT NULL,
+  hits         INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (bucket),
+  KEY ix_rate_window (window_start)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Login throttling. Distinct from rate_limits on purpose: a rate limit forgets
+-- on a fixed window, a lockout has to *grow* while an attacker keeps guessing.
+-- Two rows per attempt — `user:<name>` and `ip:<addr>` — either can lock.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS login_throttle (
+  bucket       VARCHAR(180) NOT NULL,
+  failures     INT UNSIGNED NOT NULL DEFAULT 0,
+  locked_until DATETIME     NULL,
+  updated_at   DATETIME     NOT NULL,
+  PRIMARY KEY (bucket),
+  KEY ix_throttle_locked (locked_until)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- TOTP second factor. One row per operator; `confirmed_at` NULL means the
+-- secret exists but the operator has not proved they can read a code from it,
+-- and an unconfirmed secret must never be enforced.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS operator_totp (
+  operator_id  INT UNSIGNED NOT NULL,
+  secret_b32   VARCHAR(64)  NOT NULL,
+  confirmed_at DATETIME     NULL,
+  last_step    BIGINT       NULL,
+  created_at   DATETIME     NOT NULL,
+  PRIMARY KEY (operator_id),
+  CONSTRAINT fk_totp_operator FOREIGN KEY (operator_id) REFERENCES operators (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Recovery codes. Only the SHA-256 of a code is stored, so a database leak does
+-- not hand anyone a way past the second factor. `used_at` makes each single-use.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS operator_recovery_codes (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  operator_id INT UNSIGNED NOT NULL,
+  code_hash   CHAR(64)     NOT NULL,
+  used_at     DATETIME     NULL,
+  created_at  DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_recovery_operator (operator_id, used_at),
+  CONSTRAINT fk_recovery_operator FOREIGN KEY (operator_id) REFERENCES operators (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Trials. One row per trial ever granted, and the two UNIQUE keys are the whole
+-- policy: one per account, and one per fingerprint. "Per account" stops a shop
+-- taking a second trial by adding a branch; "per fingerprint" stops it by
+-- reinstalling, because the fingerprint comes from the hardware and survives a
+-- reinstall while an install id would not.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trial_claims (
+  id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id    INT UNSIGNED NOT NULL,
+  licence_id    INT UNSIGNED NOT NULL,
+  fingerprint   VARCHAR(128) NOT NULL,
+  started_at    DATETIME     NOT NULL,
+  trial_ends_at DATETIME     NOT NULL,
+  converted_at  DATETIME     NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_trial_fingerprint (fingerprint),
+  UNIQUE KEY uq_trial_account (account_id),
+  UNIQUE KEY uq_trial_licence (licence_id),
+  KEY ix_trial_ends (trial_ends_at),
+  CONSTRAINT fk_trial_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_trial_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- محتوى الصفحة. صفّ واحد فقط (id = 1) يحمل نسختين: المسوّدة والمنشور.
+--
+-- العمودان `LONGTEXT` لا `JSON` عن قصد. ماريا على الخادم تجعل `JSON` مرادفًا
+-- لـ`LONGTEXT` فترجع نصًّا، وماي إس كيو إل ترجع كائنًا — نفس الاستعلام بنتيجتين
+-- حسب المحرّك. النوع الصريح يجعل المحرّكين يتصرّفان تصرّفًا واحدًا، والتحويل
+-- إلى كائن يحدث في `site-content.js` الذي يعرف الفرق أصلًا.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site_content (
+  id           TINYINT UNSIGNED NOT NULL,
+  draft        LONGTEXT     NOT NULL,
+  published    LONGTEXT     NOT NULL,
+  version      INT UNSIGNED NOT NULL DEFAULT 1,
+  draft_at     DATETIME     NULL,
+  published_at DATETIME     NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- سجلّ النسخ: سطر واحد لكل نشر ولكل استرجاع. `data` هي الصورة الكاملة المنشورة
+-- وقتها، فلا يعتمد الاسترجاع على إعادة بناء الحالة من فروق.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS site_content_versions (
+  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  version    INT UNSIGNED NOT NULL,
+  data       LONGTEXT     NOT NULL,
+  action     VARCHAR(16)  NOT NULL,
+  actor      VARCHAR(64)  NULL,
+  created_at DATETIME     NOT NULL,
+  PRIMARY KEY (id),
+  KEY ix_versions_version (version, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -1,0 +1,57 @@
+{
+  "href": "app://elos/app.html#pos",
+  "title": "ELOS - نقطة البيع",
+  "dockItems": 39,
+  "dockAnchors": 39,
+  "dockGroups": 6,
+  "container": 1,
+  "containerClass": "",
+  "containerTags": [
+    {
+      "tag": "iframe",
+      "id": "page-iframe",
+      "cls": "loaded",
+      "h": 692,
+      "w": 1430,
+      "display": "inline",
+      "opacity": "1",
+      "visibility": "visible",
+      "position": "static",
+      "top": 104,
+      "left": 10,
+      "transform": "none"
+    }
+  ],
+  "bridge": {
+    "authBridge": "object",
+    "printBridge": "object",
+    "elosHeld": "object",
+    "api": "undefined",
+    "token": "",
+    "version": "0.1.0",
+    "platform": "win32"
+  },
+  "containerScroll": 0,
+  "bodyScroll": 0,
+  "containerText": "",
+  "dockWidth": 786,
+  "dockClient": 786,
+  "activeRoute": "pos",
+  "iframeSrc": "./pos.html?spa=1&theme=dark",
+  "iframeBridge": {
+    "authBridge": "undefined",
+    "printBridge": "undefined",
+    "elosHeld": "undefined",
+    "preloadValue": "undefined",
+    "origin": "app://elos",
+    "ready": "complete",
+    "hasElosDb": "function"
+  },
+  "iframeFrames": 1,
+  "size": [
+    1440,
+    900
+  ],
+  "fontFamily": "Tajawal, Cairo, \"Segoe UI\", system-ui, sans-serif",
+  "bodyBg": "rgb(10, 14, 20)"
+}

@@ -1,0 +1,1313 @@
+{
+  "summary": {
+    "generatedAt": "2026-12-13T02:12:15.659Z",
+    "jsFilesScanned": 110,
+    "htmlScreens": 49,
+    "screensWithRoutes": 41,
+    "screensWithoutRoutes": [
+      "already-running.html",
+      "help.html",
+      "license.html",
+      "login.html",
+      "transfer.html",
+      "pages/accessories.html",
+      "pages/branch-transfers.html",
+      "pages/branches.html"
+    ],
+    "distinctRoutesCalled": 307,
+    "registeredInNew": 105,
+    "screensFullyWired": 1,
+    "screensHalfOrMore": 26,
+    "screensBelowHalf": 14
+  },
+  "screens": [
+    {
+      "file": "pos.html",
+      "title": "نقطة البيع (POS) • ElOs Accounting",
+      "scripts": 25,
+      "routes": 61,
+      "wired": 36,
+      "pct": 59,
+      "wiredRoutes": [
+        "accessories",
+        "accessory-movements",
+        "accessory-sale",
+        "auth/logout",
+        "auth/verify",
+        "branch-scopes",
+        "branches",
+        "branches/current",
+        "cash-balance",
+        "clients",
+        "clients-add",
+        "current-user-role",
+        "device-brands",
+        "devices",
+        "drawer-wallets-balance",
+        "edit-invoice-item",
+        "held-invoices",
+        "held-settings",
+        "inventory",
+        "license/addons",
+        "loyalty-summary",
+        "main-safe-balance",
+        "my-sales-target",
+        "payment-wallets",
+        "repair-parts",
+        "repair-parts-pos-sales",
+        "return-invoice",
+        "safe-balance",
+        "sales",
+        "sell",
+        "settings",
+        "shift-closings",
+        "suppliers",
+        "users/update-login",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "auth/verify-admin",
+        "branch-requests/create",
+        "branch-requests/outgoing",
+        "buy-device-from-customer",
+        "cash-ledger",
+        "check-wallet-balance",
+        "client-recent",
+        "drawer-employee-advance",
+        "employees-basic",
+        "held-invoices/legacy-import",
+        "held-invoices/mark-paid-manually",
+        "installment-plans",
+        "inventory-group-units",
+        "invoice-number/sale",
+        "invoice-seller",
+        "invoices",
+        "loyalty-redeem",
+        "pos-checkout",
+        "purchase-attachments",
+        "qr",
+        "repair-part-sale",
+        "safe-to-drawer-transfer",
+        "shift-close",
+        "trade-in-device",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "reports.html",
+      "title": "التقارير والتحليلات • ELOS ERP System",
+      "scripts": 26,
+      "routes": 52,
+      "wired": 47,
+      "pct": 90,
+      "wiredRoutes": [
+        "accessories",
+        "accessory-movements",
+        "accessory-purchases",
+        "cash-balance",
+        "clients",
+        "damaged-items",
+        "dashboard-extra-profits",
+        "dashboard-kpis",
+        "devices",
+        "edit-invoice-item",
+        "export-csv",
+        "general-accounts-summary",
+        "inventory",
+        "inventory-stats",
+        "license/addons",
+        "money-transfers",
+        "money-transfers-summary",
+        "partner-calculate-profits",
+        "partner-distributions",
+        "partners",
+        "payment-wallets",
+        "product-search",
+        "profit-statement",
+        "purchase-invoices",
+        "purchase-returns",
+        "purchases",
+        "repair-parts",
+        "repair-parts-pos-sales",
+        "repair-parts-purchase-returns",
+        "repair-parts-purchases",
+        "repair-parts-sales",
+        "repairs",
+        "repairs/damaged-parts",
+        "repairs/kpis",
+        "safe-balance",
+        "safe-transactions",
+        "sales",
+        "sales-general-stats",
+        "sales-return-fees",
+        "settings",
+        "supplier-transactions",
+        "suppliers",
+        "vat-report",
+        "wa-status",
+        "warehouse-items",
+        "warehouses",
+        "zakat-business-snapshot"
+      ],
+      "missingRoutes": [
+        "maintenance",
+        "qr",
+        "repairTickets",
+        "repair_tickets",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "repairs.html",
+      "title": "الصيانة • ElOs Accounting",
+      "scripts": 22,
+      "routes": 42,
+      "wired": 16,
+      "pct": 38,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "auth/verify",
+        "clients",
+        "clients-add",
+        "device-brands",
+        "devices",
+        "license/addons",
+        "loyalty-summary",
+        "payment-wallets",
+        "repair-parts",
+        "repairs",
+        "settings",
+        "suppliers",
+        "users/update-login",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "employee-salaries",
+        "employees-basic",
+        "expense-categories",
+        "qr",
+        "repair-parts-movements",
+        "repair-parts-purchase-return",
+        "repairs-batch",
+        "repairs-customer-suggest",
+        "repairs-warranty-check",
+        "repairs/attachments",
+        "repairs/client-batch-payment",
+        "repairs/close-day",
+        "repairs/day-report",
+        "repairs/invoices",
+        "repairs/open-day",
+        "repairs/pay-tech-commission",
+        "repairs/pending-commissions",
+        "repairs/shift-cash",
+        "repairs/shift-details",
+        "repairs/shift-expense",
+        "repairs/shift-fund",
+        "repairs/shift-supplier-payment",
+        "repairs/shift-suppliers",
+        "repairs/stats",
+        "suppliers-add",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "safe.html",
+      "title": "الخزينة • ELOS System",
+      "scripts": 14,
+      "routes": 37,
+      "wired": 13,
+      "pct": 35,
+      "wiredRoutes": [
+        "accessories",
+        "clients",
+        "devices",
+        "license/addons",
+        "money-transfers",
+        "payment-wallets",
+        "repair-parts",
+        "safe-balance",
+        "safe-transactions",
+        "settings",
+        "shift-closings",
+        "suppliers",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "bank-accounts",
+        "bank-accounts/sync-wallets",
+        "cash-in-shop",
+        "clients-payment",
+        "expense-categories",
+        "loans-outstanding",
+        "repair-day-closings",
+        "safe-month-close",
+        "safe-month-closings",
+        "safe-month-reopen",
+        "safe-reconciliation",
+        "safe-report",
+        "safe-transaction-add",
+        "safe-transaction-delete",
+        "safe-transaction-edit",
+        "safe-transaction-templates",
+        "safe-transactions-bulk-delete",
+        "safe-transfer-add",
+        "suppliers-payment",
+        "transfer-to-cash-drawer",
+        "transfer-wallet-adjust",
+        "transfer-wallets",
+        "wa-enqueue",
+        "wallet-transactions"
+      ]
+    },
+    {
+      "file": "employees.html",
+      "title": "إدارة الموظفين • ELOS System",
+      "scripts": 14,
+      "routes": 33,
+      "wired": 8,
+      "pct": 24,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "settings",
+        "users",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "employee-add",
+        "employee-advance-add",
+        "employee-advances",
+        "employee-attendance",
+        "employee-attendance-add",
+        "employee-availability",
+        "employee-bonus-add",
+        "employee-bonuses",
+        "employee-clock",
+        "employee-day-summary",
+        "employee-deduction-add",
+        "employee-deductions",
+        "employee-salaries",
+        "employee-salary-add",
+        "employee-salary-deduction-add",
+        "employee-salary-deductions",
+        "employee-sales-summary",
+        "employee-statement",
+        "employee-vacation-add",
+        "employee-vacations",
+        "employees",
+        "employees-stats",
+        "sales-commissions",
+        "technician-commissions",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "inventory.html",
+      "title": "المخزون • ElOs Accounting",
+      "scripts": 26,
+      "routes": 31,
+      "wired": 15,
+      "pct": 48,
+      "wiredRoutes": [
+        "accessories",
+        "branches",
+        "branches/current",
+        "clients",
+        "device-brands",
+        "devices",
+        "inventory",
+        "inventory-stats",
+        "license/addons",
+        "repair-parts",
+        "sell",
+        "settings",
+        "suppliers",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "archive-device",
+        "branch-requests/create",
+        "branch-requests/outgoing",
+        "delete-device",
+        "devices/average-prices",
+        "global-device-search",
+        "inventory-add",
+        "inventory-bulk-add",
+        "inventory-locations",
+        "inventory-min-stock",
+        "inventory-skus-of",
+        "purchase-attachments",
+        "quick-add",
+        "update-device",
+        "wa-enqueue",
+        "warehouse-transfers/bulk"
+      ]
+    },
+    {
+      "file": "settings.html",
+      "title": "الإعدادات • ELOS System",
+      "scripts": 21,
+      "routes": 30,
+      "wired": 12,
+      "pct": 40,
+      "wiredRoutes": [
+        "accessories",
+        "backup-history",
+        "create-backup",
+        "devices",
+        "license/activate",
+        "license/addons",
+        "license/machine-id",
+        "license/status",
+        "payment-wallets",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "api/network/connected-clients",
+        "api/network/local-ips",
+        "api/network/pairing-pin",
+        "api/network/pairing-pin/regenerate",
+        "api/network/ping",
+        "bank-accounts",
+        "bank-accounts/sync-wallets",
+        "clear-all-data",
+        "cloud-backup/status",
+        "cloud-backup/upload-now",
+        "invoice-counters",
+        "qr",
+        "repair-track/enable",
+        "restore/cloud-list",
+        "restore/download",
+        "sync/cloud-accuracy",
+        "system-info",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "transfers.html",
+      "title": "التحويلات • ElOs Accounting",
+      "scripts": 15,
+      "routes": 30,
+      "wired": 10,
+      "pct": 33,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "auth/verify",
+        "clients",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "users/update-login",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "qr",
+        "transfer-breakdown",
+        "transfer-create",
+        "transfer-delete",
+        "transfer-wallet",
+        "transfer-wallet-adjust",
+        "transfer-wallet-delete",
+        "transfer-wallets",
+        "transfers-close-shift",
+        "transfers-closing",
+        "transfers-closing-preview",
+        "transfers-closings",
+        "transfers-daily-report",
+        "transfers-deferred-debtors",
+        "transfers-deferred-repay",
+        "transfers-deferred-repay-void",
+        "transfers-list",
+        "wa-enqueue",
+        "wallet-sms-list",
+        "wallet-sms-resolve"
+      ]
+    },
+    {
+      "file": "expenses.html",
+      "title": "ELOS • المصروفات",
+      "scripts": 20,
+      "routes": 26,
+      "wired": 10,
+      "pct": 38,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "auth/verify",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "settings",
+        "users/update-login",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "employee-advance-add",
+        "employee-salary-add",
+        "employees-basic",
+        "expense-categories",
+        "expense-category-add",
+        "expense-category-toggle",
+        "expense-recurring",
+        "expense-recurring-generate",
+        "expense-recurring-update",
+        "expenses-list",
+        "expenses-summary",
+        "safe-transaction-add",
+        "safe-transaction-delete",
+        "safe-transaction-edit",
+        "safe-transaction-templates",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "purchases.html",
+      "title": "مشتريات الأجهزة | ELOS",
+      "scripts": 29,
+      "routes": 26,
+      "wired": 14,
+      "pct": 54,
+      "wiredRoutes": [
+        "accessories",
+        "device-brands",
+        "devices",
+        "inventory",
+        "license/addons",
+        "payment-wallets",
+        "purchase-returns",
+        "purchases",
+        "repair-parts",
+        "safe-balance",
+        "settings",
+        "suppliers",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "delete-device",
+        "inventory-add",
+        "inventory-bulk-add",
+        "inventory-locations",
+        "item-ledger",
+        "purchase-add",
+        "purchase-attachments",
+        "purchase-edit",
+        "purchase-return",
+        "qr",
+        "suppliers-add",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "clients.html",
+      "title": "ELOS • إدارة العملاء",
+      "scripts": 24,
+      "routes": 25,
+      "wired": 14,
+      "pct": 56,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "auth/verify",
+        "clients",
+        "devices",
+        "license/addons",
+        "loyalty-summary",
+        "payment-wallets",
+        "repair-parts",
+        "safe-balance",
+        "sales",
+        "settings",
+        "users/update-login",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "account-adjustment-add",
+        "account-adjustment-delete",
+        "client-statement",
+        "clients-bulk-import",
+        "clients-delete",
+        "clients-payment",
+        "clients-payout",
+        "installment-plans",
+        "loyalty-adjust",
+        "loyalty-transactions",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "app.html",
+      "title": "ELOS V4 - نظام المحاسبة",
+      "scripts": 25,
+      "routes": 23,
+      "wired": 18,
+      "pct": 78,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "branch-requests/incoming-count",
+        "branch-scopes",
+        "branches",
+        "branches/current",
+        "clients",
+        "current-user-role",
+        "devices",
+        "health",
+        "inventory",
+        "license/addons",
+        "reminders",
+        "repair-parts",
+        "settings",
+        "suppliers",
+        "update-status",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "branch-requests/create",
+        "branch-requests/outgoing",
+        "branch-scope",
+        "branch-sync/now",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "installments.html",
+      "title": "الأقساط • ElOs Accounting",
+      "scripts": 15,
+      "routes": 23,
+      "wired": 12,
+      "pct": 52,
+      "wiredRoutes": [
+        "accessories",
+        "auth/logout",
+        "auth/verify",
+        "clients",
+        "clients-add",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "settings",
+        "users/update-login",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "installment-breakdown",
+        "installment-create",
+        "installment-delete",
+        "installment-due",
+        "installment-pay",
+        "installment-plans",
+        "installment-settle",
+        "installment-stats",
+        "installment-update",
+        "qr",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "pages/home.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 21,
+      "wired": 20,
+      "pct": 95,
+      "wiredRoutes": [
+        "accessories",
+        "accessory-movements",
+        "clients",
+        "clients/top",
+        "dashboard-alerts",
+        "dashboard-kpis",
+        "dashboard-timeseries",
+        "inventory-stats",
+        "main-safe-balance",
+        "money-transfers",
+        "purchases",
+        "repair-parts",
+        "repair-parts-pos-sales",
+        "repair-parts-purchases",
+        "repairs",
+        "repairs/kpis",
+        "safe-transactions",
+        "sales",
+        "shortages/summary",
+        "update-status"
+      ],
+      "missingRoutes": [
+        "shop-email/snooze"
+      ]
+    },
+    {
+      "file": "suppliers.html",
+      "title": "إدارة الموردين | ElOs",
+      "scripts": 17,
+      "routes": 20,
+      "wired": 10,
+      "pct": 50,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "safe-balance",
+        "settings",
+        "supplier-transactions",
+        "suppliers",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "account-adjustment-add",
+        "account-adjustment-delete",
+        "supplier-payments",
+        "supplier-sales-report",
+        "suppliers-add",
+        "suppliers-bulk-import",
+        "suppliers-delete",
+        "suppliers-payment",
+        "suppliers-update",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "users.html",
+      "title": "إدارة المستخدمين • ELOS System",
+      "scripts": 14,
+      "routes": 18,
+      "wired": 14,
+      "pct": 78,
+      "wiredRoutes": [
+        "accessories",
+        "api/network/current-config",
+        "audit-log",
+        "branches",
+        "devices",
+        "license/addons",
+        "license/machine-id",
+        "repair-parts",
+        "session-terminate",
+        "session/keepalive",
+        "sessions",
+        "settings",
+        "users",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "api/network/client-heartbeat",
+        "employees",
+        "route",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "item-purchases.html",
+      "title": "توريدات الأصناف | ELOS",
+      "scripts": 28,
+      "routes": 16,
+      "wired": 9,
+      "pct": 56,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "purchase-invoices",
+        "repair-parts",
+        "settings",
+        "suppliers",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "inventory-locations",
+        "invoice-number/purchase",
+        "item-ledger",
+        "item-purchases-stats",
+        "qr",
+        "suppliers-add",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "sales.html",
+      "title": "مبيعات الأجهزة • ElOs Accounting",
+      "scripts": 19,
+      "routes": 16,
+      "wired": 11,
+      "pct": 69,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "return-invoice",
+        "return-sale",
+        "sales",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "archive-device",
+        "delete-sale",
+        "item-ledger",
+        "qr",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "repair-parts-sales.html",
+      "title": "مبيعات قطع الغيار • ElOs Accounting",
+      "scripts": 22,
+      "routes": 15,
+      "wired": 11,
+      "pct": 73,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "repair-parts-sales",
+        "return-invoice",
+        "return-sale",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "item-ledger",
+        "qr",
+        "repair-parts-sales-feed",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "warehouse-accessories.html",
+      "title": "مخزون الاكسسوارات - ELOS Accounting",
+      "scripts": 23,
+      "routes": 15,
+      "wired": 9,
+      "pct": 60,
+      "wiredRoutes": [
+        "accessories",
+        "accessory-movements",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "suppliers",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "accessories-bulk-import",
+        "accessories/average-prices",
+        "inventory-locations",
+        "suppliers-add",
+        "wa-enqueue",
+        "warehouse-transfers/bulk"
+      ]
+    },
+    {
+      "file": "pages/partners.html",
+      "title": "كشف حساب شريك",
+      "scripts": 2,
+      "routes": 15,
+      "wired": 3,
+      "pct": 20,
+      "wiredRoutes": [
+        "partner-calculate-profits",
+        "partner-distributions",
+        "partners"
+      ],
+      "missingRoutes": [
+        "partner-confirm-distribution",
+        "partner-distribution-cancel",
+        "partner-distribution-pay",
+        "partner-draw-pay",
+        "partner-draws-due",
+        "partner-monthly-draw-set",
+        "partner-statement",
+        "partner-transaction-add",
+        "partner-transactions",
+        "partners-add",
+        "partners-delete",
+        "partners-update"
+      ]
+    },
+    {
+      "file": "accessory-sales.html",
+      "title": "مبيعات الإكسسوار • ElOs Accounting",
+      "scripts": 18,
+      "routes": 14,
+      "wired": 11,
+      "pct": 79,
+      "wiredRoutes": [
+        "accessories",
+        "accessory-movements",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "return-invoice",
+        "return-sale",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "item-ledger",
+        "qr",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "repair-parts.html",
+      "title": "مخزن قطع الغيار • ElOs Accounting",
+      "scripts": 26,
+      "routes": 14,
+      "wired": 8,
+      "pct": 57,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "suppliers",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "inventory-locations",
+        "repair-parts-bulk-import",
+        "repair-parts/average-prices",
+        "suppliers-add",
+        "wa-enqueue",
+        "warehouse-transfers/bulk"
+      ]
+    },
+    {
+      "file": "sales-general.html",
+      "title": "المبيعات العامة • ElOs Accounting",
+      "scripts": 16,
+      "routes": 11,
+      "wired": 8,
+      "pct": 73,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "sales-general-stats",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "item-ledger",
+        "sales-general-feed",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "general-accounts.html",
+      "title": "الحسابات العامة • ELOS System",
+      "scripts": 14,
+      "routes": 10,
+      "wired": 8,
+      "pct": 80,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "general-accounts-summary",
+        "license/addons",
+        "profit-statement",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "inventory-cost-changes",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "purchases-general.html",
+      "title": "المشتريات العامة • ElOs Accounting",
+      "scripts": 15,
+      "routes": 10,
+      "wired": 7,
+      "pct": 70,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "purchases-feed",
+        "purchases-feed-details",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "warehouse-assets.html",
+      "title": "مخزن الأصول الثابتة - ELOS Accounting",
+      "scripts": 11,
+      "routes": 10,
+      "wired": 8,
+      "pct": 80,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "payment-wallets",
+        "repair-parts",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "assets-add",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "archive.html",
+      "title": "الأرشيف • ElOs Accounting",
+      "scripts": 10,
+      "routes": 9,
+      "wired": 7,
+      "pct": 78,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "inventory",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "update-device",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "network-setup.html",
+      "title": "إعداد الشبكة - ELOS",
+      "scripts": 5,
+      "routes": 9,
+      "wired": 4,
+      "pct": 44,
+      "wiredRoutes": [
+        "api/network/current-config",
+        "license/addons",
+        "license/machine-id",
+        "session/keepalive"
+      ],
+      "missingRoutes": [
+        "api/network/client-heartbeat",
+        "api/network/discover",
+        "api/network/local-ips",
+        "api/network/test-connection",
+        "route"
+      ]
+    },
+    {
+      "file": "stocktake.html",
+      "title": "الجرد - ELOS Accounting",
+      "scripts": 12,
+      "routes": 9,
+      "wired": 7,
+      "pct": 78,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status",
+        "warehouses"
+      ],
+      "missingRoutes": [
+        "stocktakes",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "blacklist.html",
+      "title": "البلاك ليست • ELOS System",
+      "scripts": 8,
+      "routes": 8,
+      "wired": 6,
+      "pct": 75,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "blacklist",
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "damaged-items.html",
+      "title": "تقرير الهالك • ElOs Accounting",
+      "scripts": 12,
+      "routes": 8,
+      "wired": 7,
+      "pct": 88,
+      "wiredRoutes": [
+        "accessories",
+        "damaged-items",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "warehouses.html",
+      "title": "ELOS • إدارة المخازن",
+      "scripts": 15,
+      "routes": 7,
+      "wired": 6,
+      "pct": 86,
+      "wiredRoutes": [
+        "accessories",
+        "devices",
+        "license/addons",
+        "repair-parts",
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "wa-enqueue"
+      ]
+    },
+    {
+      "file": "pages/marketing.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 6,
+      "wired": 2,
+      "pct": 33,
+      "wiredRoutes": [
+        "settings",
+        "wa-status"
+      ],
+      "missingRoutes": [
+        "marketing-audience",
+        "wa-campaign-action",
+        "wa-campaign-add",
+        "wa-campaigns"
+      ]
+    },
+    {
+      "file": "pages/reminders.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 5,
+      "wired": 1,
+      "pct": 20,
+      "wiredRoutes": [
+        "reminders"
+      ],
+      "missingRoutes": [
+        "reminders-add",
+        "reminders-complete",
+        "reminders-delete",
+        "reminders-update"
+      ]
+    },
+    {
+      "file": "pages/shortages.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 5,
+      "wired": 1,
+      "pct": 20,
+      "wiredRoutes": [
+        "shortages/summary"
+      ],
+      "missingRoutes": [
+        "purchase-orders",
+        "purchase-orders-delete",
+        "purchase-orders-mark-sent",
+        "purchase-orders-save"
+      ]
+    },
+    {
+      "file": "pages/debts.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 3,
+      "wired": 0,
+      "pct": 0,
+      "wiredRoutes": [],
+      "missingRoutes": [
+        "debtors",
+        "debtors/remind",
+        "wa-campaign-action"
+      ]
+    },
+    {
+      "file": "first-setup.html",
+      "title": "مرحباً بك • إعداد النظام",
+      "scripts": 2,
+      "routes": 2,
+      "wired": 1,
+      "pct": 50,
+      "wiredRoutes": [
+        "users/setup-admin"
+      ],
+      "missingRoutes": [
+        "settings/first-setup"
+      ]
+    },
+    {
+      "file": "pricing-margin-report.html",
+      "title": "تقرير هامش الجملة والقطاعي",
+      "scripts": 5,
+      "routes": 2,
+      "wired": 1,
+      "pct": 50,
+      "wiredRoutes": [
+        "license/addons"
+      ],
+      "missingRoutes": [
+        "reports-pricing-margin"
+      ]
+    },
+    {
+      "file": "scanner-settings.html",
+      "title": "إعدادات السكانر - ElOs",
+      "scripts": 4,
+      "routes": 1,
+      "wired": 1,
+      "pct": 100,
+      "wiredRoutes": [
+        "license/addons"
+      ],
+      "missingRoutes": []
+    },
+    {
+      "file": "pages/blacklist.html",
+      "title": "",
+      "scripts": 1,
+      "routes": 1,
+      "wired": 0,
+      "pct": 0,
+      "wiredRoutes": [],
+      "missingRoutes": [
+        "blacklist"
+      ]
+    },
+    {
+      "file": "already-running.html",
+      "title": "البرنامج مفتوح بالفعل",
+      "scripts": 0,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "help.html",
+      "title": "ELOS - دليل المستخدم",
+      "scripts": 5,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "license.html",
+      "title": "تفعيل البرنامج - ELOS",
+      "scripts": 4,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "login.html",
+      "title": "تسجيل الدخول • ELOS Accounting",
+      "scripts": 6,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "transfer.html",
+      "title": "نقل التفعيل — ELOS",
+      "scripts": 0,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "pages/accessories.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "pages/branch-transfers.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    },
+    {
+      "file": "pages/branches.html",
+      "title": "",
+      "scripts": 0,
+      "routes": 0,
+      "wired": 0,
+      "pct": null,
+      "wiredRoutes": [],
+      "missingRoutes": []
+    }
+  ]
+}

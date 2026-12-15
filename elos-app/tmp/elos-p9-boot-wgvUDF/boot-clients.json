@@ -1,0 +1,71 @@
+{
+  "href": "app://elos/app.html#clients",
+  "title": "ELOS - العملاء",
+  "dockItems": 39,
+  "dockAnchors": 39,
+  "dockGroups": 6,
+  "container": 2,
+  "containerClass": "",
+  "containerTags": [
+    {
+      "tag": "iframe",
+      "id": "page-iframe-bg",
+      "cls": "loaded",
+      "h": 0,
+      "w": 0,
+      "display": "none",
+      "opacity": "1",
+      "visibility": "visible",
+      "position": "static",
+      "top": 0,
+      "left": 0,
+      "transform": "none"
+    },
+    {
+      "tag": "iframe",
+      "id": "page-iframe",
+      "cls": "loaded",
+      "h": 692,
+      "w": 1440,
+      "display": "block",
+      "opacity": "1",
+      "visibility": "visible",
+      "position": "static",
+      "top": 104,
+      "left": 0,
+      "transform": "none"
+    }
+  ],
+  "bridge": {
+    "authBridge": "object",
+    "printBridge": "object",
+    "elosHeld": "object",
+    "api": "undefined",
+    "token": "",
+    "version": "0.1.0",
+    "platform": "win32"
+  },
+  "containerScroll": 0,
+  "bodyScroll": 0,
+  "containerText": "",
+  "dockWidth": 783,
+  "dockClient": 783,
+  "activeRoute": "clients",
+  "iframeSrc": "./clients.html?spa=1&theme=dark",
+  "iframeBridge": {
+    "authBridge": "object",
+    "printBridge": "object",
+    "elosHeld": "object",
+    "preloadValue": "win32",
+    "origin": "app://elos",
+    "ready": "complete",
+    "hasElosDb": "function"
+  },
+  "iframeFrames": 3,
+  "size": [
+    1440,
+    900
+  ],
+  "fontFamily": "Tajawal, Cairo, \"Segoe UI\", system-ui, sans-serif",
+  "bodyBg": "rgb(10, 14, 20)"
+}

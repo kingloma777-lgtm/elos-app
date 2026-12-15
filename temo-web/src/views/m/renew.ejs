@@ -1,0 +1,76 @@
+<%- include('../partials/panel-head', {
+  title: 'تجديد',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: [
+    { href: '/m', label: 'الرئيسية' },
+    { href: '/m/history', label: 'الدفعات' },
+    { href: '/m/downloads', label: 'التحميل' }
+  ]
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>تجديد ترخيص فرع <%= branch.name %></h1>
+    <div class="sub">
+      الحالة الحالية: <span class="badge badge-<%= state %>"><%= helpers.stateLabelAr(state) %></span>
+      <% if (branch.expires_at) { %>· ينتهي <%= helpers.dateOnly(branch.expires_at) %><% } %>
+    </div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/m">رجوع</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<form method="post" action="/m/renew/<%= branch.id %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+
+  <div class="plans">
+    <% options.forEach(function (opt, i) { %>
+    <label class="plan <%= i === 0 ? 'is-featured' : '' %>">
+      <h3>
+        <span><%= opt.label_ar %></span>
+        <input type="radio" name="plan" value="<%= opt.key %>" <%= (form && form.plan === opt.key) || (!form.plan && i === 0) ? 'checked' : '' %> />
+      </h3>
+      <div class="price"><%= opt.amount %><small><%= currency %></small></div>
+      <div class="per"><%= opt.per %></div>
+      <p class="text-soft mb-0"><small>
+        <%= opt.days === null ? 'الترخيص مش بينتهي.' : 'بيضيف ' + opt.days + ' يوم من تاريخ الانتهاء.' %>
+      </small></p>
+    </label>
+    <% }); %>
+  </div>
+
+  <div class="section-card mt-12">
+    <h2><span>الدفع</span></h2>
+
+    <div class="field">
+      <label>طريقة الدفع</label>
+      <% Object.entries(methods).forEach(function ([key, m], i) { %>
+      <label class="check-row">
+        <input type="radio" name="method" value="<%= key %>" <%= i === 0 ? 'checked' : '' %> />
+        <span>
+          <%= m.label_ar %>
+          <% if (targets[key]) { %><small class="mono">— <%= targets[key] %></small><% } %>
+        </span>
+      </label>
+      <% }); %>
+    </div>
+
+    <div class="field mt-1">
+      <label for="reference">رقم العملية (المرجع)</label>
+      <input id="reference" name="reference" required maxlength="120" value="<%= (form && form.reference) || '' %>" placeholder="الرقم اللي ظاهر في إشعار التحويل" />
+      <span class="hint">بنطابق الرقم ده مع كشف الحساب قبل ما نمدد الترخيص.</span>
+    </div>
+
+    <button class="btn mt-12" type="submit">تأكيد الدفع</button>
+  </div>
+</form>
+
+<div class="alert alert-info mt-12">
+  المبلغ النهائي هو سعر الخطة المعلن لكل فرع، وبيتقفل في إيصال بعد ما تبعت الرقم.
+  الترخيص بيتمدد بعد ما نتأكد من الدفعة.
+</div>
+
+<%- include('../partials/panel-foot') %>

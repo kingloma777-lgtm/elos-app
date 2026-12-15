@@ -1,0 +1,113 @@
+Table,Original Access Class,Orig Reads,Orig Writes,Orig Helper,Orig hasTable,Orig Migration,Orig Literal Refs,Orig Dynamic,Orig Files,New Access Class,New Reads,New Writes,New Literal Refs,New Files,Gap
+accessories,READ_WRITE,103,6,5,0,15,105,0,"db.js client-statement.js held-invoices.js inventory-revaluation.js item-location.js middleware.js",WRITTEN,35,1,84,"day.js inventory.js returns.js slice.js db-views.js elos-db.js",WRITTEN_BOTH
+accessory_movements,READ_WRITE,74,22,2,0,23,24,0,"db.js calc-v2-requeue.js client-statement.js held-invoices.js loyalty.js middleware.js",WRITTEN,28,5,5,"clients.js day.js returns.js slice.js db-views.js statement.js",WRITTEN_BOTH
+app_settings,READ_WRITE,3,4,0,0,1,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+attendance_sessions,READ_WRITE,7,4,0,0,2,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+audit_log,READ_WRITE,11,3,0,0,4,4,0,"db.js middleware.js schema.js sync-engine.js",WRITTEN,2,1,0,"auth.js db-views.js",WRITTEN_BOTH
+bank_accounts,READ_WRITE,7,2,0,0,3,4,0,"db.js schema.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+barcode_config,READ_WRITE,7,4,0,0,2,4,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+branch_item_request_replies,READ_WRITE,7,2,0,0,1,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+branch_item_requests,READ_WRITE,7,1,0,0,4,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+branches,READ_WRITE,32,4,0,0,1,6,1,"db.js held-invoices.js middleware.js schema.js",READ_ONLY,10,0,5,"auth.js db-views.js elos-db.js branch-search.js workspace-scope.js app.js",READ_BOTH_WRITE_MISSING
+cash_ledger,READ_WRITE,82,48,5,0,17,82,0,"db.js client-statement.js held-purchases.js middleware.js repair-allocations.js schema.js",WRITTEN,32,10,8,"day.js devices.js ledger.js returns.js slice.js wallets.js",WRITTEN_BOTH
+client_adjustments,READ_WRITE,10,2,4,0,2,7,0,"db.js client-statement.js schema.js sync-touch.js transfer-deferred-repay.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+client_payment_allocations,READ_WRITE,3,1,0,0,4,3,0,"db.js repair-allocations.js schema.js sync-touch.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+clients,READ_WRITE,92,3,9,0,12,41,0,"db.js client-statement.js debt-reminder.js held-invoices.js loyalty.js middleware.js",WRITTEN,33,1,43,"clients.js devices.js slice.js db-views.js elos-db.js main.js",WRITTEN_BOTH
+cloud_members,READ_ONLY,3,0,0,0,0,3,0,"held-invoices.js held-purchases.js",ABSENT,0,0,0,"",WRITE_MISSING
+damaged_items,READ_WRITE,4,10,0,1,2,4,0,"db.js calc-v2-requeue.js schema.js",READ_ONLY,4,0,0,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+device_blacklist,READ_WRITE,7,2,0,0,3,1,0,"db.js held-invoices.js held-purchases.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+device_purchase_attachment_links,READ_WRITE,11,3,0,0,2,2,0,"db.js purchase-attachments.js",ABSENT,0,0,0,"",WRITE_MISSING
+device_purchase_attachments,READ_WRITE,4,3,0,0,1,2,0,"purchase-attachments.js",ABSENT,0,0,0,"",WRITE_MISSING
+device_skus,READ_WRITE,10,1,0,0,1,0,0,"db.js device-sku.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+devices,READ_WRITE,135,10,6,0,39,102,0,"db.js client-statement.js device-sku.js held-invoices.js held-purchases.js inventory-revaluation.js",WRITTEN,33,1,97,"devices.js inventory.js returns.js db-views.js elos-db.js main.js",WRITTEN_BOTH
+employee_advances,READ_WRITE,14,3,1,0,8,3,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+employee_attendance,READ_WRITE,8,2,0,0,3,5,0,"db.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+employee_bonuses,READ_WRITE,5,1,0,0,2,2,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+employee_deductions,READ_WRITE,12,6,0,0,4,1,0,"db.js schema.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+employee_salaries,READ_WRITE,24,2,0,0,14,1,0,"db.js schema.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+employee_salary_deductions,READ_WRITE,4,3,0,0,2,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+employee_targets,READ_WRITE,1,1,0,0,2,3,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+employee_vacations,READ_WRITE,5,2,0,0,3,2,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+employees,READ_WRITE,45,1,0,0,22,23,0,"db.js held-invoices.js held-purchases.js middleware.js repair-commission-resync.js schema.js",READ_ONLY,4,0,15,"auth.js db-views.js elos-db.js employees.js expenses.js app.js",READ_BOTH_WRITE_MISSING
+expense_categories,READ_WRITE,10,2,0,0,1,2,0,"db.js schema.js stats.js",READ_ONLY,3,0,0,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+held_invoice_events,READ_WRITE,4,3,0,0,2,0,0,"held-invoices.js held-purchases.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+held_invoice_items,READ_WRITE,10,1,0,0,3,0,0,"held-invoices.js",READ_ONLY,3,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+held_invoices,READ_WRITE,17,2,0,0,7,2,0,"held-invoices.js held-purchases.js",READ_ONLY,3,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+installment_collections,READ_WRITE,3,4,0,0,4,3,0,"db.js schema.js sync-engine.js",ABSENT,0,0,0,"",WRITE_MISSING
+installment_payments,READ_WRITE,21,3,0,0,5,4,0,"db.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+installment_plans,READ_WRITE,15,2,4,0,5,8,0,"db.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+inventory_cost_changes,READ_WRITE,2,1,0,0,3,2,0,"inventory-revaluation.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+invoice_counters,READ_WRITE,19,13,0,0,1,6,0,"db.js held-invoices.js held-purchases.js schema.js",WRITTEN,3,2,0,"counters.js slice.js",WRITTEN_BOTH
+invoice_notes,READ_WRITE,5,1,0,0,1,0,1,"db.js schema.js",READ_ONLY,4,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+loyalty_transactions,READ_WRITE,11,1,4,0,4,6,0,"db.js loyalty.js schema.js sync-engine.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+member_permissions_uploaded,NOT_REFERENCED,0,0,0,0,0,0,0,"",ABSENT,0,0,0,"",UNUSED_BOTH
+mobile_request_applied,MIGRATION_ONLY,0,0,0,0,4,0,0,"mobile-request-applied.js",ABSENT,0,0,0,"",UNUSED_BOTH
+money_transfers,READ_WRITE,31,3,4,0,16,10,0,"db.js client-statement.js loyalty.js middleware.js schema.js sync-engine.js",READ_ONLY,7,0,0,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+partner_profit_distributions,READ_WRITE,15,3,0,0,8,4,1,"db.js partner-draws.js schema.js",READ_ONLY,3,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+partner_transactions,READ_WRITE,17,7,0,0,6,2,0,"db.js partner-draws.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+partners,READ_WRITE,23,2,0,0,20,29,1,"db.js middleware.js partner-draws.js schema.js",READ_ONLY,8,0,13,"db-views.js elos-db.js main.js general-accounts.js reports-core.js app.js",READ_BOTH_WRITE_MISSING
+payment_wallets,READ_WRITE,124,9,0,0,5,9,0,"db.js middleware.js safe-negative-guard.js schema.js stats.js sync-touch.js",WRITTEN,16,1,0,"ledger.js wallets.js db-views.js",WRITTEN_BOTH
+pending_supabase_deletes,WRITE_ONLY,0,6,0,0,2,3,0,"db.js cloud-tombstones.js middleware.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+purchase_invoice_items,READ_WRITE,20,4,0,0,4,2,0,"db.js schema.js",READ_ONLY,7,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+purchase_invoices,READ_WRITE,15,1,0,0,7,6,0,"db.js schema.js supplier-return.js sync-engine.js sync-touch.js",READ_ONLY,4,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+purchase_order_items,READ_WRITE,4,3,0,0,2,2,0,"purchase-orders.js",ABSENT,0,0,0,"",WRITE_MISSING
+purchase_orders,READ_WRITE,9,2,3,0,2,5,0,"db.js purchase-orders.js",ABSENT,0,0,0,"",WRITE_MISSING
+purchase_returns,READ_WRITE,9,1,0,0,2,1,0,"db.js purchase-dedupe.js schema.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+purchases,READ_WRITE,31,6,0,0,20,61,0,"db.js client-statement.js held-purchases.js middleware.js purchase-attachments.js purchase-dedupe.js",READ_ONLY,8,0,39,"db-views.js elos-db.js main.js item-purchases.js item-ledger.js workspace-scope.js",READ_BOTH_WRITE_MISSING
+reminders,READ_WRITE,7,7,0,0,3,12,0,"db.js middleware.js schema.js",READ_ONLY,1,0,11,"db-views.js elos-db.js app.js global-search.js router.js sync-client.js",READ_BOTH_WRITE_MISSING
+repair_day_closings,READ_WRITE,19,2,0,0,15,2,0,"db.js middleware.js schema.js sync-touch.js",READ_ONLY,3,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+repair_events,READ_WRITE,8,45,0,0,4,2,0,"db.js repair-allocations.js schema.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+repair_invoice_items,READ_WRITE,9,6,0,0,3,7,0,"db.js repair-invoice-sync.js schema.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+repair_invoices,READ_WRITE,23,2,0,0,5,6,0,"db.js repair-commission-resync.js repair-invoice-sync.js schema.js",READ_ONLY,2,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+repair_parts,READ_WRITE,106,5,2,0,12,67,0,"db.js client-statement.js held-invoices.js inventory-revaluation.js item-location.js middleware.js",READ_ONLY,24,0,48,"db-views.js statement.js general-accounts.js auto-price.js item-purchases-adapter.js warehouse-handler.js",READ_BOTH_WRITE_MISSING
+repair_parts_movements,READ_WRITE,35,31,0,0,11,8,0,"db.js middleware.js purchase-orders.js schema.js supplier-return.js",READ_ONLY,7,0,5,"db-views.js pos.js sync-client.js",READ_BOTH_WRITE_MISSING
+repair_parts_pos_sales,READ_WRITE,42,2,0,0,21,15,0,"db.js calc-v2-requeue.js client-statement.js held-invoices.js loyalty.js schema.js",READ_ONLY,15,0,1,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+repair_payments,READ_WRITE,68,6,0,0,8,7,1,"db.js client-statement.js loyalty.js repair-allocations.js repair-invoice-sync.js schema.js",READ_ONLY,12,0,0,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+repair_shift_closings,READ_WRITE,1,1,0,0,2,4,0,"db.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+repair_status_history,READ_WRITE,7,4,0,0,3,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+repair_ticket_parts,READ_WRITE,46,2,0,0,8,7,0,"db.js held-invoices.js repair-commission-resync.js repair-invoice-sync.js schema.js sync-touch.js",READ_ONLY,10,0,0,"db-views.js statement.js",READ_BOTH_WRITE_MISSING
+repair_tickets,READ_WRITE,125,4,1,0,43,11,0,"db.js client-statement.js loyalty.js repair-allocations.js repair-commission-resync.js repair-invoice-sync.js",READ_ONLY,22,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+return_request_keys,READ_WRITE,2,2,0,0,1,1,0,"db.js schema.js transfer-deferred-repay.js",ABSENT,0,0,0,"",WRITE_MISSING
+safe_month_closings,READ_WRITE,12,1,2,0,2,4,0,"db.js safe-period-lock.js schema.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+safe_negative_events,READ_WRITE,3,6,0,0,1,0,0,"safe-negative-guard.js",ABSENT,0,0,0,"",WRITE_MISSING
+safe_transaction_edits,WRITE_ONLY,0,1,0,0,2,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+safe_transaction_templates,READ_WRITE,5,2,0,0,4,2,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+safe_transactions,READ_WRITE,152,86,7,0,16,23,1,"db.js client-statement.js held-purchases.js middleware.js purchase-dedupe.js purchase-edit.js",WRITTEN,27,1,3,"day.js db-views.js statement.js sync-client.js",WRITTEN_BOTH
+sales,READ_WRITE,81,3,7,1,23,98,0,"db.js calc-v2-requeue.js client-statement.js held-invoices.js held-purchases.js loyalty.js",WRITTEN,37,1,73,"clients.js devices.js returns.js db-views.js elos-db.js main.js",WRITTEN_BOTH
+sales_commissions,READ_WRITE,7,2,0,0,4,3,0,"db.js schema.js sync-engine.js",ABSENT,0,0,0,"",WRITE_MISSING
+settings,READ_WRITE,34,32,0,0,4,39,0,"db.js context.js loyalty.js middleware.js safe-negative-guard.js schema.js",READ_ONLY,4,0,14,"money.js db-views.js elos-db.js auto-price.js lucide-init.js pay-week.js",READ_BOTH_WRITE_MISSING
+shift_closings,READ_WRITE,11,1,0,0,4,3,0,"db.js schema.js stats.js sync-engine.js sync-touch.js wallet-guard.js",WRITTEN,9,1,0,"day.js db-views.js",WRITTEN_BOTH
+stocktake_adjustments,WRITE_ONLY,0,2,0,0,5,3,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+stocktake_items,READ_WRITE,13,2,0,0,9,3,0,"db.js schema.js stocktake-live.js stocktake-mobile.js",ABSENT,0,0,0,"",WRITE_MISSING
+stocktake_mobile_batches,READ_WRITE,1,1,0,0,2,0,0,"stocktake-mobile.js",ABSENT,0,0,0,"",WRITE_MISSING
+stocktakes,READ_WRITE,17,1,0,0,5,9,0,"db.js middleware.js schema.js stocktake-live.js stocktake-mobile.js",NAME_ONLY,0,0,1,"stocktake.js",WRITE_MISSING
+supplier_transactions,READ_WRITE,30,30,5,0,9,25,0,"db.js purchase-dedupe.js purchase-edit.js schema.js stats.js supplier-return.js",WRITTEN,10,1,0,"db-views.js",WRITTEN_BOTH
+suppliers,READ_WRITE,85,3,12,0,6,42,0,"db.js middleware.js purchase-edit.js purchase-orders.js schema.js supplier-return.js",READ_ONLY,28,0,19,"db-views.js elos-db.js general-accounts.js pos.js app.js global-search.js",READ_BOTH_WRITE_MISSING
+sync_control,READ_WRITE,39,1,0,0,2,1,0,"db.js context.js repair-commission-resync.js repair-invoice-sync.js safe-negative-guard.js safe-period-lock.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+sync_kpis_local,MIGRATION_ONLY,0,0,0,0,1,0,0,"sync-touch.js",ABSENT,0,0,0,"",UNUSED_BOTH
+sync_outbox,READ_WRITE,7,11,0,0,4,1,0,"db.js schema.js sync-engine.js",ABSENT,0,0,0,"",WRITE_MISSING
+sync_skipped_rows,READ_WRITE,1,1,0,0,1,0,0,"sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+sync_state,READ_WRITE,4,5,0,3,1,6,0,"db.js calc-v2-requeue.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+sync_touch,READ_WRITE,1,5,0,0,3,3,0,"schema.js sync-engine.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+sync_touched_days,READ_WRITE,1,5,0,3,1,3,0,"calc-v2-requeue.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+technician_commissions,READ_WRITE,23,11,0,0,5,4,0,"db.js repair-commission-resync.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+transfer_shift_closing_lines,READ_WRITE,1,1,0,0,3,3,0,"schema.js transfer-closings.js",ABSENT,0,0,0,"",WRITE_MISSING
+transfer_shift_closings,READ_WRITE,8,1,0,0,3,3,0,"db.js schema.js transfer-closings.js",ABSENT,0,0,0,"",WRITE_MISSING
+transfer_wallet_movements,READ_WRITE,14,7,7,0,4,11,0,"db.js schema.js sync-engine.js transfer-closings.js transfer-deferred-repay.js",ABSENT,0,0,0,"",WRITE_MISSING
+transfer_wallets,READ_WRITE,42,3,12,0,3,20,0,"db.js schema.js transfer-closings.js transfer-deferred-repay.js",READ_ONLY,3,0,1,"db-views.js",READ_BOTH_WRITE_MISSING
+user_permissions,READ_WRITE,4,3,0,0,1,3,0,"db.js middleware.js schema.js sync-engine.js",ABSENT,0,0,0,"",WRITE_MISSING
+user_shifts,READ_WRITE,5,1,0,0,7,5,0,"db.js schema.js sync-engine.js sync-touch.js",ABSENT,0,0,0,"",WRITE_MISSING
+users,READ_WRITE,63,6,0,0,4,18,0,"db.js held-invoices.js middleware.js schema.js sync-engine.js",READ_ONLY,2,0,18,"db-views.js elos-db.js main.js api.js lucide-init.js repairs.js",READ_BOTH_WRITE_MISSING
+wallet_sms_transfers,READ_ONLY,8,0,3,0,6,6,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+wallet_transactions,READ_WRITE,2,1,0,0,1,1,0,"schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+warehouse_items,READ_WRITE,14,2,0,0,4,3,0,"db.js item-location.js schema.js",READ_ONLY,5,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+warehouse_movements,WRITE_ONLY,0,6,0,0,4,2,0,"db.js schema.js sync-engine.js",ABSENT,0,0,0,"",WRITE_MISSING
+warehouse_transfer_receipts,READ_WRITE,5,1,0,0,2,1,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+warehouse_transfers,READ_WRITE,8,4,0,0,13,2,0,"db.js schema.js",READ_ONLY,1,0,0,"db-views.js",READ_BOTH_WRITE_MISSING
+warehouses,READ_WRITE,66,5,0,0,4,21,0,"db.js held-purchases.js inventory-revaluation.js middleware.js schema.js sync-engine.js",READ_ONLY,18,0,14,"db-views.js elos-db.js repair-parts.js reports-inventory.js app.js router.js",READ_BOTH_WRITE_MISSING
+whatsapp_campaign_recipients,READ_WRITE,8,2,3,0,4,4,0,"db.js debt-reminder.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+whatsapp_campaigns,READ_WRITE,8,2,3,0,2,5,0,"db.js debt-reminder.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+whatsapp_contact_stats,MIGRATION_ONLY,0,0,0,0,1,0,0,"schema.js",ABSENT,0,0,0,"",UNUSED_BOTH
+whatsapp_inbound_pending,WRITE_ONLY,0,1,2,0,2,2,0,"db.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING
+whatsapp_send_log,MIGRATION_ONLY,0,0,0,0,2,0,0,"schema.js",ABSENT,0,0,0,"",UNUSED_BOTH
+whatsapp_send_queue,READ_WRITE,20,3,4,0,6,7,0,"db.js debt-reminder.js schema.js",ABSENT,0,0,0,"",WRITE_MISSING

@@ -1,0 +1,441 @@
+{
+  "generatedAt": "2026-12-15T09:20:28.201Z",
+  "stateCounts": {
+    "clients": 1,
+    "comm": 2,
+    "held": 1,
+    "heldItems": 1,
+    "ledger": 8,
+    "loyalty": 1,
+    "notes": 1,
+    "partMov": 7,
+    "partSales": 7,
+    "parts": 4,
+    "supTx": 1,
+    "suppliers": 2,
+    "wallets": 4
+  },
+  "differingResponses": [],
+  "diffDetail": {},
+  "statusMismatches": [],
+  "stateEqual": true,
+  "stateDiff": null,
+  "responses": {
+    "badSellerZero": {
+      "status": 400,
+      "ref": {
+        "error": "البائع غير صحيح"
+      },
+      "new": {
+        "error": "البائع غير صحيح"
+      }
+    },
+    "badSellerStr": {
+      "status": 400,
+      "ref": {
+        "error": "البائع غير صحيح"
+      },
+      "new": {
+        "error": "البائع غير صحيح"
+      }
+    },
+    "inactiveSeller": {
+      "status": 400,
+      "ref": {
+        "error": "البائع ده مش موظف نشط"
+      },
+      "new": {
+        "error": "البائع ده مش موظف نشط"
+      }
+    },
+    "clientAndSupplier": {
+      "status": 400,
+      "ref": {
+        "error": "لا يمكن اختيار عميل ومورد لنفس الفاتورة"
+      },
+      "new": {
+        "error": "لا يمكن اختيار عميل ومورد لنفس الفاتورة"
+      }
+    },
+    "supplierMissing": {
+      "status": 404,
+      "ref": {
+        "__raw": "المورد غير موجود أو غير نشط"
+      },
+      "new": {
+        "__raw": "المورد غير موجود أو غير نشط"
+      }
+    },
+    "supplierInactive": {
+      "status": 404,
+      "ref": {
+        "__raw": "المورد غير موجود أو غير نشط"
+      },
+      "new": {
+        "__raw": "المورد غير موجود أو غير نشط"
+      }
+    },
+    "missingPartId": {
+      "status": 400,
+      "ref": {
+        "error": "معرف قطعة الغيار مطلوب"
+      },
+      "new": {
+        "error": "معرف قطعة الغيار مطلوب"
+      }
+    },
+    "zeroQtySellsOne": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 600,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 1,
+        "total_price": 600
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 600,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 1,
+        "total_price": 600
+      }
+    },
+    "partMissing": {
+      "status": 404,
+      "ref": {
+        "error": "قطعة الغيار غير موجودة"
+      },
+      "new": {
+        "error": "قطعة الغيار غير موجودة"
+      }
+    },
+    "qtyOver": {
+      "status": 400,
+      "ref": {
+        "error": "الكمية المتاحة (5) أقل من المطلوبة (7)"
+      },
+      "new": {
+        "error": "الكمية المتاحة (5) أقل من المطلوبة (7)"
+      }
+    },
+    "ticketReserved": {
+      "status": 400,
+      "ref": {
+        "error": "الكمية المتاحة للبيع غير كافية — المخزون 2 منه 1 محجوز لتذاكر صيانة (المتاح للبيع 1)"
+      },
+      "new": {
+        "error": "الكمية المتاحة للبيع غير كافية — المخزون 2 منه 1 محجوز لتذاكر صيانة (المتاح للبيع 1)"
+      }
+    },
+    "lossBlocked": {
+      "status": 400,
+      "ref": {
+        "error": "البيع بالخسارة غير مسموح — \"شاشة\" سعره أقل من التكلفة (يمكن تغيير ذلك من الإعدادات)"
+      },
+      "new": {
+        "error": "البيع بالخسارة غير مسموح — \"شاشة\" سعره أقل من التكلفة (يمكن تغيير ذلك من الإعدادات)"
+      }
+    },
+    "heldReserved": {
+      "status": 400,
+      "ref": {
+        "error": "فشل بيع قطعة الغيار: الكمية المتاحة من \"شاحن قديم\" غير كافية — المخزون 1 منه 1 محجوز لفواتير معلّقة (المتاح 0)"
+      },
+      "new": {
+        "error": "فشل بيع قطعة الغيار: الكمية المتاحة من \"شاحن قديم\" غير كافية — المخزون 1 منه 1 محجوز لفواتير معلّقة (المتاح 0)"
+      }
+    },
+    "full": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 1000,
+        "part_name": "شاشة",
+        "profit": 455.0899999999999,
+        "quantity": 2,
+        "remaining": 200,
+        "sale_id": 2,
+        "total_price": 1200
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 1000,
+        "part_name": "شاشة",
+        "profit": 455.0899999999999,
+        "quantity": 2,
+        "remaining": 200,
+        "sale_id": 2,
+        "total_price": 1200
+      }
+    },
+    "dupInvoice": {
+      "status": 200,
+      "ref": {
+        "duplicate": true,
+        "message": "تم تسجيل هذا البيع مسبقاً",
+        "ok": true,
+        "paid_amount": 1000,
+        "profit": 455.0899999999999,
+        "quantity": 2,
+        "remaining": 200,
+        "sale_id": 2,
+        "total_price": 1200
+      },
+      "new": {
+        "duplicate": true,
+        "message": "تم تسجيل هذا البيع مسبقاً",
+        "ok": true,
+        "paid_amount": 1000,
+        "profit": 455.0899999999999,
+        "quantity": 2,
+        "remaining": 200,
+        "sale_id": 2,
+        "total_price": 1200
+      }
+    },
+    "supplierPartial": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 200,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 400,
+        "sale_id": 3,
+        "total_price": 600
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 200,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 400,
+        "sale_id": 3,
+        "total_price": 600
+      }
+    },
+    "supplierPaid": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 600,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 4,
+        "total_price": 600
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 600,
+        "part_name": "شاشة",
+        "profit": 300,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 4,
+        "total_price": 600
+      }
+    },
+    "wholesale": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 550,
+        "part_name": "شاشة",
+        "profit": 250,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 5,
+        "total_price": 550
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 550,
+        "part_name": "شاشة",
+        "profit": 250,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 5,
+        "total_price": 550
+      }
+    },
+    "defaultPaidBank": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 360,
+        "part_name": "كيبل",
+        "profit": 210,
+        "quantity": 3,
+        "remaining": 0,
+        "sale_id": 6,
+        "total_price": 360
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 360,
+        "part_name": "كيبل",
+        "profit": 210,
+        "quantity": 3,
+        "remaining": 0,
+        "sale_id": 6,
+        "total_price": 360
+      }
+    },
+    "singleTradeIn": {
+      "status": 200,
+      "ref": {
+        "ok": true,
+        "paid_amount": 120,
+        "part_name": "كيبل",
+        "profit": 70,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 7,
+        "total_price": 120
+      },
+      "new": {
+        "ok": true,
+        "paid_amount": 120,
+        "part_name": "كيبل",
+        "profit": 70,
+        "quantity": 1,
+        "remaining": 0,
+        "sale_id": 7,
+        "total_price": 120
+      }
+    }
+  },
+  "log": [
+    {
+      "label": "badSellerZero",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "badSellerStr",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "inactiveSeller",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "clientAndSupplier",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "supplierMissing",
+      "route": "repair-part-sale",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "label": "supplierInactive",
+      "route": "repair-part-sale",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "label": "missingPartId",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "zeroQtySellsOne",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "partMissing",
+      "route": "repair-part-sale",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "label": "qtyOver",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "ticketReserved",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "lossBlocked",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "heldReserved",
+      "route": "repair-part-sale",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "label": "full",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "dupInvoice",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "supplierPartial",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "supplierPaid",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "wholesale",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "defaultPaidBank",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "label": "singleTradeIn",
+      "route": "repair-part-sale",
+      "refStatus": 200,
+      "newStatus": 200
+    }
+  ]
+}

@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>الحسابات العامة • ELOS System</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+  </script>
+  <!-- 🔐 SESSION INJECTION -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- 🧱 القالب. فحص التصادم: الصفحة دي **مالهاش مودالات خالص** —
+       صفر `.modal` في الماركب — فقواعد warehouse.css الخاصة بالمودال
+       مالهاش أي هدف هنا، والباقي (الجداول والشرايح) بينطبق نضيف. -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <script src="js/wh-sync.js"></script>
+  <script src="currency-relabel.js"></script>
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════
+       🎨 MODERN VARIABLES
+       ═══════════════════════════════════════ */
+    :root {
+      --bg-primary: #0a0e14;
+      --bg-secondary: #151921;
+      --bg-tertiary: #1a1f29;
+      --card: #151921;
+      --text-primary: #e6e8ee;
+      --text-secondary: #8b93a6;
+      --muted: #6b7280;
+      --border: #1e2530;
+      --line: #1e2530;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.2);
+      --shadow-hover: 0 4px 16px rgba(59,130,246,0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-primary);
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, var(--accent) 0%, #1d4ed8 100%);
+      border-radius: 4px;
+      border: 2px solid var(--bg-primary);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #60a5fa 0%, var(--accent) 100%);
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: system-ui, "Cairo", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding-bottom: 50px;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* Background Pattern */
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(59,130,246,0.03) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header, main { position: relative; z-index: 1; }
+
+    /* Animations */
+    @keyframes slideInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       📱 HEADER
+       ═══════════════════════════════════════ */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 10px 24px;
+      background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    /* ═══════════════════════════════════════
+       📊 MAIN CONTENT
+       ═══════════════════════════════════════ */
+    main {
+      padding: 24px;
+      max-width: 1800px;
+      margin: 0 auto;
+    }
+
+    /* ═══════════════════════════════════════
+       💰 SUMMARY CARDS
+       ═══════════════════════════════════════ */
+    /* الكروت الأربعة كانت ~230px — أضخم حاجة في التطبيق بعد ما باقي
+       الصفحات نزلت على شريط 36px. اتكثّفت لـ~130px من غير ما تفقد
+       اللي يميّزها عن الشريحة: اللينك للصفحة الأم وسطر التفكيك. */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+      animation: slideInUp 0.4s ease-out;
+    }
+
+    .summary-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent);
+    }
+
+    .summary-card.clients::before { background: var(--success); }
+    .summary-card.suppliers::before { background: var(--warning); }
+    .summary-card.safe::before { background: var(--cyan); }
+    .summary-card.partners::before { background: var(--purple); }
+
+    .summary-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      border-color: var(--accent);
+    }
+
+    .summary-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .summary-card-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .summary-card-icon {
+      font-size: 16px;
+    }
+
+    .summary-card-value {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--text-primary);
+      direction: ltr;
+      text-align: right;
+      margin-bottom: 2px;
+      line-height: 1.15;
+    }
+
+    .summary-card-hint {
+      font-size: 11px; color: var(--text-muted, var(--muted));
+      margin-top: 2px; min-height: 14px;
+    }
+    .summary-card-value.positive { color: var(--success); }
+    .summary-card-value.negative { color: var(--danger); }
+
+    .summary-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .summary-card-count {
+      font-size: 13px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .summary-card-link {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .summary-card-link:hover {
+      color: var(--accent-hover);
+      text-decoration: underline;
+    }
+
+    /* ═══════════════════════════════════════
+       📋 DETAILS SECTIONS
+       ═══════════════════════════════════════ */
+    /* ═══ 📊 الموقف المالي ═══ */
+    .pos-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .pos-cols { grid-template-columns: 1fr; } }
+    .pos-col { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--bg-tertiary); }
+    .pos-col-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; font-weight: 800; font-size: 14px; }
+    .pos-col.assets .pos-col-head { background: rgba(16,185,129,.12); color: var(--success); border-bottom: 1px solid rgba(16,185,129,.25); }
+    .pos-col.liabs .pos-col-head { background: rgba(239,68,68,.10); color: var(--danger); border-bottom: 1px solid rgba(239,68,68,.25); }
+    .pos-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px dashed var(--border); }
+    .pos-row:last-child { border-bottom: 0; }
+    .pos-row.zero { opacity: .45; }
+    .pos-label { font-size: 13px; font-weight: 700; }
+    .pos-hint { font-size: 11px; color: var(--text-secondary); margin-top: 2px; font-weight: 500; }
+    .pos-amt { font-size: 15px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .pos-net { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+               padding: 16px 20px; border-radius: 14px; border: 2px solid var(--border); }
+    .pos-net.up { border-color: rgba(16,185,129,.55); background: rgba(16,185,129,.08); }
+    .pos-net.down { border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.08); }
+    .pos-net-title { font-size: 16px; font-weight: 900; }
+    .pos-net-formula { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+    .pos-net-value { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .pos-net.up .pos-net-value { color: var(--success); }
+    .pos-net.down .pos-net-value { color: var(--danger); }
+    .pos-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--text-secondary); }
+    .pos-chips span { border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; background: var(--bg-tertiary); }
+    .pos-chips b { color: var(--text-primary); }
+    .pos-reval { margin-top: 12px; border: 1px dashed var(--border); border-radius: 10px; padding: 2px 12px; background: var(--bg-tertiary); }
+    .pos-reval summary { list-style: none; }
+    .pos-reval summary::-webkit-details-marker { display: none; }
+    .pnl { margin-top: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-tertiary); overflow: hidden; }
+    .pnl-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .pnl-head .t { font-weight: 900; font-size: 15px; }
+    .pnl-periods { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pnl-periods button { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .pnl-periods button.on { background: var(--accent, #3b82f6); border-color: var(--accent, #3b82f6); color: #fff; }
+    .pnl-body { display: grid; grid-template-columns: 1fr 320px; gap: 0; }
+    @media (max-width: 900px) { .pnl-body { grid-template-columns: 1fr; } }
+    .pnl-lines .pos-row .pos-amt.neg { color: var(--danger); }
+    .pos-reval .pos-amt.neg { color: var(--danger); }
+    .pnl-result { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; padding: 20px; border-inline-start: 1px solid var(--border); }
+    .pnl-result .big { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .pnl-result.win { background: rgba(16,185,129,.08); } .pnl-result.win .big { color: var(--success); }
+    .pnl-result.loss { background: rgba(239,68,68,.08); } .pnl-result.loss .big { color: var(--danger); }
+    .pnl-result .verdict { font-size: 16px; font-weight: 900; }
+    .pnl-result .sub { font-size: 11.5px; color: var(--text-secondary); }
+
+    .section {
+      background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      animation: slideInUp 0.5s ease-out;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .section-icon {
+      font-size: 24px;
+    }
+
+    .table-container {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead {
+      background: var(--bg-tertiary);
+    }
+
+    th {
+      padding: 12px 16px;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    tbody tr {
+      transition: all 0.2s ease;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-tertiary);
+      cursor: pointer;
+    }
+
+    .balance-cell {
+      font-weight: 700;
+      direction: ltr;
+      text-align: right;
+    }
+
+    .balance-cell.positive {
+      color: var(--success);
+    }
+
+    .balance-cell.negative {
+      color: var(--danger);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 40px;
+      height: 40px;
+      border: 4px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ═══════════════════════════════════════
+       💳 SAFE WALLETS GRID
+       ═══════════════════════════════════════ */
+    .wallets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .wallet-card {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      transition: all 0.3s ease;
+    }
+
+    .wallet-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      border-color: var(--accent);
+    }
+
+    .wallet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .wallet-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .wallet-type {
+      font-size: 11px;
+      padding: 4px 8px;
+      background: var(--bg-secondary);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .wallet-balance {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--text-primary);
+      direction: ltr;
+      text-align: right;
+    }
+
+    .wallet-balance.positive { color: var(--success); }
+    .wallet-balance.negative { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="wh-head">
+      <div>
+        <div class="wh-title"><i data-lucide="library"></i> الحسابات العامة</div>
+        <div class="wh-sub" id="gaSubtitle">جاري التحميل…</div>
+      </div>
+      <div class="wh-head-actions">
+        <a href="./app.html#home" target="_top" class="btn btn-secondary"><i data-lucide="home"></i> الرئيسية</a>
+        <button class="btn btn-secondary" onclick="loadAccountsSummary()"><i data-lucide="refresh-cw"></i> تحديث</button>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💰 SUMMARY CARDS
+         ═══════════════════════════════════════ -->
+    <div class="summary-grid" id="summaryGrid">
+      <div class="summary-card clients">
+        <div class="summary-card-header">
+          <div class="summary-card-title">
+            <span class="summary-card-icon">👥</span>
+            <span title="مجموع الأرصدة الموجبة — نفس «إجمالي الذمم» في صفحة العملاء، محسوبة بـclientBalanceSQL">ذمم العملاء (مدين)</span>
+          </div>
+        </div>
+        <div class="summary-card-value" id="totalClientsBalance">0.00</div>
+        <div class="summary-card-hint" id="clientsCreditHint"></div>
+        <div class="summary-card-footer">
+          <div class="summary-card-count" id="clientsCount">0 عميل</div>
+          <div class="summary-card-link" onclick="goToPage('clients', './clients.html')">عرض التفاصيل →</div>
+        </div>
+      </div>
+
+      <div class="summary-card suppliers">
+        <div class="summary-card-header">
+          <div class="summary-card-title">
+            <span class="summary-card-icon">🚚</span>
+            <span title="مجموع المستحق للموردين — من supplierBalanceSQL المشتق، مش من عمود balance الخام">مستحق الموردين (دائن)</span>
+          </div>
+        </div>
+        <div class="summary-card-value" id="totalSuppliersBalance">0.00</div>
+        <div class="summary-card-footer">
+          <div class="summary-card-count" id="suppliersCount">0 مورد</div>
+          <div class="summary-card-link" onclick="goToPage('suppliers', './suppliers.html')">عرض التفاصيل →</div>
+        </div>
+      </div>
+
+      <div class="summary-card safe">
+        <div class="summary-card-header">
+          <div class="summary-card-title">
+            <span class="summary-card-icon">🏦</span>
+            <span title="مجموع المحافظ — نفس رقم safe-balance. درج الكاش مذكور تحته لأنه لسه ماتقفلش في الخزينة">رصيد الخزينة</span>
+          </div>
+        </div>
+        <div class="summary-card-value" id="totalSafeBalance">0.00</div>
+        <div class="summary-card-hint" id="safeCashHint"></div>
+        <div class="summary-card-footer">
+          <div class="summary-card-count" id="safeWalletsCount">0 محفظة</div>
+          <div class="summary-card-link" onclick="goToPage('safe', './safe.html')">عرض التفاصيل →</div>
+        </div>
+      </div>
+
+      <div class="summary-card partners">
+        <div class="summary-card-header">
+          <div class="summary-card-title">
+            <span class="summary-card-icon">🤝</span>
+            <span title="الاستثمار − المسحوبات + حصة أرباح الأجهزة + حصة أرباح الإكسسوارات · على الشركاء النشطين">رصيد الشركاء</span>
+          </div>
+        </div>
+        <div class="summary-card-value" id="totalPartnersBalance">0.00</div>
+        <div class="summary-card-footer">
+          <div class="summary-card-count" id="partnersCount">0 شريك</div>
+          <div class="summary-card-link" onclick="goToPage('partners', './app.html#partners')">عرض التفاصيل →</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📊 الموقف المالي — لينا − علينا (general-accounts-summary → position)
+         ═══════════════════════════════════════ -->
+    <div class="section" id="positionSection" style="display:none;">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">📊</span>
+          <span>الموقف المالي الحالي</span>
+          <span class="pos-hint" id="positionAt" style="margin-inline-start:8px;"></span>
+        </div>
+        <button class="btn btn-secondary" onclick="printPosition()"><i data-lucide="printer"></i> طباعة</button>
+      </div>
+      <div class="pos-cols">
+        <div class="pos-col assets">
+          <div class="pos-col-head"><span>✅ لينا (الأصول)</span><span id="posAssetsTotal">0</span></div>
+          <div id="posAssets"></div>
+        </div>
+        <div class="pos-col liabs">
+          <div class="pos-col-head"><span>⛔ علينا (الالتزامات)</span><span id="posLiabsTotal">0</span></div>
+          <div id="posLiabs"></div>
+        </div>
+      </div>
+      <div class="pos-net" id="posNet">
+        <div>
+          <div class="pos-net-title">الموقف النهائي</div>
+          <div class="pos-net-formula" id="posFormula"></div>
+        </div>
+        <div class="pos-net-value" id="posNetValue">0</div>
+      </div>
+      <div class="pos-chips" id="posChips"></div>
+      <!-- 📉 تغيير أسعار المخزون — معلوماتي، برّه الأصول والربح (نفس فترة الأرباح تحت) -->
+      <div class="pos-reval" id="posReval" style="display:none;"></div>
+
+      <!-- 📈 الأرباح والخسائر — نفس صافي ربح الرئيسية (dashboard-kpis) لفترة -->
+      <div class="pnl" id="pnlBox">
+        <div class="pnl-head">
+          <div class="t">📈 الأرباح والخسائر — كسبان ولا خسران؟</div>
+          <div class="pnl-periods" id="pnlPeriods">
+            <button data-p="month" class="on">الشهر ده</button>
+            <button data-p="last_month">الشهر اللي فات</button>
+            <button data-p="year">السنة دي</button>
+            <button data-p="all">من الأول</button>
+          </div>
+        </div>
+        <div class="pnl-body">
+          <div class="pnl-lines" id="pnlLines"><div class="pos-row"><div class="pos-label">جاري الحساب…</div></div></div>
+          <div class="pnl-result" id="pnlResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📊 DEBT BREAKDOWN SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section" id="breakdownSection" style="display:none;">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">📊</span>
+          <span>تقسيم ذمم العملاء حسب المصدر</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:300px;" id="clientsBreakdownGrid"></div>
+      <!-- سطر التصالُح: التفكيك لازم يوصل للرصيد، وإلا الرقم غامض -->
+      <div id="breakdownRecon" style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;
+           margin-top:14px;padding:10px 14px;background:var(--bg-tertiary);
+           border:1px solid var(--border);border-radius:10px;font-size:12px;"></div>
+        <div style="width:300px;height:300px;">
+          <canvas id="clientsBreakdownChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         ⏰ AGING ANALYSIS SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section" id="agingSection" style="display:none;">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">⏰</span>
+          <span>تقادم الديون</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:300px;" id="agingGrid"></div>
+        <div style="width:400px;height:250px;">
+          <canvas id="agingChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         👥 CLIENTS SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">👥</span>
+          <span>العملاء (أعلى الأرصدة)</span>
+        </div>
+      </div>
+      <div class="table-container" id="clientsTableContainer">
+        <div class="loading">
+          <div class="spinner"></div>
+          <p style="margin-top: 16px;">جاري التحميل...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🚚 SUPPLIERS SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">🚚</span>
+          <span>الموردين (أعلى الأرصدة)</span>
+        </div>
+      </div>
+      <div class="table-container" id="suppliersTableContainer">
+        <div class="loading">
+          <div class="spinner"></div>
+          <p style="margin-top: 16px;">جاري التحميل...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🏦 SAFE WALLETS SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">🏦</span>
+          <span>محافظ الخزينة</span>
+        </div>
+      </div>
+      <div class="wallets-grid" id="walletsGrid">
+        <div class="loading">
+          <div class="spinner"></div>
+          <p style="margin-top: 16px;">جاري التحميل...</p>
+        </div>
+      </div>
+      <div style="max-width:350px;margin:20px auto;">
+        <canvas id="walletsDistChart"></canvas>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🤝 PARTNERS SECTION
+         ═══════════════════════════════════════ -->
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="section-icon">🤝</span>
+          <span>الشركاء</span>
+        </div>
+      </div>
+      <div class="table-container" id="partnersTableContainer">
+        <div class="loading">
+          <div class="spinner"></div>
+          <p style="margin-top: 16px;">جاري التحميل...</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="libs/chart.min.js"></script>
+  <script src="general-accounts.js"></script>
+</body>
+</html>
+
+
+
+
+

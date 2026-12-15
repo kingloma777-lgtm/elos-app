@@ -1,0 +1,4919 @@
+'use strict';
+
+/**
+ * جسر البيانات — `elos-db://` كما يناديه ريندررهم، إلى شريحتنا الخلفية.
+ *
+ * ريندررهم لا يتكلّم IPC في البيانات: `pos.js:756` و`api.js:291` يبنيان
+ * `fetch('elos-db://<route>', {method, body})` وينتظران JSON. لذلك سطحهم
+ * الحقيقي طبقتان:
+ *
+ *   ١. `contextBridge` — 22 دالة (نافذة، طباعة، لوحة معلّقة). في preload.js.
+ *   ٢. `elos-db://` — المسارات التجارية. هنا.
+ *
+ * هذه الوحدة تُسجَّل كبروتوكول `elos-db` في main.js، فتمرّ كل طلباتهم من
+ * القرص إلى دوالنا بلا شبكة ولا تعديل في ملفاتهم.
+ *
+ * قاعدتان تحكمان الملف:
+ *   · **لا حساب على المال.** كل رقم نقدّمه إمّا عاد من الـbackend محسوبًا،
+ *     أو صفرٌ بالبناء (شريحتنا تبيع كاش كاملًا فلا باقي). لا جمع ولا طرح هنا.
+ *   · **لا اختراع شكل.** أسماء الحقول والوسائط مأخوذة من `db.js` مرجعهم
+ *     (`sell` 7309، `accessory-sale` 27072، `return-sale` 9707،
+ *     `return-invoice` 8496، `clients` 12692، `clients-add` 12926،
+ *     `inventory` 4625، `devices` 5586). ما لا نملكه لا نُلفّقه: يُحذف.
+ */
+
+const { BackendError } = require('../backend/errors');
+const authz = require('./authz');
+const { summarize } = require('../backend/inventory-revaluation');
+const { listLocations, KIND_TABLE } = require('../backend/item-location');
+const { svg: qrSvg, clampText: qrText } = require('../backend/qr');
+const path = require('node:path');
+const fs = require('node:fs');
+const backupArchive = require('./backup-archive');
+const viewScope = require('../backend/view-scope');
+const { clientStatementData, dateRangeSargable } = require('../backend/client-statement');
+const { runIntegrityCheck } = require('../backend/wallets');
+const { moneyDp } = require('../backend/money');
+const { shortageItems, stripCosts, SHORTAGE_KINDS } = require('../backend/shortages');
+const { fixOldReturns } = require('../backend/old-returns');
+const { currentBranchId } = require('../backend/settings');
+const { HeldInvoicesBackend, errorResponse: heldErrorResponse } = require('../backend/held-invoices');
+const { HeldPurchasesBackend } = require('../backend/held-purchases');
+
+const APP_VERSION = (() => {
+  try { return require('../../package.json').version; } catch (_err) { return null; }
+})();
+
+const JSON_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store',
+  // الطلب من `app://elos` إلى `elos-db://…` أصلٌ آخر، وريندررهم يرسل
+  // `x-session-id` و`content-type: application/json` — فالطلب ليس بسيطًا
+  // ويحتاج فحصًا مسبقًا. هذه الرؤوس تجعل كل ردّ صالحًا لأي أصل محلي.
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'access-control-expose-headers': '*',
+};
+
+const json = (value, status = 200) =>
+  new Response(JSON.stringify(value === undefined ? null : value), { status, headers: JSON_HEADERS });
+
+/** شكل خطئهم: `{error: '<message>'}` وحالة HTTP — نفس `err()` في db.js. */
+const fail = (message, status = 400) => json({ error: String(message) }, status);
+
+/**
+ * الفاتورة المعلّقة (`db/held-invoices.js`): أخطاؤها `HeldError` بشكل
+ * `{error, error_code, details}` وبحالتها (400/403/404/409) — تُترجَم هنا
+ * كما يفعل `errorResponse` عندهم، لا عبر `asResponse` (الذي يعيد 409 فقط
+ * لـBackendError بأسماء أخرى).
+ */
+const heldOf = (ctx) => ctx.held || (ctx.held = new HeldInvoicesBackend({ db: ctx.app, views: ctx.views }));
+const heldPurchasesOf = (ctx) => ctx.heldPurchases
+  || (ctx.heldPurchases = new HeldPurchasesBackend({ db: ctx.app, views: ctx.views, held: heldOf(ctx) }));
+const heldJson = (fn) => {
+  try {
+    return json(fn());
+  } catch (e) {
+    if (e && e.name === 'HeldError') {
+      const r = heldErrorResponse(e);
+      return json(r.body, r.status);
+    }
+    throw e;
+  }
+};
+const heldJsonAsync = async (fn) => {
+  try {
+    return json(await fn());
+  } catch (e) {
+    if (e && e.name === 'HeldError') {
+      const r = heldErrorResponse(e);
+      return json(r.body, r.status);
+    }
+    throw e;
+  }
+};
+
+/**
+ * `requireAdmin` عندهم (db/middleware.js:835): **الدور لا الصلاحية**.
+ *
+ * بعض المسارات تُفحص مرتين عندهم: الصلاحية في البوابة، ثم الدور في المعالج.
+ * الفرق ليس شكليًّا — دور مخصّص يملك `settings/write` كاملًا وليس `admin`
+ * يُرفض من مسار الإدارة: كتابة إعداد ليست إدارة فرع.
+ *
+ * @returns {Response|null} ردّ الرفض، أو null للمتابعة
+ */
+const adminOnly = (ctx) => (
+  ctx.session && String(ctx.session.role) === 'admin'
+    ? null
+    : fail('هذه العملية مخصصة للمديرين فقط', 403)
+);
+
+/**
+ * الفاعل كما تحتاجه وحدات الـBackend: `{userId, username, branchId, role}`.
+ * لا شيء غير موجود في الجلسة يُختلق — الجلسة بلا مستخدم تعطي `null`.
+ */
+const actorOf = (ctx) => ({
+  userId: ctx.session ? ctx.session.userId : null,
+  username: ctx.session ? ctx.session.username : null,
+  branchId: ctx.session ? ctx.session.branchId : 0,
+  role: ctx.session ? ctx.session.role : null,
+});
+
+/** صاحب الطلب مع صلاحياته — للفحوص الإضافية داخل المعالج (نوع الصنف في `item-ledger`). */
+const ledgerActor = (ctx) => ({
+  ...actorOf(ctx),
+  permissions: ctx.session ? ctx.session.permissions : null,
+});
+
+/**
+ * مسار محجوب على خدمة لا نملكها: 503 مع اسم الخدمة.
+ * ليس `[]` وليس `{ok:true}`: قيمة محايدة تُقرأ «صفر»، وهذه تُقرأ «غير متاح».
+ */
+const blocked = (service, message) =>
+  json({ error: message, code: 'EXTERNAL_SERVICE', service }, 503);
+
+/** يقرأ الجسم كما يقرأه `body(req)` عندهم: JSON، وفارغ يعني `{}`. */
+async function readBody(request) {
+  try {
+    const text = await request.text();
+    if (!text) return {};
+    return JSON.parse(text);
+  } catch (_err) {
+    return {};
+  }
+}
+
+const num = (v, dflt = 0) => (v === undefined || v === null || v === '' ? dflt : Number(v));
+const int = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+
+// ── الترخيص ────────────────────────────────────────────────────────
+// التحويل من حمولتنا إلى حقول شاشتهم يعيش في `licence-shapes.js` لا هنا:
+// هذا الملف جسرٌ ينقل ولا يحسب (t54)، والحساب فيه مرفوض ولو كان على تواريخ.
+const { detailOf, daysLeft, messageFor } = require('./licence-shapes');
+const licenceOf = (ctx) => (ctx && ctx.licence ? ctx.licence : null);
+
+/**
+ * جسم الدخول — مشترك بين `/login` و`/auth/login`، وعبره يمرّ IPC
+ * `auth:login-attempt` أيضًا (شاشة دخولهم تنادي الجسر لا `fetch`).
+ * لا نسختين من منطق الدخول: نسخة واحدة تنجرف مرتين.
+ */
+async function loginResponse(ctx, request) {
+  const p = await readBody(request);
+  const res = ctx.auth.login({ username: p.username, password: p.password });
+  if (!res.ok) return fail(res.error, res.status);
+  return json({ success: true, sessionId: res.sessionId, user: res.user });
+}
+
+/**
+ * خريطة العميل: صفّنا (camelCase) إلى صفّهم (snake_case) كما تقرأه
+ * `clients.js` في شاشتهم: `c.name`, `c.phone`, `c.address`, `c.balance`.
+ */
+function clientRow(c) {
+  return {
+    id: c.clientId,
+    name: c.name,
+    phone: c.phone,
+    address: c.address,
+    balance: c.balance,
+    category: c.category,
+    client_type: c.clientType,
+    visit_count: c.visitCount,
+    created_at: c.createdAt,
+    last_visit: c.lastActivity,
+    is_active: 1,
+    invoice_count: c.invoiceCount,
+  };
+}
+
+/**
+ * صفّ المخزون: أسماؤهم في `inventory` أعمدة جدول `devices` و`accessories`
+ * الخام. ما نملكه يُنقل باسمهم؛ وما لا نملكه (imei2، condition…) يُترك
+ * غائبًا بدل اختراعه — الصفحة تعرضه فارغًا، وهذا مسجَّل في BLOCKERS.
+ */
+function inventoryRow(r) {
+  if (r.kind === 'device') {
+    return {
+      kind: 'device',
+      id: r.id,
+      type: r.label,
+      model: null,
+      storage: null,
+      color: null,
+      imei1: r.imei1,
+      sell_price: r.price,
+      status: r.deviceStatus,
+      quantity: r.quantity,
+      created_at: r.createdAt,
+    };
+  }
+  return {
+    kind: 'accessory',
+    id: r.id,
+    name: r.label,
+    category: r.detail,
+    barcode: r.imei1,
+    sell_price: r.price,
+    quantity: r.quantity,
+    created_at: r.createdAt,
+  };
+}
+
+/**
+ * صفّ الجهاز كما يعيده `SELECT * FROM devices` عندهم (db.js:5619).
+ *
+ * المصدر هو `DeviceBackend.getDevice` لا استعلامًا هنا: هو المكان الوحيد
+ * الذي يقرأ صفّ الجهاز في شريحتنا، وقراءة ثانية كانت ستكون نسخة تنجرف.
+ * الأسماء snake_case لأن شاشتهم تقرأ `d.model` و`d.expected_price`…
+ */
+function deviceRow(d) {
+  return {
+    id: d.deviceId,
+    type: d.type,
+    model: d.model,
+    storage: d.storage,
+    color: d.color,
+    imei1: d.imei1,
+    imei2: d.imei2,
+    status: d.status,
+    quantity: d.quantity,
+    expected_price: d.expectedPrice,
+    purchase_cost: d.purchaseCost,
+    condition: d.condition,
+    ram: d.ram,
+    battery_health: d.batteryHealth,
+    warehouse_id: d.warehouseId,
+    created_at: d.createdAt,
+    label: d.label,
+  };
+}
+
+/** يقرأ أجهزة المعرّفات المعطاة عبر الـbackend — لا استعلام في هذا الملف. */
+function readDevices(ctx, ids) {
+  return ids.map((id) => deviceRow(ctx.devices.getDevice(id)));
+}
+
+/** يترجم خطأ شريحتنا إلى استجابة HTTP بشكلهم — لا رسالة عامة. */
+function asResponse(err) {
+  if (err instanceof BackendError) {
+    // الحالة من الكود لا من الرسالة. و`FORBIDDEN` كانت تسقط إلى 400 فتُقرأ
+    // «إدخال خاطئ» وهي رفض صلاحية — والشاشة تتعامل مع 403 وحدها (تعرض
+    // «ليس لديك صلاحية» وتُخفي الزر). وكذلك `UNAUTHORIZED` ← 401.
+    const status = /NOT_FOUND/.test(err.code) ? 404
+      : /CONFLICT|STALE|DUPLICATE/.test(err.code) ? 409
+        : /FORBIDDEN/.test(err.code) ? 403
+          : /UNAUTHORIZED/.test(err.code) ? 401
+            : 400;
+    return json({ error: err.message, code: err.code, details: err.details }, status);
+  }
+  return json({ error: err && err.message ? err.message : String(err) }, 500);
+}
+
+/**
+ * كل مسار منفّذ: (ctx, request, url) → Response.
+ * `ctx` = { app, slice, returns, devices, clients, inventory }
+ */
+const ROUTES = {
+  // ══════════════════════════════════════════════════════════════════
+  // المصادقة — المرحلة 13. الشكل من `db.js` مرجعهم، لا من تصميمنا.
+  // ══════════════════════════════════════════════════════════════════
+
+  // GET /health — db.js: لا معالج له عندهم (يخدمه خادمهم). شاشتهم
+  // (`app.html:2089`) تسأل عنه وتكتفي بـ`res.ok`، فأصغر جواب صادق يكفي.
+  // عامٌّ بلا جلسة: هو فحص حياة، لا يقرأ بيانات.
+  'health': {
+    method: 'GET',
+    async run() { return json({ ok: true, service: 'elos-db' }); },
+  },
+
+  // POST /login — db.js:4212.
+  // الرد عندهم: {success, sessionId, user:{id, username, displayName,
+  // role, permissions, last_login}}، والفشل {error} بحالة 401/403.
+  'login': {
+    method: 'POST',
+    async run(ctx, request) { return loginResponse(ctx, request); },
+  },
+
+  // POST /auth/login — **اسم بديل** لا مسار ثانٍ. الأصل نفسه يقرأ
+  // `db.js:4212`: `if ((route === 'login' || route === 'auth/login') && POST)`
+  // — معالج واحد لكليهما. عندنا يُحلّ الاسم إلى `login` في `ALIASES`، فلا
+  // يدخل `ROUTES` نسخةً ثانية: مسارٌ في الجدول لا تناديه الشجرة كودٌ ميت
+  // (t74 يرفضه)، والحقيقة أن المستهلك هو عميل الشبكة عندهم
+  // (`main/network.js:276` يبني `http://<ip>:48572/auth/login`) لا الشاشة.
+  // وهو في `PUBLIC_ALWAYS` لأن طلب الدخول لا جلسة معه بعد.
+  // POST /auth/logout — db.js:4327 · الرد {success:true} في كل الأحوال
+  'auth/logout': {
+    method: 'POST',
+    async run(ctx, request) {
+      const sid = request.headers.get('x-session-id');
+      if (sid) ctx.auth.destroySession(sid);
+      return json({ success: true });
+    },
+  },
+
+  // POST /session/keepalive — db.js:4413 · يجدّد النشاط ويرجّع الساعات الباقية
+  'session/keepalive': {
+    method: 'POST',
+    async run(ctx, request) {
+      const s = ctx.auth.session(request.headers.get('x-session-id'));
+      if (!s) return fail('Session expired', 401);
+      return json({
+        success: true,
+        message: 'Session refreshed',
+        remainingHours: ctx.auth.remainingHours(s),
+        user: s.username,
+      });
+    },
+  },
+
+  // POST /auth/verify — db.js:4355 · يجدّد النشاط أو 401
+  'auth/verify': {
+    method: 'POST',
+    async run(ctx, request) {
+      const s = ctx.auth.session(request.headers.get('x-session-id'));
+      if (!s) return fail('Session expired or invalid', 401);
+      return json({ success: true, user: { id: s.userId, username: s.username, displayName: s.displayName, role: s.role } });
+    },
+  },
+
+  // GET /current-user-role — db.js:33087.
+  // الشكل **حرفيًا**: {role, userId, username, permissions}.
+  // `spa/app.js:457` يقرأه ويدمجه فوق localStorage، فغياب أي حقل يعني
+  // صلاحيات ناقصة في الشريط.
+  'current-user-role': {
+    method: 'GET',
+    async run(ctx, request) {
+      const s = ctx.auth.session(request.headers.get('x-session-id'));
+      if (!s) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
+      return json({
+        role: s.role,
+        userId: s.userId,
+        username: s.username,
+        permissions: s.permissions,
+      });
+    },
+  },
+
+  // ⚠️ `users/setup-admin` ليس هنا: مسجَّل في `ROUTES_METHOD` بفعله
+  //    (`POST users/setup-admin`). نسخةٌ هنا بنفس الفعل تبقى ميتة —
+  //    الموجّه يقرأ `ROUTES_METHOD` أولًا فتفوز بصمت، والقياس يعدّ
+  //    المسار مسجَّلًا مرتين بلا أن يشتكي أحد. حرسها: t-SAFE-11.
+
+  // ── بيع الجهاز: POST /sell — db.js:7309، الرد {ok, saleId} ──────────
+  'sell': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const result = ctx.devices.sellDevice({
+        deviceId: int(p.id),
+        sellPrice: num(p.price),
+        discount: num(p.discount, 0),
+        paidNow: p.amount_paid === undefined ? null : num(p.amount_paid),
+        clientId: int(p.client_id),
+        paymentMethod: p.payment_method || 'cash',
+        walletId: int(p.wallet_id),
+      });
+      return json({ ok: true, saleId: result.saleId });
+    },
+  },
+
+  // ── بيع الإكسسوار: POST /accessory-sale — db.js:27072 ───────────────
+  // ردّهم: {ok, sale_id, accessory_name, quantity, total_price,
+  //         paid_amount, remaining, profit}
+  // `remaining` صفرٌ بالبناء: شريحتنا تبيع كاش كاملًا (لا آجل)، فلا باقي
+  // — وليس طرحًا هنا. `profit` لا نملكه: لا يُرسل بدل أن يُختلق.
+  'accessory-sale': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const result = ctx.slice.createSale({
+        itemId: int(p.accessory_id),
+        quantity: num(p.quantity, 1),
+        paymentMethod: p.payment_method || 'cash',
+        clientId: int(p.client_id),
+        invoiceNumber: p.invoice_number || null,
+      });
+      return json({
+        ok: true,
+        sale_id: result.saleId,
+        invoice_number: result.invoiceNumber,
+        accessory_name: result.itemName,
+        quantity: result.quantity,
+        total_price: result.total,
+        paid_amount: result.cashAmount,
+        remaining: 0,
+      });
+    },
+  },
+
+  // ── مرتجع الجهاز: POST /return-sale — db.js:9707 ────────────────────
+  // وسائطهم: {sale_id, refund_amount, reason, restock, wallet_type,
+  //           wallet_id, is_deferred_return}
+  // ردّهم: {ok, withdrew_from_safe, return_invoice_number}
+  // شريحتنا ترفض المرتجع إذا لم يكفِ الدرج ولا تسحب من الخزنة — فالقيمة
+  // صفر بالبناء، وهي الصدق: لم يُسحب شيء.
+  'return-sale': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const saleId = int(p.sale_id);
+      const row = ctx.app.db.prepare('SELECT invoice_number FROM sales WHERE id = ?').get(saleId);
+      if (!row) return fail('الفاتورة مش موجودة', 404);
+
+      // الرمز إلزامي عندنا: نقرأ ما نراه الآن من نفس دالة البحث التي
+      // تستخدمها الشاشة، لا من حساب نعيده هنا.
+      const found = ctx.returns.lookupInvoice(row.invoice_number);
+      const result = ctx.returns.createDeviceReturn({
+        saleId,
+        refundAmount: p.refund_amount === undefined ? null : num(p.refund_amount),
+        reason: p.reason || '',
+        openQtySeen: found.openQty,
+      });
+      return json({
+        ok: true,
+        withdrew_from_safe: 0,
+        return_invoice_number: result.returnInvoiceNumber,
+      });
+    },
+  },
+
+  // ── مرتجع الإكسسوار: POST /return-invoice — db.js:8496 ──────────────
+  // وسائطهم: {invoice_number, idempotency_key, items:[{sale_id,
+  //           item_type, refund_amount, restock?}], reason, restock}
+  // شريحتنا تُرجع صنفًا واحدًا في النداء الواحد، وشاشتهم (inline-return)
+  // تُرسل صنفًا واحدًا. أكثر من صنف = رفض صريح لا نصف تنفيذ.
+  'return-invoice': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const items = Array.isArray(p.items) ? p.items : [];
+      if (items.length === 0) return fail('لا توجد عناصر قابلة للإرجاع في هذه الفاتورة', 404);
+      if (items.length > 1) {
+        throw new BackendError(
+          'E_MULTI_ITEM_RETURN',
+          'مرتجع متعدد الأصناف غير مدعوم في هذه الشريحة — صنف واحد لكل طلب',
+          { items: items.length }
+        );
+      }
+
+      const item = items[0];
+      const saleId = int(item.sale_id);
+      const found = ctx.returns.lookupInvoice(p.invoice_number);
+      const result = found.kind === 'device'
+        ? ctx.returns.createDeviceReturn({
+          saleId,
+          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
+          reason: p.reason || '',
+          openQtySeen: found.openQty,
+        })
+        : ctx.returns.createReturn({
+          saleId,
+          quantity: item.quantity === undefined ? null : num(item.quantity),
+          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
+          reason: p.reason || '',
+          openQtySeen: found.openQty,
+        });
+
+      return json({
+        ok: true,
+        invoice_number: p.invoice_number,
+        return_invoice_number: result.returnInvoiceNumber,
+        items_returned: 1,
+        devices_returned: found.kind === 'device' ? 1 : 0,
+        accessories_returned: found.kind === 'device' ? 0 : 1,
+        repair_parts_returned: 0,
+        total_refund: result.refundAmount,
+        withdrawn_from_safe: 0,
+      });
+    },
+  },
+
+  // ── العملاء: GET /clients?id= · /clients?q= · /clients?all=1 ────────
+  // db.js:12692 — ردّهم مصفوفة صفوف، أو صف واحد عند `id`.
+  'clients': {
+    method: 'GET',
+    async run(ctx, request, url) {
+      const id = url.searchParams.get('id');
+      if (id) {
+        const one = ctx.clients.get(int(id));
+        return json(clientRow(one));
+      }
+      const rows = ctx.clients.list({
+        q: url.searchParams.get('q') || '',
+        limit: url.searchParams.get('all') === '1' ? 100000 : 500,
+      });
+      return json(rows.map(clientRow));
+    },
+  },
+
+  // ── إنشاء عميل: POST /clients-add — db.js:12926، الرد {ok, id} ──────
+  'clients-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const created = ctx.clients.create({
+        name: p.name,
+        phone: p.phone || null,
+        address: p.address || null,
+        notes: p.notes || null,
+        category: p.category || 'regular',
+        clientType: p.client_type || 'sales',
+      });
+      return json({ ok: true, id: created.clientId });
+    },
+  },
+
+  // ── المخزون: GET /inventory — db.js:4625 ────────────────────────────
+  // مسارهم هذا يُرجع **أجهزة فقط** (`SELECT … FROM devices`)، والإكسسوارات
+  // لها مسارها `/accessories`. لذلك نُرشّح ما تعطيه شريحتنا إلى الأجهزة،
+  // ونُسقط الباقي — بدل أن نُرسل إكسسوارًا فيُعرض بطاقةَ جهاز كما حدث
+  // أول مرة (سبعة صفوف، سبع بطاقات «جهاز»).
+  'inventory': {
+    method: 'GET',
+    async run(ctx, request, url) {
+      // شاشة التقارير تطلب شكلين لا قائمة: `report_summary=true` و`page`.
+      // نُجيبها من طبقة القراءة؛ وما عدا ذلك يبقى على شريحتنا كما كان.
+      // الحرس على وجود الطبقة: مجموعة اختبار الجسر (t75) تبني `ctx` بلا
+      // `views`، وسقوط النداء هناك كان سيحوّل مسارًا يعمل إلى خطأ 500.
+      const report = ctx.views && typeof ctx.views.inventoryReport === 'function'
+        ? ctx.views.inventoryReport(url)
+        : null;
+      if (report) return json(report);
+      const listed = ctx.inventory.list({
+        kind: 'device',
+        q: url.searchParams.get('q') || '',
+        inStockOnly: url.searchParams.get('status') === 'in_stock',
+      });
+      return json(readDevices(ctx, listed.rows.map((r) => r.id)));
+    },
+  },
+
+  // ── أصناف الأجهزة — db.js:4917 · 4963 · 4979 · 5001 · 5007 ───────────
+  // المفتاح يُحسب في SQLite (`elos_sku_key`) لا في JavaScript، فكل فرع يخرج
+  // نفس الصنف من نفس الجهاز بلا مزامنة.
+  'inventory-groups': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.sku.groups(Object.fromEntries(url.searchParams.entries()), url));
+    },
+  },
+
+  'inventory-group-units': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.sku.groupUnits(Object.fromEntries(url.searchParams.entries()), url));
+    },
+  },
+
+  'inventory-skus-of': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.sku.skusOf(url.searchParams.get('ids')));
+    },
+  },
+
+  'inventory-sku-by-code': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.sku.skuByCode(url.searchParams.get('code')));
+    },
+  },
+
+  'inventory-min-stock': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.sku.minStockGet(url)); },
+  },
+
+  // ── الأجهزة: GET /devices — db.js:5586، مصفوفة صفوف ─────────────────
+  // شاشتهم تنادي هذا المسار لقائمة الأجهزة المتاحة في نقطة البيع.
+  'devices': {
+    method: 'GET',
+    async run(ctx) {
+      const ids = ctx.devices.listInStock().map((d) => d.deviceId);
+      return json(readDevices(ctx, ids));
+    },
+  },
+
+  // POST /inventory-add — db.js:10413 · إضافة جهاز من شاشة المخزن.
+  // عقد مختلف عن `createDevice` الداخلي: باركود ومسلسل، وIMEI مكرر ⇒ 409،
+  // ودورات شحن أبل المستعمل، ومخزن فرع الجهاز. الصلاحية من قاعدة البادئة
+  // (`inventory:write`) لا من مدخل صريح — وهذا ما يفعله ميدلويرهم أيضًا.
+  'inventory-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.addFromInventoryForm(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /inventory-bulk-add — db.js:10524 · دفعة أجهزة: صفوف مفصّلة + عدد
+  // بلا IMEI، وقيمة الصف تغلب المشتركة. `atomic:true` يُلغي الدفعة كلها عند
+  // أول خطأ (409)، وإلا يُضاف ما نجح ويُعاد المرفوض في `errors`.
+  'inventory-bulk-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.bulkAddFromInventoryForm(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /archive-device — db.js:10000 · أرشفة جهاز مباع: يختفي من المخزون
+  // ويبقى تاريخه المالي. الشرط الوحيد `status === 'sold'`، ورسالتا الرفض
+  // حرفيتان من الأصل (`device_not_found` · `only_sold_can_be_archived`).
+  //
+  // هنا لا في `DYNAMIC_ROUTES`: المسار ثابت بلا معرّف في العنوان، والمعرّف
+  // في الجسم. ومفتاحه عارٍ بفعله `POST`، وليس `'POST archive-device'` —
+  // ذاك الشكل لفعلٍ **ثانٍ** على مسار مسجَّل، ولا فعل آخر هنا.
+  'archive-device': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.archiveDevice(p.id));
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 10 — القراءة من قاعدتنا بشكلهم. كل مسار هنا يستدعي
+  // `db-views.js`، والمرجع (سطر db.js) مكتوب عنده. الجسر لا يستعلم.
+  // ══════════════════════════════════════════════════════════════════
+
+  // GET /settings — db.js:23945 · خريطة {key: value}
+  'settings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.settings(url)); },
+  },
+
+  // GET /expense-categories — db.js:19133 · النشط افتراضيًا، `all=1` للكل
+  'expense-categories': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.settings.listExpenseCategories(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /settings/check-setup — db.js:3695 · بوّابة الإقلاع نحو first-setup.
+  // عامة عمدًا: تُسأل قبل وجود أي حساب.
+  'settings/check-setup': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.settings.checkSetup()); },
+  },
+
+  // GET /branches — db.js:14928 · صفوف أو صفّ واحد عند ?id=
+  'branches': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.branches(url)); },
+  },
+
+  // GET /branch-scopes — db.js:16132 · {isHq, current, options[]}
+  'branch-scopes': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.views.branchScopes()); },
+  },
+
+  // ── نطاق العرض لكل جلسة — db.js:16118 · 16126 ────────────────────
+  // يُخزَّن على الجلسة لا على المتصفح (انظر `backend/view-scope.js`).
+  // الفعل الثاني (POST) في `ROUTES_METHOD` تحت المفتاح `POST branch-scope`:
+  // المسار واحد والفعل يختلف، وهو ما يحمله ذلك السجل.
+  'branch-scope': {
+    method: 'GET',
+    async run(ctx, request) {
+      const sid = request.headers.get('x-session-id');
+      return json({ scope: viewScope.get(sid), branchId: ctx.views.currentBranch() });
+    },
+  },
+
+  // ── الشحنات بين الفروع — db.js:15743 · 15775 · 15841 · 15790 · 16166 · 16181 ──
+  'branch-transfers/items': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.branchTransfers.items(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  'branch-transfers/my-warehouses': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.branchTransfers.myWarehouses()); },
+  },
+
+  'branch-transfers/incoming': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.branchTransfers.incoming()); },
+  },
+
+  'branch-transfers/in-transit': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.branchTransfers.inTransit()); },
+  },
+
+  'branch-transfers/send': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.branchTransfers.send(await readBody(request), actorOf(ctx)));
+    },
+  },
+
+  'branch-transfers/send-sku': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.branchTransfers.sendSku(await readBody(request), actorOf(ctx)));
+    },
+  },
+
+  // ── قراءات الموردين والإكسسوارات — db.js:14729 · 14761 · 26997 · 10197 ──
+  // كلها قراءة: النطاق من `views.scope` (فرع الجهاز/الجلسة) كما في الأصل.
+  'supplier-payments': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.suppliers.supplierPayments(Object.fromEntries(url.searchParams.entries()), url));
+    },
+  },
+
+  'supplier-sales-report': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.suppliers.supplierSalesReport(Object.fromEntries(url.searchParams.entries()), url));
+    },
+  },
+
+  'accessory-sales': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.accessories.sales(Object.fromEntries(url.searchParams.entries()), url));
+    },
+  },
+
+  'accessory-purchase-returns': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.accessories.purchaseReturns(url));
+    },
+  },
+
+  // GET /payment-wallets — db.js:41253 · pw.* + bank_name
+  'payment-wallets': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.paymentWallets(url)); },
+  },
+
+  // GET /accessories — db.js:5623 · SELECT *, last_movement_at
+  'accessories': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.accessories(url)); },
+  },
+
+  // POST /accessories-bulk-import — db.js:26591
+  'accessories-bulk-import': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.accessories.bulkImport(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      });
+      return json(r);
+    },
+  },
+
+  // POST /accessories/average-prices — db.js:26736 · توحيد سعر صنفين فأكثر.
+  //
+  // ملاحظة على الترتيب: هذا المسار **أخصّ** من `accessories/:id`، وهو مسار
+  // ثابت لا بمعرّف — و`resolve()` يفحص الثابت قبل الديناميكي، فلا يلتقطه
+  // نمط `accessories/(\d+)` أصلًا لأن `average-prices` ليست رقمًا.
+  'accessories/average-prices': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.accessories.averagePrices(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      });
+      return json(r);
+    },
+  },
+
+  // POST /repair-parts-bulk-import — db.js:39646 · صفّ فاشل لا يُسقط الدفعة،
+  // وملف بترميز خطأ يُرفض كله قبل أي كتابة.
+  'repair-parts-bulk-import': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.bulkImport(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // POST /repair-parts/average-prices — db.js:39775 · توحيد الأسعار.
+  // مسار ثابت لا بمعرّف: `resolve()` يفحص الثابت قبل الديناميكي، و
+  // `average-prices` ليست رقمًا فلا يلتقطه `repair-parts/(\d+)`.
+  'repair-parts/average-prices': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.averagePrices(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // ── فحص IMEI والبلاك ليست — db.js:23655 · 23725 · 23754 ───────────
+
+  // GET /blacklist — db.js:23725 · `{blacklist, count}` مع `?status=` و`?search=`
+  'blacklist': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.guard.list(url)); },
+  },
+
+  // GET /barcode-config — db.js:35213 · مصفوفة إعدادات الفرع (و`[]` بلا جدول)
+  'barcode-config': {
+    method: 'GET',
+    async run(ctx) {
+      return json(ctx.guard.barcodeConfig(ctx.session ? ctx.session.branchId : 1));
+    },
+  },
+
+  // GET /repair-parts — db.js:39358 · قائمة أعمدة صريحة + محسوبات ثلاثة
+  'repair-parts': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairParts(url)); },
+  },
+
+  // GET /sales — db.js:5923 · نفس أعمدة SALES_FROM
+  'sales': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.sales(url)); },
+  },
+
+  // GET /accessory-movements — db.js:29797 · am.* + أسماء الوصلات
+  'accessory-movements': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.accessoryMovements(url)); },
+  },
+
+  // GET /warehouses — db.js:25068 · {warehouses:[…]}
+  'warehouses': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.warehouses(url)); },
+  },
+
+  // GET /warehouse-transfers — db.js:25527 · آخر ٥٠٠ تحويل بأسماء المخزنين
+  'warehouse-transfers': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.warehouses.listTransfers(url)); },
+  },
+
+  // GET /device-brands — db.js:5575 · مصفوفة نصوص
+  'device-brands': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.views.deviceBrands()); },
+  },
+
+  // GET /inventory-stats — db.js:5035 · {count, totalCost, totalExpectedPrice}
+  'inventory-stats': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.inventoryStats(url)); },
+  },
+
+  // GET /main-safe-balance — db.js:32274 · {balance}
+  'main-safe-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.safeBalance(url)); },
+  },
+
+  // GET /safe-transactions — db.js:18335 · صفوف أو {transactions, pagination}
+  'safe-transactions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.safeTransactions(url)); },
+  },
+
+  // GET /dashboard-timeseries — db.js:17903 · {days, sales[], profit[], cash_in[], cash_out[]}
+  'dashboard-timeseries': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.dashboardTimeseries(url)); },
+  },
+
+  // GET /dashboard-kpis — db.js:17718 · {totals, sales, accessories, …}
+  'dashboard-kpis': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.dashboardKpis(url)); },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 14 — المسارات الأحد عشر التي كانت غائبة، والثلاثة التي
+  // كانت تُفوَّض إلى مساعد. الشكل من معالجهم، والسطر مكتوب عند كل واحد.
+  // ══════════════════════════════════════════════════════════════════
+
+  // GET /repair-parts-pos-sales — db.js:27816
+  'repair-parts-pos-sales': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairPartsPosSales(url)); },
+  },
+
+  // GET /repairs — db.js:34405 (والفرع الخفيف `?action=changestamp`)
+  'repairs': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairs(url)); },
+  },
+
+  // GET /purchases — db.js:10296 (مصفوفة، أو صفحة، أو ملخص)
+  'purchases': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.purchases(url)); },
+  },
+
+  // GET /shift-closings — db.js:19735
+  'shift-closings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.shiftClosings(url)); },
+  },
+
+  // GET /dashboard-alerts — db.js:18037 · {alerts, totals, checked_at}
+  'dashboard-alerts': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.dashboardAlerts(url)); },
+  },
+
+  // GET /drawer-wallets-balance — db.js:31876 · أرصدة الدرج من `cash_ledger`
+  'drawer-wallets-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.drawerWalletsBalance(url)); },
+  },
+
+  // GET /loyalty-summary — db.js:13329
+  'loyalty-summary': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.loyaltySummary(url)); },
+  },
+
+  // GET /money-transfers — db.js:28114
+  'money-transfers': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.moneyTransfers(url)); },
+  },
+
+  // GET /my-sales-target — db.js:22943 · هدف البائع من `employees`
+  'my-sales-target': {
+    method: 'GET',
+    async run(ctx, _request) { return json(ctx.views.mySalesTarget(ctx.session ? ctx.session.userId : 0)); },
+  },
+
+  // GET /reminders — db.js:18262
+  'reminders': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.reminders(url)); },
+  },
+
+  // ── المسارات المتنوعة (الدفعة ١٢) — `src/backend/misc-ops.js` ─────────
+  // GET /system-info — db.js:3716 · حجم القاعدة وآخر نسخة وإحصاءات
+  'system-info': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.miscOps.systemInfo()); },
+  },
+  // GET /global-device-search — db.js:4562 · بحث IMEI/موديل في كل الأجهزة
+  'global-device-search': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.miscOps.globalDeviceSearch(url)); },
+  },
+  // GET /sales-general-feed — db.js:6237 · فيد «المبيعات العامة» بأربعة مصادر
+  'sales-general-feed': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.miscOps.salesGeneralFeed(url)); },
+  },
+  // GET /cash-ledger — db.js:13965 · دفتر الدرج (أو دفعات عميل)
+  'cash-ledger': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.miscOps.cashLedgerGet(url, actorOf(ctx))); },
+  },
+  // GET /users/active — db.js:23163 · أسماء النشطين لشاشة الدخول (عام)
+  'users/active': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.miscOps.usersActive()); },
+  },
+  // GET /invoice-counters — db.js:23610 · عدّادات الفواتير لفرع الجهاز
+  'invoice-counters': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.miscOps.invoiceCounters()); },
+  },
+  // GET /marketing-audience — db.js:29050 · قاعدة عملاء الواتساب
+  'marketing-audience': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.miscOps.marketingAudience(url)); },
+  },
+
+  // GET /repair-parts-purchases — db.js:39883
+  'repair-parts-purchases': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairPartsPurchases(url)); },
+  },
+
+  // GET /repair-parts-movements — db.js:39843 · كل الحركات، والمدفوع مشتق
+  // من دفتر المورد (توريد بلا مورد = نقدي كامل).
+  'repair-parts-movements': {
+    method: 'GET',
+    async run(ctx) {
+      return json(ctx.repairParts.listMovements(ctx.session ? ctx.session.branchId : 1));
+    },
+  },
+
+  // GET /repair-parts-sales-feed — db.js:6102 · اتحاد نقطة البيع والتذاكر
+  // بأسماء حقول الصفحة نفسها، والترقيم server-side.
+  'repair-parts-sales-feed': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.repairParts.salesFeed(
+        Object.fromEntries(url.searchParams.entries()),
+        ctx.session ? ctx.session.branchId : 1
+      ));
+    },
+  },
+
+  // GET /inventory-cost-changes — db.js:32733 · «تغيير أسعار المخزون» للفترة.
+  // معلوماتي جنب الموقف المالي: خارج الأصول وخارج الربح.
+  'inventory-cost-changes': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const db = ctx.app.db;
+      const today = db.prepare("SELECT date('now','localtime') AS d").get().d;
+      const dateParam = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : null);
+      const from = dateParam(url.searchParams.get('from')) || `${today.slice(0, 8)}01`;
+      const to = dateParam(url.searchParams.get('to')) || today;
+      const branch = Number(ctx.session ? ctx.session.branchId : 1) || 1;
+      return json({
+        success: true,
+        ...summarize(db, { from, to, scopeSql: `branch_id = ${branch}` }),
+      });
+    },
+  },
+
+  // GET /inventory-locations — db.js:5019 · الأماكن المكتوبة قبل كده (M196).
+  // `kind` محدود بجدول معروف (KIND_TABLE) فلا حقن في اسم الجدول.
+  'inventory-locations': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const kind = String(url.searchParams.get('kind') || '').trim();
+      if (!KIND_TABLE[kind]) {
+        return fail('نوع المخزن غير صحيح (devices / accessories / repair_parts)', 400);
+      }
+      const whRaw = url.searchParams.get('warehouse_id');
+      let warehouseId = null;
+      if (whRaw !== null && whRaw !== '') {
+        warehouseId = parseInt(whRaw, 10);
+        if (!Number.isInteger(warehouseId) || warehouseId < 1) return fail('رقم المخزن غير صحيح', 400);
+      }
+      const branch = Number(ctx.session ? ctx.session.branchId : 1) || 1;
+      const locations = listLocations(ctx.app.db, kind, {
+        scopeSql: `branch_id = ${branch}`,
+        warehouseId,
+        limit: url.searchParams.get('limit'),
+      });
+      return json({ kind, locations });
+    },
+  },
+
+  // GET /meta/accessories-columns — db.js:26138 · تعريف أعمدة جدول الإكسسوار.
+  // قائمة ثابتة في الأصل (لا تُشتق من PRAGMA فعليًا)، فتُنقل كما هي: الشاشة
+  // ترسم بها، وأي ترتيب مختلف يغيّر الجدول.
+  'meta/accessories-columns': {
+    method: 'GET',
+    async run() {
+      return json({
+        columns: [
+          { key: 'name', label: 'الاسم', type: 'text', align: 'right', minWidth: 200, direction: 'rtl' },
+          { key: 'category', label: 'الفئة', type: 'badge', align: 'center', width: 120, direction: 'rtl' },
+          { key: 'short_code', label: '🏷️ الباركود', type: 'mono', align: 'center', width: 100, direction: 'ltr' },
+          { key: 'purchase_price', label: 'سعر الشراء', type: 'currency', align: 'center', width: 120, direction: 'ltr' },
+          { key: 'sale_price', label: 'سعر البيع', type: 'currency', align: 'center', width: 120, direction: 'ltr' },
+        ],
+      });
+    },
+  },
+
+  // GET /qr?text&size — db.js:23901 · QR كـSVG.
+  // الواجهة معزولة (contextIsolation) فمالهاش وصول للمكتبة؛ إيصال الاستلام
+  // يجلبه من هنا ويضعه inline. بلا حالة ولا كتابة. القصّ والحصر في
+  // `backend/qr.js` — الجسر ينقل ولا يحسب (t54).
+  qr: {
+    method: 'GET',
+    async run(_ctx, _request, url) {
+      const text = qrText(url.searchParams.get('text'));
+      if (!text) return fail('text مطلوب', 400);
+      try {
+        const body = await qrSvg(text, url.searchParams.get('size'));
+        return new Response(body, {
+          status: 200,
+          headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      } catch (e) {
+        return fail(`فشل توليد QR: ${e.message || e}`, 500);
+      }
+    },
+  },
+
+  // GET /held-invoices — db/held-invoices.js:listHeld (يُنادى من db.js:4203)
+  'held-invoices': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return heldJson(() => heldOf(ctx).listHeld(Object.fromEntries(url.searchParams.entries()), ctx.session));
+    },
+  },
+
+  // GET /held-invoices/:id — db/held-invoices.js:getHeldDetail
+  'held-invoices/detail': {
+    method: 'GET',
+    async run(ctx) {
+      return heldJson(() => heldOf(ctx).getHeldDetail(ctx.params.id));
+    },
+  },
+
+  // GET /held-settings — db/held-invoices.js:getHeldSettings
+  'held-settings': {
+    method: 'GET',
+    async run(ctx) { return json(Object.assign({ ok: true }, heldOf(ctx).getHeldSettings())); },
+  },
+
+  // GET /held-purchases — db/held-purchases.js:handle (kind=purchase)
+  'held-purchases': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return heldJson(() => heldPurchasesOf(ctx).listPurchases(Object.fromEntries(url.searchParams.entries()), ctx.session));
+    },
+  },
+
+  // GET /held-purchases/:id — db/held-purchases.js:handle (التفاصيل)
+  'held-purchases/detail': {
+    method: 'GET',
+    async run(ctx) {
+      return heldJson(() => heldPurchasesOf(ctx).getPurchaseDetail(ctx.params.id));
+    },
+  },
+
+  // GET /shortages — db.js:29460 · {items, suppliers, counts, can_see_cost}
+  'shortages': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
+      return json(ctx.views.shortages(url, canCost));
+    },
+  },
+
+  // POST /fix-old-returns — db.js:31751 · إسناد المرتجعات القديمة لمستخدم.
+  // المدير وحده (كما `requireAdmin` عندهم)، والكتابة في معاملة واحدة.
+  'fix-old-returns': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      try {
+        const p = await readBody(request);
+        return json(fixOldReturns(ctx.app.db, p, actorOf(ctx), currentBranchId(ctx.app.db)));
+      } catch (e) {
+        if (e instanceof BackendError) throw e;
+        return fail('فشل تصحيح المرتجعات: ' + (e && e.message ? e.message : String(e)), 500);
+      }
+    },
+  },
+
+  // GET /old-returns-status — db.js:31830 · تشخيص المرتجعات القديمة بلا user_id.
+  // النطاق فرع الجهاز، وقائمة المستخدمين من `auth_users` (جدول `users` فارغ
+  // بالتصميم — التفصيل في تعليق `backend/old-returns.js`).
+  'old-returns-status': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      try {
+        return json(ctx.views.oldReturnsStatus(url));
+      } catch (e) {
+        return fail('فشل جلب حالة المرتجعات', 500);
+      }
+    },
+  },
+
+  // GET /shortages/summary — db.js:2028 · كارت الرئيسية
+  'shortages/summary': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.views.shortageSummary()); },
+  },
+
+  // GET /shortages/catalog-search — db.js:29477 · بحث في الكتالوج لبناء طلب توريد.
+  //
+  // نفس `shortageItems` لكن `search:true`: لا يُشترط أن يكون البند ناقصًا
+  // (المستخدم يطلب صنفًا موجودًا)، والحدّ 30 لكل نوع لا 500.
+  // `q` حرفان على الأقل — حرف واحد يعيد الكتالوج كله بلا فائدة.
+  // ومن لا يملك `purchases:read` تُحجب عنه التكلفة والمورد (stripCosts).
+  'shortages/catalog-search': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const q = String(url.searchParams.get('q') || '').trim();
+      if (q.length < 2) return fail('اكتب حرفين على الأقل', 400);
+      const kind = url.searchParams.get('kind') || 'all';
+      if (!SHORTAGE_KINDS.includes(kind)) return fail('نوع غير معروف', 400);
+
+      try {
+        let items = shortageItems(ctx.app.db, { kind, q, search: true });
+        const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
+        if (!canCost) items = stripCosts(items);
+        return json({ items });
+      } catch (e) {
+        // 500 صريح: فشل البحث ليس خطأ إدخال — لا نُوهم المستخدم أن طلبه رُفض.
+        return fail('فشل البحث: ' + (e && e.message ? e.message : String(e)), 500);
+      }
+    },
+  },
+
+  // ── ثلاثة مسارات صغيرة كانت تُردّ فارغة، وكلها استعلام ──────────────
+  // GET /loyalty-transactions — db.js:13354 · دفتر النقاط والرصيد من الدفتر
+  'loyalty-transactions': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.clients.loyaltyTransactions(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /loans-outstanding — db.js:18537 · السلف القائمة: المسحوب ناقص المسدَّد
+  'loans-outstanding': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.views.loansOutstanding(url));
+    },
+  },
+
+  // GET /client-recent — db.js:13870 · بطاقة العميل السريعة في نقطة البيع
+  'client-recent': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.clients.recent(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /client-statement — db.js:13859 · كشف حساب العميل.
+  // البيانات من `backend/client-statement.js` (منقول بالحرف) — نفس المصدر
+  // الذي يبني منه تذكير المديونية الكشف عندهم، فالرقم واحد في الشاشتين.
+  'client-statement': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const r = clientStatementData(ctx.app.db, url.searchParams.get('id'), {
+        from: url.searchParams.get('from'),
+        to: url.searchParams.get('to'),
+      }, {
+        clientBalanceSQL: ctx.views.clientBalanceSQL,
+        dateRangeSargable,
+      });
+      if (r.error) return fail(r.error, r.status);
+      return json(r);
+    },
+  },
+
+  // GET /account-adjustments — db.js:13774 · القيود اليدوية على حساب عميل/مورد
+  'account-adjustments': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.clients.adjustments(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /debtors — db.js:29277 · المديونيات + حالة التذكير، بفرز وترقيم وملخّص
+  'debtors': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.debtors.list(Object.fromEntries(url.searchParams.entries()), url, ctx.session));
+    },
+  },
+
+  // GET /safe-transaction-templates — db.js:19109 · قوالب حركات الخزنة بالاسم
+  'safe-transaction-templates': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.safe.templates()); },
+  },
+
+  // GET /payment-wallets — db.js:41253 · محافظ الفرع + اسم البنك المرتبط.
+  // `?type=mobile` مرادف لـ`mobile_wallet` (41301) — التطبيع في الشريحة.
+  'payment-wallets': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.paymentWallets.listWallets(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /bank-accounts — db.js:41497 · حسابات الشركة (بلا `branch_id` أصلًا)
+  'bank-accounts': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.paymentWallets.listBankAccounts(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /safe-report — db.js:19396 · تجميعات الخزنة بـGROUP BY (بلا سقف صفوف)
+  'safe-report': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.safeReport.report(url)); },
+  },
+
+  // GET /safe-reconciliation — db.js:19283 · تدقيق سلامة الخزنة (قراءة فقط)
+  'safe-reconciliation': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.safeReport.reconciliation(url)); },
+  },
+
+  // GET /safe-month-closings — db.js:32456 · القائمة أو معاينة شهر قبل التقفيل
+  'safe-month-closings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.safeReport.monthClosings(url)); },
+  },
+
+  // GET /cash-drawer-balance — db.js:31621 · مبيعات نقدية + دفتر الدرج
+  'cash-drawer-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.drawer.cashDrawerBalance(url)); },
+  },
+
+  // GET /branch-requests/outgoing — db.js:16061 · طلبات فرعي الصادرة
+  'branch-requests/outgoing': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.branchRequests.outgoing()); },
+  },
+
+  // GET /branch-requests/incoming — db.js:16067 · `?all=1` يشمل المردود عليه
+  'branch-requests/incoming': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.branchRequests.incoming(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+
+  // GET /branch-requests/incoming-count — db.js:16074 · شارة العدّ
+  'branch-requests/incoming-count': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.branchRequests.incomingCount()); },
+  },
+
+  // GET /branch-search — db.js:15957 · بحث في بضاعة الفروع التانية.
+  // `role` يُمرَّر لأن التكلفة تُحجب عن غير المدير/المدير التنفيذي.
+  'branch-search': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return json(ctx.branches.search(Object.fromEntries(url.searchParams.entries()), {
+        role: ctx.session ? ctx.session.role : null,
+      }));
+    },
+  },
+
+  // GET /branches/join-token — db.js:15028 · توكن المحل الطويل (مدير فقط)
+  'branches/join-token': {
+    method: 'GET',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.branches.joinToken());
+    },
+  },
+
+  // GET /branches/current — db.js:14936 · {branchId, branch}
+  'branches/current': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.views.currentBranchInfo()); },
+  },
+
+  // GET /clients/top — db.js:12640 · {clients:[…]}
+  'clients/top': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.topClients(url)); },
+  },
+
+  // GET /repairs/kpis — db.js:33999
+  'repairs/kpis': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairsKpis(url)); },
+  },
+
+  // PUT /users/update-login — db.js:23251 · يكتب `last_login` للمستخدم الحالي
+  'users/update-login': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
+      return json({ success: true, changed: r.changed });
+    },
+  },
+
+  // ── شاشة المستخدمين — db.js:23176 · تُخدَم من `auth_users` ─────────
+  // الشكل: مصفوفة صفوف بأعمدة `db.js:23176` نفسها، **بلا `password_hash`**.
+  // الأفعال الأخرى على نفس المسار (`POST` و`PUT`) في `ROUTES_METHOD` أدناه،
+  // لأن مفتاح `ROUTES` هو المسار وحده وفعله الافتراضي واحد.
+  'users': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.auth.listUsers()); },
+  },
+
+  // GET /sessions — db.js:4454 · تبويب «الجلسات» في شاشة المستخدمين.
+  // الشكل `{sessions:[{sessionId, sessionKey, userId, username, displayName,
+  // role, loginTime, lastActivity, duration, isCurrent}]}` — نفس أسماء
+  // `users-manager.js:104`، والمدة محسوبة في SQL.
+  'sessions': {
+    method: 'GET',
+    async run(ctx, request) {
+      const sid = request.headers.get('x-session-id');
+      return json({ sessions: ctx.auth.listSessions(sid) });
+    },
+  },
+
+  // POST /session-terminate — db.js:4487 · `{session_key}` أو `{user_id}` أو `{all:true}`
+  'session-terminate': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.auth.terminateSessions(p, request.headers.get('x-session-id'));
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true, killed: r.killed, skippedSelf: r.skippedSelf });
+    },
+  },
+
+  // GET /audit-log — db.js:23300 · `{rows, total, limit, offset}`
+  'audit-log': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const q = Object.fromEntries(url.searchParams);
+      return json(ctx.auth.auditLog(q));
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 15 — S1: مسارات شاشة التقارير.
+  //
+  // كل واحد منها كان يسقط على البديل (`[]`) فتُقرأ الشاشة «لا بيانات».
+  // الشكل من معالجهم بالسطر المذكور فوق كل مدخل، والحساب كله في SQL.
+  // ══════════════════════════════════════════════════════════════════
+
+  // GET /safe-balance — db.js:19498
+  'safe-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.safeBalanceFull(url)); },
+  },
+
+  // GET /cash-balance — db.js:19575 · `{balance, scope, user_id?}`
+  'cash-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.cashBalance(url, ctx.session)); },
+  },
+
+  // GET /integrity-check — db.js:5133 · فحص سلامة دفتر النقد.
+  //
+  // المدير وحده (`requireAdmin` عندهم)، والفحص على **فرع الجهاز** لا على
+  // نطاق الرؤية — `runIntegrityCheck` يقرأ الفرع بنفسه ولا يقبل باراميتر.
+  // الحالة 200 دائمًا حتى مع وجود مشاكل: `ok:false` في الجسم، لأن الفحص
+  // تقرير لا عملية.
+  'integrity-check': {
+    method: 'GET',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      const dp = moneyDp(ctx.app.db);
+      return json(runIntegrityCheck(ctx.app.db, dp));
+    },
+  },
+
+  // GET /sales-return-fees — db.js:6385
+  'sales-return-fees': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.salesReturnFees(url)); },
+  },
+
+  // GET /money-transfers-summary — db.js:28157
+  'money-transfers-summary': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.moneyTransfersSummary(url)); },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // التحويلات والمحافظ — db.js:28196-28920 · 29580-29780 · 18385
+  // ══════════════════════════════════════════════════════════════════
+  // GET /transfer-wallets — db.js:28196
+  'transfer-wallets': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.walletList(url)); },
+  },
+  // GET /transfers-list — db.js:28625
+  'transfers-list': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.list(url)); },
+  },
+  // GET /transfer-breakdown — db.js:28696
+  'transfer-breakdown': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.breakdown(url)); },
+  },
+  // GET /transfers-daily-report — db.js:28795
+  'transfers-daily-report': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.dailyReport(url)); },
+  },
+  // GET /transfers-closing-preview — db.js:28808
+  'transfers-closing-preview': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.transfers.closingPreview()); },
+  },
+  // GET /transfers-closings — db.js:28840
+  'transfers-closings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.closings(url)); },
+  },
+  // GET /transfers-closing — db.js:28852
+  'transfers-closing': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.closing(url)); },
+  },
+  // GET /transfers-deferred-debtors — db.js:28869
+  'transfers-deferred-debtors': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.deferredDebtors(url)); },
+  },
+  // GET /wallet-sms-list — db.js:29580
+  'wallet-sms-list': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.smsList(url)); },
+  },
+  // GET /wallet-transactions — db.js:18385
+  'wallet-transactions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.walletTransactions(url)); },
+  },
+
+  // GET /dashboard-extra-profits — db.js:32243
+  'dashboard-extra-profits': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.dashboardExtraProfits(url)); },
+  },
+
+  // GET /suppliers — db.js:14104 · مصفوفة، أو `{data, pagination, stats}` مع `page`
+  'suppliers': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.suppliers(url)); },
+  },
+
+  // GET /supplier-transactions — db.js:14608
+  'supplier-transactions': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const r = ctx.views.supplierTransactions(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /product-search — db.js:10748 · `{devices, accessories, repair_parts}`
+  'product-search': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.productSearch(url)); },
+  },
+
+  // GET /damaged-items — db.js:5545
+  'damaged-items': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.damagedItems(url)); },
+  },
+
+  // GET /warehouse-items — db.js:30302 · `{items}`
+  'warehouse-items': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.warehouseItems(url)); },
+  },
+
+  // GET /accessory-purchases — db.js:29748
+  'accessory-purchases': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.accessoryPurchases(url)); },
+  },
+
+  // GET /purchase-returns — db.js:10109
+  'purchase-returns': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+
+  // GET /repair-parts-purchase-returns — db.js:10241 · `{success, data}`
+  'repair-parts-purchase-returns': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
+  },
+
+  // GET /purchase-invoices — db.js:30382 · التفصيل `purchase-invoices/<id>` في DYNAMIC
+  'purchase-invoices': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseInvoices(url)); },
+  },
+
+  // GET /partners — db.js:16417 · مصفوفة، أو صفًّا واحدًا مع `?id=`
+  'partners': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.partners(url)); },
+  },
+
+  // ── الأقساط — db.js:24106-25060 ──────────────────────────────────
+  // GET /installment-plans — db.js:24187 (وفعله POST في ROUTES_METHOD)
+  'installment-plans': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.installments.listPlans(url)); },
+  },
+  // POST /installment-create — db.js:24664 · عقد تقسيط كامل
+  'installment-create': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.installments.createContract(p, actorOf(ctx)));
+    },
+  },
+  // GET /installment-stats — db.js:24885
+  'installment-stats': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.installments.stats(url)); },
+  },
+  // GET /installment-due — db.js:24925 · طابور التحصيل
+  'installment-due': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.installments.due(url)); },
+  },
+  // GET /installment-breakdown — db.js:24988 · «الرقم ده جه منين»
+  'installment-breakdown': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.installments.breakdown(url)); },
+  },
+
+  // ── المصروفات — db.js:19057-19300 ────────────────────────────────
+  // GET /expenses-list — db.js:19223 · العرض الموحّد (تشغيلي + رواتب + مسحوبات)
+  'expenses-list': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.expenses.list(url)); },
+  },
+  // GET /expenses-summary — db.js:19247 · الكروت والدوناتس من السيرفر
+  'expenses-summary': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.expenses.summary(url)); },
+  },
+  // GET /expense-recurring — db.js:19057 · القوالب المتكررة وحالة استحقاقها
+  'expense-recurring': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.expenses.recurringList()); },
+  },
+
+  // GET /purchases-feed — db.js:6506 · سجل المشتريات الموحّد (اتحاد ثلاثي)
+  'purchases-feed': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.purchases.feed(url)); },
+  },
+  // GET /purchases-feed-details — db.js:6653 · تفاصيل صف من السجل
+  'purchases-feed-details': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.purchases.feedDetails(url)); },
+  },
+
+  // GET /purchase-attachments — db.js:11148 · صور شراء الأجهزة (بطاقة البائع)
+  'purchase-attachments': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.purchases.attachmentsGet(url)); },
+  },
+
+  // GET /purchase-orders — db.js:29494 · طلبات التوريد (?id= لطلب واحد)
+  'purchase-orders': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
+      return json(ctx.purchases.ordersList(url, canCost));
+    },
+  },
+
+  // GET /partner-distributions — db.js:17480
+  'partner-distributions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.partnerDistributions(url)); },
+  },
+
+  // POST /partner-calculate-profits — db.js:16855
+  // الفترة إمّا `{month:'YYYY-MM'}` أو `{from,to}` — والتقرير يبعت الحرّة.
+  'partner-calculate-profits': {
+    method: 'POST',
+    async run(ctx, request) {
+      const r = ctx.views.partnerCalculateProfits(await readBody(request));
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // ── الشركاء: الكشف والمسحوبات والمعاملات — db.js:16447 · 16442 · 17364 · 16712
+  'partner-draws': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.partners.draws(url)); },
+  },
+  'partner-draws-due': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.partners.drawsDue()); },
+  },
+  'partner-statement': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.partners.statement(url)); },
+  },
+  'partner-transactions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.partners.transactions(url)); },
+  },
+
+  // GET /sales-general-stats — db.js:6399 · تلخيص أربعة مصادر بشظايا `statsSelect`
+  'sales-general-stats': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.salesGeneralStats(url)); },
+  },
+
+  // GET /profit-statement — db.js:17709 · البيان من `statement.js` نفسه
+  'profit-statement': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.profitStatement(url)); },
+  },
+
+  // GET /repair-parts-sales — db.js:40533 · مصفوفة صفوف
+  'repair-parts-sales': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.repairPartsSales(url)); },
+  },
+
+  // GET /repairs/damaged-parts — db.js:34216
+  'repairs/damaged-parts': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const r = ctx.views.repairsDamagedParts(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /general-accounts-summary — db.js:32743
+  'general-accounts-summary': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.generalAccountsSummary(url)); },
+  },
+
+  // GET /export-csv — db.js:17613 · `{csv, count, table}`
+  //
+  // الحارس المركزي فحص «التقارير»؛ وهذا فحص **الجدول المطلوب** بعينه:
+  // «التقارير» وحدها لا تكفي لتصدير كشف عملاء أو حركة خزينة.
+  'export-csv': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const TABLE_RESOURCE = {
+        sales: 'sales', clients: 'clients', suppliers: 'suppliers',
+        accessories: 'accessories', repair_tickets: 'repairs',
+        cash_ledger: 'cash_ledger', purchases: 'purchases', employees: 'employees',
+      };
+      const table = String(url.searchParams.get('table') || '');
+      const resource = TABLE_RESOURCE[table];
+      if (resource) {
+        const denial = authz.check(ctx.session ? ctx.session.permissions : null, resource, 'GET');
+        if (denial) return fail(denial.error, denial.status);
+      }
+      const r = ctx.views.exportCsv(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /vat-report — db.js:32371 · إقرار الضريبة للفترة
+  'vat-report': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.vatReport(url)); },
+  },
+
+  // GET /zakat-business-snapshot — db.js:32598 · لقطة وعاء الزكاة
+  'zakat-business-snapshot': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.zakatBusinessSnapshot(url)); },
+  },
+
+  // PUT /edit-invoice-item — db.js:9235 · تعديل بند فاتورة (مدير فقط)
+  'edit-invoice-item': {
+    method: 'PUT',
+    async run(ctx, request) {
+      // بوابتان كما عندهم: الجلسة والصلاحية أولًا (`authz` في الموزِّع)،
+      // ثم دور المدير — لا يكفي أن يملك المستخدم `sales`.
+      const role = ctx.session && ctx.session.role ? String(ctx.session.role) : '';
+      if (!['admin', 'manager'].includes(role)) {
+        return fail('هذه العملية مخصصة للمديرين فقط', 403);
+      }
+      // كلمة مرور المدير تُتحقّق مقابل `auth_users` (جدولهم `users` فاضي).
+      const raw = request.text ? await request.text() : '';
+      let body = {};
+      try { body = raw ? JSON.parse(raw) : {}; } catch (_e) { return fail('بيانات غير صالحة', 400); }
+      const typed = String(body.admin_password || '').trim();
+      if (!typed) return fail('كلمة مرور المدير مطلوبة', 400);
+      if (!ctx.views.adminPasswordOk(typed)) return fail('كلمة مرور المدير غير صحيحة', 401);
+
+      const r = ctx.views.editInvoiceItem(body, ctx.session);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // شاشة الترخيص — خمسة مسارات، وكلها قبل الدخول.
+  //
+  // شجرة `license.html` و`js/license-screen.js` عندهم لا تتغيّر بحرف. هي
+  // تسأل بأشكالها، وواجبنا أن نردّ بالأشكال التي تقرأها:
+  //
+  //   GET  license/status       → { valid }
+  //   GET  license/machine-id   → { machineId }
+  //   POST license/activate     → { success, valid, typeName, expiryDate,
+  //                                daysRemaining, isLifetime } | { error }
+  //   POST license/start-trial  → { success, daysRemaining } |
+  //                                { success:false, field:'phone', error }
+  //   GET  license/trial-status → { used, active, daysRemaining, expiryDate }
+  //
+  // والتحويل كله في `licence-shapes.js`: من حمولتنا الموقّعة إلى حقولهم.
+  // لا سطر في شجرتهم يعرف شيئًا عن `sell` ولا عن `trial_ends_at`.
+  // ══════════════════════════════════════════════════════════════════
+  'license/status': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      const g = l.client.gate();
+      return json({ valid: g.allow, reason: g.reason, ...detailOf(g.payload) });
+    },
+  },
+
+  'license/machine-id': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      // البصمة لا رقم التنصيب: هذا ما يُقرأ للدعم على الهاتف، ويجب أن يبقى
+      // صالحًا بعد إعادة التثبيت.
+      return json({ machineId: l.identity().fingerprint });
+    },
+  },
+
+  'license/activate': {
+    method: 'POST',
+    async run(ctx, request) {
+      const l = licenceOf(ctx);
+      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      const body = await readBody(request);
+      const key = String(body.licenseKey || body.key || '').trim();
+      if (!key) return json({ success: false, valid: false, error: 'يرجى إدخال مفتاح الترخيص' });
+
+      const id = l.identity();
+      const out = await l.client.activate({
+        key,
+        fingerprint: id.fingerprint,
+        installId: id.installId,
+        hardware: id.hardware,
+      });
+
+      if (out.conflict) {
+        // ٤٠٩ يعني «كلّم الدعم»، لا «توقف». الشاشة تعرض الرسالة، والدرج
+        // على الجهاز القديم يظل يبيع.
+        return json({
+          success: false,
+          valid: false,
+          operatorRequired: true,
+          error: 'المفتاح مربوط بجهاز تاني. كلّم الدعم لإعادة الربط.',
+        });
+      }
+
+      if (out.sell && out.payload) {
+        return json({ success: true, valid: true, ...detailOf(out.payload) });
+      }
+
+      return json({ success: false, valid: false, error: messageFor(out.reason, out.transport) });
+    },
+  },
+
+  'license/start-trial': {
+    method: 'POST',
+    async run(ctx, request) {
+      const l = licenceOf(ctx);
+      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      const body = await readBody(request);
+
+      // الرقم يُفحص هنا لا عندهم: الشاشة تضع الرسالة تحت الخانة حين تقول
+      // `field: 'phone'`، وهذا كل ما تحتاجه منّا.
+      const phone = String(body.phone || '').replace(/[^\d]/g, '');
+      if (phone.length < 8 || phone.length > 15) {
+        return json({ success: false, field: 'phone', error: 'اكتب رقم واتساب صحيح' });
+      }
+
+      const id = l.identity();
+      const out = await l.client.startTrial({
+        fingerprint: id.fingerprint,
+        installId: id.installId,
+        hardware: id.hardware,
+      });
+
+      if (out.sell && out.payload) {
+        const days = daysLeft(out.trialEndsAt || out.payload.trial_ends_at || out.payload.expires_at);
+        return json({ success: true, daysRemaining: days, reused: out.reused === true });
+      }
+
+      return json({ success: false, error: messageFor(out.reason, out.transport) });
+    },
+  },
+
+  'license/trial-status': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return fail('خدمة الترخيص غير مهيّأة', 503);
+      const id = l.identity();
+
+      // الشاشة تسأل سؤالين مختلفين في سطر واحد: «هل سبق أن أخذت تجربة؟»
+      // و«هل ما زالت جارية؟». الأول جوابه عند الخادم وحده. والثاني لا:
+      // الجارية تُقاس على الوقت الفعّال من بصمة الساعة، وهو نفس ما تحكم به
+      // البوابة. ولو أخذنا الثاني من الخادم لأمكن أن تقول الشاشة «باقي ٧
+      // أيام» والبرنامج رافض أن يفتح — وهو أسوأ من الرفض نفسه.
+      const gate = l.client.gate();
+      if (gate.reason === 'trial_expired' && gate.payload) {
+        return json({
+          used: true,
+          active: false,
+          daysRemaining: 0,
+          expiryDate: gate.payload.trial_ends_at
+            ? String(gate.payload.trial_ends_at).slice(0, 10)
+            : null,
+          source: 'clock',
+        });
+      }
+
+      const st = await l.client.trialStatus({ fingerprint: id.fingerprint });
+
+      if (!st.ok) {
+        // لا نَعِد بتجربة لا نستطيع تأكيدها. الشاشة ستُظهر المسار، والضغط
+        // عليه سيحاول فعلًا ويقول ما حدث.
+        return json({ used: false, active: false, unavailable: true });
+      }
+
+      return json({
+        used: st.used === true,
+        active: st.active === true,
+        daysRemaining: st.days_left === undefined ? null : st.days_left,
+        expiryDate: st.trial_ends_at ? String(st.trial_ends_at).slice(0, 10) : null,
+        source: 'server',
+      });
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المسارات المحجوبة — **مسجَّلة**، وتردّ 503 باسم الخدمة الغائبة.
+  //
+  // الفرق بين هذا وبين الغياب: الغائب يردّ `[]` فتُقرأ «شبكة»، والمحجوب
+  // يردّ `{error, code:'EXTERNAL_SERVICE', service}` فتُقرأ «خدمة غير
+  // موجودة». وكل مستهلكيهم يفحصون `res.ok` قبل القراءة
+  // (`js/industry.js:370` · `shared.js:621` · `spa/app.js:388` ·
+  // `spa/branch-requests-badge.js:40`) فالحالة غير 200 مسارٌ متوقَّع عندهم.
+  // ══════════════════════════════════════════════════════════════════
+  'license/addons': {
+    method: 'GET',
+    blocked: 'licensing',
+    // الترخيص نفسه صار موجودًا (المسارات الخمسة أعلاه)، لكن **الإضافات**
+    // (مقاعد الموبايل) لم تُنفَّذ بعد. الرسالة تقول ذلك، ولا تقول «الخدمة
+    // غائبة» — الكذب الصغير في رسالة يجعل التشخيص يكذب.
+    async run() { return blocked('licensing', 'إضافات الترخيص (مقاعد الموبايل) غير منفَّذة محليًا'); },
+  },
+  'wa-status': {
+    method: 'GET',
+    blocked: 'whatsapp',
+    async run() { return blocked('whatsapp', 'عميل واتساب غير موجود محليًا'); },
+  },
+  'api/sync/check': {
+    method: 'POST',
+    blocked: 'sync',
+    async run() { return blocked('sync', 'خدمة المزامنة السحابية غير موجودة محليًا'); },
+  },
+  'update-status': {
+    method: 'GET',
+    blocked: 'updater',
+    async run() { return blocked('updater', 'خدمة التحديث غير موجودة محليًا'); },
+  },
+  // GET /api/network/current-config — يقرأه تبويب «الشبكة» في الإعدادات
+  // (`js/network.js`). عندهم وحدة شبكة (`src/net/` هناك) تكلّم خدمة
+  // الترخيص/المزامنة؛ عندنا لا خدمة، فمحجوب بالاسم لا صفرًا.
+  'api/network/current-config': {
+    method: 'GET',
+    blocked: 'network',
+    async run() { return blocked('network', 'وحدة الشبكة السحابية غير موجودة محليًا'); },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 19 — S1: النسخة الاحتياطية.
+  //
+  // بيانات التاجر كانت بلا نسخة في أي مكان: `create-backup` غير مسجَّل،
+  // و`restore/*` مسارات ملفات لا استرجاع، والسحابة محجوبة على خدمتهم.
+  // هنا: ملف واحد يختاره التاجر، ترويسته تحمل بصمة كل جدول، واسترجاع
+  // يرفض الملف المقطوع **قبل** أن يكتب حرفًا واحدًا.
+  // ══════════════════════════════════════════════════════════════════
+
+  // POST /create-backup — settings.js:1326 · `{customPath}` → `{success, file, pathForDisplay}`
+  'create-backup': {
+    method: 'POST',
+    async run(ctx, request) {
+      const body = await readBody(request);
+      const dataDir = path.dirname(path.dirname(ctx.app.dbPath));
+      const dir = path.join(dataDir, 'backups');
+
+      const wanted = body && body.customPath ? String(body.customPath).trim() : '';
+      const dest = wanted || path.join(dir, backupArchive.dailyName());
+
+      let result;
+      try {
+        result = backupArchive.writeArchive({
+          db: ctx.app.db,
+          destPath: dest,
+          dataDir,
+          appVersion: APP_VERSION,
+        });
+      } catch (err) {
+        return fail(`تعذّر إنشاء النسخة: ${err.message}`, 500);
+      }
+
+      // سجل النسخ — ملف JSON بجوار الملفات، لا جدول جديد في القاعدة.
+      try {
+        backupArchive.appendIndex(dir, {
+          file: result.path,
+          date: new Date().toISOString(),
+          bytes: result.bytes,
+          sha256: result.sha256,
+          user: ctx.session ? ctx.session.username || null : null,
+        });
+      } catch (_err) { /* السجل ليس شرطًا لصلاحية النسخة */ }
+
+      return json({
+        success: true,
+        file: result.path,
+        pathForDisplay: result.path,
+        bytes: result.bytes,
+        sha256: result.sha256,
+        tables: result.manifest.tables.length,
+      });
+    },
+  },
+
+  // GET /backup-history — settings.js:1385 · `{success, history:[{date,username,file}]}`
+  'backup-history': {
+    method: 'GET',
+    async run(ctx) {
+      const dataDir = path.dirname(path.dirname(ctx.app.dbPath));
+      const list = backupArchive.readIndex(path.join(dataDir, 'backups'));
+      const history = list
+        .slice()
+        .reverse()
+        .map((e) => ({ date: e.date, username: e.user, file: e.file, bytes: e.bytes }));
+      return json({ success: true, history });
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // 👥 الموظفون — db.js:21204-23120. الشريحة في `src/backend/employees.js`
+  // والمساعدات في `src/backend/lateness.js`. هذا الملف جسر: يقرأ الطلب،
+  // يمرّر الفاعل من الجلسة، ويعيد الشكل الذي تتوقعه الشاشة حرفًا.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /employees-basic — db.js:21204 · أسماء النشطين لمودال سلفة الدرج. */
+  'employees-basic': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.employees.basic()); },
+  },
+
+  /** GET /employees — db.js:21209 · `?id=` صفّ واحد، وإلا القائمة بنطاق الفرع. */
+  'employees': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.list(url)); },
+  },
+
+  /** GET /employee-statement — db.js:21250 · كاش خارج ومستحق، لا رقم واحد. */
+  'employee-statement': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.statement(url)); },
+  },
+
+  /** GET /employee-salaries — db.js:21383 · `?page=` يُرقّم، وإلا مصفوفة. */
+  'employee-salaries': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.salaries(url)); },
+  },
+
+  /** GET /employee-salary-deductions — db.js:21740 · خصومات مسمّاة على راتب. */
+  'employee-salary-deductions': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.salaryDeductions(url)); },
+  },
+
+  /** GET /employee-attendance — db.js:21813 · `include_sessions=true` يضمّ الفترات. */
+  'employee-attendance': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.attendance(url)); },
+  },
+
+  /** GET /employees-stats — db.js:22028 · الالتزام الشهري + انحراف الرواتب عن الخزينة. */
+  'employees-stats': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.stats(url)); },
+  },
+
+  /** GET /employee-advances — db.js:22107. */
+  'employee-advances': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.advances(url)); },
+  },
+
+  /** GET /employee-availability — db.js:22137 · كاب المسحوبات. */
+  'employee-availability': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.availabilityRoute(url)); },
+  },
+
+  /** GET /employee-deductions — db.js:22367 · `available=1` = معلّق وغير محجوز. */
+  'employee-deductions': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.deductions(url)); },
+  },
+
+  /** GET /employee-bonuses — db.js:22425. */
+  'employee-bonuses': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.bonuses(url)); },
+  },
+
+  /** GET /employee-vacations — db.js:22485. */
+  'employee-vacations': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.vacations(url)); },
+  },
+
+  /** GET /employee-day-summary — db.js:22815 · تذاكر اليوم وعمولة كل تذكرة. */
+  'employee-day-summary': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.daySummary(url)); },
+  },
+
+  /** GET /employee-sales-summary — db.js:22900 · التارجت والمبيعات. */
+  'employee-sales-summary': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.employees.salesSummary(url)); },
+  },
+
+  /** POST /employee-add — db.js:22988. */
+  'employee-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.add(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-salary-add — db.js:21417 · تداخل الفترات = 409 بكود تأكيد. */
+  'employee-salary-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const out = ctx.employees.salaryAdd(p, actorOf(ctx));
+      if (out && out.confirm) return json(out.confirm, 409);
+      return json(out);
+    },
+  },
+
+  /** POST /employee-salary-deduction-add — db.js:21750. */
+  'employee-salary-deduction-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.salaryDeductionAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-clock — db.js:21867 · حضور/انصراف بتوقيت جهاز السيرفر. */
+  'employee-clock': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.clock(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-attendance-add — db.js:21903. */
+  'employee-attendance-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.attendanceAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-advance-add — db.js:22146 · `active` = صرف فوري بكاب. */
+  'employee-advance-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.advanceAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /drawer-employee-advance — db.js:22220 · من درج الكاش إلى `cash_ledger`. */
+  'drawer-employee-advance': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.drawerAdvance(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-deduction-add — db.js:22383. */
+  'employee-deduction-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.deductionAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-bonus-add — db.js:22441. */
+  'employee-bonus-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.bonusAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /employee-deductions-apply — db.js:22469. */
+  'employee-deductions-apply': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.deductionsApply(p));
+    },
+  },
+
+  /** POST /employee-vacation-add — db.js:22506. */
+  'employee-vacation-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.vacationAdd(p));
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // 🛠️ الصيانة — db.js:33664-39234. الشريحة في `src/backend/repairs.js`.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /repairs/stats — db.js:33664 · تحصيلات وإيراد الشفت. */
+  'repairs/stats': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.stats()); },
+  },
+
+  /** GET /repairs/shift-details — db.js:33731 · تفاصيل الشفت الحالي. */
+  'repairs/shift-details': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.shiftDetails(actorOf(ctx))); },
+  },
+
+  /** GET /repairs/summary — db.js:34134 · ملخّص لوحة الصيانة. */
+  'repairs/summary': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.summary(url)); },
+  },
+
+  /** GET /repairs/day-report — db.js:34306 · تقرير الصيانة اليومي. */
+  'repairs/day-report': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.dayReport(url)); },
+  },
+
+  /** GET /repairs-customer-suggest — db.js:35067. */
+  'repairs-customer-suggest': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.customerSuggest(url)); },
+  },
+
+  /** GET /repairs-warranty-check — db.js:35857. */
+  'repairs-warranty-check': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.warrantyCheck(url)); },
+  },
+
+  /** GET /repairs/invoice-number — db.js:37494. */
+  'repairs/invoice-number': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.invoiceNumber()); },
+  },
+
+  /** GET /repairs/invoices — db.js:37698. */
+  'repairs/invoices': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.invoices(url)); },
+  },
+
+  /** GET /repairs/shift/preview — db.js:37788. */
+  'repairs/shift/preview': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.shiftPreview(url)); },
+  },
+
+  /** GET /repairs/shift/closings — db.js:37921. */
+  'repairs/shift/closings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.shiftClosings(url)); },
+  },
+
+  /** GET /repairs/shift-cash — db.js:38034. */
+  'repairs/shift-cash': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.shiftCash()); },
+  },
+
+  /** GET /repairs/shift-suppliers — db.js:38135. */
+  'repairs/shift-suppliers': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.shiftSuppliers()); },
+  },
+
+  /** GET /repairs/pending-commissions — db.js:38191. */
+  'repairs/pending-commissions': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.pendingCommissions()); },
+  },
+
+  /** GET /repairs/close-day — db.js:38275 · معاينة التقفيل. */
+  'repairs/close-day': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.closeDayPreview(actorOf(ctx))); },
+  },
+
+  /** GET /repair-day-closings — db.js:39212. */
+  'repair-day-closings': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.dayClosings(url)); },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // 📋 الجرد — db.js:41777 · 41862. الشريحة في `src/backend/stocktakes.js`
+  // والمنطق المشترك (الكمية الحية والعدّ) في `src/backend/stocktake-live.js`.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /stocktakes — db.js:41777 · قائمة الجلسات مع اسم المخزن. */
+  'stocktakes': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.stocktakes.list(url)); },
+  },
+
+  /** POST /stocktakes — db.js:41862 · إنشاء جرد (مدير) — في ROUTES_METHOD لأن
+   *  `stocktakes` مسجَّل بفعل GET. */
+
+  // ══════════════════════════════════════════════════════════════════
+  // 🧾 عمليات المبيعات — db.js:5112 · 19492. الشريحة في `src/backend/sales-ops.js`
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /check-wallet-balance — db.js:5112 · رصيد محفظة بفرع الجهاز (+ user_id اختياري). */
+  'check-wallet-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.checkWalletBalance(url)); },
+  },
+
+  /** GET /cash-in-shop — db.js:19492 · الكاش في المحل = خزنة + درج بعد آخر تقفيلة. */
+  'cash-in-shop': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.views.cashInShopView(url)); },
+  },
+
+  /** GET /technician-commissions — db.js:22762 · عمولات الفنيين بفلاترها ومجاميعها. */
+  'technician-commissions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.technicianCommissions(url)); },
+  },
+
+  /** GET /sales-commissions — db.js:22879 · عمولات البائعين + صنف كل صف. */
+  'sales-commissions': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.salesCommissions(url)); },
+  },
+  // ══════════════════════════════════════════════════════════════════
+  // 📊 تقارير التشغيل — db.js:6726 · 7242. الشريحة في `src/backend/reports-ops.js`
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /reports-pricing-margin — db.js:7242 · هامش التجزئة والجملة بالنوع. */
+  'reports-pricing-margin': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.reportsOps.pricingMargin(url)); },
+  },
+
+  /** GET /item-purchases-stats — db.js:6726 · تلخيص التوريدات (سريع + فواتير + مرتجعات). */
+  'item-purchases-stats': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.reportsOps.itemPurchasesStats(url)); },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // 📊 سجل الصنف والفواتير — db.js:6861 · 7949. الشريحة في `src/backend/sales-ledger.js`
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /item-ledger — db.js:6861 · سجل الصنف (أجهزة/إكسسوارات/قطع × مبيعات/مشتريات). */
+  'item-ledger': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      try {
+        return json(ctx.salesLedger.itemLedger(url, ledgerActor(ctx)));
+      } catch (e) {
+        // خطأ صريح `{error}` بحالته — كما `err(msg, status)` في الأصل (400/501).
+        if (e && e.httpStatus) return json({ error: e.message }, e.httpStatus);
+        throw e;
+      }
+    },
+  },
+
+  /** GET /invoices — db.js:7949 · الفواتير المجمّعة (أجهزة · إكسسوارات · قطع غيار). */
+  'invoices': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesLedger.invoices(url)); },
+  },
+};
+
+/**
+ * مسار غير مسجَّل: 501 صريح، لا قيمة محايدة.
+ *
+ * كان هنا `neutral()`: مصفوفة فارغة لـGET و`{ok:true}` للكتابة. وكلتاهما
+ * تُقرأ في الواجهة «نجاح»: قائمة أجهزة فارغة تعني «لا أجهزة»، و`ok:true`
+ * بعد حظر جهاز تعني «تم الحظر». لم يكن أيٌّ منهما قد حدث. القيمة المحايدة
+ * ليست جوابًا ناقصًا — هي جواب كاذب، وفرقها عن الخطأ أن الخطأ يُصلَح.
+ *
+ * الآن: 501 ومعها اسم المسار، فالشاشة تعرف أنها أمام ميزة غير موجودة لا
+ * أمام صفر حقيقي.
+ */
+const notImplemented = (route) =>
+  json({ error: `المسار غير منفّذ: ${route}`, code: 'NOT_IMPLEMENTED', route }, 501);
+
+/**
+ * أفعال إضافية على مسار مسجَّل. `ROUTES` مفتاحه المسار وفعله الافتراضي واحد،
+ * وهذه الأفعال تُطابق أولًا بمفتاح `'METHOD route'`.
+ *
+ * `users` عندهم ثلاثة أفعال على نفس المسار: GET (قائمة) · POST (إنشاء) ·
+ * PUT (`last_login`). ولا يجوز حشرها في `ROUTES` بمفتاح مختلف، لأن المفتاح
+ * هو المسار في كل مكان آخر (العدّاد، الصلاحيات، خريطة المسارات).
+ */
+const ROUTES_METHOD = {
+  // POST /stocktakes — db.js:41862 · إنشاء جرد (مدير). هنا لا في `ROUTES` لأن
+  // `stocktakes` مسجَّل بفعل GET (قائمة)، وهذا فعل ثانٍ على المسار نفسه.
+  'POST stocktakes': {
+    method: 'POST',
+    async run(ctx, request, url) {
+      const p = await readBody(request);
+      return json(ctx.stocktakes.create(p, actorOf(ctx), url));
+    },
+  },
+  // POST /branch-scope — db.js:16118 · ضبط نطاق العرض للجلسة.
+  // المدير وحده: تغيير النطاق يغيّر ما يراه الجهاز، لا ما يملكه.
+  'POST branch-scope': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      const applied = viewScope.set(p.scope, request.headers.get('x-session-id'));
+      return json({ success: true, scope: applied });
+    },
+  },
+
+  // POST /accessories — db.js:26277 · إضافة إكسسوار.
+  //
+  // هنا لا في `ROUTES`: `accessories` مسجَّل بفعل GET (قائمة)، وهذا فعلٌ
+  // ثانٍ على المسار نفسه — وهو ما يحمله `ROUTES_METHOD` (`<method> <route>`).
+  // تسجيله في `ROUTES` بمفتاح `'POST accessories'` كان يجعله مسارًا اسمه
+  // «POST accessories» فلا يطابق شيئًا ويردّ 501.
+  //
+  // البوابة تضمن `accessories` بفعل `write` قبل الوصول (قاعدة البادئة
+  // `accessories` في `authz.gen.json`) — نفس ما يفعله الأصل نصًّا:
+  // `requirePermission(session, route, 'POST')` ← `accessories.write`.
+  // الحقول والقواعد في `AccessoryBackend.create` لا هنا: هذا الملف جسر.
+  // POST /blacklist — db.js:23754 · 409 إن كان الـIMEI نشطًا في القائمة.
+  // في `ROUTES_METHOD` لأن `blacklist` مسجَّل بفعل GET (قائمة).
+  'POST blacklist': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.guard.add(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /repair-parts — db.js:39559 · إضافة قطعة صيانة.
+  // في `ROUTES_METHOD` لأن `repair-parts` مسجَّل بفعل GET (قائمة).
+  'POST repair-parts': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.create(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // POST /repair-parts-movements — db.js:39941 · التوريد السريع
+  // (مخزون + خزنة + دين مورد في معاملة واحدة).
+  'POST repair-parts-movements': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.createMovement(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        role: ctx.session ? ctx.session.role : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  'POST accessories': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.accessories.create(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      });
+      return json(r);
+    },
+  },
+
+  // POST /inventory-min-stock — db.js:4966 · `{ sku_key, min_qty }`، و0 يشيل الحد.
+  'POST inventory-min-stock': {
+    method: 'POST',
+    async run(ctx, request, url) {
+      const p = await readBody(request);
+      return json(ctx.sku.minStockSet(p, url, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // ── المخازن: الإضافة والتحويلات — db.js:25325 · 25555 · 25819 ──
+  // `GET warehouses` · `GET warehouse-transfers` · `GET warehouse-items` في
+  // `ROUTES` (المفتاح المجرّد مكانه هناك لا هنا — وإلا ردّ 501).
+  'POST warehouses': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.warehouses.create(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
+    },
+  },
+
+  'POST warehouse-transfers': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.warehouses.transfer(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
+    },
+  },
+
+  // التحويل المتعدد: كل صنف يُجرَّب وحده، والفاشل يدخل `errors` والناجح
+  // `transfers` — الدفعة لا تفشل كلها لصنف واحد (قرار الأصل).
+  'POST warehouse-transfers/bulk': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.warehouses.bulkTransfer(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
+    },
+  },
+
+  // POST /accessory-purchase-return — db.js:12080 · شكلان: `movement_id`
+  // (حركة شراء واحدة، منطق التسوية القديم حرفًا) و`type`+`items` (متعدد
+  // الأصناف عبر `supplier-return`). الفصل بالحضور كما في الأصل.
+  'POST accessory-purchase-return': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchaseReturns.accessoryPurchaseReturn(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /repair-parts-purchase-return — db.js:12446 · نفس تسوية `supplier-return`
+  // لكن على `repair_parts_movements` (النوع 'out' بكمية سالبة).
+  'POST repair-parts-purchase-return': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchaseReturns.repairPartsPurchaseReturn(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /devices/average-prices — db.js:11068 · توحيد تكلفة/سعر مجموعة أجهزة
+  // متاحة. التعديل جماعي وذرّي، وتغيير التكلفة يُسجَّل في
+  // `inventory_cost_changes` عبر `trackCostChange` (لا كتابة مباشرة).
+  'POST devices/average-prices': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.averagePrices(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
+    },
+  },
+
+  // POST /accessory-return — db.js:27333 · إرجاع إكسسوار مباع (مرتجع كامل
+  // لحركة `type='sale'` واحدة). المال يخرج من درج المحفظة، ويُقيَّد في
+  // `safe_transactions` كـ`withdrawal`، مع عكس العمولة والنقاط ودفتر المورد.
+  'POST accessory-return': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.accessoryReturn.returnSoldAccessory(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : null,
+      }));
+    },
+  },
+
+  // POST /users — db.js:23202 · الدور يُحلّ من `auth_roles` لا من قائمة هنا
+  // POST /expense-category-add — db.js:19141 · تكرار الاسم مرفوض، والترتيب 10 خطوات
+  'POST expense-category-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.settings.addExpenseCategory(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // POST /expense-category-toggle — db.js:19152 · تبديل الحالة
+  'POST expense-category-toggle': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.settings.toggleExpenseCategory(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // POST /suppliers-add — db.js:14206 · مورد جديد برصيد افتتاحي مشتق
+  'POST suppliers-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.suppliers.add(p));
+    },
+  },
+
+  // POST /suppliers-update — db.js:14312 · إزاحة المخزّن بفرق الافتتاحي
+  'POST suppliers-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.suppliers.update(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /suppliers-delete — db.js:14359 · رصيد غير صفري يمنع، وتاريخ مالي يُنعّم
+  'POST suppliers-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.suppliers.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /suppliers-bulk-import — db.js:14247 · معاملة واحدة، والرصيد يُشتق
+  'POST suppliers-bulk-import': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.suppliers.bulkImport(p));
+    },
+  },
+
+  // POST /clients-update — db.js:13047 · تعديل عميل بتزامن تفاؤلي على `rev`
+  'POST clients-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.update(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /clients-delete — db.js:13125 · ناعم إن كانت له مبيعات، فعلي إن لم تكن
+  'POST clients-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /clients-bulk-import — db.js:12978 · استيراد سطرًا سطرًا بلا إفشال الملف
+  'POST clients-bulk-import': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.bulkImport(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /clients-payment — db.js:13185 · تحصيل من عميل (خزنة أو درج POS)
+  'POST clients-payment': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.payment(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /clients-payout — db.js:13483 · دفع لعميل برصيد دائن
+  'POST clients-payout': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.payout(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /loyalty-redeem — db.js:13366 · استبدال نقاط كخصم على فاتورة
+  'POST loyalty-redeem': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.loyaltyRedeem(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /loyalty-adjust — db.js:13455 · تسوية يدوية للنقاط
+  'POST loyalty-adjust': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.loyaltyAdjust(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /account-adjustment-add — db.js:13717 · قيد يدوي على حساب عميل/مورد
+  'POST account-adjustment-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.adjustmentAdd(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /account-adjustment-delete — db.js:13812 · حذف ناعم للعميل وعكس للمورد
+  'POST account-adjustment-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.clients.adjustmentDelete(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /suppliers-payment — db.js:14449 · سداد مورد (خزنة أو درج POS)
+  'POST suppliers-payment': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.suppliers.payment(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /debtors/remind — db.js:29318 · تذكير مديونية لعميل أو حملة
+  // الرد يحمل `{__status, body}`: الرفض هنا يحمل `code` ترجمته الشاشة، فلا
+  // يصحّ تحويله إلى `{error}` مجرّد بلا كود.
+  'POST debtors/remind': {
+    method: 'POST',
+    async run(ctx, request, url) {
+      const p = await readBody(request);
+      const r = ctx.debtors.remind(p, url, ctx.session);
+      return json(r.body, r.__status || 200);
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // الخزنة — db.js:18559-19128
+  // ══════════════════════════════════════════════════════════════════
+
+  // POST /safe-transaction-add — db.js:18559 · حركة يدوية بتكرار وكشف رصيد
+  'POST safe-transaction-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.transactionAdd(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-transfer-add — db.js:18773 · تحويل داخلي ذرّي (رجلان مربوطان)
+  'POST safe-transfer-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.transferAdd(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-transaction-delete — db.js:18834 · أدمن، ويعكس دفتر المورد
+  'POST safe-transaction-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.transactionDelete(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-transaction-edit — db.js:18906 · أدمن، مع لقطة قبل/بعد
+  'POST safe-transaction-edit': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.transactionEdit(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-transactions-bulk-delete — db.js:18979 · أدمن، بكاسكيد التوائم
+  'POST safe-transactions-bulk-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.transactionsBulkDelete(p, actorOf(ctx)));
+    },
+  },
+
+  // GET /safe-transaction-templates — db.js:19109 · انظر `ROUTES` أعلاه
+  // (مفتاح بلا فعل لا يُطابقه الموجّه: المفتاح هنا لازم يحمل الفعل، والمفتاح
+  //  العاري يذهب إلى `ROUTES`.)
+
+  // POST /safe-transaction-templates — db.js:19113
+  'POST safe-transaction-templates': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safe.templateAdd(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /payment-wallets — db.js:41314 · إنشاء محفظة (مدير).
+  'POST payment-wallets': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.paymentWallets.createWallet(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /bank-accounts — db.js:41525 · الحساب ومحفظته في معاملة واحدة (مدير).
+  'POST bank-accounts': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.paymentWallets.createBankAccount(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /bank-accounts/sync-wallets — db.js:41597 · محفظة لكل حساب بلا محفظة
+  'POST bank-accounts/sync-wallets': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.paymentWallets.syncBankWallets(actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-month-close — db.js:32496 · تقفيل شهر خلص (مدير)
+  'POST safe-month-close': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safeReport.monthClose(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /safe-month-reopen — db.js:32559 · فتح شهر مقفول بسبب (مدير)
+  'POST safe-month-reopen': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.safeReport.monthReopen(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /pos-checkout — db.js:7666-7945 · الدفع الذرّي للسلة (أجهزة/إكسسوار/قطع):
+  // بيع + مخزون + درج + عمولة + ولاء + ضريبة + مورد + معلّقة (held) في معاملة واحدة.
+  'POST pos-checkout': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      try {
+        return json(ctx.posCheckout.checkout(p, ctx.session));
+      } catch (e) {
+        if (e && e.name === 'PosCheckoutError') return json(e.body || { error: e.message }, e.status);
+        if (e && e.name === 'PosCheckoutRaw') return new Response(e.message, { status: e.status });
+        throw e;
+      }
+    },
+  },
+
+  // POST /shift-close — db.js:20004-21200 · تقفيل الشفت الكبير:
+  // صف shift_closings + ختم الدرج + إيداعات/سحوبات الخزنة لكل محفظة + فرق الكاش.
+  'POST shift-close': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      try {
+        return json(ctx.shiftClose.close(p, ctx.session));
+      } catch (e) {
+        if (e && e.name === 'ShiftCloseError') return json({ error: e.message }, e.status);
+        throw e;
+      }
+    },
+  },
+
+  // POST /safe-to-drawer-transfer — db.js:33438 · بإذن مدير أو باسورده
+  'POST safe-to-drawer-transfer': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.drawer.safeToDrawer(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /transfer-to-cash-drawer — db.js:18461 · من نقطة البيع بلا بوابة
+  'POST transfer-to-cash-drawer': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.drawer.transferToDrawer(p));
+    },
+  },
+
+  // ── الشركاء: الكتابة — db.js:16519 · 16610 · 16662 · 16740 · 17223 ·
+  //    17505 · 17583 · 16427 · 16462 · 16503 ────────────────────────────
+  'POST partners-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.add(p, actorOf(ctx)));
+    },
+  },
+  'POST partners-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.update(p));
+    },
+  },
+  'POST partners-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.remove(p, actorOf(ctx)));
+    },
+  },
+  'POST partner-transaction-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.transactionAdd(p, actorOf(ctx)));
+    },
+  },
+  'POST partner-confirm-distribution': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.confirmDistribution(p));
+    },
+  },
+  'POST partner-distribution-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.distributionPay(p, actorOf(ctx)));
+    },
+  },
+  'POST partner-distribution-cancel': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.distributionCancel(p));
+    },
+  },
+  'POST partner-monthly-draw-set': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.monthlyDrawSet(p));
+    },
+  },
+  'POST partner-draw-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.drawPay(p, actorOf(ctx)));
+    },
+  },
+  'POST partner-draw-cancel': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.partners.drawCancel(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /branch-requests/create — db.js:16020 · طلب صنف من فرع تاني
+  'POST branch-requests/create': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.branchRequests.create(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /branches-add — db.js:14942 · فرع جديد + عدّاداته ومخازنه (مدير)
+  'POST branches-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.branches.add(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /branches-update — db.js:14978 · تعديل الفرع (مدير)
+  'POST branches-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.branches.update(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /branches-delete — db.js:15202 · حذف الفرع الفاضي وحده (مدير)
+  'POST branches-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.branches.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /branches/set-sync-token — db.js:15046 · كود انضمام الفروع (مدير)
+  'POST branches/set-sync-token': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.branches.setSyncToken(p, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  // POST /settings — db.js:23987 · دفعة مفاتيح، كل مفتاح في نطاقه.
+  // الصلاحية `settings/write` (authz.js prefix)، ومفاتيح `sync*` للمدير وحده
+  // داخل المعالج — نفس ترتيب الأصل: الصلاحية أولًا ثم الدور.
+  'POST settings': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.settings.saveBatch(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        role: ctx.session ? ctx.session.role : null,
+      }));
+    },
+  },
+
+  // POST /settings/first-setup — db.js:4034 · إعدادات التنصيب + علامة الإكمال.
+  // عامة حتى رفع العلامة (PUBLIC_UNTIL_SETUP)، وبعدها تصير للمدير وحده.
+  'POST settings/first-setup': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.settings.firstSetup(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // POST /users/setup-admin — db.js:4087 · أول مالك.
+  // المسار الوحيد في `PUBLIC_UNTIL_SETUP`: بلا جلسة أثناء التنصيب فقط،
+  // وبعد وجود مستخدم واحد يصير للمدير — وإلا صار استيلاءً على الحساب من الشبكة.
+  'POST users/setup-admin': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      if (!p || !p.username || !p.password) {
+        return fail('اسم المستخدم وكلمة المرور مطلوبان', 400);
+      }
+      // بعد التنصيب: مدير فقط (البوابة مرّرت جلسة، وهذا فحص الدور).
+      if (ctx.auth.userCount() > 0) {
+        if (!ctx.session || String(ctx.session.role) !== 'admin') {
+          return fail('الإعداد مكتمل بالفعل. هذه العملية تتطلب صلاحية المدير.', 403);
+        }
+      }
+      const r = ctx.auth.createFirstOwner({
+        username: String(p.username).trim(),
+        password: p.password,
+        fullName: p.fullName || p.full_name || 'المدير',
+      });
+      if (!r.ok) return fail(r.error, r.status || 400);
+      return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح', sessionId: r.sessionId, user: r.user });
+    },
+  },
+
+  'POST users': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.auth.adminCreateUser({
+        username: p.username,
+        password: p.password,
+        displayName: p.display_name || p.displayName,
+        role: p.role,
+        employeeId: p.employee_id,
+        workBranchId: p.work_branch_id,
+      });
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true, id: r.id });
+    },
+  },
+
+  // PUT /users — db.js:23273 · `last_login` فقط، للمستخدم الحالي
+  'PUT users': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
+      return json({ success: true, changed: r.changed });
+    },
+  },
+
+  // POST /accessory-movements — db.js:29982 · تسجيل حركة إكسسوار.
+  //
+  // البوابة تضمن قبل الوصول إلى هنا: جلسة، ثم `accessories` بفعل `write`
+  // (قاعدة البادئة `accessory-movements` في `authz.gen.json`) — وهو نفس ما
+  // يفعله الأصل نصًّا: `requirePermission(authCheck.session, 'accessories', 'write')`
+  // في db.js:29986. لا توسيع ولا استثناء.
+  //
+  // **الكاتب واحد**: `ctx.day.purchaseStock` هو من يحرّك الكمية ويكتب الحركة
+  // في معاملة واحدة. لا نسخة ثانية هنا تكرّر تحديث المخزون.
+  //
+  // ما لا يُنفَّذ بعد يُرفض بـ501 مسمّى: أنواع الحركة غير التوريد لها في
+  // الأصل أثر مالي مختلف (درج + خزنة + دين عميل) — db.js:30203 وما بعدها.
+  // ردّ 200 بحركة ناقصة الأثر أسوأ من 501 صريح.
+  'POST accessory-movements': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const type = String(p.type === undefined || p.type === null ? 'purchase' : p.type).trim();
+
+      if (!['purchase', 'in'].includes(type)) {
+        return json({
+          error: `نوع الحركة «${type}» غير منفّذ بعد على هذا المسار — المنفّذ: purchase وin (توريد المخزون)`,
+          code: 'NOT_IMPLEMENTED',
+          route: 'POST accessory-movements',
+          type,
+        }, 501);
+      }
+
+      const r = ctx.day.purchaseStock({
+        itemId: p.accessory_id,
+        quantity: p.quantity,
+        unitCost: p.unit_price,
+        type,
+        totalPrice: p.total_price === undefined ? null : p.total_price,
+        supplierId: p.supplier_id === undefined ? null : p.supplier_id,
+        clientId: p.client_id === undefined ? null : p.client_id,
+        paidNow: p.paid_amount === undefined ? null : p.paid_amount,
+        paymentMethod: p.payment_method,
+        walletId: p.wallet_id === undefined ? null : p.wallet_id,
+        notes: p.notes,
+        reason: p.reason,
+        referenceType: p.reference_type || 'manual',
+        referenceId: p.reference_id === undefined ? null : p.reference_id,
+        warehouseId: p.warehouse_id === undefined ? null : p.warehouse_id,
+        location: p.location,
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        weightedAvg: p.use_weighted_avg === true,
+        branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
+      });
+
+      return json({
+        success: true,
+        message: 'تم تسجيل الحركة بنجاح',
+        new_quantity: r.newQuantity,
+        balanceWarning: r.balanceWarning,
+        supplierDebt: r.supplierDebt,
+      });
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // ✍️ كتابة الصيانة — db.js:34635-39234. الشريحة في `src/backend/repairs.js`.
+  //    الثابتة أولًا، ثم البمعرّف في `DYNAMIC` أسفل الملف.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** POST /repairs — db.js:34635 · استلام تذكرة (باركود + عربون + أحداث). */
+  'POST repairs': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.create(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/attachments — db.js:34614 */
+  'POST repairs/attachments': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.setAttachments(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs-batch — db.js:34851 */
+  'POST repairs-batch': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.createBatch(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/client-batch-payment — db.js:37073 */
+  'POST repairs/client-batch-payment': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.clientBatchPayment(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/close-day — db.js:38557 · تقفيل يومية الصيانة وترحيلها للخزنة. */
+  'POST repairs/close-day': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.closeDay(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/open-day — db.js:38774 · إعادة فتح تقفيلة (مدير). */
+  'POST repairs/open-day': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.openDay(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/shift/close — db.js:37858 */
+  'POST repairs/shift/close': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.shiftClose(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/shift-fund — db.js:38058 · تمويل درج الصيانة من الخزنة. */
+  'POST repairs/shift-fund': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.shiftFund(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/shift-expense — db.js:38089 */
+  'POST repairs/shift-expense': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.shiftExpense(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/shift-supplier-payment — db.js:38160 */
+  'POST repairs/shift-supplier-payment': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.shiftSupplierPayment(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repairs/pay-tech-commission — db.js:38213 */
+  'POST repairs/pay-tech-commission': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.payTechCommission(p, actorOf(ctx)));
+    },
+  },
+
+  /** POST /repair-part-sale — db.js:27525 · بيع قطعة غيار من نقطة البيع. */
+  'POST repair-part-sale': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      try {
+        return json(ctx.repairs.partSale(p, actorOf(ctx)));
+      } catch (e) {
+        // المورد غير الموجود: الأصل يرمي `Response` نصّي 404 (لا JSON).
+        if (e && e.name === 'SupplierNotFoundError') return new Response(e.message, { status: e.status || 404 });
+        // بقية أخطاء المسار: `{error}` بحالتها كما يفعل `err()` في الأصل.
+        if (e && e.name === 'PartSaleError') return json({ error: e.message }, e.status || 400);
+        throw e;
+      }
+    },
+  },
+
+  // ── الأقساط — db.js:24106-25060 ──────────────────────────────────
+  // POST /installment-plans — db.js:24107 · خطة أقساط مبسّطة.
+  // هنا لا في `ROUTES` لأن `installment-plans` مسجَّل بفعل GET (قائمة).
+  'POST installment-plans': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.installments.createPlan(p));
+    },
+  },
+
+  // POST /expense-recurring-update — db.js:19074 · إعدادات التكرار لقالب
+  'POST expense-recurring-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.expenses.recurringUpdate(p));
+    },
+  },
+  // POST /expense-recurring-generate — db.js:19086 · توليد مصروف متكرر مستحق
+  'POST expense-recurring-generate': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.expenses.recurringGenerate(p, actorOf(ctx)));
+    },
+  },
+
+  // ── المشتريات — db.js:11192-12078 · 29494-29560 ──────────────────
+  // POST /purchase-add — db.js:11192 · تسجيل توريد جهاز (صف + خزنة + دفتر مورد + صور)
+  'POST purchase-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchases.add(p, actorOf(ctx)));
+    },
+  },
+  // POST /purchase-edit — db.js:11467 · تعديل توريد أجهزة في مكانه (أدمن فقط)
+  'POST purchase-edit': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.purchases.edit(p, actorOf(ctx)));
+    },
+  },
+  // POST /purchase-return — db.js:11873 · مرتجع مشتريات الأجهزة (تسوية ذكية)
+  'POST purchase-return': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchases.returnPurchase(p, actorOf(ctx)));
+    },
+  },
+  // POST /purchase-attachments — db.js:11165 · استبدال كامل لصور عملية الشراء
+  'POST purchase-attachments': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchases.attachmentsSave(p, actorOf(ctx)));
+    },
+  },
+  // POST /purchase-orders-save — db.js:29515
+  'POST purchase-orders-save': {
+    method: 'POST',
+    async run(ctx, request) {
+      const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
+      const p = (await readBody(request)) || {};
+      return json(ctx.purchases.ordersSave(p, actorOf(ctx), canCost));
+    },
+  },
+  // POST /purchase-orders-mark-sent — db.js:29535
+  'POST purchase-orders-mark-sent': {
+    method: 'POST',
+    async run(ctx, request) {
+      const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
+      const p = (await readBody(request)) || {};
+      return json(ctx.purchases.ordersMarkSent(p, actorOf(ctx), canCost));
+    },
+  },
+  // POST /purchase-orders-delete — db.js:29552 · المسودة تتمسح والمبعوت يتلغي
+  'POST purchase-orders-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.purchases.ordersDelete(p, actorOf(ctx)));
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // التحويلات والمحافظ — الكتابات (db.js:28294-28905 · 29648)
+  // ══════════════════════════════════════════════════════════════════
+  // POST /transfer-wallet — db.js:28294
+  'POST transfer-wallet': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.walletSave(p));
+    },
+  },
+  // POST /transfer-wallet-adjust — db.js:28326
+  'POST transfer-wallet-adjust': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.walletAdjust(p));
+    },
+  },
+  // POST /transfer-create — db.js:28401
+  'POST transfer-create': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.create(p));
+    },
+  },
+  // POST /transfer-delete — db.js:28526
+  'POST transfer-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.remove(p, actorOf(ctx)));
+    },
+  },
+  // POST /transfer-wallet-delete — db.js:28590
+  'POST transfer-wallet-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.walletDelete(p));
+    },
+  },
+  // POST /transfers-close-shift — db.js:28826
+  'POST transfers-close-shift': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.closeShift(p, actorOf(ctx)));
+    },
+  },
+  // POST /transfers-deferred-repay — db.js:28882
+  'POST transfers-deferred-repay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.deferredRepay(p, actorOf(ctx)));
+    },
+  },
+  // POST /transfers-deferred-repay-void — db.js:28900
+  'POST transfers-deferred-repay-void': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.deferredRepayVoid(p, actorOf(ctx)));
+    },
+  },
+  // POST /wallet-sms-resolve — db.js:29648
+  'POST wallet-sms-resolve': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.smsResolve(p, actorOf(ctx)));
+    },
+  },
+  // POST /invoice-seller — db.js:7603 · نقل بائع الفاتورة (مدير/مشرف)
+  'POST invoice-seller': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.salesOps.changeInvoiceSeller(p, actorOf(ctx)));
+    },
+  },
+  // POST /delete-sale — db.js:9921 · حذف بيعة نهائيًا + شواهد سحابة
+  'POST delete-sale': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.salesOps.deleteSale(p, actorOf(ctx)));
+    },
+  },
+
+  // ── المسارات المتنوعة (الدفعة ١٢) — `src/backend/misc-ops.js` ─────────
+  // POST /clear-all-data — db.js:3906 · مسح كل البيانات (مدير + نسخة إجبارية)
+  'POST clear-all-data': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.clearAllData(p, actorOf(ctx)));
+    },
+  },
+  // POST /auth/verify-admin — db.js:4386 · تأكيد بيانات مدير (الكاشير يناديه)
+  'POST auth/verify-admin': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.verifyAdmin(p));
+    },
+  },
+  // POST /quick-add — db.js:5810 · إضافة جهاز سريعة من المخزون
+  'POST quick-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.quickAdd(p, actorOf(ctx)));
+    },
+  },
+  // POST /delete-device — db.js:10020 · حذف جهاز (أرشفة إن كان عليه بيع)
+  'POST delete-device': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.deleteDevice(p, actorOf(ctx)));
+    },
+  },
+  // POST /cash-ledger — db.js:14042 · قيد يدوي في دفتر الدرج
+  'POST cash-ledger': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.cashLedgerPost(p, actorOf(ctx)));
+    },
+  },
+  // POST /branches/set-device — db.js:15658 · ربط الجهاز بفرع (نقل البيانات)
+  'POST branches/set-device': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.setDeviceBranch(p, actorOf(ctx)));
+    },
+  },
+  // POST /shop-email/snooze — db.js:18253 · تأجيل تنبيه بريد المحل ١٤ يومًا
+  'POST shop-email/snooze': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.miscOps.shopEmailSnooze(actorOf(ctx))); },
+  },
+  // POST /reminders-add · update · complete · delete — db.js:18275-18326
+  'POST reminders-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.reminderAdd(p));
+    },
+  },
+  'POST reminders-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.reminderUpdate(p));
+    },
+  },
+  'POST reminders-complete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.reminderComplete(p));
+    },
+  },
+  'POST reminders-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.reminderDelete(p));
+    },
+  },
+  // POST /repair-track/enable — db.js:23921 · تفعيل متابعة الصيانة (مدير)
+  'POST repair-track/enable': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.miscOps.repairTrackEnable(actorOf(ctx))); },
+  },
+  // POST /assets-add — db.js:26457 · إضافة أصل ثابت (مخزن أصول)
+  'POST assets-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.assetsAdd(p, actorOf(ctx)));
+    },
+  },
+  // POST /buy-device-from-customer — db.js:33109 · شراء جهاز من زبون
+  'POST buy-device-from-customer': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.buyDeviceFromCustomer(p, actorOf(ctx)));
+    },
+  },
+  // POST /trade-in-device — db.js:33313 · جهاز استبدال (Trade-in)
+  'POST trade-in-device': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.miscOps.tradeInDevice(p, actorOf(ctx)));
+    },
+  },
+
+  // ── الفاتورة المعلّقة — db/held-invoices.js:handle (db.js:4203) ─────
+  // POST /held-invoices — إنشاء فاتورة معلّقة (desktop أو mobile)
+  'POST held-invoices': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).createHeld(p, ctx.session);
+      });
+    },
+  },
+  // PUT/POST /held-settings — تعديل الإعدادات (صلاحية capabilities.canEditSettings)
+  'PUT held-settings': {
+    method: 'PUT',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).updateHeldSettings(p, ctx.session);
+      });
+    },
+  },
+  'POST held-settings': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).updateHeldSettings(p, ctx.session);
+      });
+    },
+  },
+  // POST /held-invoices/mark-paid-manually — إغلاق معلّقة برقم فاتورة بيع قائم
+  'POST held-invoices/mark-paid-manually': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).markPaidManually(p, ctx.session);
+      });
+    },
+  },
+  // POST /held-invoices/legacy-import — استيراد معلّقات localStorage القديمة
+  'POST held-invoices/legacy-import': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).legacyImport(p, ctx.session);
+      });
+    },
+  },
+
+  // ── الشراء من البائع — db/held-purchases.js:handle ──────────────────
+  // POST /held-purchases — إنشاء طلب شراء (HP-…)
+  'POST held-purchases': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldPurchasesOf(ctx).createPurchase(p, ctx.session);
+      });
+    },
+  },
+};
+
+/**
+ * مسارات بمعرّف في آخرها — شكلهم `users/12` و`held-invoices/12`.
+ * `{ id }` يُمرَّر إلى المعالج في `ctx.params`.
+ */
+const DYNAMIC = [
+  { re: /^users\/(\d+)$/, method: 'PUT', key: 'users-update' },
+  { re: /^users\/(\d+)$/, method: 'DELETE', key: 'users-delete' },
+  { re: /^users\/(\d+)\/permissions$/, method: 'GET', key: 'users-permissions' },
+  { re: /^users\/(\d+)\/permissions$/, method: 'PUT', key: 'users-permissions-write' },
+  { re: /^users\/(\d+)\/permissions$/, method: 'DELETE', key: 'users-permissions-reset' },
+  // db.js:19124 — حذف قالب حركة خزنة بالمعرّف (حذف فعلي: جدول قوالب لا دفتر)
+  { re: /^safe-transaction-templates\/(\d+)$/, method: 'DELETE', key: 'safe-transaction-templates/delete' },
+  // ── المحافظ والحسابات البنكية بمعرّف — db.js:41376 · 41402 · 41449 ·
+  //    41643 · 41669 · 41718 ─────────────────────────────────────────
+  { re: /^payment-wallets\/(\d+)$/, method: 'GET', key: 'payment-wallet-detail' },
+  { re: /^payment-wallets\/(\d+)$/, method: 'PUT', key: 'payment-wallet-update' },
+  { re: /^payment-wallets\/(\d+)$/, method: 'DELETE', key: 'payment-wallet-delete' },
+  { re: /^bank-accounts\/(\d+)$/, method: 'GET', key: 'bank-account-detail' },
+  { re: /^bank-accounts\/(\d+)$/, method: 'PUT', key: 'bank-account-update' },
+  { re: /^bank-accounts\/(\d+)$/, method: 'DELETE', key: 'bank-account-delete' },
+  { re: /^held-invoices\/(\d+)$/, method: 'GET', key: 'held-invoices/detail' },
+  // ── الفاتورة المعلّقة: أفعال بمعرّف — db/held-invoices.js:handle ────
+  // (لا `raw`: كل الأفعال أرقام؛ `lines/:lineNo` يحمل معرّفين.)
+  { re: /^held-invoices\/(\d+)\/claim$/, method: 'POST', key: 'held-claim' },
+  { re: /^held-invoices\/(\d+)\/takeover$/, method: 'POST', key: 'held-takeover' },
+  { re: /^held-invoices\/(\d+)\/unclaim$/, method: 'POST', key: 'held-unclaim' },
+  { re: /^held-invoices\/(\d+)\/cancel$/, method: 'POST', key: 'held-cancel' },
+  { re: /^held-invoices\/(\d+)\/extend$/, method: 'POST', key: 'held-extend' },
+  { re: /^held-invoices\/(\d+)\/reprice$/, method: 'POST', key: 'held-reprice' },
+  { re: /^held-invoices\/(\d+)\/convert$/, method: 'POST', key: 'held-convert' },
+  { re: /^held-invoices\/(\d+)\/lines$/, method: 'POST', key: 'held-add-line' },
+  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PATCH', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'POST', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PUT', key: 'held-patch-line', second: 'lineNo' },
+  // ── الشراء من البائع: أفعال بمعرّف — db/held-purchases.js:handle ────
+  { re: /^held-purchases\/(\d+)$/, method: 'GET', key: 'held-purchases/detail' },
+  { re: /^held-purchases\/(\d+)\/context$/, method: 'GET', key: 'held-purchase-context' },
+  { re: /^held-purchases\/(\d+)\/pay$/, method: 'POST', key: 'held-purchase-pay' },
+  { re: /^held-purchases\/(\d+)\/cancel$/, method: 'POST', key: 'held-purchase-cancel' },
+  // المرحلة 15 — S1: مسارات بمعرّف. `invoice` معرّفه **نصّ** (رقم فاتورة أو
+  // `RET-…`)، فالقبض يبقى كما هو بلا تحويل رقمي — `raw: true`.
+  // GET /invoice-number/:type — db.js:23576 · توليد رقم فاتورة من العدّاد (نصّ النوع)
+  { re: /^invoice-number\/([^/]+)$/, method: 'GET', key: 'invoice-number', raw: true },
+  { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
+  { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
+  { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
+  { re: /^repair-part-history\/(\d+)$/, method: 'GET', key: 'repair-part-history' },
+  { re: /^invoice\/([^/]+)$/, method: 'GET', key: 'invoice', raw: true },
+  // ── الإكسسوارات بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ──────
+  // `GET /accessories/:id` **يستثني** `/movements` عندهم صراحةً
+  // (`!route.includes('/movements')`) لأن له معالجه المستقل؛ والنمط هنا
+  // `(\d+)$` فلا يطابق `/movements` أصلًا — نفس النتيجة بلا شرط نصّي.
+  { re: /^accessories\/(\d+)$/, method: 'GET', key: 'accessory-detail' },
+  { re: /^accessories\/(\d+)$/, method: 'PUT', key: 'accessory-update' },
+  { re: /^accessories\/(\d+)$/, method: 'DELETE', key: 'accessory-delete' },
+  { re: /^accessories\/(\d+)\/add-quantity$/, method: 'POST', key: 'accessory-add-quantity' },
+  // ── الأجهزة المسروقة وإعداد الباركود — db.js:23655 · 23792 · 23821 · 35223 ──
+  // `check-imei` بلا معرّف مرفوض في المعالج نفسه (طول < 10)، فلا نمط بلا
+  // معرّف — والأصل كذلك: شرطه `route.startsWith('check-imei/')`.
+  { re: /^check-imei\/([^/]+)$/, method: 'GET', key: 'check-imei', raw: true },
+  { re: /^blacklist\/(\d+)$/, method: 'PUT', key: 'blacklist-update' },
+  { re: /^blacklist\/(\d+)$/, method: 'DELETE', key: 'blacklist-delete' },
+  // ── الجهاز بمعرّف — db.js:5420 · 5430 ──────────────────────────────
+  // الأصل يقرأ `route.match(/^devices\/\d+$/)` للفعلين، فالنمط واحد والمفتاح
+  // يختلف بالفعل. و`/scrap` لا يطابق `(\d+)$` فلا يتعارض معه.
+  // POST /branch-requests/:id/cancel · /decline — db.js:16084 · 16097.
+  // الأصل يقرأ `route.split('/')[1]` بعد `endsWith('/cancel')`، فالنمط هنا
+  // يحمل المقطع نفسه ولا يقبل `/cancel` بلا معرّف.
+  { re: /^branch-requests\/(\d+)\/cancel$/, method: 'POST', key: 'branch-request-cancel' },
+  { re: /^branch-requests\/(\d+)\/decline$/, method: 'POST', key: 'branch-request-decline' },
+  // POST /branch-transfers/:id/receive — db.js:16195 · الأصل يقرأ
+  // `route.split('/')[1]` بعد `endsWith('/receive')`، فالنمط يحمل المقطع
+  // نفسه ولا يقبل `/receive` بلا معرّف.
+  { re: /^branch-transfers\/(\d+)\/receive$/, method: 'POST', key: 'branch-transfer-receive' },
+  { re: /^devices\/(\d+)$/, method: 'GET', key: 'device-detail' },
+  { re: /^devices\/(\d+)$/, method: 'PATCH', key: 'device-short-code' },
+  // POST /devices/:id/scrap — db.js:5457 · تعليم تالف: خصم مخزون وسجل هالك،
+  // بلا حركة خزينة (التلف ليس نقدًا خرج).
+  { re: /^devices\/(\d+)\/scrap$/, method: 'POST', key: 'device-scrap' },
+  { re: /^barcode-config\/([a-z]+)$/, method: 'PUT', key: 'barcode-config-update', raw: true },
+  // PUT /settings/:key — `raw: true` **ضروري**: المفتاح حساس لحالة الحروف
+  // (`companyName` ≠ `companyname`)، والتطبيع كان يكتب مفتاحًا لا يقرأه أحد
+  // ويرجّع 200 كأنه نجح (db.js:24062).
+  { re: /^settings\/([^/]+)$/, method: 'PUT', key: 'settings-update', raw: true },
+  // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ──────────────
+  { re: /^repair-parts\/(\d+)$/, method: 'PUT', key: 'repair-part-update' },
+  { re: /^repair-parts\/(\d+)$/, method: 'DELETE', key: 'repair-part-delete' },
+  { re: /^repair-parts\/(\d+)\/adjust$/, method: 'POST', key: 'repair-part-adjust' },
+  { re: /^repair-parts\/(\d+)\/damage$/, method: 'POST', key: 'repair-part-damage' },
+  { re: /^repair-parts-movements\/(\d+)$/, method: 'DELETE', key: 'repair-part-movement-delete' },
+  // ── المخازن بمعرّف والتحويلات — db.js:25299 · 25431 · 25473 · 26106 · 30337 ──
+  // `warehouse-transfers/bulk` مفتاح ثابت (ROUTES_METHOD) فلا يطابق `(\d+)$`.
+  { re: /^warehouses\/(\d+)$/, method: 'GET', key: 'warehouse-detail' },
+  { re: /^warehouses\/(\d+)$/, method: 'PUT', key: 'warehouse-update' },
+  { re: /^warehouses\/(\d+)$/, method: 'DELETE', key: 'warehouse-delete' },
+  { re: /^warehouse-transfers\/(\d+)$/, method: 'GET', key: 'warehouse-transfer-detail' },
+  { re: /^warehouse-items\/(\d+)$/, method: 'GET', key: 'warehouse-items-detail' },
+  // ── الموظفون بمعرّف — db.js:21716 · 21785 · 22014 · 22306 · 22312 · 22318
+  //    · 22340 · 22399 · 22457 · 22523 · 22542 · 22548 · 22557 · 22656 · 22962 ──
+  //    كلها POST بمعرّف في المقطع الثاني، فالاسم هو ما يميّزها لا الفعل.
+  { re: /^employee-update\/(\d+)$/, method: 'POST', key: 'employee-update' },
+  { re: /^employee-delete\/(\d+)$/, method: 'POST', key: 'employee-delete' },
+  { re: /^employee-salary-delete\/(\d+)$/, method: 'POST', key: 'employee-salary-delete' },
+  { re: /^employee-salary-deduction-delete\/(\d+)$/, method: 'POST', key: 'employee-salary-deduction-delete' },
+  { re: /^employee-salary-pay\/(\d+)$/, method: 'POST', key: 'employee-salary-pay' },
+  { re: /^employee-attendance-delete\/(\d+)$/, method: 'POST', key: 'employee-attendance-delete' },
+  { re: /^employee-advance-approve\/(\d+)$/, method: 'POST', key: 'employee-advance-approve' },
+  { re: /^employee-advance-reject\/(\d+)$/, method: 'POST', key: 'employee-advance-reject' },
+  { re: /^employee-advance-pay\/(\d+)$/, method: 'POST', key: 'employee-advance-pay' },
+  { re: /^employee-advance-delete\/(\d+)$/, method: 'POST', key: 'employee-advance-delete' },
+  { re: /^employee-deduction-delete\/(\d+)$/, method: 'POST', key: 'employee-deduction-delete' },
+  { re: /^employee-bonus-delete\/(\d+)$/, method: 'POST', key: 'employee-bonus-delete' },
+  { re: /^employee-vacation-approve\/(\d+)$/, method: 'POST', key: 'employee-vacation-approve' },
+  { re: /^employee-vacation-reject\/(\d+)$/, method: 'POST', key: 'employee-vacation-reject' },
+  { re: /^employee-vacation-delete\/(\d+)$/, method: 'POST', key: 'employee-vacation-delete' },
+  // ── الجرد — db.js:41834-42691 ──────────────────────────────────────
+  // `items/:itemId` تحمل معرّفين، فالثاني يُسمّى `itemId` صراحةً.
+  { re: /^stocktakes\/(\d+)$/, method: 'GET', key: 'stocktake-detail' },
+  { re: /^stocktakes\/(\d+)$/, method: 'DELETE', key: 'stocktake-delete' },
+  { re: /^stocktakes\/(\d+)\/items$/, method: 'GET', key: 'stocktake-items' },
+  { re: /^stocktakes\/(\d+)\/items\/(\d+)$/, method: 'PUT', key: 'stocktake-item-update', second: 'itemId' },
+  { re: /^stocktakes\/(\d+)\/count$/, method: 'POST', key: 'stocktake-count' },
+  { re: /^stocktakes\/(\d+)\/count-batch$/, method: 'POST', key: 'stocktake-count-batch' },
+  { re: /^stocktakes\/(\d+)\/status$/, method: 'PUT', key: 'stocktake-status' },
+  { re: /^stocktakes\/(\d+)\/zero-uncounted$/, method: 'POST', key: 'stocktake-zero-uncounted' },
+  { re: /^stocktakes\/(\d+)\/commit-counted$/, method: 'POST', key: 'stocktake-commit-counted' },
+  { re: /^stocktakes\/(\d+)\/complete$/, method: 'POST', key: 'stocktake-complete' },
+  { re: /^stocktakes\/(\d+)\/variance-report$/, method: 'GET', key: 'stocktake-variance-report' },
+  // ── الصيانة بمعرّف — db.js:35067 · 35114 · 35262 · 35336 · 35365 · 35559
+  //    · 36855 · 38963 · 39234 · 40474. الأنماط الأكثر تحديدًا أولًا.
+  //  ✍️ الأفعال على التذكرة: PUT/DELETE + الأجزاء الخاصة (status, payments,
+  //     events, total_cost). كلها في `DYNAMIC_ROUTES` أسفل الملف.
+  { re: /^repairs\/(\d+)\/status$/, method: 'PUT', key: 'repair-status' },
+  { re: /^repairs\/(\d+)\/payments$/, method: 'POST', key: 'repair-payment-add' },
+  { re: /^repairs\/(\d+)\/events$/, method: 'POST', key: 'repair-event-add' },
+  { re: /^repairs\/(\d+)\/total_cost$/, method: 'PUT', key: 'repair-total-cost' },
+  { re: /^repairs\/(\d+)$/, method: 'PUT', key: 'repair-update' },
+  { re: /^repairs\/(\d+)$/, method: 'DELETE', key: 'repair-delete' },
+  { re: /^repairs\/by-barcode\/([^/]+)$/, method: 'GET', key: 'repair-by-barcode', raw: true },
+  { re: /^repairs\/day-locked\/([^/]+)$/, method: 'GET', key: 'repair-day-locked', raw: true },
+  { re: /^repairs\/invoices\/([^/]+)$/, method: 'GET', key: 'repair-invoice-detail', raw: true },
+  { re: /^repairs\/(\d+)\/adjustments$/, method: 'GET', key: 'repair-adjustments' },
+  { re: /^repairs\/(\d+)\/aggregates$/, method: 'GET', key: 'repair-aggregates' },
+  { re: /^repairs\/(\d+)\/events$/, method: 'GET', key: 'repair-events' },
+  { re: /^repairs\/(\d+)\/payments$/, method: 'GET', key: 'repair-payments' },
+  { re: /^repairs\/(\d+)\/parts$/, method: 'GET', key: 'repair-parts-list' },
+  { re: /^repair-day-closings\/(\d+)\/details$/, method: 'GET', key: 'repair-day-closing-details' },
+  { re: /^repairs\/(\d+)$/, method: 'GET', key: 'repair-detail' },
+  // ── الأقساط بمعرّف — db.js:24244 · 24265 · 24482 · 24594 · 24813 ──
+  { re: /^installment-plans\/(\d+)$/, method: 'GET', key: 'installment-plan-detail' },
+  { re: /^installment-pay\/(\d+)$/, method: 'POST', key: 'installment-pay' },
+  { re: /^installment-update\/(\d+)$/, method: 'POST', key: 'installment-update' },
+  { re: /^installment-delete\/(\d+)$/, method: 'POST', key: 'installment-delete' },
+  { re: /^installment-settle\/(\d+)$/, method: 'POST', key: 'installment-settle' },
+  // ── عمليات المبيعات — db.js:8143 · 8192 (`raw`: الكود نصّ قد يبدأ بصفر) ──
+  { re: /^return-lookup\/([^/]+)$/, method: 'GET', key: 'return-lookup', raw: true },
+  { re: /^invoice-by-code\/([^/]+)$/, method: 'GET', key: 'invoice-by-code', raw: true },
+  // ── حذف جهاز مؤرشف — db.js:10068 · `device/:id` (مفرد، غير `devices/:id`) ──
+  { re: /^device\/(\d+)$/, method: 'DELETE', key: 'device-delete' },
+];
+
+/** أفعال المسارات الديناميكية — تُسجَّل في نفس خريطة المسارات. */
+const DYNAMIC_ROUTES = {
+  // ── الشراء من البائع: أفعال بمعرّف — db/held-purchases.js:handle ────
+  'held-purchase-context': {
+    method: 'GET',
+    async run(ctx) { return heldJson(() => heldPurchasesOf(ctx).purchaseContext(ctx.params.id, ctx.session)); },
+  },
+  'held-purchase-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldPurchasesOf(ctx).payPurchase(ctx.params.id, p, ctx.session);
+      });
+    },
+  },
+  'held-purchase-cancel': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldPurchasesOf(ctx).cancelPurchase(ctx.params.id, p, ctx.session);
+      });
+    },
+  },
+
+  // ── الفاتورة المعلّقة: أفعال بمعرّف — db/held-invoices.js:handle ────
+  'held-claim': {
+    method: 'POST',
+    async run(ctx) { return heldJson(() => heldOf(ctx).claimHeld(ctx.params.id, ctx.session)); },
+  },
+  'held-takeover': {
+    method: 'POST',
+    async run(ctx) { return heldJson(() => heldOf(ctx).claimHeld(ctx.params.id, ctx.session, { takeover: true })); },
+  },
+  'held-unclaim': {
+    method: 'POST',
+    async run(ctx) { return heldJson(() => heldOf(ctx).unclaimHeld(ctx.params.id, ctx.session)); },
+  },
+  'held-cancel': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).cancelHeld(ctx.params.id, p, ctx.session);
+      });
+    },
+  },
+  'held-extend': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).extendHeld(ctx.params.id, p, ctx.session);
+      });
+    },
+  },
+  'held-reprice': {
+    method: 'POST',
+    async run(ctx) { return heldJson(() => heldOf(ctx).repriceHeld(ctx.params.id, ctx.session)); },
+  },
+  'held-convert': {
+    method: 'POST',
+    async run(ctx) { return heldJson(() => heldOf(ctx).convertToCart(ctx.params.id, ctx.session)); },
+  },
+  'held-add-line': {
+    method: 'POST',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).addLine(ctx.params.id, p, ctx.session);
+      });
+    },
+  },
+  'held-patch-line': {
+    method: 'PATCH',
+    async run(ctx, request) {
+      return heldJsonAsync(async () => {
+        const p = (await readBody(request)) || {};
+        return heldOf(ctx).patchLine(ctx.params.id, ctx.params.lineNo, p, ctx.session);
+      });
+    },
+  },
+
+  // DELETE /safe-transaction-templates/:id — db.js:19124
+  'safe-transaction-templates/delete': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.safe.templateDelete(ctx.params.id)); },
+  },
+
+  // ── المحافظ بمعرّف — db.js:41376 · 41402 · 41449 ──────────────────
+  'payment-wallet-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.paymentWallets.getWallet(ctx.params.id)); },
+  },
+  'payment-wallet-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.paymentWallets.updateWallet(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+  'payment-wallet-delete': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.paymentWallets.removeWallet(ctx.params.id, actorOf(ctx))); },
+  },
+
+  // ── الحسابات البنكية بمعرّف — db.js:41643 · 41669 · 41718 ─────────
+  'bank-account-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.paymentWallets.getBankAccount(ctx.params.id)); },
+  },
+  'bank-account-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.paymentWallets.updateBankAccount(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+  'bank-account-delete': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.paymentWallets.removeBankAccount(ctx.params.id, actorOf(ctx))); },
+  },
+
+  // POST /branch-requests/:id/cancel — db.js:16084 · الطالب وحده يلغي
+  'branch-request-cancel': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.branchRequests.cancel(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // POST /branch-requests/:id/decline — db.js:16097 · الفرع المطلوب منه وحده
+  'branch-request-decline': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.branchRequests.decline(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // POST /branch-transfers/:id/receive — db.js:16195 · استلام شحنة بين فرعين.
+  // المدير وحده (كما `requireAdmin` عندهم): الاستلام يدخل بضاعة مخزنًا.
+  'branch-transfer-receive': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.branchTransfers.receive(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  // PUT /users/:id — db.js:23373 · تعديل حساب، وكلمة المرور بنفس مسار الدخول
+  'users-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.auth.adminUpdateUser(ctx.params.id, p);
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true, changed: r.changed });
+    },
+  },
+
+  // GET /users/:id/permissions — db.js:23449 · تبويب «الصلاحيات».
+  //
+  // عندهم: `{success, permissions, isCustom, roleTemplate, availableTemplates}`
+  // — و`permissions` تُقرأ من `user_permissions` إن وُجد صفّ، وإلا قالب الدور.
+  // عندنا: النموذج **بالأدوار** (المرحلة 13)، فلا استثناءات فردية ولا صفّ في
+  // `user_permissions` أصلًا (وهو ممنوع الكتابة فيه بقيد المرحلة). فنردّ قالب
+  // الدور، و`isCustom:false` صادقة لا مصطنعة.
+  'users-permissions': {
+    method: 'GET',
+    async run(ctx) {
+      const user = ctx.auth.userById(ctx.params.id);
+      if (!user) return fail('المستخدم غير موجود', 404);
+      const templates = {};
+      for (const r of ctx.auth.roles()) templates[r.name] = r.permissions;
+      return json({
+        success: true,
+        permissions: ctx.auth.permissionsFor(user),
+        isCustom: false,
+        roleTemplate: user.role_name,
+        availableTemplates: templates,
+      });
+    },
+  },
+
+  // PUT /users/:id/permissions — db.js:23472 · يكتب استثناءات فردية في
+  // `user_permissions`. لا نكتب فيه (قيد المرحلة 13)، ولا نردّ نجاحًا كاذبًا:
+  // 409 برسالة تسمّي البديل (تغيير الدور).
+  'users-permissions-write': {
+    method: 'PUT',
+    async run() {
+      return json({
+        error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — غيّر دور المستخدم',
+        code: 'ROLE_BASED_PERMISSIONS',
+      }, 409);
+    },
+  },
+
+  // DELETE /users/:id/permissions — db.js:23505 · إرجاع للقالب. لا شيء
+  // يُرجَع: لا استثناءات أصلًا. 409 بنفس السبب.
+  'users-permissions-reset': {
+    method: 'DELETE',
+    async run() {
+      return json({
+        error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — لا شيء يُرجَع',
+        code: 'ROLE_BASED_PERMISSIONS',
+      }, 409);
+    },
+  },
+
+  // DELETE /users/:id — db.js:23520 · يرفض حذف النفس وآخر مدير
+  'users-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      const r = ctx.auth.adminDeleteUser(ctx.params.id, ctx.session ? ctx.session.userId : 0);
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true });
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 15 — S1: مسارات التقارير بمعرّف.
+  // ══════════════════════════════════════════════════════════════════
+
+  // GET /purchase-invoices/:id — db.js:30461 · `{invoice, items}`
+  'purchase-invoices/detail': {
+    method: 'GET',
+    async run(ctx) {
+      const r = ctx.views.purchaseInvoice(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /accessory-history/:id — db.js:10828
+  'accessory-history': {
+    method: 'GET',
+    async run(ctx) {
+      const r = ctx.views.accessoryHistory(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ─────────────
+
+  // PUT /repair-parts/:id — db.js:40300 · جزئي
+  'repair-part-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.update(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // DELETE /repair-parts/:id — db.js:40382 · مدير + فحص الاستخدام
+  'repair-part-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      return json(ctx.repairParts.remove(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+        role: ctx.session ? ctx.session.role : null,
+      }));
+    },
+  },
+
+  // POST /repair-parts/:id/adjust — db.js:40440 · فرق مُوقَّع، والكمية لا تسلب
+  'repair-part-adjust': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.adjust(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // POST /repair-parts/:id/damage — db.js:5515 · حركة damaged + صفّ هالك
+  'repair-part-damage': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairParts.damage(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // DELETE /repair-parts-movements/:id — db.js:40204 · عكس التوريد السريع
+  // (مدير فقط): كمية + خزنة + دين مورد في معاملة واحدة.
+  'repair-part-movement-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      return json(ctx.repairParts.deleteMovement(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+        role: ctx.session ? ctx.session.role : null,
+      }));
+    },
+  },
+
+  // ── المخازن بمعرّف والتحويلات — db.js:25299 · 25431 · 25473 · 26106 · 30337 ──
+  'warehouse-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.warehouses.get(ctx.params.id)); },
+  },
+
+  'warehouse-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.warehouses.update(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // الحذف الناعم: عند وجود أصناف يردّ 200 بـ`needs_confirmation` لا 409 —
+  // الشاشة تعرض تأكيدًا ثانيًا ثم تنادي بـ`?force=1` (دلالة الأصل).
+  'warehouse-delete': {
+    method: 'DELETE',
+    async run(ctx, _request, url) {
+      return json(ctx.warehouses.remove(ctx.params.id, {
+        force: url.searchParams.get('force') === '1',
+      }, { userId: ctx.session ? ctx.session.userId : null }));
+    },
+  },
+
+  'warehouse-transfer-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.warehouses.getTransfer(ctx.params.id)); },
+  },
+
+  'warehouse-items-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.warehouses.warehouseItems(ctx.params.id)); },
+  },
+
+  // ── الإكسسوار بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ────────
+  // الجسم في `AccessoryBackend`؛ هنا نقل الحمولة والردّ فقط.
+
+  // GET /accessories/:id — db.js:26245 · `{accessory}` مع اسم المورد وهاتفه
+  'accessory-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.accessories.get(ctx.params.id)); },
+  },
+
+  // GET /devices/:id — db.js:5420 · الصفّ الخام كما في القاعدة.
+  'device-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.devices.deviceRow(ctx.params.id)); },
+  },
+
+  // PATCH /devices/:id — db.js:5430 · `short_code` وحده.
+  'device-short-code': {
+    method: 'PATCH',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.updateShortCode(ctx.params.id, p));
+    },
+  },
+
+  // POST /devices/:id/scrap — db.js:5457 · `{ reason }` → `{ ok, loss }`.
+  'device-scrap': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.scrapDevice(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // PUT /accessories/:id — db.js:26802 · تحديث جزئي: المرسل فقط
+  'accessory-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.accessories.update(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
+    },
+  },
+
+  // DELETE /accessories/:id — db.js:26931 · حذف ناعم + طابور سحابي
+  'accessory-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      return json(ctx.accessories.remove(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // POST /accessories/:id/add-quantity — db.js:26865
+  'accessory-add-quantity': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.accessories.addQuantity(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // ── فحص IMEI والبلاك ليست بمعرّف — db.js:23655 · 23792 · 23821 · 35223 ──
+
+  // GET /check-imei/:imei — db.js:23655 · `raw` لأن الـIMEI نصّ قد يبدأ بصفر
+  'check-imei': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.guard.checkImei(ctx.params.id)); },
+  },
+
+  // PUT /blacklist/:id — db.js:23792 · تحديث جزئي
+  'blacklist-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.guard.update(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // DELETE /blacklist/:id — db.js:23821 · حذف حقيقي
+  'blacklist-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      return json(ctx.guard.remove(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // PUT /barcode-config/:type — db.js:35223 · النوع من ثلاثة، ثم مدير
+  'barcode-config-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.guard.updateBarcodeConfig(ctx.params.id, p, {
+        role: ctx.session ? ctx.session.role : null,
+        branchId: ctx.session ? ctx.session.branchId : 1,
+      }));
+    },
+  },
+
+  // PUT /settings/:key — db.js:24053 · مفتاح واحد بقيمته.
+  // `ctx.params.id` من المسار الخام (حالة الحروف محفوظة)، و`p.key` يتقدّم عليه.
+  'settings-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.settings.updateOne(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
+    },
+  },
+
+  // GET /device-history/:id — db.js:10868
+  'device-history': {
+    method: 'GET',
+    async run(ctx) {
+      const r = ctx.views.deviceHistory(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /repair-part-history/:id — db.js:10781
+  'repair-part-history': {
+    method: 'GET',
+    async run(ctx) {
+      const r = ctx.views.repairPartHistory(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // GET /invoice/:number — db.js:8234 · رقم الفاتورة نصّ، وقد يكون `RET-…`
+  'invoice': {
+    method: 'GET',
+    async run(ctx) {
+      const r = ctx.views.invoiceByNumber(ctx.params.id);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
+  },
+
+  // ── الموظفون بمعرّف — db.js:21716-22962 ───────────────────────────
+  // كلها POST بمعرّف، والجسر هنا يقرأ الجسم ويمرّر الفاعل من الجلسة.
+  'employee-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.update(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'employee-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.remove(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'employee-salary-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.salaryDelete(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'employee-salary-deduction-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.salaryDeductionDelete(ctx.params.id));
+    },
+  },
+
+  'employee-salary-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request).catch(() => ({}));
+      return json(ctx.employees.salaryPay(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'employee-attendance-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.attendanceDelete(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'employee-advance-approve': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.advanceApprove(ctx.params.id)); },
+  },
+
+  'employee-advance-reject': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.advanceReject(ctx.params.id)); },
+  },
+
+  'employee-advance-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.employees.advancePay(ctx.params.id, p));
+    },
+  },
+
+  'employee-advance-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.advanceDelete(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'employee-deduction-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return json(ctx.employees.deductionDelete(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'employee-bonus-delete': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.bonusDelete(ctx.params.id)); },
+  },
+
+  'employee-vacation-approve': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.vacationApprove(ctx.params.id)); },
+  },
+
+  'employee-vacation-reject': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.vacationReject(ctx.params.id)); },
+  },
+
+  'employee-vacation-delete': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.employees.vacationDelete(ctx.params.id)); },
+  },
+
+  // ── الجرد بمعرّف — db.js:41834-42691 ──────────────────────────────
+  'stocktake-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.stocktakes.detail(ctx.params.id)); },
+  },
+
+  'stocktake-items': {
+    method: 'GET',
+    async run(ctx, request, url) { return json(ctx.stocktakes.items(ctx.params.id, url)); },
+  },
+
+  'stocktake-item-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.stocktakes.updateItem(ctx.params.id, ctx.params.itemId, p, actorOf(ctx)));
+    },
+  },
+
+  'stocktake-count': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.stocktakes.count(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'stocktake-count-batch': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const out = ctx.stocktakes.countBatch(ctx.params.id, p, ctx.session);
+      if (out && out.__status) return json(out.body, out.__status);
+      return json(out);
+    },
+  },
+
+  'stocktake-status': {
+    method: 'PUT',
+    async run(ctx, request, url) {
+      const p = await readBody(request);
+      return json(ctx.stocktakes.setStatus(ctx.params.id, p.status, actorOf(ctx), url));
+    },
+  },
+
+  'stocktake-zero-uncounted': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.stocktakes.zeroUncounted(ctx.params.id, actorOf(ctx))); },
+  },
+
+  'stocktake-commit-counted': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request).catch(() => ({}));
+      return json(ctx.stocktakes.commitCounted(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'stocktake-complete': {
+    method: 'POST',
+    async run(ctx) { return json(ctx.stocktakes.complete(ctx.params.id, actorOf(ctx))); },
+  },
+
+  'stocktake-delete': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.stocktakes.remove(ctx.params.id, actorOf(ctx))); },
+  },
+
+  'stocktake-variance-report': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.stocktakes.varianceReport(ctx.params.id)); },
+  },
+
+  // ── الصيانة بمعرّف — db.js:35114 · 35262 · 35336 · 35365 · 35559 · 36855
+  //    · 39234 · 38963 · 40474 ────────────────────────────────────────
+  'repair-by-barcode': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.byBarcode(ctx.params.id)); },
+  },
+
+  'repair-day-locked': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.dayLocked(ctx.params.id)); },
+  },
+
+  'repair-invoice-detail': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.repairs.invoiceDetail(ctx.params.id, url)); },
+  },
+
+  'repair-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.detail(ctx.params.id)); },
+  },
+
+  'repair-adjustments': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.adjustments(ctx.params.id)); },
+  },
+
+  'repair-aggregates': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.aggregates(ctx.params.id)); },
+  },
+
+  'repair-events': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.events(ctx.params.id)); },
+  },
+
+  'repair-payments': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.payments(ctx.params.id)); },
+  },
+
+  // ── ✍️ أفعال التذكرة — db.js:35619 · 35891 · 37141 · 37337 · 36650 ──
+  'repair-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.update(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-delete': {
+    method: 'DELETE',
+    async run(ctx, _request, url) { return json(ctx.repairs.remove(ctx.params.id, actorOf(ctx), url)); },
+  },
+
+  'repair-status': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.setStatus(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-payment-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.addPayment(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-event-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.addEvent(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-total-cost': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.setTotalCost(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-parts-list': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.parts(ctx.params.id)); },
+  },
+
+  'repair-day-closing-details': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairs.closingDetails(ctx.params.id)); },
+  },
+
+  // ── الأقساط بمعرّف — db.js:24244 · 24265 · 24482 · 24594 · 24813 ──
+  'installment-plan-detail': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.installments.planDetail(ctx.params.id, url)); },
+  },
+  'installment-pay': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.installments.pay(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+  'installment-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.installments.updatePlan(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+  'installment-delete': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.installments.deletePlan(ctx.params.id, actorOf(ctx)));
+    },
+  },
+  'installment-settle': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.installments.settlePlan(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  // GET /invoice-number/:type — db.js:23576 (ctx.params.id يحمل النوع النصّي)
+  'invoice-number': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.purchases.invoiceNumber(ctx.params.id)); },
+  },
+
+  // GET /return-lookup/:code — db.js:8143 (ctx.params.id يحمل الكود الخام)
+  'return-lookup': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.salesOps.returnLookup(ctx.params.id)); },
+  },
+  // GET /invoice-by-code/:code — db.js:8192
+  'invoice-by-code': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.salesOps.invoiceByCode(ctx.params.id)); },
+  },
+
+  // DELETE /device/:id — db.js:10068 · حذف نهائي لجهاز مؤرشف (بلا بيع)
+  'device-delete': {
+    method: 'DELETE',
+    async run(ctx) { return json(ctx.miscOps.deviceDelete(ctx.params.id, actorOf(ctx))); },
+  },
+};
+
+/**
+ * ما يُنادى بلا جلسة.
+ *
+ * `login`: لا هوية بعد. `health`: فحص حياة لا يقرأ بيانات.
+ * `users/setup-admin`: أول مالك — عامٌّ **فقط** ما دام لا مستخدم في
+ * `auth_users`؛ وهذا هو معنى «أول تشغيل» عندهم (`db.js:4087` يفحص
+ * `isSetupAlreadyDone()` قبل أن يسمح به). بعد ذلك يصبح مسارًا عاديًا.
+ *
+ * لا ثالث لهذين البابين: كل ما سواهما يمرّ بالجلسة أولًا، ثم بالصلاحية.
+ */
+const PUBLIC_ALWAYS = new Set([
+  'login',
+  // `auth/login` مرادف `login` في الأصل: `db.js:4212` يقرأ
+  // `if ((route === 'login' || route === 'auth/login') && req.method === 'POST')`
+  // — نفس المعالج لكليهما. ووضع العميل (LAN) ينادي عبر HTTP لا عبر
+  // `authBridge`، فبلا هذا المدخل يرد 401 قبل أن يصل الطلب إلى معالجه.
+  'auth/login',
+  'health',
+  // بوّابة الإقلاع: تُسأل قبل وجود أي حساب، وقبل الدخول — فعامة دائمًا.
+  // (عندهم داخل الكتلة السابقة لـrequireAuth — db.js:3695 قبل 4151.)
+  'settings/check-setup',
+  // شاشة الترخيص تسبق الدخول، فلا جلسة بعد.
+  'license/status',
+  'license/machine-id',
+  'license/activate',
+  'license/start-trial',
+  'license/trial-status',
+  // شاشة الدخول تنادي `users/active` قبل أي جلسة — والأصل يعفيها من
+  // `requireAuth` صراحةً (`db/middleware.js:729`).
+  'users/active',
+]);
+const PUBLIC_UNTIL_SETUP = new Set(['users/setup-admin', 'settings/first-setup']);
+
+/**
+ * مسارات يعفيها الأصل من فحص الصلاحية المركزي (`db.js:4179-4187`).
+ *
+ *  • جلسة/دخول: `auth/verify` · `auth/verify-admin` · `session/keepalive` ·
+ *    `users/update-login` — أي مستخدم مسجَّل يناديها.
+ *  • بوّابة PRE_GATE: `system-info` (يكتفي بمصادقة) و`clear-all-data`
+ *    (مصادقة + مدير داخلها) — عندهم تُعالَج **قبل** `requirePermission`.
+ *
+ * بدون هذا الإعفاء كان الكاشير يُرفض بـ403 عند `auth/verify-admin` رغم أن
+ * الأصل يسمح له بها صراحةً (هي أداة الكاشير لتأكيد مدير قبل عملية حساسة).
+ */
+const AUTHZ_SKIP = new Set([
+  'auth/verify', 'auth/verify-admin', 'session/keepalive', 'users/update-login',
+  'users/active', 'system-info', 'clear-all-data',
+]);
+
+/**
+ * أسماء بديلة لمسارات — اسمان عندهم، معالج واحد عندنا.
+ *
+ * `auth/login` ليس مسارًا ثانيًا: `db.js:4212` يقرأ الاسمين في شرط واحد
+ * ويمرّرهما إلى نفس الجسم. تسجيله في `ROUTES` نسخةً ثانية كان يعني كودًا
+ * مكرّرًا لا تناديه الشجرة (t74). البديل هنا: الاسم يُحلّ إلى مفتاحه قبل
+ * البحث، فيصل إلى المعالج الوحيد بلا نسخة.
+ *
+ * لا يُضاف اسم هنا إلا بدليل سطري من الأصل يقرأ الاسمين معًا.
+ */
+const ALIASES = new Map([
+  ['auth/login', 'login'],
+]);
+
+/**
+ * @param {{backend: Function, counter: Function}} deps
+ *   backend() → {app, slice, returns, devices, clients, inventory, views, auth}
+ *   counter(route, method, kind) → void   (يُحصي كل طلب للإقلاع)
+ */
+function createElosDb(deps) {
+  const counter = deps.counter || (() => {});
+
+  /**
+   * يحسم المعالج: فعلٌ إضافي على مسار مسجَّل ← مسار ثابت ← مسار بمعرّف.
+   * يعيد `{run, params}` أو `null`.
+   */
+  function resolve(route, method) {
+    const name = ALIASES.get(route) || route;
+    const byMethod = ROUTES_METHOD[`${method} ${name}`];
+    if (byMethod) return byMethod;
+
+    const fixed = ROUTES[name];
+    if (fixed && fixed.method === method) return fixed;
+
+    for (const d of DYNAMIC) {
+      if (d.method !== method) continue;
+      const m = d.re.exec(name);
+      if (!m) continue;
+      const spec = (d.key === 'held-invoices/detail' || d.key === 'held-purchases/detail') ? ROUTES[d.key] : DYNAMIC_ROUTES[d.key];
+      if (!spec) continue;
+      // `raw` يحفظ المقطع نصًّا: `invoice/RET-1001` ليس رقمًا.
+      const params = { id: d.raw ? m[1] : Number(m[1]) };
+      // بعض المسارات تحمل معرّفين (`stocktakes/:id/items/:itemId`) — الاسم
+      // الثاني يُعلَن في النمط نفسه، وإلا صار الرقم بلا اسم يُقرأ من `id`.
+      if (d.second) params[d.second] = Number(m[2]);
+      return Object.assign({}, spec, { params });
+    }
+    return null;
+  }
+
+  return async function handle(request) {
+    let url;
+    try {
+      url = new URL(request.url);
+    } catch (_err) {
+      return fail('bad request', 400);
+    }
+
+    // `elos-db://clients?id=3` → "clients"
+    // `elos-db://auth/logout`    → "auth/logout"
+    // المسار يُلحق بالمضيف لأن `URL` يضع الأول في `hostname` والثاني في
+    // `pathname`، وهم يكتبون المسار واحدًا في `db.js`. بدون هذا كان
+    // `auth/logout` يُقرأ «auth» فلا يجد معالجه.
+    if (process.env.ELOS_DEBUG_DB) process.stderr.write(`[elos-db] ${request.method} ${request.url}\n`);
+    const host = String(url.hostname || '').toLowerCase();
+    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '');
+    const route = tail ? `${host}/${tail}` : host;
+    const method = String(request.method || 'GET').toUpperCase();
+
+    // 🔭 نطاق الرؤية **لكل جلسة** — يُعلَّق على كائن الـurl بتاع الطلب ده.
+    // على الـurl لا في متغيّر عام لأن الراوتس فيها `await`، و«الجلسة
+    // الحالية» في متغيّر مشترك تتلخبط لو طلبان تداخلا؛ وكل طلب له كائن
+    // url خاص به فلا سباق. (db.js:2360)
+    url.__scope = viewScope.get(request.headers.get('x-session-id'));
+
+    // الفحص المسبق لـCORS: لا عمل، ولا عدّ — ليس نداءً على سطحهم.
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
+
+    const ctx = deps.backend();
+    const auth = ctx.auth;
+
+    // ── البوابة: جلسة، ثم صلاحية ──────────────────────────────────
+    // المساران العامّان أثناء التنصيب يُحكمان بـ**علامة الإعداد** وحدها —
+    // لا بوجود مستخدم. شاشة التنصيب تنادي `setup-admin` ثم `first-setup`
+    // بلا جلسة، فلو دخل وجود المستخدم في الشرط لصار `first-setup` محميًّا
+    // في منتصف السيكل (401) بعد إنشاء الحساب. الثقب (حساب بلا علامة) يسدّه
+    // شرط «مدير فقط إن وُجد مستخدم» داخل معالج `users/setup-admin`.
+    const needsSetup = !PUBLIC_ALWAYS.has(route) && PUBLIC_UNTIL_SETUP.has(route)
+      ? !ctx.settings.isSetupCompleted()
+      : false;
+    const isPublic = PUBLIC_ALWAYS.has(route) || needsSetup;
+
+    let session = null;
+    if (!isPublic) {
+      session = auth.session(request.headers.get('x-session-id'));
+      if (!session) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
+
+      // إعفاءات الأصل الصريحة (db.js:4179-4187) — انظر `AUTHZ_SKIP`.
+      if (!AUTHZ_SKIP.has(route) && !route.startsWith('setup/')) {
+        const denial = authz.check(session.permissions, route, method);
+        if (denial) return fail(denial.error, denial.status);
+      }
+    }
+
+    const spec = resolve(route, method);
+
+    if (!spec) {
+      counter(route, method, 'stub');
+      return notImplemented(route);
+    }
+
+    if (spec.blocked) {
+      counter(route, method, 'blocked');
+      return await spec.run({ ...ctx, params: {} }, request, url);
+    }
+
+    counter(route, method, 'implemented');
+    try {
+      // فرع المستخدم يتقدّم على فرع الجهاز — يُضبط قبل التنفيذ مباشرةً،
+      // وكل أجسام مسارات القراءة متزامنة فلا يتسلّل طلب بينهما.
+      if (ctx.views && typeof ctx.views.useBranch === 'function') {
+        ctx.views.useBranch(session ? session.branchId : 0);
+      }
+      return await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+    } catch (err) {
+      return asResponse(err);
+    } finally {
+      if (ctx.views && typeof ctx.views.useBranch === 'function') ctx.views.useBranch(0);
+    }
+  };
+}
+
+/**
+ * هل يستطيع المحلّل حسم هذا المسار؟
+ *
+ * المسار الثابت موجود في `ROUTES`. والمسار **بمعرّف** (`accessory-history/7`)
+ * لا يظهر في `ROUTES` لأن مفتاحه النمط لا الاسم — فهو مسجَّل إذا طابق أحد
+ * أنماط `DYNAMIC`. هذه دالة واحدة لمعنى «مسجَّل»، يستخدمها مولّد
+ * `docs/route-reconciliation.md` كي لا يختلف التقرير عن المحلّل.
+ */
+function isRegistered(route) {
+  if (ALIASES.has(route)) return true;
+  if (Object.prototype.hasOwnProperty.call(ROUTES, route)) return true;
+  // 🔴 المسار **بطريقة واحدة** يُسجَّل في `ROUTES_METHOD` لا في `ROUTES`
+  //    (مثل `POST settings/first-setup` و`POST expense-category-add`).
+  //    فحص `ROUTES` وحده كان يقول «غير مسجَّل» عن مسار منفَّذ ومُختبَر —
+  //    قياس خاطئ يضخّم فجوة المطابقة ويجعل التقرير يتّهم الشريحة بما ليس فيها.
+  for (const verb of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+    if (Object.prototype.hasOwnProperty.call(ROUTES_METHOD, `${verb} ${route}`)) return true;
+  }
+  // المسار بمعرّف مفتاحه النمط لا الاسم — يُجرَّب كما هو ومع لاحقة معرّف.
+  // والقالب النصّي (`held-invoices/:p/claim`) يُبدَّل معامله بـ0 فيُطابق regex.
+  const concrete = String(route).replace(/:[A-Za-z0-9_]+/g, '0');
+  return DYNAMIC.some((d) => d.re.test(route) || d.re.test(`${route}/0`)
+    || d.re.test(concrete) || d.re.test(`${concrete}/0`));
+}
+
+module.exports = {
+  createElosDb, ROUTES, ROUTES_METHOD, DYNAMIC, ALIASES, isRegistered,
+  clientRow, inventoryRow, deviceRow, PUBLIC_ALWAYS, PUBLIC_UNTIL_SETUP,
+};

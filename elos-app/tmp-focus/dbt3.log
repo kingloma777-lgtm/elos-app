@@ -1,0 +1,87 @@
+(node:25660) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# Subtest: t-DBT-1: القائمة — رصيد العميل نفسه، المدينون فقط، والملخّص على الكل لا على الصفحة
+ok 1 - t-DBT-1: القائمة — رصيد العميل نفسه، المدينون فقط، والملخّص على الكل لا على الصفحة
+  ---
+  duration_ms: 636.8661
+  type: 'test'
+  ...
+# Subtest: t-DBT-2: القائمة — الفرز والاتجاه، وحالة الرقم والتذكير على كل صف
+ok 2 - t-DBT-2: القائمة — الفرز والاتجاه، وحالة الرقم والتذكير على كل صف
+  ---
+  duration_ms: 626.9296
+  type: 'test'
+  ...
+# Subtest: t-DBT-3: البحث العربي المُطبَّع — «احمد» يجد «أحمد»
+ok 3 - t-DBT-3: البحث العربي المُطبَّع — «احمد» يجد «أحمد»
+  ---
+  duration_ms: 579.3127
+  type: 'test'
+  ...
+# Subtest: t-DBT-4: الإرسال لصاحب المحل وحده — طبقتان: البوابة ثم الدور
+not ok 4 - t-DBT-4: الإرسال لصاحب المحل وحده — طبقتان: البوابة ثم الدور
+  ---
+  duration_ms: 617.2687
+  type: 'test'
+  location: 'D:\\temo\\elos-app\\tests\\debtors.test.js:184:1'
+  failureType: 'testCodeFailure'
+  error: 'الدور لا الصلاحية'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: [Function (anonymous)]
+  actual:
+  error: "Cannot read properties of undefined (reading 'remind')"
+  name: 'TypeError'
+  stack: |-
+    D:\temo\elos-app\tests\debtors.test.js:197:21
+    getActual (node:assert:609:5)
+    Function.throws (node:assert:757:24)
+    D:\temo\elos-app\tests\debtors.test.js:196:12
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async fresh (D:\temo\elos-app\tests\debtors.test.js:92:12)
+    async TestContext.<anonymous> (D:\temo\elos-app\tests\debtors.test.js:185:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  operator: 'throws'
+  stack: |-
+    D:\temo\elos-app\tests\debtors.test.js:196:12
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async fresh (D:\temo\elos-app\tests\debtors.test.js:92:12)
+    async TestContext.<anonymous> (D:\temo\elos-app\tests\debtors.test.js:185:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: t-DBT-5: بوابة الواتساب — 409 قبل أي كتابة، ولا صف في الطابور
+ok 5 - t-DBT-5: بوابة الواتساب — 409 قبل أي كتابة، ولا صف في الطابور
+  ---
+  duration_ms: 618.2833
+  type: 'test'
+  ...
+# Subtest: t-DBT-6: dry_run — يخطط ويعدّ ولا يكتب، ويعلن الأسباب لكل مستبعد
+ok 6 - t-DBT-6: dry_run — يخطط ويعدّ ولا يكتب، ويعلن الأسباب لكل مستبعد
+  ---
+  duration_ms: 618.2122
+  type: 'test'
+  ...
+# Subtest: t-DBT-7: عميل ليس مدينًا — رفض مفهوم لا 500
+ok 7 - t-DBT-7: عميل ليس مدينًا — رفض مفهوم لا 500
+  ---
+  duration_ms: 648.3785
+  type: 'test'
+  ...
+# Subtest: t-DBT-8: لا اختيار ولا الكل — 400 صريح
+ok 8 - t-DBT-8: لا اختيار ولا الكل — 400 صريح
+  ---
+  duration_ms: 652.409
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 7
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5015.099

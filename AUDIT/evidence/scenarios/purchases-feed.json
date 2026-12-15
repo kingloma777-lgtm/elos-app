@@ -1,0 +1,2319 @@
+{
+  "generatedAt": "2026-12-15T09:20:39.370Z",
+  "differingSections": [],
+  "differingResponses": [],
+  "knownDeviations": [
+    {
+      "route": "purchases-feed-details?kind=device",
+      "reason": "ref 500 (caught own validation) vs new 400",
+      "ref": {
+        "status": 500,
+        "error": "تعذّر جلب التفاصيل: undefined"
+      },
+      "new": {
+        "status": 400,
+        "error": "رقم العملية مطلوب"
+      }
+    }
+  ],
+  "responses": {
+    "purchases-feed": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?type=device": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 3,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 3,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?type=accessory": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?type=repair_part": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?supplier=%D9%85%D9%88%D8%B1%D8%AF%20%D8%A3": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 3,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 3,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?status=returned": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?search=A55": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?from=2026-12-01&to=2026-12-31": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 6,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 6,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed?page=1&pageSize=2": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      }
+    },
+    "purchases-feed?page=2&pageSize=2": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            }
+          ],
+          "total": 7,
+          "page": 2,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            }
+          ],
+          "total": 7,
+          "page": 2,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      }
+    },
+    "purchases-feed?pageSize=2&page=3": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 7,
+          "page": 3,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            }
+          ],
+          "total": 7,
+          "page": 3,
+          "pageSize": 2,
+          "totalPages": 4
+        }
+      }
+    },
+    "purchases-feed?stats=true": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "from": "1970-01-01",
+          "to": "2999-12-31",
+          "count": 7,
+          "qty": 23,
+          "total": 13150,
+          "paid": 6200,
+          "remaining": 6950,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "accessory",
+              "count": 2,
+              "total": 1250
+            },
+            {
+              "kind": "device",
+              "count": 3,
+              "total": 10500
+            },
+            {
+              "kind": "repair_part",
+              "count": 2,
+              "total": 1400
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد أ",
+              "count": 3,
+              "total": 10800
+            },
+            {
+              "name": "مورد نقدي",
+              "count": 1,
+              "total": 1500
+            },
+            {
+              "name": "مورد ب",
+              "count": 3,
+              "total": 850
+            }
+          ]
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "from": "1970-01-01",
+          "to": "2999-12-31",
+          "count": 7,
+          "qty": 23,
+          "total": 13150,
+          "paid": 6200,
+          "remaining": 6950,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "accessory",
+              "count": 2,
+              "total": 1250
+            },
+            {
+              "kind": "device",
+              "count": 3,
+              "total": 10500
+            },
+            {
+              "kind": "repair_part",
+              "count": 2,
+              "total": 1400
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد أ",
+              "count": 3,
+              "total": 10800
+            },
+            {
+              "name": "مورد نقدي",
+              "count": 1,
+              "total": 1500
+            },
+            {
+              "name": "مورد ب",
+              "count": 3,
+              "total": 850
+            }
+          ]
+        }
+      }
+    },
+    "purchases-feed?stats=true&type=device": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "from": "1970-01-01",
+          "to": "2999-12-31",
+          "count": 3,
+          "qty": 2,
+          "total": 10500,
+          "paid": 5000,
+          "remaining": 5500,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "device",
+              "count": 3,
+              "total": 10500
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد أ",
+              "count": 1,
+              "total": 9000
+            },
+            {
+              "name": "مورد نقدي",
+              "count": 1,
+              "total": 1500
+            },
+            {
+              "name": "مورد ب",
+              "count": 1,
+              "total": 0
+            }
+          ]
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "from": "1970-01-01",
+          "to": "2999-12-31",
+          "count": 3,
+          "qty": 2,
+          "total": 10500,
+          "paid": 5000,
+          "remaining": 5500,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "device",
+              "count": 3,
+              "total": 10500
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد أ",
+              "count": 1,
+              "total": 9000
+            },
+            {
+              "name": "مورد نقدي",
+              "count": 1,
+              "total": 1500
+            },
+            {
+              "name": "مورد ب",
+              "count": 1,
+              "total": 0
+            }
+          ]
+        }
+      }
+    },
+    "purchases-feed?stats=true&from=2026-12-01&to=2026-12-31&supplier=%D9%85%D9%88%D8%B1%D8%AF%20%D8%A8": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "count": 3,
+          "qty": 7,
+          "total": 850,
+          "paid": 100,
+          "remaining": 750,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "accessory",
+              "count": 1,
+              "total": 250
+            },
+            {
+              "kind": "device",
+              "count": 1,
+              "total": 0
+            },
+            {
+              "kind": "repair_part",
+              "count": 1,
+              "total": 600
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد ب",
+              "count": 3,
+              "total": 850
+            }
+          ]
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "from": "2026-12-01",
+          "to": "2026-12-31",
+          "count": 3,
+          "qty": 7,
+          "total": 850,
+          "paid": 100,
+          "remaining": 750,
+          "returned_count": 1,
+          "by_kind": [
+            {
+              "kind": "accessory",
+              "count": 1,
+              "total": 250
+            },
+            {
+              "kind": "device",
+              "count": 1,
+              "total": 0
+            },
+            {
+              "kind": "repair_part",
+              "count": 1,
+              "total": 600
+            }
+          ],
+          "by_supplier": [
+            {
+              "name": "مورد ب",
+              "count": 3,
+              "total": 850
+            }
+          ]
+        }
+      }
+    },
+    "purchases-feed?from=bad-date": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "data": [
+            {
+              "kind": "repair_part",
+              "id": 2,
+              "created_at": "2026-12-06 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد ب",
+              "unit_price": 300,
+              "quantity": 2,
+              "total": 600,
+              "paid": 0,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 600
+            },
+            {
+              "kind": "repair_part",
+              "id": 1,
+              "created_at": "2026-12-05 12:00:00",
+              "product_name": "شاشة",
+              "product_details": "قطع شاشات",
+              "supplier_name": "مورد أ",
+              "unit_price": 200,
+              "quantity": 4,
+              "total": 800,
+              "paid": 500,
+              "payment_method": "",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 300
+            },
+            {
+              "kind": "accessory",
+              "id": 2,
+              "created_at": "2026-12-04 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد ب",
+              "unit_price": 50,
+              "quantity": 5,
+              "total": 250,
+              "paid": 100,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 150
+            },
+            {
+              "kind": "accessory",
+              "id": 1,
+              "created_at": "2026-12-03 11:00:00",
+              "product_name": "شاحن",
+              "product_details": "اكسسوارات",
+              "supplier_name": "مورد أ",
+              "unit_price": 100,
+              "quantity": 10,
+              "total": 1000,
+              "paid": 600,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "invoice",
+              "remaining": 400
+            },
+            {
+              "kind": "device",
+              "id": 2,
+              "created_at": "2026-12-02 10:00:00",
+              "product_name": "A15 موبايل",
+              "product_details": "64 أزرق",
+              "supplier_name": "مورد ب",
+              "unit_price": 4000,
+              "quantity": 1,
+              "total": 4000,
+              "paid": 4000,
+              "payment_method": "cash",
+              "status": "returned",
+              "ref_kind": "invoice",
+              "remaining": 0
+            },
+            {
+              "kind": "device",
+              "id": 1,
+              "created_at": "2026-12-01 10:00:00",
+              "product_name": "A55 موبايل",
+              "product_details": "128 أسود",
+              "supplier_name": "مورد أ",
+              "unit_price": 9000,
+              "quantity": 1,
+              "total": 9000,
+              "paid": 5000,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 4000
+            },
+            {
+              "kind": "device",
+              "id": 3,
+              "created_at": "2026-11-20 09:00:00",
+              "product_name": "Tab S9 تابلت",
+              "product_details": "256 رمادي",
+              "supplier_name": "مورد نقدي",
+              "unit_price": 1500,
+              "quantity": 1,
+              "total": 1500,
+              "paid": 0,
+              "payment_method": "cash",
+              "status": "completed",
+              "ref_kind": "quick",
+              "remaining": 1500
+            }
+          ],
+          "total": 7,
+          "page": 1,
+          "pageSize": 50,
+          "totalPages": 1
+        }
+      }
+    },
+    "purchases-feed-details?kind=device&id=1": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "kind": "device",
+          "row": {
+            "id": 1,
+            "device_id": 1,
+            "source_type": "vendor",
+            "party_name": "مورد أ",
+            "party_phone": null,
+            "supplier_id": 1,
+            "total_cost": 9000,
+            "paid_now": 5000,
+            "payment_method": "cash",
+            "notes": "توريدة 1",
+            "created_at": "2026-12-01 10:00:00",
+            "device_type": "موبايل",
+            "device_model": "A55",
+            "device_color": "أسود",
+            "device_storage": "128",
+            "device_condition": null,
+            "imei1": null,
+            "imei2": null,
+            "battery_health": null,
+            "has_box": null,
+            "ntra_tax": 0,
+            "expected_price": 0,
+            "purchase_type": "quick",
+            "client_id": null,
+            "branch_id": 1,
+            "machine_category": null,
+            "thread_count": null,
+            "power_type": null,
+            "needle_type": null,
+            "motor_condition": null,
+            "battery_cycles": null,
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001",
+            "dev_type": "موبايل",
+            "dev_model": "A55",
+            "dev_storage": "128",
+            "dev_color": "أسود",
+            "dev_imei1": null,
+            "dev_imei2": null,
+            "device_status": "in_stock",
+            "warehouse_name": "المخزن الرئيسي",
+            "status": "completed"
+          }
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "kind": "device",
+          "row": {
+            "id": 1,
+            "device_id": 1,
+            "source_type": "vendor",
+            "party_name": "مورد أ",
+            "party_phone": null,
+            "supplier_id": 1,
+            "total_cost": 9000,
+            "paid_now": 5000,
+            "payment_method": "cash",
+            "notes": "توريدة 1",
+            "created_at": "2026-12-01 10:00:00",
+            "device_type": "موبايل",
+            "device_model": "A55",
+            "device_color": "أسود",
+            "device_storage": "128",
+            "device_condition": null,
+            "imei1": null,
+            "imei2": null,
+            "battery_health": null,
+            "has_box": null,
+            "ntra_tax": 0,
+            "expected_price": 0,
+            "purchase_type": "quick",
+            "client_id": null,
+            "branch_id": 1,
+            "machine_category": null,
+            "thread_count": null,
+            "power_type": null,
+            "needle_type": null,
+            "motor_condition": null,
+            "battery_cycles": null,
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001",
+            "dev_type": "موبايل",
+            "dev_model": "A55",
+            "dev_storage": "128",
+            "dev_color": "أسود",
+            "dev_imei1": null,
+            "dev_imei2": null,
+            "device_status": "in_stock",
+            "warehouse_name": "المخزن الرئيسي",
+            "status": "completed"
+          }
+        }
+      }
+    },
+    "purchases-feed-details?kind=accessory&id=1": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "kind": "accessory",
+          "row": {
+            "id": 1,
+            "accessory_id": 1,
+            "type": "purchase",
+            "quantity": 10,
+            "quantity_before": 0,
+            "quantity_after": 10,
+            "unit_price": 100,
+            "total_price": 1000,
+            "paid_amount": 0,
+            "payment_method": "cash",
+            "reference_type": "invoice",
+            "reference_id": 1,
+            "supplier_id": 1,
+            "client_id": null,
+            "notes": "فاتورة",
+            "reason": null,
+            "user_id": null,
+            "created_at": "2026-12-03 11:00:00",
+            "payment_methods": null,
+            "status": "completed",
+            "return_reason": null,
+            "refund_amount": 0,
+            "returned_at": null,
+            "invoice_number": null,
+            "client_name": null,
+            "client_phone": null,
+            "returned_quantity": 0,
+            "discount": 0,
+            "username": null,
+            "extra_fees": 0,
+            "cost_at_sale": null,
+            "is_wholesale": 0,
+            "branch_id": 1,
+            "buyer_supplier_id": null,
+            "vat_amount": 0,
+            "vat_rate": 0,
+            "return_fee": 0,
+            "seller_employee_id": null,
+            "seller_employee_name": null,
+            "item_name": "شاحن",
+            "category": "اكسسوارات",
+            "barcode": "BC-1",
+            "brand": "براند",
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001"
+          }
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "kind": "accessory",
+          "row": {
+            "id": 1,
+            "accessory_id": 1,
+            "type": "purchase",
+            "quantity": 10,
+            "quantity_before": 0,
+            "quantity_after": 10,
+            "unit_price": 100,
+            "total_price": 1000,
+            "paid_amount": 0,
+            "payment_method": "cash",
+            "reference_type": "invoice",
+            "reference_id": 1,
+            "supplier_id": 1,
+            "client_id": null,
+            "notes": "فاتورة",
+            "reason": null,
+            "user_id": null,
+            "created_at": "2026-12-03 11:00:00",
+            "payment_methods": null,
+            "status": "completed",
+            "return_reason": null,
+            "refund_amount": 0,
+            "returned_at": null,
+            "invoice_number": null,
+            "client_name": null,
+            "client_phone": null,
+            "returned_quantity": 0,
+            "discount": 0,
+            "username": null,
+            "extra_fees": 0,
+            "cost_at_sale": null,
+            "is_wholesale": 0,
+            "branch_id": 1,
+            "buyer_supplier_id": null,
+            "vat_amount": 0,
+            "vat_rate": 0,
+            "return_fee": 0,
+            "seller_employee_id": null,
+            "seller_employee_name": null,
+            "item_name": "شاحن",
+            "category": "اكسسوارات",
+            "barcode": "BC-1",
+            "brand": "براند",
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001"
+          }
+        }
+      }
+    },
+    "purchases-feed-details?kind=accessory&id=2": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "kind": "accessory",
+          "row": {
+            "id": 2,
+            "accessory_id": 1,
+            "type": "purchase",
+            "quantity": 5,
+            "quantity_before": 0,
+            "quantity_after": 15,
+            "unit_price": 50,
+            "total_price": 250,
+            "paid_amount": 100,
+            "payment_method": "cash",
+            "reference_type": "quick",
+            "reference_id": null,
+            "supplier_id": 2,
+            "client_id": null,
+            "notes": "توريدة سريعة",
+            "reason": null,
+            "user_id": null,
+            "created_at": "2026-12-04 11:00:00",
+            "payment_methods": null,
+            "status": "completed",
+            "return_reason": null,
+            "refund_amount": 0,
+            "returned_at": null,
+            "invoice_number": null,
+            "client_name": null,
+            "client_phone": null,
+            "returned_quantity": 0,
+            "discount": 0,
+            "username": null,
+            "extra_fees": 0,
+            "cost_at_sale": null,
+            "is_wholesale": 0,
+            "branch_id": 1,
+            "buyer_supplier_id": null,
+            "vat_amount": 0,
+            "vat_rate": 0,
+            "return_fee": 0,
+            "seller_employee_id": null,
+            "seller_employee_name": null,
+            "item_name": "شاحن",
+            "category": "اكسسوارات",
+            "barcode": "BC-1",
+            "brand": "براند",
+            "supplier_name": "مورد ب",
+            "supplier_phone": "01000000002"
+          }
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "kind": "accessory",
+          "row": {
+            "id": 2,
+            "accessory_id": 1,
+            "type": "purchase",
+            "quantity": 5,
+            "quantity_before": 0,
+            "quantity_after": 15,
+            "unit_price": 50,
+            "total_price": 250,
+            "paid_amount": 100,
+            "payment_method": "cash",
+            "reference_type": "quick",
+            "reference_id": null,
+            "supplier_id": 2,
+            "client_id": null,
+            "notes": "توريدة سريعة",
+            "reason": null,
+            "user_id": null,
+            "created_at": "2026-12-04 11:00:00",
+            "payment_methods": null,
+            "status": "completed",
+            "return_reason": null,
+            "refund_amount": 0,
+            "returned_at": null,
+            "invoice_number": null,
+            "client_name": null,
+            "client_phone": null,
+            "returned_quantity": 0,
+            "discount": 0,
+            "username": null,
+            "extra_fees": 0,
+            "cost_at_sale": null,
+            "is_wholesale": 0,
+            "branch_id": 1,
+            "buyer_supplier_id": null,
+            "vat_amount": 0,
+            "vat_rate": 0,
+            "return_fee": 0,
+            "seller_employee_id": null,
+            "seller_employee_name": null,
+            "item_name": "شاحن",
+            "category": "اكسسوارات",
+            "barcode": "BC-1",
+            "brand": "براند",
+            "supplier_name": "مورد ب",
+            "supplier_phone": "01000000002"
+          }
+        }
+      }
+    },
+    "purchases-feed-details?kind=repair_part&id=1": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "kind": "repair_part",
+          "row": {
+            "id": 1,
+            "part_id": 1,
+            "ticket_id": null,
+            "type": "in",
+            "qty": 4,
+            "unit_cost": 200,
+            "note": "توريدة قطع",
+            "created_at": "2026-12-05 12:00:00",
+            "reference_type": "quick",
+            "reference_id": null,
+            "supplier_id": 1,
+            "status": "completed",
+            "branch_id": 1,
+            "item_name": "شاشة",
+            "category": "قطع شاشات",
+            "sku": "SKU1",
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001",
+            "paid_amount": 500
+          }
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "kind": "repair_part",
+          "row": {
+            "id": 1,
+            "part_id": 1,
+            "ticket_id": null,
+            "type": "in",
+            "qty": 4,
+            "unit_cost": 200,
+            "note": "توريدة قطع",
+            "created_at": "2026-12-05 12:00:00",
+            "reference_type": "quick",
+            "reference_id": null,
+            "supplier_id": 1,
+            "status": "completed",
+            "branch_id": 1,
+            "item_name": "شاشة",
+            "category": "قطع شاشات",
+            "sku": "SKU1",
+            "supplier_name": "مورد أ",
+            "supplier_phone": "01000000001",
+            "paid_amount": 500
+          }
+        }
+      }
+    },
+    "purchases-feed-details?kind=device&id=999": {
+      "ref": {
+        "status": 404,
+        "error": "التوريدة غير موجودة"
+      },
+      "new": {
+        "status": 404,
+        "error": "التوريدة غير موجودة"
+      }
+    },
+    "purchases-feed-details?kind=accessory&id=999": {
+      "ref": {
+        "status": 404,
+        "error": "الحركة غير موجودة"
+      },
+      "new": {
+        "status": 404,
+        "error": "الحركة غير موجودة"
+      }
+    },
+    "purchases-feed-details?kind=repair_part&id=999": {
+      "ref": {
+        "status": 404,
+        "error": "الحركة غير موجودة"
+      },
+      "new": {
+        "status": 404,
+        "error": "الحركة غير موجودة"
+      }
+    },
+    "purchases-feed-details?kind=unknown&id=1": {
+      "ref": {
+        "status": 400,
+        "error": "نوع غير معروف"
+      },
+      "new": {
+        "status": 400,
+        "error": "نوع غير معروف"
+      }
+    },
+    "purchases-feed-details?kind=device": {
+      "ref": {
+        "status": 500,
+        "error": "تعذّر جلب التفاصيل: undefined"
+      },
+      "new": {
+        "status": 400,
+        "error": "رقم العملية مطلوب"
+      }
+    }
+  },
+  "log": [
+    {
+      "route": "purchases-feed",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?type=device",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?type=accessory",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?type=repair_part",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?supplier=%D9%85%D9%88%D8%B1%D8%AF%20%D8%A3",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?status=returned",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?search=A55",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?from=2026-12-01&to=2026-12-31",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?page=1&pageSize=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?page=2&pageSize=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?pageSize=2&page=3",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?stats=true",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?stats=true&type=device",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?stats=true&from=2026-12-01&to=2026-12-31&supplier=%D9%85%D9%88%D8%B1%D8%AF%20%D8%A8",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed?from=bad-date",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed-details?kind=device&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed-details?kind=accessory&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed-details?kind=accessory&id=2",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed-details?kind=repair_part&id=1",
+      "refStatus": 200,
+      "newStatus": 200
+    },
+    {
+      "route": "purchases-feed-details?kind=device&id=999",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "route": "purchases-feed-details?kind=accessory&id=999",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "route": "purchases-feed-details?kind=repair_part&id=999",
+      "refStatus": 404,
+      "newStatus": 404
+    },
+    {
+      "route": "purchases-feed-details?kind=unknown&id=1",
+      "refStatus": 400,
+      "newStatus": 400
+    },
+    {
+      "route": "purchases-feed-details?kind=device",
+      "refStatus": 500,
+      "newStatus": 400
+    }
+  ]
+}

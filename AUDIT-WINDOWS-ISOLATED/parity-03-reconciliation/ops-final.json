@@ -1,0 +1,4601 @@
+{
+  "generatedAt": "2026-12-13T05:33:55.625Z",
+  "files": 42,
+  "raw": 513,
+  "duplicates": [
+    {
+      "key": "prefix|license/||GET",
+      "first": 2383,
+      "again": 2401,
+      "file": "db.js"
+    },
+    {
+      "key": "exact|auth/login||POST",
+      "first": 4212,
+      "again": 23101,
+      "file": "db.js"
+    },
+    {
+      "key": "exact|held-invoices||GET",
+      "first": 4203,
+      "again": 1300,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "exact|held-settings||GET",
+      "first": 4203,
+      "again": 1300,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "prefix|held-invoices/||GET",
+      "first": 4203,
+      "again": 1300,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "exact|held-settings||GET",
+      "first": 4203,
+      "again": 1305,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "exact|held-invoices||GET",
+      "first": 4203,
+      "again": 1322,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "prefix|held-invoices/||GET",
+      "first": 4203,
+      "again": 1330,
+      "file": "db/held-invoices.js"
+    },
+    {
+      "key": "exact|held-purchases||GET",
+      "first": 592,
+      "again": 597,
+      "file": "db/held-purchases.js"
+    }
+  ],
+  "gates": 100,
+  "total": 504,
+  "ops": [
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "license/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2383,
+      "id": "OP-001"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/machine-id",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2428,
+      "id": "OP-002"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/activate",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2442,
+      "id": "OP-003"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/transfer-info",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2460,
+      "id": "OP-004"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/transfer",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2479,
+      "id": "OP-005"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/claim",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2504,
+      "id": "OP-006"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/cloud-list",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2552,
+      "id": "OP-007"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/download",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2573,
+      "id": "OP-008"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/reset-request",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2605,
+      "id": "OP-009"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/reset-confirm",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2616,
+      "id": "OP-010"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2632,
+      "id": "OP-011"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "restore/cancel",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2636,
+      "id": "OP-012"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/owner-login",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2721,
+      "id": "OP-013"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/owner-reset/request",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2785,
+      "id": "OP-014"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/owner-reset/verify",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2796,
+      "id": "OP-015"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/owner-reset/apply",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2820,
+      "id": "OP-016"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/start-trial",
+      "discriminator": "",
+      "method": "POST",
+      "line": 2853,
+      "id": "OP-017"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/trial-status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2896,
+      "id": "OP-018"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2909,
+      "id": "OP-019"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/addons",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2936,
+      "id": "OP-020"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "license/check-user-limit",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2942,
+      "id": "OP-021"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/client-info",
+      "discriminator": "",
+      "method": "GET",
+      "line": 2979,
+      "id": "OP-022"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/connected-clients",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3048,
+      "id": "OP-023"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/register-client",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3090,
+      "id": "OP-024"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/pairing-pin",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3188,
+      "id": "OP-025"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/pairing-pin/regenerate",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3199,
+      "id": "OP-026"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/client-heartbeat",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3227,
+      "id": "OP-027"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/rename-client",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3246,
+      "id": "OP-028"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/remove-client",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3266,
+      "id": "OP-029"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/block-client",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3284,
+      "id": "OP-030"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/local-ips",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3304,
+      "id": "OP-031"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/current-config",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3335,
+      "id": "OP-032"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/configure",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3356,
+      "id": "OP-033"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/test-connection",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3366,
+      "id": "OP-034"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/ping",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3427,
+      "id": "OP-035"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/network/discover",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3446,
+      "id": "OP-036"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/sync/check",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3573,
+      "id": "OP-037"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/sync/timestamps",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3593,
+      "id": "OP-038"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/lock/acquire",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3605,
+      "id": "OP-039"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/lock/release",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3633,
+      "id": "OP-040"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/lock/check",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3657,
+      "id": "OP-041"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "api/lock/list",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3675,
+      "id": "OP-042"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "settings/check-setup",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3695,
+      "id": "OP-043"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "system-info",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3716,
+      "id": "OP-044"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "create-backup",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3791,
+      "id": "OP-045"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cloud-backup/status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3821,
+      "id": "OP-046"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cloud-backup/upload-now",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3838,
+      "id": "OP-047"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "backup-history",
+      "discriminator": "",
+      "method": "GET",
+      "line": 3861,
+      "id": "OP-048"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clear-all-data",
+      "discriminator": "",
+      "method": "POST",
+      "line": 3906,
+      "id": "OP-049"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "settings/first-setup",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4034,
+      "id": "OP-050"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users/setup-admin",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4087,
+      "id": "OP-051"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "held-invoices",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4203,
+      "id": "OP-052"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "held-settings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4203,
+      "id": "OP-053"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "held-invoices/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4203,
+      "id": "OP-054"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "held-purchases",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4203,
+      "id": "OP-055"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "login",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4212,
+      "id": "OP-056"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/login",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4212,
+      "id": "OP-057"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "logout",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4327,
+      "id": "OP-058"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/logout",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4327,
+      "id": "OP-059"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/verify",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4341,
+      "id": "OP-060"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "auth/verify-admin",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4386,
+      "id": "OP-061"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "session",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4404,
+      "id": "OP-062"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "session/keepalive",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4422,
+      "id": "OP-063"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sessions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4454,
+      "id": "OP-064"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "session-terminate",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4485,
+      "id": "OP-065"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4526,
+      "id": "OP-066"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "global-device-search",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4562,
+      "id": "OP-067"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4625,
+      "id": "OP-068"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4963,
+      "id": "OP-069"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "discriminator": "",
+      "method": "POST",
+      "line": 4966,
+      "id": "OP-070"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-group-units",
+      "discriminator": "",
+      "method": "GET",
+      "line": 4979,
+      "id": "OP-071"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-skus-of",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5001,
+      "id": "OP-072"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-sku-by-code",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5007,
+      "id": "OP-073"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-locations",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5019,
+      "id": "OP-074"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "check-wallet-balance",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5112,
+      "id": "OP-075"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "integrity-check",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5133,
+      "id": "OP-076"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "check-cash-balance",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5147,
+      "id": "OP-077"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "verify-admin",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5173,
+      "id": "OP-078"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "pos-purchase",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5258,
+      "id": "OP-079"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5420,
+      "id": "OP-080"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "discriminator": "",
+      "method": "PATCH",
+      "line": 5430,
+      "id": "OP-081"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^devices/\\d+/scrap$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5457,
+      "id": "OP-082"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^accessories/\\d+/damage$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5485,
+      "id": "OP-083"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^repair-parts/\\d+/damage$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5515,
+      "id": "OP-084"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "damaged-items",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5545,
+      "id": "OP-085"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "device-brands",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5575,
+      "id": "OP-086"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "devices",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5586,
+      "id": "OP-087"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessories",
+      "discriminator": "",
+      "method": "GET",
+      "line": 5623,
+      "id": "OP-088"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "quick-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 5810,
+      "id": "OP-089"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-sales-feed",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6102,
+      "id": "OP-090"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sales-general-feed",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6237,
+      "id": "OP-091"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sales-return-fees",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6385,
+      "id": "OP-092"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sales-general-stats",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6399,
+      "id": "OP-093"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchases-feed",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6506,
+      "id": "OP-094"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchases-feed-details",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6653,
+      "id": "OP-095"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "item-purchases-stats",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6726,
+      "id": "OP-096"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "item-ledger",
+      "discriminator": "",
+      "method": "GET",
+      "line": 6861,
+      "id": "OP-097"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sell",
+      "discriminator": "",
+      "method": "POST",
+      "line": 7309,
+      "id": "OP-098"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "invoice-seller",
+      "discriminator": "",
+      "method": "POST",
+      "line": 7603,
+      "id": "OP-099"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "pos-checkout",
+      "discriminator": "",
+      "method": "POST",
+      "line": 7666,
+      "id": "OP-100"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "return-lookup/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 8143,
+      "id": "OP-101"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "invoice-by-code/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 8192,
+      "id": "OP-102"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "invoice/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 8234,
+      "id": "OP-103"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "return-invoice",
+      "discriminator": "",
+      "method": "POST",
+      "line": 8496,
+      "id": "OP-104"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "edit-invoice-item",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 9235,
+      "id": "OP-105"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "return-sale",
+      "discriminator": "",
+      "method": "POST",
+      "line": 9707,
+      "id": "OP-106"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cancel-sale",
+      "discriminator": "",
+      "method": "POST",
+      "line": 9850,
+      "id": "OP-107"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "delete-sale",
+      "discriminator": "",
+      "method": "POST",
+      "line": 9921,
+      "id": "OP-108"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "archive-device",
+      "discriminator": "",
+      "method": "POST",
+      "line": 10000,
+      "id": "OP-109"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "delete-device",
+      "discriminator": "",
+      "method": "POST",
+      "line": 10020,
+      "id": "OP-110"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "device/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 10068,
+      "id": "OP-111"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-purchase-returns",
+      "discriminator": "",
+      "method": "GET",
+      "line": 10197,
+      "id": "OP-112"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-bulk-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 10524,
+      "id": "OP-113"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "product-search",
+      "discriminator": "",
+      "method": "GET",
+      "line": 10748,
+      "id": "OP-114"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repair-part-history/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 10781,
+      "id": "OP-115"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "accessory-history/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 10828,
+      "id": "OP-116"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "device-history/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 10868,
+      "id": "OP-117"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "update-device",
+      "discriminator": "",
+      "method": "POST",
+      "line": 10946,
+      "id": "OP-118"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "devices/average-prices",
+      "discriminator": "",
+      "method": "POST",
+      "line": 11068,
+      "id": "OP-119"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "discriminator": "",
+      "method": "GET",
+      "line": 11148,
+      "id": "OP-120"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "discriminator": "",
+      "method": "POST",
+      "line": 11165,
+      "id": "OP-121"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-edit",
+      "discriminator": "",
+      "method": "POST",
+      "line": 11467,
+      "id": "OP-122"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^purchases/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 11709,
+      "id": "OP-123"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "bulk-purchase-reverse",
+      "discriminator": "",
+      "method": "POST",
+      "line": 11804,
+      "id": "OP-124"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-return",
+      "discriminator": "",
+      "method": "POST",
+      "line": 11873,
+      "id": "OP-125"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-purchase-return",
+      "discriminator": "",
+      "method": "POST",
+      "line": 12080,
+      "id": "OP-126"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-purchase-return",
+      "discriminator": "",
+      "method": "POST",
+      "line": 12446,
+      "id": "OP-127"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients/top",
+      "discriminator": "",
+      "method": "GET",
+      "line": 12640,
+      "id": "OP-128"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 12926,
+      "id": "OP-129"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-bulk-import",
+      "discriminator": "",
+      "method": "POST",
+      "line": 12978,
+      "id": "OP-130"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13047,
+      "id": "OP-131"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13125,
+      "id": "OP-132"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-payment",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13185,
+      "id": "OP-133"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "loyalty-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13329,
+      "id": "OP-134"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "loyalty-transactions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13354,
+      "id": "OP-135"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "loyalty-redeem",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13366,
+      "id": "OP-136"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "loyalty-adjust",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13455,
+      "id": "OP-137"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "clients-payout",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13483,
+      "id": "OP-138"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "account-receipt",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13576,
+      "id": "OP-139"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "account-disbursement",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13576,
+      "id": "OP-140"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "account-adjustment-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13717,
+      "id": "OP-141"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "account-adjustments",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13774,
+      "id": "OP-142"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "account-adjustment-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 13812,
+      "id": "OP-143"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "client-statement",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13859,
+      "id": "OP-144"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "client-recent",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13870,
+      "id": "OP-145"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cash-ledger",
+      "discriminator": "",
+      "method": "GET",
+      "line": 13965,
+      "id": "OP-146"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cash-ledger",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14042,
+      "id": "OP-147"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14104,
+      "id": "OP-148"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14206,
+      "id": "OP-149"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers-bulk-import",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14247,
+      "id": "OP-150"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14312,
+      "id": "OP-151"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14359,
+      "id": "OP-152"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "suppliers-payment",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14449,
+      "id": "OP-153"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "supplier-transactions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14608,
+      "id": "OP-154"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "supplier-payments",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14729,
+      "id": "OP-155"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "supplier-sales-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14761,
+      "id": "OP-156"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14928,
+      "id": "OP-157"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/current",
+      "discriminator": "",
+      "method": "GET",
+      "line": 14936,
+      "id": "OP-158"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14942,
+      "id": "OP-159"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 14978,
+      "id": "OP-160"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/join-token",
+      "discriminator": "",
+      "method": "GET",
+      "line": 15028,
+      "id": "OP-161"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/set-sync-token",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15046,
+      "id": "OP-162"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/join",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15127,
+      "id": "OP-163"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15202,
+      "id": "OP-164"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/join-code",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15356,
+      "id": "OP-165"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/join-preview",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15406,
+      "id": "OP-166"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/join-by-code",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15447,
+      "id": "OP-167"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branches/set-device",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15658,
+      "id": "OP-168"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/items",
+      "discriminator": "",
+      "method": "GET",
+      "line": 15743,
+      "id": "OP-169"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/my-warehouses",
+      "discriminator": "",
+      "method": "GET",
+      "line": 15775,
+      "id": "OP-170"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/send-sku",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15790,
+      "id": "OP-171"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/send",
+      "discriminator": "",
+      "method": "POST",
+      "line": 15841,
+      "id": "OP-172"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-search",
+      "discriminator": "",
+      "method": "GET",
+      "line": 15957,
+      "id": "OP-173"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-requests/create",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16020,
+      "id": "OP-174"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-requests/outgoing",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16061,
+      "id": "OP-175"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-requests/incoming",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16067,
+      "id": "OP-176"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-requests/incoming-count",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16074,
+      "id": "OP-177"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "discriminator": "/cancel",
+      "method": "POST",
+      "line": 16084,
+      "id": "OP-178"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "discriminator": "/decline",
+      "method": "POST",
+      "line": 16097,
+      "id": "OP-179"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-scope",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16118,
+      "id": "OP-180"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-scope",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16126,
+      "id": "OP-181"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-scopes",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16132,
+      "id": "OP-182"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/incoming",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16166,
+      "id": "OP-183"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-transfers/in-transit",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16181,
+      "id": "OP-184"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "branch-transfers/",
+      "discriminator": "/receive",
+      "method": "POST",
+      "line": 16195,
+      "id": "OP-185"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-sync/status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16384,
+      "id": "OP-186"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sync/cloud-accuracy",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16394,
+      "id": "OP-187"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "branch-sync/now",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16405,
+      "id": "OP-188"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partners",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16417,
+      "id": "OP-189"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-monthly-draw-set",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16427,
+      "id": "OP-190"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-draws-due",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16442,
+      "id": "OP-191"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-draws",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16447,
+      "id": "OP-192"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-draw-pay",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16462,
+      "id": "OP-193"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-draw-cancel",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16503,
+      "id": "OP-194"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partners-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16519,
+      "id": "OP-195"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partners-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16610,
+      "id": "OP-196"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partners-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16662,
+      "id": "OP-197"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-transactions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 16712,
+      "id": "OP-198"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-transaction-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16740,
+      "id": "OP-199"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-calculate-profits",
+      "discriminator": "",
+      "method": "POST",
+      "line": 16855,
+      "id": "OP-200"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-confirm-distribution",
+      "discriminator": "",
+      "method": "POST",
+      "line": 17223,
+      "id": "OP-201"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-statement",
+      "discriminator": "",
+      "method": "GET",
+      "line": 17364,
+      "id": "OP-202"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-distributions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 17480,
+      "id": "OP-203"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-distribution-pay",
+      "discriminator": "",
+      "method": "POST",
+      "line": 17505,
+      "id": "OP-204"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "partner-distribution-cancel",
+      "discriminator": "",
+      "method": "POST",
+      "line": 17583,
+      "id": "OP-205"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "export-csv",
+      "discriminator": "",
+      "method": "GET",
+      "line": 17613,
+      "id": "OP-206"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "profit-statement",
+      "discriminator": "",
+      "method": "GET",
+      "line": 17709,
+      "id": "OP-207"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "shop-email/snooze",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18253,
+      "id": "OP-208"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "reminders",
+      "discriminator": "",
+      "method": "GET",
+      "line": 18262,
+      "id": "OP-209"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "reminders-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18275,
+      "id": "OP-210"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "reminders-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18294,
+      "id": "OP-211"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "reminders-complete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18315,
+      "id": "OP-212"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "reminders-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18322,
+      "id": "OP-213"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transactions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 18335,
+      "id": "OP-214"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-to-cash-drawer",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18461,
+      "id": "OP-215"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "loans-outstanding",
+      "discriminator": "",
+      "method": "GET",
+      "line": 18537,
+      "id": "OP-216"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transaction-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18559,
+      "id": "OP-217"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transfer-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18742,
+      "id": "OP-218"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transaction-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18834,
+      "id": "OP-219"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transaction-edit",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18906,
+      "id": "OP-220"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transactions-bulk-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 18979,
+      "id": "OP-221"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transaction-templates",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19028,
+      "id": "OP-222"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-transaction-templates",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19031,
+      "id": "OP-223"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-recurring",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19057,
+      "id": "OP-224"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-recurring-update",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19074,
+      "id": "OP-225"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-recurring-generate",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19086,
+      "id": "OP-226"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "safe-transaction-templates/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 19124,
+      "id": "OP-227"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-categories",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19133,
+      "id": "OP-228"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-category-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19141,
+      "id": "OP-229"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expense-category-toggle",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19152,
+      "id": "OP-230"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expenses-list",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19223,
+      "id": "OP-231"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "expenses-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19247,
+      "id": "OP-232"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19396,
+      "id": "OP-233"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cash-in-shop",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19492,
+      "id": "OP-234"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "cash-balance",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19575,
+      "id": "OP-235"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "user-shift/open",
+      "discriminator": "",
+      "method": "POST",
+      "line": 19639,
+      "id": "OP-236"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "user-shift/current",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19675,
+      "id": "OP-237"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "user-shift/ledger",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19711,
+      "id": "OP-238"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "shift-closings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19735,
+      "id": "OP-239"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "shift-closings/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 19755,
+      "id": "OP-240"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employees-basic",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21204,
+      "id": "OP-241"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employees",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21209,
+      "id": "OP-242"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-statement",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21250,
+      "id": "OP-243"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-salaries",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21383,
+      "id": "OP-244"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-salary-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21417,
+      "id": "OP-245"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-salary-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21716,
+      "id": "OP-246"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-salary-deductions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21740,
+      "id": "OP-247"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-salary-deduction-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21750,
+      "id": "OP-248"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-salary-deduction-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21785,
+      "id": "OP-249"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-clock",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21867,
+      "id": "OP-250"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "attendance-sessions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 21952,
+      "id": "OP-251"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "attendance-session-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21967,
+      "id": "OP-252"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "attendance-session-update/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 21991,
+      "id": "OP-253"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "attendance-session-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22008,
+      "id": "OP-254"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-attendance-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22014,
+      "id": "OP-255"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-advances",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22107,
+      "id": "OP-256"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-availability",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22137,
+      "id": "OP-257"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-advance-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22146,
+      "id": "OP-258"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "drawer-employee-advance",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22228,
+      "id": "OP-259"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-advance-approve/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22306,
+      "id": "OP-260"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-advance-reject/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22312,
+      "id": "OP-261"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-advance-pay/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22318,
+      "id": "OP-262"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-advance-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22340,
+      "id": "OP-263"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-deductions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22367,
+      "id": "OP-264"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-deduction-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22383,
+      "id": "OP-265"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-deduction-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22399,
+      "id": "OP-266"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-bonuses",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22425,
+      "id": "OP-267"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-bonus-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22441,
+      "id": "OP-268"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-bonus-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22457,
+      "id": "OP-269"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-deductions-apply",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22469,
+      "id": "OP-270"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-vacations",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22485,
+      "id": "OP-271"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-vacation-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22506,
+      "id": "OP-272"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-vacation-approve/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22523,
+      "id": "OP-273"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-vacation-reject/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22542,
+      "id": "OP-274"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-vacation-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22548,
+      "id": "OP-275"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-salary-pay/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22557,
+      "id": "OP-276"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-update/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22656,
+      "id": "OP-277"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-day-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22815,
+      "id": "OP-278"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "sales-commissions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22879,
+      "id": "OP-279"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "employee-sales-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22900,
+      "id": "OP-280"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "my-sales-target",
+      "discriminator": "",
+      "method": "GET",
+      "line": 22943,
+      "id": "OP-281"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "employee-delete/",
+      "discriminator": "",
+      "method": "POST",
+      "line": 22962,
+      "id": "OP-282"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "setup/status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23041,
+      "id": "OP-283"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "setup/create-admin",
+      "discriminator": "",
+      "method": "POST",
+      "line": 23050,
+      "id": "OP-284"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users/active",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23163,
+      "id": "OP-285"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23176,
+      "id": "OP-286"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users",
+      "discriminator": "",
+      "method": "POST",
+      "line": 23202,
+      "id": "OP-287"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users/update-login",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 23251,
+      "id": "OP-288"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "users",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 23273,
+      "id": "OP-289"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "audit-log",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23300,
+      "id": "OP-290"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^users/\\d+/activity$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23349,
+      "id": "OP-291"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "users/",
+      "discriminator": "/permissions",
+      "method": "PUT",
+      "line": 23373,
+      "id": "OP-292"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23449,
+      "id": "OP-293"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 23472,
+      "id": "OP-294"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 23505,
+      "id": "OP-295"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "users/",
+      "discriminator": "/permissions",
+      "method": "DELETE",
+      "line": 23520,
+      "id": "OP-296"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "invoice-number/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23576,
+      "id": "OP-297"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "invoice-counters",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23610,
+      "id": "OP-298"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "invoice-counters/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 23620,
+      "id": "OP-299"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "check-imei/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23655,
+      "id": "OP-300"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "blacklist",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23725,
+      "id": "OP-301"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "blacklist",
+      "discriminator": "",
+      "method": "POST",
+      "line": 23754,
+      "id": "OP-302"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "blacklist/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 23792,
+      "id": "OP-303"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "blacklist/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 23821,
+      "id": "OP-304"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "qr",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23901,
+      "id": "OP-305"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-track/enable",
+      "discriminator": "",
+      "method": "POST",
+      "line": 23921,
+      "id": "OP-306"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "settings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 23945,
+      "id": "OP-307"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "settings",
+      "discriminator": "",
+      "method": "POST",
+      "line": 23987,
+      "id": "OP-308"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "settings/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 24053,
+      "id": "OP-309"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "installment-plans",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24107,
+      "id": "OP-310"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^installment-plans/(\\d+)$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 24244,
+      "id": "OP-311"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^installment-pay/(\\d+)$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24265,
+      "id": "OP-312"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^installment-update/(\\d+)$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24482,
+      "id": "OP-313"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^installment-delete/(\\d+)$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24594,
+      "id": "OP-314"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "installment-create",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24664,
+      "id": "OP-315"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^installment-settle/(\\d+)$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 24813,
+      "id": "OP-316"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "installment-stats",
+      "discriminator": "",
+      "method": "GET",
+      "line": 24885,
+      "id": "OP-317"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "installment-due",
+      "discriminator": "",
+      "method": "GET",
+      "line": 24925,
+      "id": "OP-318"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "installment-breakdown",
+      "discriminator": "",
+      "method": "GET",
+      "line": 24988,
+      "id": "OP-319"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouses",
+      "discriminator": "",
+      "method": "GET",
+      "line": 25068,
+      "id": "OP-320"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "warehouses/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 25299,
+      "id": "OP-321"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouses",
+      "discriminator": "",
+      "method": "POST",
+      "line": 25325,
+      "id": "OP-322"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "warehouses/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 25431,
+      "id": "OP-323"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "warehouses/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 25473,
+      "id": "OP-324"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "discriminator": "",
+      "method": "GET",
+      "line": 25527,
+      "id": "OP-325"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "discriminator": "",
+      "method": "POST",
+      "line": 25555,
+      "id": "OP-326"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouse-transfers/bulk",
+      "discriminator": "",
+      "method": "POST",
+      "line": 25819,
+      "id": "OP-327"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "warehouse-transfers/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 26106,
+      "id": "OP-328"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "meta/accessories-columns",
+      "discriminator": "",
+      "method": "GET",
+      "line": 26138,
+      "id": "OP-329"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "accessories/",
+      "discriminator": "/movements",
+      "method": "GET",
+      "line": 26245,
+      "id": "OP-330"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessories",
+      "discriminator": "",
+      "method": "POST",
+      "line": 26277,
+      "id": "OP-331"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "assets-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 26457,
+      "id": "OP-332"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessories-bulk-import",
+      "discriminator": "",
+      "method": "POST",
+      "line": 26591,
+      "id": "OP-333"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessories/average-prices",
+      "discriminator": "",
+      "method": "POST",
+      "line": 26736,
+      "id": "OP-334"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "accessories/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 26802,
+      "id": "OP-335"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^accessories/\\d+/add-quantity$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 26876,
+      "id": "OP-336"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "accessories/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 26931,
+      "id": "OP-337"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^accessories/\\d+/movements$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 26965,
+      "id": "OP-338"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-sales",
+      "discriminator": "",
+      "method": "GET",
+      "line": 26997,
+      "id": "OP-339"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-sale",
+      "discriminator": "",
+      "method": "POST",
+      "line": 27072,
+      "id": "OP-340"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-return",
+      "discriminator": "",
+      "method": "POST",
+      "line": 27333,
+      "id": "OP-341"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-part-sale",
+      "discriminator": "",
+      "method": "POST",
+      "line": 27525,
+      "id": "OP-342"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-pos-sales",
+      "discriminator": "",
+      "method": "GET",
+      "line": 27816,
+      "id": "OP-343"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "money-transfer",
+      "discriminator": "",
+      "method": "POST",
+      "line": 27950,
+      "id": "OP-344"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "money-transfers",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28114,
+      "id": "OP-345"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "money-transfers-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28157,
+      "id": "OP-346"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-wallets",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28196,
+      "id": "OP-347"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-wallet",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28294,
+      "id": "OP-348"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-wallet-adjust",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28326,
+      "id": "OP-349"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-create",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28401,
+      "id": "OP-350"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28526,
+      "id": "OP-351"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-wallet-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28590,
+      "id": "OP-352"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-list",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28625,
+      "id": "OP-353"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfer-breakdown",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28696,
+      "id": "OP-354"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28761,
+      "id": "OP-355"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-daily-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28795,
+      "id": "OP-356"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-closing-preview",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28808,
+      "id": "OP-357"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-close-shift",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28826,
+      "id": "OP-358"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-closings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28840,
+      "id": "OP-359"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-closing",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28852,
+      "id": "OP-360"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-deferred-debtors",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28869,
+      "id": "OP-361"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-deferred-repay",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28882,
+      "id": "OP-362"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "transfers-deferred-repay-void",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28900,
+      "id": "OP-363"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wa-status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 28928,
+      "id": "OP-364"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wa-enqueue",
+      "discriminator": "",
+      "method": "POST",
+      "line": 28941,
+      "id": "OP-365"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "marketing-audience",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29050,
+      "id": "OP-366"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wa-campaign-add",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29108,
+      "id": "OP-367"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wa-campaigns",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29159,
+      "id": "OP-368"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wa-campaign-action",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29179,
+      "id": "OP-369"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "debtors",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29277,
+      "id": "OP-370"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "debtors/remind",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29318,
+      "id": "OP-371"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "shortages/summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29452,
+      "id": "OP-372"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "shortages",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29460,
+      "id": "OP-373"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "shortages/catalog-search",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29477,
+      "id": "OP-374"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-orders",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29494,
+      "id": "OP-375"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-orders-save",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29515,
+      "id": "OP-376"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-orders-mark-sent",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29535,
+      "id": "OP-377"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-orders-delete",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29552,
+      "id": "OP-378"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wallet-sms-list",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29580,
+      "id": "OP-379"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wallet-sms-resolve",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29648,
+      "id": "OP-380"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-purchases",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29748,
+      "id": "OP-381"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-movements",
+      "discriminator": "",
+      "method": "GET",
+      "line": 29797,
+      "id": "OP-382"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "accessory-movements",
+      "discriminator": "",
+      "method": "POST",
+      "line": 29982,
+      "id": "OP-383"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "warehouse-items",
+      "discriminator": "",
+      "method": "GET",
+      "line": 30302,
+      "id": "OP-384"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "warehouse-items/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 30337,
+      "id": "OP-385"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "discriminator": "",
+      "method": "GET",
+      "line": 30382,
+      "id": "OP-386"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 30462,
+      "id": "OP-387"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "discriminator": "",
+      "method": "POST",
+      "line": 31291,
+      "id": "OP-388"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 31312,
+      "id": "OP-389"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+/cancel$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 31332,
+      "id": "OP-390"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 31419,
+      "id": "OP-391"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^accessory-movements/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 31528,
+      "id": "OP-392"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "fix-old-returns",
+      "discriminator": "",
+      "method": "POST",
+      "line": 31751,
+      "id": "OP-393"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "old-returns-status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 31830,
+      "id": "OP-394"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "drawer-guard-balance",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32156,
+      "id": "OP-395"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "wallet-balance",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32176,
+      "id": "OP-396"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "dashboard-extra-profits",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32243,
+      "id": "OP-397"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "vat-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32371,
+      "id": "OP-398"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-month-closings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32456,
+      "id": "OP-399"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-month-close",
+      "discriminator": "",
+      "method": "POST",
+      "line": 32496,
+      "id": "OP-400"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-month-reopen",
+      "discriminator": "",
+      "method": "POST",
+      "line": 32559,
+      "id": "OP-401"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "zakat-business-snapshot",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32599,
+      "id": "OP-402"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "inventory-cost-changes",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32733,
+      "id": "OP-403"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "general-accounts-summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 32743,
+      "id": "OP-404"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "update-status",
+      "discriminator": "",
+      "method": "GET",
+      "line": 33066,
+      "id": "OP-405"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "current-user-role",
+      "discriminator": "",
+      "method": "GET",
+      "line": 33087,
+      "id": "OP-406"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "buy-device-from-customer",
+      "discriminator": "",
+      "method": "POST",
+      "line": 33109,
+      "id": "OP-407"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "trade-in-device",
+      "discriminator": "",
+      "method": "POST",
+      "line": 33313,
+      "id": "OP-408"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "safe-to-drawer-transfer",
+      "discriminator": "",
+      "method": "POST",
+      "line": 33439,
+      "id": "OP-409"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-details",
+      "discriminator": "",
+      "method": "GET",
+      "line": 33731,
+      "id": "OP-410"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/kpis",
+      "discriminator": "",
+      "method": "GET",
+      "line": 33999,
+      "id": "OP-411"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/summary",
+      "discriminator": "",
+      "method": "GET",
+      "line": 34134,
+      "id": "OP-412"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/damaged-parts",
+      "discriminator": "",
+      "method": "GET",
+      "line": 34216,
+      "id": "OP-413"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/day-report",
+      "discriminator": "",
+      "method": "GET",
+      "line": 34306,
+      "id": "OP-414"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs",
+      "discriminator": "",
+      "method": "GET",
+      "line": 34405,
+      "id": "OP-415"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/attachments",
+      "discriminator": "",
+      "method": "POST",
+      "line": 34614,
+      "id": "OP-416"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs-batch",
+      "discriminator": "",
+      "method": "POST",
+      "line": 34851,
+      "id": "OP-417"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs-customer-suggest",
+      "discriminator": "",
+      "method": "GET",
+      "line": 35067,
+      "id": "OP-418"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/by-barcode/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 35114,
+      "id": "OP-419"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "barcode-config",
+      "discriminator": "",
+      "method": "GET",
+      "line": 35213,
+      "id": "OP-420"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "barcode-config/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 35223,
+      "id": "OP-421"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 35262,
+      "id": "OP-422"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/adjustments",
+      "method": "GET",
+      "line": 35336,
+      "id": "OP-423"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/aggregates",
+      "method": "GET",
+      "line": 35365,
+      "id": "OP-424"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/create-adjustment",
+      "method": "POST",
+      "line": 35437,
+      "id": "OP-425"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/events",
+      "method": "GET",
+      "line": 35559,
+      "id": "OP-426"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/events",
+      "method": "POST",
+      "line": 35580,
+      "id": "OP-427"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 35619,
+      "id": "OP-428"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs-warranty-check",
+      "discriminator": "",
+      "method": "GET",
+      "line": 35857,
+      "id": "OP-429"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/status",
+      "method": "PUT",
+      "line": 35891,
+      "id": "OP-430"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 36650,
+      "id": "OP-431"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/payments",
+      "method": "GET",
+      "line": 36855,
+      "id": "OP-432"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/client-batch-payment",
+      "discriminator": "",
+      "method": "POST",
+      "line": 37073,
+      "id": "OP-433"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/payments",
+      "method": "POST",
+      "line": 37141,
+      "id": "OP-434"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/redeem-loyalty",
+      "method": "POST",
+      "line": 37283,
+      "id": "OP-435"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/total_cost",
+      "method": "PUT",
+      "line": 37337,
+      "id": "OP-436"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/invoice-number",
+      "discriminator": "",
+      "method": "GET",
+      "line": 37494,
+      "id": "OP-437"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/generate-invoice",
+      "method": "POST",
+      "line": 37526,
+      "id": "OP-438"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/invoices",
+      "discriminator": "",
+      "method": "GET",
+      "line": 37698,
+      "id": "OP-439"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/invoices/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 37739,
+      "id": "OP-440"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift/preview",
+      "discriminator": "",
+      "method": "GET",
+      "line": 37788,
+      "id": "OP-441"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift/close",
+      "discriminator": "",
+      "method": "POST",
+      "line": 37858,
+      "id": "OP-442"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift/closings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 37921,
+      "id": "OP-443"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-cash",
+      "discriminator": "",
+      "method": "GET",
+      "line": 38034,
+      "id": "OP-444"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-fund",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38058,
+      "id": "OP-445"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-expense",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38089,
+      "id": "OP-446"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-suppliers",
+      "discriminator": "",
+      "method": "GET",
+      "line": 38135,
+      "id": "OP-447"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/shift-supplier-payment",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38160,
+      "id": "OP-448"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/pending-commissions",
+      "discriminator": "",
+      "method": "GET",
+      "line": 38191,
+      "id": "OP-449"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/pay-tech-commission",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38213,
+      "id": "OP-450"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "discriminator": "",
+      "method": "GET",
+      "line": 38275,
+      "id": "OP-451"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38557,
+      "id": "OP-452"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repairs/open-day",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38774,
+      "id": "OP-453"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/day-locked/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 38963,
+      "id": "OP-454"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^repairs/(\\d+)/refund$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 38992,
+      "id": "OP-455"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-day-closings",
+      "discriminator": "",
+      "method": "GET",
+      "line": 39212,
+      "id": "OP-456"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^repair-day-closings/(\\d+)/details$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 39234,
+      "id": "OP-457"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts",
+      "discriminator": "",
+      "method": "GET",
+      "line": 39358,
+      "id": "OP-458"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts",
+      "discriminator": "",
+      "method": "POST",
+      "line": 39559,
+      "id": "OP-459"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-bulk-import",
+      "discriminator": "",
+      "method": "POST",
+      "line": 39646,
+      "id": "OP-460"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts/average-prices",
+      "discriminator": "",
+      "method": "POST",
+      "line": 39775,
+      "id": "OP-461"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "discriminator": "",
+      "method": "GET",
+      "line": 39843,
+      "id": "OP-462"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-purchases",
+      "discriminator": "",
+      "method": "GET",
+      "line": 39883,
+      "id": "OP-463"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "discriminator": "",
+      "method": "POST",
+      "line": 39941,
+      "id": "OP-464"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^repair-parts-movements/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 40204,
+      "id": "OP-465"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 40300,
+      "id": "OP-466"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 40382,
+      "id": "OP-467"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "discriminator": "/adjust",
+      "method": "POST",
+      "line": 40440,
+      "id": "OP-468"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts",
+      "method": "GET",
+      "line": 40474,
+      "id": "OP-469"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "repair-parts-sales",
+      "discriminator": "",
+      "method": "GET",
+      "line": 40533,
+      "id": "OP-470"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/reserve",
+      "method": "POST",
+      "line": 40680,
+      "id": "OP-471"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/cancel",
+      "method": "POST",
+      "line": 40786,
+      "id": "OP-472"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/price",
+      "method": "POST",
+      "line": 40850,
+      "id": "OP-473"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/damaged",
+      "method": "POST",
+      "line": 40902,
+      "id": "OP-474"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/damage-charge",
+      "method": "POST",
+      "line": 41092,
+      "id": "OP-475"
+    },
+    {
+      "file": "db.js",
+      "kind": "prefix",
+      "route": "repairs/",
+      "discriminator": "/parts/deduct",
+      "method": "POST",
+      "line": 41170,
+      "id": "OP-476"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "payment-wallets",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41253,
+      "id": "OP-477"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "payment-wallets",
+      "discriminator": "",
+      "method": "POST",
+      "line": 41314,
+      "id": "OP-478"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41377,
+      "id": "OP-479"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 41403,
+      "id": "OP-480"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 41450,
+      "id": "OP-481"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "bank-accounts",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41497,
+      "id": "OP-482"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "bank-accounts",
+      "discriminator": "",
+      "method": "POST",
+      "line": 41525,
+      "id": "OP-483"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "bank-accounts/sync-wallets",
+      "discriminator": "",
+      "method": "POST",
+      "line": 41598,
+      "id": "OP-484"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41644,
+      "id": "OP-485"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 41670,
+      "id": "OP-486"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 41719,
+      "id": "OP-487"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "stocktakes",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41777,
+      "id": "OP-488"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 41834,
+      "id": "OP-489"
+    },
+    {
+      "file": "db.js",
+      "kind": "exact",
+      "route": "stocktakes",
+      "discriminator": "",
+      "method": "POST",
+      "line": 41862,
+      "id": "OP-490"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 42010,
+      "id": "OP-491"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items/\\d+$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 42078,
+      "id": "OP-492"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 42152,
+      "id": "OP-493"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count-batch$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 42204,
+      "id": "OP-494"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/status$",
+      "discriminator": "",
+      "method": "PUT",
+      "line": 42221,
+      "id": "OP-495"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/zero-uncounted$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 42306,
+      "id": "OP-496"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/commit-counted$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 42348,
+      "id": "OP-497"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/complete$",
+      "discriminator": "",
+      "method": "POST",
+      "line": 42494,
+      "id": "OP-498"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "discriminator": "",
+      "method": "DELETE",
+      "line": 42655,
+      "id": "OP-499"
+    },
+    {
+      "file": "db.js",
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/variance-report$",
+      "discriminator": "",
+      "method": "GET",
+      "line": 42691,
+      "id": "OP-500"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "kind": "exact",
+      "route": "held-invoices/legacy-import",
+      "discriminator": "",
+      "method": "POST",
+      "line": 1327,
+      "id": "OP-501"
+    },
+    {
+      "file": "db/held-invoices.js",
+      "kind": "exact",
+      "route": "held-invoices/mark-paid-manually",
+      "discriminator": "",
+      "method": "POST",
+      "line": 1328,
+      "id": "OP-502"
+    },
+    {
+      "file": "db/held-purchases.js",
+      "kind": "exact",
+      "route": "held-purchases",
+      "discriminator": "",
+      "method": "GET",
+      "line": 592,
+      "id": "OP-503"
+    },
+    {
+      "file": "db/held-purchases.js",
+      "kind": "prefix",
+      "route": "held-purchases/",
+      "discriminator": "",
+      "method": "GET",
+      "line": 592,
+      "id": "OP-504"
+    }
+  ]
+}

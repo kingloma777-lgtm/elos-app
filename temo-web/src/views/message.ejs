@@ -1,0 +1,17 @@
+<%- include('partials/head', { title: locals.title || 'تنبيه' }) %>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/"><img class="brand-icon" src="/brand/icon" alt="" width="30" height="30" /><span>تيمو</span></a>
+  </div>
+</header>
+
+<main class="message-page">
+  <div class="wrap-narrow">
+    <h1><%= locals.title || 'تنبيه' %></h1>
+    <p class="text-soft"><%= locals.body || '' %></p>
+    <p><a class="btn btn-ghost" href="/">الصفحة الرئيسية</a></p>
+  </div>
+</main>
+
+<%- include('partials/foot') %>

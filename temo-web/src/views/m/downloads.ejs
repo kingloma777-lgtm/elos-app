@@ -1,0 +1,47 @@
+<%- include('../partials/panel-head', {
+  title: 'التحميل',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: [
+    { href: '/m', label: 'الرئيسية' },
+    { href: '/m/history', label: 'الدفعات' },
+    { href: '/m/downloads', label: 'التحميل' }
+  ]
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>تحميل البرنامج</h1>
+    <div class="sub">آخر نسخة منشورة، مع بصمة الملف للتأكد.</div>
+  </div>
+</div>
+
+<% if (release) { %>
+<div class="section-card">
+  <dl class="kv">
+    <dt>النسخة</dt><dd class="mono"><%= release.version %></dd>
+    <dt>تاريخ النشر</dt><dd><%= helpers.dateOnly(release.released_at) %></dd>
+    <dt>الحجم sha256</dt><dd class="mono"><%= release.sha256 %></dd>
+    <% if (release.notes) { %><dt>ملاحظات</dt><dd><%= release.notes %></dd><% } %>
+  </dl>
+  <div class="actions mt-1">
+    <a class="btn" href="<%= release.url %>" rel="noopener">تحميل <%= release.version %></a>
+  </div>
+  <p class="note-line">
+    <small>
+      بعد التحميل، شوف بصمة الملف من خصائصه وقارنها بالـ sha256 اللي فوق. لو مش
+      متطابقة، امسح الملف وكلّم الدعم.
+    </small>
+  </p>
+</div>
+<% } else { %>
+<div class="alert alert-info">مفيش نسخة منشورة لحد دلوقتي. كلّم الدعم.</div>
+<% } %>
+
+<div class="alert alert-info mt-12">
+  التحديثات متاحة خلال مدة استحقاق التحديث في ترخيصك. الترخيص نفسه مش بيتوقف لو
+  التحديث مش متاح — البرنامج بيكمل شغل بنسخته الحالية.
+</div>
+
+<%- include('../partials/panel-foot') %>

@@ -1,0 +1,4515 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ELOS • إدارة العملاء</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t);})();
+  </script>
+  <!-- 🔐 SESSION INJECTION - MUST BE FIRST! -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 👤 User Controls - Sets window.currentUser -->
+  <script src="user-controls.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <script src="js/csv-decode.js"></script>
+  <!-- تحصيل/صرف/قيد يدوي = حركات فلوس حقيقية → notifyWalletsChanged -->
+  <script src="js/wh-sync.js"></script>
+  <!-- 💱 رمز العملة: السكربت ده بيبدّل «ج.م» بالرمز المختار في كل نصوص
+       الـDOM (بما فيها المحقونة ديناميكيًا). من غيره الصفحة بتفضل تقول
+       «ج.م» حتى لو المستخدم غيّر العملة — وده كان حال التلات صفحات. -->
+  <script src="currency-relabel.js"></script>
+  <!-- 💬 مودالات الإدخال (بديل prompt — غير مدعوم في Electron) -->
+  <script src="js/modal-dialogs.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- 🧱 القالب — نفس اللي على الخزينة والموردين والمخازن.
+       ⚠️ `warehouse.css` بيفرض `.modal > .modal-content { padding: 0 !important }`
+       والحشو بيتوزع على header/body/footer. ست مودالات هنا كانت من غير
+       `.modal-body` فاتلفّت قبل تحميل الملف — من غير كده محتواهم بيلزق في الحواف. -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <script src="libs/chart.min.js"></script>
+  <!-- مكتبة html2pdf للتصدير المباشر -->
+  <script src="libs/html2pdf.min.js"></script>
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, "Cairo", sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--card); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--brand); }
+
+    /* ═══════════════════════════════════════
+       HEADER
+       ═══════════════════════════════════════ */
+    .hdr {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, var(--card-glass) 0%, rgba(26, 31, 41, 0.95) 100%);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: 68px;
+    }
+    
+    .logo {
+      width: 36px;
+      height: 36px;
+      color: #ffffff;
+      filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.2));
+      flex-shrink: 0;
+      transition: transform var(--transition-normal);
+    }
+    
+    .logo:hover { transform: scale(1.1) rotate(-5deg); }    
+    .brand {
+      font-weight: 900;
+      font-size: 26px;
+      color: #ffffff;
+      letter-spacing: 3px;
+      text-shadow: 0 2px 8px rgba(255, 255, 255, 0.15);
+      line-height: 1;
+    }
+
+    /* SPA Mode Action Bar */
+    .spa-action-bar {
+      display: none;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .alert {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-top: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      animation: slideDown 0.3s ease;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       MAIN CONTENT
+       ═══════════════════════════════════════ */
+    .container {
+      max-width: 1700px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    /* Stats Grid - Enhanced */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, var(--card) 0%, rgba(21, 25, 33, 0.95) 100%);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 20px;
+      transition: all var(--transition-normal);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--brand), var(--purple));
+      opacity: 0;
+      transition: opacity var(--transition-normal);
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 28px var(--brand-glow);
+    }
+
+    .stat-card:hover::before { opacity: 1; }
+
+    .stat-card.danger { border-color: rgba(239, 68, 68, 0.3); }
+    .stat-card.danger:hover { box-shadow: 0 8px 28px var(--danger-glow); }
+    .stat-card.danger::before { background: var(--danger); }
+
+    .stat-card.success { border-color: rgba(16, 185, 129, 0.3); }
+    .stat-card.success:hover { box-shadow: 0 8px 28px var(--success-glow); }
+    .stat-card.success::before { background: var(--success); }
+
+    .stat-card.warning { border-color: rgba(245, 158, 11, 0.3); }
+    .stat-card.warning:hover { box-shadow: 0 8px 28px var(--warning-glow); }
+    .stat-card.warning::before { background: var(--warning); }
+
+    .stat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .stat-icon {
+      font-size: 20px;
+      opacity: 0.8;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .stat-card.danger .stat-value { color: var(--danger); }
+    .stat-card.success .stat-value { color: var(--success); }
+    .stat-card.warning .stat-value { color: var(--warning); }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Actions Bar */
+    .actions-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 280px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 12px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      transition: all var(--transition-normal);
+    }
+
+    .search-box:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-glow);
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* شرائح الفلاتر حبوب مدمجة — الصناديق الرمادية 10px/14px كانت
+       بتخلّي الشريط حيطة تانية فوق حيطة الجدول.
+       الـ!important مش رفاهية: design-system وfont-sizes بيفرضوا
+       radius/padding بـ!important على كل <button> — نفس عرف القالب. */
+    .filter-group button.filter-btn {
+      padding: 6px 12px !important;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px !important;
+      color: var(--muted);
+      font-size: 12px !important;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-normal);
+      line-height: 1.2;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: white;
+    }
+
+    .filter-btn.active.danger {
+      background: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .filter-btn.active.success {
+      background: var(--success);
+      border-color: var(--success);
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all var(--transition-normal);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-hover) 100%);
+      color: white;
+      box-shadow: 0 4px 12px var(--brand-glow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px var(--brand-glow);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--brand);
+    }
+
+    .btn-success {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    
+    .btn-success:hover {
+      background: rgba(16, 185, 129, 0.25);
+      border-color: var(--success);
+    }
+
+    .btn-warning {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--warning);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+    
+    .btn-warning:hover {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--warning);
+    }
+
+    .btn-sm {
+      padding: 5px 8px;
+      font-size: 15px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      transition: all var(--transition-fast);
+    }
+    
+    .btn-sm:hover {
+      transform: scale(1.05);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    
+    .btn-sm.btn-secondary {
+      color: var(--brand);
+    }
+    
+    .btn-sm.btn-secondary:hover {
+      background: rgba(59, 130, 246, 0.1);
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+    
+    .btn-sm.btn-success {
+      color: var(--success);
+      background: rgba(16, 185, 129, 0.08);
+      border-color: rgba(16, 185, 129, 0.15);
+    }
+    
+    .btn-sm.btn-success:hover {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: var(--success);
+    }
+
+    /* Table */
+    .table-container {
+      background: var(--card);
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 14px 12px;
+      text-align: right;
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid var(--line);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      transition: background var(--transition-fast);
+    }
+
+    tr:hover td { background: rgba(59, 130, 246, 0.05); }
+    tr:last-child td { border-bottom: none; }
+
+    tr.row-danger td { background: rgba(239, 68, 68, 0.05); }
+    tr.row-danger:hover td { background: rgba(239, 68, 68, 0.1); }
+
+    tr.clickable-row { cursor: pointer; }
+    tr.clickable-row:hover td { background: rgba(59, 130, 246, 0.1); }
+
+    .client-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .client-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--brand), var(--purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      color: white;
+      flex-shrink: 0;
+    }
+
+    .client-name {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* ☑️ التحديد المتعدد */
+    .col-select { width: 36px; text-align: center; }
+    .col-select input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent, #3b82f6); }
+    tr.row-selected td { background: rgba(59, 130, 246, 0.10) !important; }
+    .clients-bulk-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border-radius: 10px;
+      background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(59, 130, 246, 0.35); font-weight: 600; }
+    .clients-bulk-bar #clientsBulkCount { margin-left: auto; }
+    /* 📞 عمود رقم الموبايل لوحده */
+    .client-phone-cell { font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: .3px; white-space: nowrap; color: var(--text-primary, inherit); }
+    .client-phone {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-negative {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+    }
+
+    .badge-positive {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+    }
+
+    .badge-zero {
+      background: rgba(139, 147, 166, 0.15);
+      color: var(--muted);
+    }
+
+    /* شارات التصنيف — جوه سطر الميتا (مش سطر مستقل) عشان كثافة الصف */
+    .tag {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .tag-vip {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #000;
+    }
+
+    .tag-new {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #000;
+    }
+
+    .tag-late {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+      color: #fff;
+    }
+
+    /* Sortable Headers */
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+      transition: all var(--transition-fast);
+    }
+
+    th.sortable:hover {
+      background: rgba(59, 130, 246, 0.1);
+      color: var(--brand);
+    }
+
+    th.sortable::after {
+      content: ' ⇅';
+      opacity: 0.3;
+      font-size: 10px;
+    }
+
+    th.sortable.asc::after {
+      content: ' ▲';
+      opacity: 1;
+      color: var(--brand);
+    }
+
+    th.sortable.desc::after {
+      content: ' ▼';
+      opacity: 1;
+      color: var(--brand);
+    }
+
+    /* Category Filter Buttons */
+    .category-filters {
+      display: flex;
+      gap: 6px;
+      margin-right: 12px;
+      padding-right: 12px;
+      border-right: 2px solid var(--line);
+    }
+
+    .category-filters button.category-btn {
+      padding: 6px 11px !important;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 999px !important;
+      color: var(--muted);
+      font-size: 11px !important;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      line-height: 1.2;
+    }
+
+    .category-btn:hover {
+      border-color: var(--brand);
+      color: var(--ink);
+    }
+
+    .category-btn.active {
+      background: var(--warning);
+      border-color: var(--warning);
+      color: #000;
+    }
+
+    .category-btn.active.vip {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    }
+
+    .category-btn.active.new {
+      background: linear-gradient(135deg, #34d399, #10b981);
+    }
+
+    .category-btn.active.late {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+      color: #fff;
+    }
+
+    /* Additional Info in Client Cell */
+    .client-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .client-phone {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Notes indicator */
+    .has-notes {
+      color: var(--warning);
+      font-size: 10px;
+    }
+
+    /* Photo placeholder */
+
+    .last-activity {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* إجراءات الصف بلغة القالب نفسها (wh-row-actions/wh-row-btn من
+       warehouse.css): كشف + تحصيل كأيقونات محايدة، والباقي في قايمة «⋯»
+       بلابل كامل. جربنا 5 أزرار معنونة ملوّنة — الصف بقى 110px والجدول
+       حيطة أزرار، وده اللي صاحب المشروع سماه «صعب». المبيعات هي المرجع. */
+
+    /* Pagination */
+    .pagination-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      border-radius: 0 0 16px 16px;
+    }
+
+    .pagination-info {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .pagination-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-btn {
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .page-btn:hover:not(:disabled) {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: white;
+    }
+
+    .page-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .page-btn.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: white;
+    }
+
+    .page-numbers {
+      display: flex;
+      gap: 4px;
+    }
+
+    /* Floating Navigation Bar */
+    .floating-nav {
+      position: fixed;
+      bottom: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--card-glass);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: var(--shadow-lg);
+      z-index: 1000;
+      transition: bottom 0.3s ease;
+    }
+
+    .floating-nav.visible {
+      bottom: 50px;
+    }
+
+    .floating-nav .page-info {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .floating-nav .nav-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .floating-nav .nav-btn-sm {
+      padding: 8px 16px;
+      background: rgba(255,255,255,0.1);
+      border: none;
+      border-radius: 8px;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .floating-nav .nav-btn-sm:hover {
+      background: var(--brand);
+      color: white;
+    }
+
+    .floating-nav .scroll-top {
+      background: var(--brand);
+      color: white;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* ═══════════════════════════════════════
+       MODALS
+       ═══════════════════════════════════════ */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all var(--transition-normal);
+    }
+
+    .modal.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-content {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+      transform: scale(0.9);
+      transition: transform var(--transition-normal);
+    }
+
+    .modal-content.large {
+      max-width: 800px;
+    }
+
+    .modal.active .modal-content {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--line);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--brand);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      transition: all var(--transition-fast);
+    }
+
+    .modal-close:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 2px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      font-size: 13px;
+      transition: all var(--transition-normal);
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-glow);
+    }
+
+    .form-control:read-only {
+      background: rgba(255,255,255,0.02);
+      cursor: default;
+    }
+
+    textarea.form-control {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 2px solid var(--line);
+    }
+
+    /* Client Details Modal */
+    .client-detail-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .client-detail-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--brand), var(--purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 24px;
+      color: white;
+    }
+
+    .client-detail-info h3 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .client-detail-info p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .detail-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 12px;
+    }
+
+    .detail-tab {
+      padding: 8px 16px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: all var(--transition-fast);
+    }
+
+    .detail-tab:hover { background: rgba(255,255,255,0.05); }
+    .detail-tab.active {
+      background: var(--brand);
+      color: white;
+    }
+
+    .detail-content {
+      display: none;
+    }
+
+    .detail-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .info-item {
+      background: rgba(255,255,255,0.03);
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .info-item label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .info-item span {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .transaction-list {
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .transaction-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .transaction-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .transaction-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .transaction-icon.sale {
+      background: rgba(16, 185, 129, 0.15);
+    }
+
+    .transaction-icon.payment {
+      background: rgba(59, 130, 246, 0.15);
+    }
+
+    .transaction-details small {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .transaction-amount {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .transaction-amount.positive { color: var(--success); }
+    .transaction-amount.negative { color: var(--danger); }
+
+    /* Statement Modal Styles */
+    .statement-header {
+      display: grid;
+      grid-template-columns: minmax(210px, .8fr) minmax(420px, 2fr);
+      gap: 14px;
+      padding: 0 16px 14px;
+      margin-bottom: 0;
+    }
+
+    .statement-client-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px;
+      background: linear-gradient(135deg, rgba(59,130,246,.13), rgba(59,130,246,.04));
+      border: 1px solid rgba(59,130,246,.24);
+      border-radius: 14px;
+      min-width: 0;
+    }
+
+    .statement-client-avatar {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: var(--primary);
+      color: #fff;
+      font-size: 20px;
+      box-shadow: 0 8px 20px rgba(59,130,246,.22);
+    }
+
+    .statement-client-info h3 {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .statement-client-info p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .statement-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(105px, 1fr));
+      gap: 9px;
+    }
+
+    .statement-summary .summary-item {
+      position: relative;
+      text-align: right;
+      padding: 12px 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: var(--bg-tertiary);
+      overflow: hidden;
+    }
+
+    .statement-summary .summary-item::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 3px;
+      background: #3b82f6;
+    }
+    .statement-summary .summary-item.payments::before { background:#10b981; }
+    .statement-summary .summary-item.returns::before { background:#f59e0b; }
+    .statement-summary .summary-item.balance::before { background:#8b5cf6; }
+    .statement-summary .summary-item.balance { background:linear-gradient(135deg,rgba(139,92,246,.12),rgba(139,92,246,.04)); }
+
+    .statement-balance-status {
+      display:block;
+      margin-top:4px;
+      color:var(--muted);
+      font-size:10px;
+      font-weight:600;
+    }
+
+    .summary-label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-value {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .statement-filters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    #statementModal .statement-filters {
+      margin: 0 16px 14px !important;
+      padding: 12px 14px !important;
+      border: 1px solid var(--line);
+      border-radius: 13px !important;
+      background: var(--bg-tertiary) !important;
+    }
+
+    .statement-date-field { display:flex;align-items:center;gap:7px; }
+    .statement-date-field label { font-size:11px;color:var(--muted);font-weight:700; }
+    .statement-range-buttons { display:flex;gap:6px;flex-wrap:wrap;border-right:1px solid var(--line);padding-right:10px; }
+
+    .statement-filters .form-control {
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .statement-table-container {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin: 0 16px;
+    }
+
+    #statementModal .modal-content.large { max-width: 980px; }
+    #statementModal .modal-body { padding: 16px 0; }
+    #statementModal .modal-footer.statement-footer {
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .statement-footer-group { display:flex;gap:8px;flex-wrap:wrap; }
+    .statement-footer .btn { min-height:38px; }
+    .statement-whatsapp-btn { background:#25d366 !important;color:#fff !important;border-color:#25d366 !important; }
+
+    @media (max-width: 820px) {
+      .statement-header { grid-template-columns:1fr; }
+      .statement-summary { grid-template-columns:repeat(2,1fr); }
+      .statement-footer-group { width:100%; }
+    }
+
+    .statement-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+
+    .statement-table th {
+      background: rgba(255,255,255,0.05);
+      padding: 12px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      white-space: nowrap;
+      text-align: center;
+    }
+    
+    .statement-table th:nth-child(1) { width: 12%; } /* التاريخ */
+    .statement-table th:nth-child(2) { width: 10%; } /* النوع */
+    .statement-table th:nth-child(3) { width: 38%; } /* البيان */
+    .statement-table th:nth-child(4) { width: 13%; } /* عليه */
+    .statement-table th:nth-child(5) { width: 13%; } /* ليه */
+    .statement-table th:nth-child(6) { width: 14%; } /* الرصيد */
+
+    .statement-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--line);
+      text-align: center;
+      font-size: 12px;
+      vertical-align: middle;
+    }
+    
+    .statement-table td:nth-child(3) {
+      text-align: right;
+      padding-right: 12px;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      white-space: normal;
+      line-height: 1.5;
+      max-width: 0;
+    }
+
+    .statement-table .debit { color: var(--danger); font-weight: 700; }
+    .statement-table .credit { color: var(--success); font-weight: 700; }
+
+    .statement-table tr:nth-child(even) td {
+      background: rgba(255,255,255,0.02);
+    }
+
+    .type-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .type-badge.sale {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+    }
+
+    .type-badge.payment {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success);
+    }
+
+    /* ✅ FIX: Style for accessory sales badge */
+    .type-badge.accessory {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+    }
+
+    /* ✅ FIX: Style for repair parts sales badge */
+    .type-badge.repair-part {
+      background: rgba(234, 88, 12, 0.15);
+      color: #ea580c;
+    }
+
+    /* ✅ Style for repair service badge */
+    .type-badge.repair-service {
+      background: rgba(157, 23, 77, 0.12);
+      color: #9d174d;
+    }
+
+    .type-badge.opening {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    /* صف قيد الرصيد الافتتاحي في كشف الحساب */
+    tr.statement-row-opening {
+      background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%);
+      border-right: 4px solid #4f46e5;
+    }
+    tr.statement-row-opening .opening-desc {
+      font-weight: 600;
+      color: #3730a3;
+    }
+    tr.statement-row-opening .debit,
+    tr.statement-row-opening .credit,
+    tr.statement-row-opening .balance-cell {
+      font-weight: 700;
+      color: #1e1b4b;
+    }
+
+    @media print {
+      body * { visibility: hidden; }    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toast {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: slideIn 0.3s ease;
+      box-shadow: var(--shadow-lg);
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .toast-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .toast-error {
+      background: var(--danger);
+      color: white;
+    }
+
+    .toast-warning {
+      background: var(--warning);
+      color: white;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .hdr {
+        padding: 12px 16px;
+        gap: 10px;
+        flex-wrap: wrap;
+        height: auto;
+      }
+
+      .brand { font-size: 20px; }
+      .container { padding: 16px; }
+      .actions-bar { flex-direction: column; }
+      .search-box { width: 100%; min-width: auto; }
+      .filter-group { width: 100%; justify-content: center; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .info-grid { grid-template-columns: 1fr; }
+
+      table { font-size: 11px; }
+      th, td { padding: 8px 6px; }
+      .client-avatar { display: none; }
+    }
+  </style>
+  <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       رأس الصفحة — شريط أفعال **دايم** (كان `spa-action-bar`)
+       ═══════════════════════════════════════════════════════════
+       كان في وضع SPA بس، والهيدر المخفي هو اللي بيخدم الوضع المستقل.
+       بعد ما الهيدر اتشال بقى ده المصدر الواحد للأفعال في الوضعين. -->
+  <div class="wh-head">
+    <div>
+      <div class="wh-title"><i data-lucide="users"></i> إدارة العملاء</div>
+      <div class="wh-sub" id="clientsSubtitle">جاري التحميل…</div>
+    </div>
+    <div class="wh-head-actions">
+      <a href="./app.html#home" target="_top" class="btn btn-secondary" id="navHomeBtn"><i data-lucide="home"></i> الرئيسية</a>
+      <button class="btn btn-success" onclick="openAddModal()"><i data-lucide="user-plus"></i> إضافة عميل</button>
+      <button class="btn btn-secondary" onclick="exportClientsToCSV()" title="تصدير CSV"><i data-lucide="upload"></i> تصدير</button>
+      <button class="btn btn-secondary" onclick="exportDebtorsExcel()" title="العملاء اللي عليهم فلوس برصيدهم — ملف Excel"><i data-lucide="file-spreadsheet"></i> المديونيات Excel</button>
+      <button class="btn btn-secondary" onclick="openClientsImportModal()" title="استيراد CSV / Excel"><i data-lucide="download"></i> استيراد</button>
+      <button class="btn btn-secondary" onclick="printClients()" title="طباعة"><i data-lucide="printer"></i></button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="container">
+    <!-- ═══════════════════════════════════════════════════════════
+         شريط المؤشرات — بنمط «الرقم جه منين»
+         ═══════════════════════════════════════════════════════════
+         كانت ستة كروت بارتفاع ~120px بتاخد شاشة كاملة قبل الجدول.
+         نفس الأرقام بالظبط (كلها من `clients?stats=true`) في سطر
+         بارتفاع ~36px. كل شريحة `title` بيقول **مصدر الرقم** — عشان
+         السؤال «الرقم ده جه منين؟» يتجاوب من غير ما حد يفتح الكود.
+         شرايح التنبيه في نفس السطر ومضغوطة بتفلتر الجدول. -->
+    <div class="kpi-strip" id="clientsKpi">
+      <span class="kpi-chip" title="عدد كل العملاء — من clients?stats=true (مش من الصفحة المعروضة)">
+        <i data-lucide="users"></i><span>العملاء</span><strong id="statTotal">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--parts" style="cursor:pointer" onclick="setFilter('debt')"
+            title="مجموع الأرصدة الموجبة على كل العملاء — محسوبة بـclientBalanceSQL في السيرفر">
+        <i data-lucide="credit-card"></i><span>الذمم</span><strong id="statDebt">0</strong>
+        <span class="kpi-cur" id="statDebtCount">0 عميل</span>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--collections" title="تحصيلات اليوم من تلات مصادر (فاتورة + صفحة العملاء + نقطة البيع) بتوقيت محلي">
+        <i data-lucide="hand-coins"></i><span>تحصيلات اليوم</span><strong id="statTodayPayments">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--open" title="أعلى رصيد مدين على كل العملاء">
+        <i data-lucide="triangle-alert"></i><span>أعلى مديونية</span><strong id="statHighestDebt">0</strong>
+        <span class="kpi-cur" id="statHighestDebtName">—</span>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--ready" title="عملاء اتضافوا خلال آخر 30 يوم — العتبة من CLIENT_TIERS.new_days في السيرفر">
+        <i data-lucide="trending-up"></i><span>جدد الشهر</span><strong id="statNewMonth">0</strong>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip" title="متوسط رصيد كل العملاء">
+        <i data-lucide="bar-chart-3"></i><span>متوسط الرصيد</span><strong id="statAvgBalance">0</strong>
+      </span>
+      <!-- شرايح التنبيه — بتتملى من checkAlerts وبتتخفي لوحدها بـis-empty -->
+      <span class="kpi-sep" id="alertSep" style="display:none"></span>
+      <span class="kpi-chip kpi-chip--alert is-empty" id="alertHighDebt" style="cursor:pointer" onclick="setFilter('debt')"></span>
+      <span class="kpi-chip kpi-chip--alert is-empty" id="alertNoPhone"></span>
+    </div>
+
+    <!-- Actions Bar -->
+    <div class="actions-bar">
+      <input type="text" class="search-box" id="searchBox" placeholder="🔍 ابحث بالاسم أو الهاتف أو العنوان..."/>
+      
+      <div class="category-filters">
+        <button class="category-btn" data-category="vip" onclick="toggleCategory('vip')" title="عملاء VIP">
+          ⭐ VIP
+        </button>
+        <button class="category-btn" data-category="new" onclick="toggleCategory('new')" title="عملاء جدد">
+          🆕 جديد
+        </button>
+        <button class="category-btn" data-category="late" onclick="toggleCategory('late')" title="متأخرين">
+          ⚠️ متأخر
+        </button>
+      </div>
+      
+      <div class="filter-group">
+        <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">الكل</button>
+        <button class="filter-btn" data-filter="sales" onclick="setFilter('sales')">🛒 مبيعات</button>
+        <button class="filter-btn" data-filter="repair" onclick="setFilter('repair')">🔧 صيانة</button>
+        <button class="filter-btn" data-filter="debt" onclick="setFilter('debt')">مدينين 🔴</button>
+        <button class="filter-btn" data-filter="credit" onclick="setFilter('credit')">دائنين 🟢</button>
+        <button class="filter-btn" data-filter="zero" onclick="setFilter('zero')">متوازن ⚪</button>
+      </div>
+
+      <button class="btn btn-secondary" onclick="loadClients()" title="تحديث" aria-label="تحديث">
+        🔄
+      </button>
+
+      <button class="btn btn-secondary" id="loyaltyOverviewBtn" onclick="openLoyaltyOverview()" style="display:none;border-color:rgba(245,158,11,0.4);color:#f59e0b;">
+        ⭐ نقاط الولاء
+      </button>
+    </div>
+
+    <!-- Table -->
+    <!-- ☑️ شريط التحديد المتعدد — بيظهر لما تحدد عميل أو أكتر -->
+    <div id="clientsBulkBar" class="clients-bulk-bar" style="display:none;">
+      <span id="clientsBulkCount">0 محدد</span>
+      <button type="button" class="btn btn-danger btn-sm" onclick="bulkDeleteClients()">🗑️ حذف المحدد</button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="clearClientSelection()">إلغاء التحديد</button>
+    </div>
+    <div class="table-container wh-table-wrap">
+      <table class="wh-table">
+        <thead>
+          <tr>
+            <th class="col-select" onclick="event.stopPropagation()"><input type="checkbox" id="clientsSelectAll" title="تحديد كل اللي في الصفحة" onchange="toggleSelectAllClients(this.checked)"></th>
+            <th class="sortable" data-sort="id" onclick="sortTable('id')">#</th>
+            <th class="sortable" data-sort="name" onclick="sortTable('name')">اسم العميل</th>
+            <th>رقم الموبايل</th>
+            <th>العنوان</th>
+            <th class="sortable" data-sort="balance" onclick="sortTable('balance')">الرصيد الحالي</th>
+            <th>عدد الفواتير</th>
+            <th class="sortable" data-sort="date" onclick="sortTable('date')">تاريخ الإضافة</th>
+            <th>الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="clientsTable">
+          <tr>
+            <td colspan="9" class="empty-state">
+              <div class="empty-state-icon">👥</div>
+              <div>جاري تحميل البيانات...</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      
+      <!-- Pagination -->
+      <div class="pagination-container" id="paginationContainer">
+        <div class="pagination-info" id="paginationInfo">
+          عرض 0 - 0 من 0 عميل
+        </div>
+        <div class="pagination-controls">
+          <button class="page-btn" onclick="goToPage(1)" id="btnFirst">⟪ الأولى</button>
+          <button class="page-btn" onclick="prevPage()" id="btnPrev">◂ السابق</button>
+          <div class="page-numbers" id="pageNumbers"></div>
+          <button class="page-btn" onclick="nextPage()" id="btnNext">التالي ▸</button>
+          <button class="page-btn" onclick="goToPage(totalPages)" id="btnLast">الأخيرة ⟫</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Navigation Bar -->
+  <div class="floating-nav" id="floatingNav">
+    <span class="page-info" id="floatingPageInfo">صفحة 1 من 1</span>
+    <div class="nav-btns">
+      <button class="nav-btn-sm" onclick="prevPage()">◂ السابق</button>
+      <button class="nav-btn-sm" onclick="nextPage()">التالي ▸</button>
+      <button class="nav-btn-sm scroll-top" onclick="scrollToTop()">⬆ أعلى</button>
+    </div>
+  </div>
+
+  <!-- Add/Edit Client Modal -->
+  <div class="modal" id="clientModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">
+          <span>➕</span>
+          إضافة عميل جديد
+        </h2>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <form id="clientForm">
+      <div class="modal-body">
+        <input type="hidden" id="clientId"/>
+        
+        <div class="form-group">
+          <label class="form-label">الاسم *</label>
+          <input type="text" class="form-control" id="clientName" required placeholder="أدخل اسم العميل..."/>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">رقم الهاتف</label>
+            <input type="tel" class="form-control" id="clientPhone" placeholder="01012345678"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الرصيد الافتتاحي</label>
+            <input type="number" class="form-control" id="clientBalance" value="0" step="0.01"/>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">التصنيف</label>
+            <select class="form-control" id="clientCategory">
+              <option value="">بدون تصنيف</option>
+              <option value="vip">⭐ VIP</option>
+              <option value="new">🆕 جديد</option>
+              <option value="late">⚠️ متأخر</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">حد الائتمان</label>
+            <input type="number" class="form-control" id="clientCreditLimit" value="0" step="100" placeholder="0"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">نوع العميل</label>
+          <select class="form-control" id="clientType">
+            <option value="sales">🛒 عميل مبيعات</option>
+            <option value="repair">🔧 عميل صيانة</option>
+            <option value="both">🛒🔧 مبيعات وصيانة</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">العنوان</label>
+          <input type="text" class="form-control" id="clientAddress" placeholder="القاهرة - المعادي"/>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">ملاحظات</label>
+          <textarea class="form-control" id="clientNotes" placeholder="أي ملاحظات إضافية..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary">💾 حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div class="modal" id="paymentModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <span>💰</span>
+          تحصيل دفعة
+        </h2>
+        <button class="modal-close" onclick="closePaymentModal()">✕</button>
+      </div>
+      <form id="paymentForm">
+      <div class="modal-body">
+        <input type="hidden" id="paymentClientId"/>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">اسم العميل</label>
+            <input type="text" class="form-control" id="paymentClientName" readonly/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الرصيد الحالي</label>
+            <input type="text" class="form-control" id="paymentCurrentBalance" readonly/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">المبلغ المحصّل *</label>
+          <input type="number" class="form-control" id="paymentAmount" required step="0.01" min="0.01" placeholder="أدخل المبلغ..."/>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">🏦 نوع المحفظة</label>
+            <select class="form-control" id="paymentWalletType" onchange="updateClientPaymentWalletsList()">
+              <option value="cash">💵 كاش سائل</option>
+              <option value="mobile_wallet">📱 محفظة إلكترونية</option>
+              <option value="bank">🏛️ حساب بنكي</option>
+            </select>
+          </div>
+          <div class="form-group" id="clientPaymentWalletSelectGroup" style="display: none;">
+            <label class="form-label" style="font-size: 13px; color: var(--text-secondary);">اختر المحفظة المحددة</label>
+            <select class="form-control" id="clientPaymentWalletSelect">
+              <option value="">-- اختر المحفظة --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">💰 رصيد المحفظة المختارة</label>
+          <input type="text" class="form-control" id="clientPaymentWalletBalance" readonly style="text-align:center; background:var(--bg-tertiary); font-weight:bold; color:var(--success);" value="جاري التحميل...">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">ملاحظات</label>
+          <input type="text" class="form-control" id="paymentNotes" placeholder="سبب الدفع أو ملاحظات..."/>
+        </div>
+      </div>
+      <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closePaymentModal()">إلغاء</button>
+          <button type="submit" class="btn btn-success">💰 تحصيل</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Payout Modal (دفع للعميل) -->
+  <div class="modal" id="payoutModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <span>💸</span>
+          دفع للعميل
+        </h2>
+        <button class="modal-close" onclick="closePayoutModal()">✕</button>
+      </div>
+      <form id="payoutForm">
+      <div class="modal-body">
+        <input type="hidden" id="payoutClientId"/>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">اسم العميل</label>
+            <input type="text" class="form-control" id="payoutClientName" readonly/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الرصيد الدائن</label>
+            <input type="text" class="form-control" id="payoutCurrentBalance" readonly style="color: var(--warning); font-weight: bold;"/>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">المبلغ المدفوع للعميل *</label>
+          <input type="number" class="form-control" id="payoutAmount" required step="0.01" min="0.01" placeholder="أدخل المبلغ..."/>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">🏦 نوع المحفظة</label>
+            <select class="form-control" id="payoutWalletType" onchange="updatePayoutWalletsList()">
+              <option value="cash">💵 كاش سائل</option>
+              <option value="mobile_wallet">📱 محفظة إلكترونية</option>
+              <option value="bank">🏛️ حساب بنكي</option>
+            </select>
+          </div>
+          <div class="form-group" id="payoutWalletSelectGroup" style="display: none;">
+            <label class="form-label" style="font-size: 13px; color: var(--text-secondary);">اختر المحفظة المحددة</label>
+            <select class="form-control" id="payoutWalletSelect" onchange="updatePayoutWalletBalance()">
+              <option value="">-- اختر المحفظة --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">💰 رصيد المحفظة المختارة</label>
+          <input type="text" class="form-control" id="payoutWalletBalance" readonly style="text-align:center; background:var(--bg-tertiary); font-weight:bold; color:var(--success);" value="جاري التحميل...">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">ملاحظات</label>
+          <input type="text" class="form-control" id="payoutNotes" placeholder="سبب الدفع أو ملاحظات..."/>
+        </div>
+      </div>
+      <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closePayoutModal()">إلغاء</button>
+          <button type="submit" class="btn" style="background: var(--warning); color: #000;">💸 دفع</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ⭐ Loyalty Overview Modal - نظرة عامة على نقاط كل العملاء -->
+  <div class="modal" id="loyaltyOverviewModal">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <span>⭐</span>
+          نقاط الولاء — نظرة عامة
+        </h2>
+        <button class="modal-close" onclick="closeLoyaltyOverview()">✕</button>
+      </div>
+      <div class="modal-body">
+
+      <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px;">
+        <div class="stat-card warning">
+          <div class="stat-header">
+            <span class="stat-icon">⭐</span>
+            <span class="stat-label">إجمالي النقاط المعلقة</span>
+          </div>
+          <div class="stat-value" id="lovTotalPoints">0</div>
+        </div>
+        <div class="stat-card danger">
+          <div class="stat-header">
+            <span class="stat-icon">💸</span>
+            <span class="stat-label">قيمتها (التزام عليك)</span>
+          </div>
+          <div class="stat-value" id="lovTotalValue">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <span class="stat-icon">👥</span>
+            <span class="stat-label">عملاء عندهم نقاط</span>
+          </div>
+          <div class="stat-value" id="lovClientsCount">0</div>
+        </div>
+        <div class="stat-card success">
+          <div class="stat-header">
+            <span class="stat-icon">🏆</span>
+            <span class="stat-label">أعلى عميل</span>
+          </div>
+          <div class="stat-value" id="lovTopClient" style="font-size:16px;">—</div>
+          <div class="stat-sub" id="lovTopClientPoints">—</div>
+        </div>
+      </div>
+
+      <div id="lovDisabledNote" style="display:none;padding:10px 14px;margin-bottom:12px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:10px;font-size:13px;">
+        ⚠️ نظام النقاط <b>مقفول حالياً</b> من الإعدادات — الأرصدة المعروضة محفوظة بس مفيش كسب ولا استبدال لحد ما تفعّله.
+      </div>
+
+      <div class="table-container" style="max-height:45vh;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>العميل</th>
+              <th>الهاتف</th>
+              <th>النقاط</th>
+              <th>قيمتها بالجنيه</th>
+              <th>أقصى خصم في الزيارة الجاية</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="loyaltyOverviewTable">
+            <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted);">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client Details Modal -->
+  <div class="modal" id="detailsModal">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <span>📋</span>
+          تفاصيل العميل
+        </h2>
+        <button class="modal-close" onclick="closeDetailsModal()">✕</button>
+      </div>
+      <div class="modal-body">
+      
+      <div class="client-detail-header">
+        <div class="client-detail-avatar" id="detailAvatar">أ</div>
+        <div class="client-detail-info">
+          <h3 id="detailName">—</h3>
+          <p id="detailPhone">—</p>
+        </div>
+      </div>
+
+      <div class="detail-tabs">
+        <button class="detail-tab active" onclick="showDetailTab('info')">المعلومات</button>
+        <button class="detail-tab" onclick="showDetailTab('transactions')">المعاملات</button>
+        <button class="detail-tab" onclick="showDetailTab('stats')">الإحصائيات</button>
+        <button class="detail-tab" id="loyaltyTabBtn" onclick="showDetailTab('loyalty')" style="display:none;">⭐ النقاط</button>
+      </div>
+
+      <div class="detail-content active" id="tabInfo">
+        <div class="info-grid">
+          <div class="info-item">
+            <label>العنوان</label>
+            <span id="detailAddress">—</span>
+          </div>
+          <div class="info-item">
+            <label>الرصيد الحالي</label>
+            <span id="detailBalance">—</span>
+          </div>
+          <div class="info-item">
+            <label>تاريخ الإضافة</label>
+            <span id="detailCreated">—</span>
+          </div>
+          <div class="info-item">
+            <label>عدد الفواتير</label>
+            <span id="detailInvoices">—</span>
+          </div>
+          <div class="info-item" style="grid-column: 1/-1;">
+            <label>ملاحظات</label>
+            <span id="detailNotes">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-content" id="tabTransactions">
+        <div class="transaction-list" id="transactionList">
+          <div class="empty-state" style="padding: 30px;">
+            <div>لا توجد معاملات</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⭐ سجل نقاط الولاء -->
+      <div class="detail-content" id="tabLoyalty">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px;margin-bottom:14px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.25);border-radius:12px;">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">رصيد النقاط</div>
+            <div id="loyaltyPointsBalance" style="font-size:24px;font-weight:900;color:#f59e0b;">0</div>
+            <div id="loyaltyPointsValue" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+          </div>
+          <button class="btn btn-secondary" id="loyaltyAdjustBtn" data-permission="admin" onclick="openLoyaltyAdjustModal()">⚖️ تسوية نقاط</button>
+        </div>
+        <div class="transaction-list" id="loyaltyTransactionList">
+          <div class="empty-state" style="padding: 30px;">
+            <div>لا توجد حركات نقاط</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-content" id="tabStats">
+        <div class="info-grid">
+          <div class="info-item">
+            <label>إجمالي المشتريات</label>
+            <span id="detailTotalPurchases">—</span>
+          </div>
+          <div class="info-item">
+            <label>إجمالي المدفوعات</label>
+            <span id="detailTotalPayments">—</span>
+          </div>
+          <div class="info-item">
+            <label>متوسط الفاتورة</label>
+            <span id="detailAvgInvoice">—</span>
+          </div>
+          <div class="info-item">
+            <label>آخر عملية</label>
+            <span id="detailLastActivity">—</span>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeDetailsModal()">إغلاق</button>
+        <button class="btn btn-primary" onclick="editFromDetails()">✏️ تعديل</button>
+        <button class="btn btn-success" id="btnPayFromDetails" onclick="payFromDetails()" data-permission="admin">💰 تحصيل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Statement Modal - كشف الحساب -->
+  <div class="modal" id="statementModal">
+    <div class="modal-content large">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          <span>📄</span>
+          كشف حساب العميل
+        </h2>
+        <button class="modal-close" onclick="closeStatementModal()">✕</button>
+      </div>
+      <div class="modal-body">
+      
+      <div class="statement-header" id="statementHeader">
+        <div class="statement-client-info">
+          <div class="statement-client-avatar">👤</div>
+          <div style="min-width:0;">
+            <span style="display:block;font-size:10px;color:var(--muted);font-weight:700;margin-bottom:3px;">حساب العميل</span>
+            <h3 id="statementClientName">—</h3>
+            <p id="statementClientPhone">—</p>
+          </div>
+        </div>
+        <div class="statement-summary">
+          <div class="summary-item sales">
+            <span class="summary-label">إجمالي المبيعات</span>
+            <span class="summary-value" id="statementTotalSales">0 ج.م</span>
+          </div>
+          <div class="summary-item payments">
+            <span class="summary-label">إجمالي المدفوعات</span>
+            <span class="summary-value" id="statementTotalPayments">0 ج.م</span>
+          </div>
+          <div class="summary-item returns" id="statementReturnsItem" style="display:none;">
+            <span class="summary-label">إجمالي المرتجعات</span>
+            <span class="summary-value" id="statementTotalReturns" style="color:var(--warning)">0 ج.م</span>
+          </div>
+          <div class="summary-item balance">
+            <span class="summary-label">صافي الرصيد</span>
+            <span class="summary-value" id="statementBalance">0 ج.م</span>
+            <span class="statement-balance-status" id="statementBalanceStatus">الحساب متعادل</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="statement-filters">
+        <div class="statement-date-field">
+          <label style="font-size: 12px; color: var(--muted);">من:</label>
+          <input type="date" class="form-control" id="statementDateFrom" style="width: 140px; padding: 6px 10px; font-size: 12px;"/>
+        </div>
+        <div class="statement-date-field">
+          <label style="font-size: 12px; color: var(--muted);">إلى:</label>
+          <input type="date" class="form-control" id="statementDateTo" style="width: 140px; padding: 6px 10px; font-size: 12px;"/>
+        </div>
+        <div class="statement-range-buttons">
+          <button class="btn btn-sm btn-ghost" onclick="setStatementDateRange('week')" style="padding: 5px 10px; font-size: 11px;">أسبوع</button>
+          <button class="btn btn-sm btn-ghost" onclick="setStatementDateRange('month')" style="padding: 5px 10px; font-size: 11px; background: rgba(59,130,246,0.15); color: var(--primary);">شهر</button>
+          <button class="btn btn-sm btn-ghost" onclick="setStatementDateRange('3months')" style="padding: 5px 10px; font-size: 11px;">3 شهور</button>
+          <button class="btn btn-sm btn-ghost" onclick="setStatementDateRange('year')" style="padding: 5px 10px; font-size: 11px;">سنة</button>
+          <button class="btn btn-sm btn-ghost" onclick="setStatementDateRange('all')" style="padding: 5px 10px; font-size: 11px;">الكل</button>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="filterStatement()" style="padding: 6px 14px;">🔍 تطبيق</button>
+        <span id="statementFilterInfo" style="font-size: 11px; color: var(--muted); margin-right: auto;"></span>
+      </div>
+
+      <div class="statement-table-container">
+        <table class="statement-table">
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>النوع</th>
+              <th>البيان</th>
+              <th>عليه</th>
+              <th>دفع</th>
+              <th>الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="statementTableBody">
+            <tr>
+              <td colspan="6" class="empty-state" style="padding: 30px;">
+                <div>جاري تحميل البيانات...</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- قسم خطط التقسيط -->
+      <div id="installmentPlansSection" style="display:none;padding:16px;">
+        <h3 style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+          <span>📋</span> خطط التقسيط
+        </h3>
+        <div id="installmentPlansList" style="display:flex;flex-direction:column;gap:12px;">
+          <!-- يُملأ ديناميكياً -->
+        </div>
+      </div>
+      </div>
+      <div class="modal-footer statement-footer">
+        <div class="statement-footer-group">
+          <button class="btn" onclick="openCashEntryModal('receipt')" style="background: linear-gradient(135deg, #10b981, #059669); color: white;">💵 قبض</button>
+          <button class="btn" onclick="openCashEntryModal('disbursement')" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white;">💸 صرف</button>
+          <button class="btn" onclick="openManualEntryModal()" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white;">✍️ قيد يدوي</button>
+        </div>
+        <div class="statement-footer-group">
+          <button class="btn statement-whatsapp-btn" onclick="shareClientWhatsApp(currentStatementClient?.id)">📱 إرسال PDF واتساب</button>
+          <button class="btn" onclick="exportClientStatementPDF(currentStatementClient?.id)" style="background: linear-gradient(135deg, #ef4444, #dc2626); color: white;">📄 حفظ PDF</button>
+          <button class="btn btn-primary" onclick="printClientStatement(currentStatementClient?.id)">🖨️ طباعة</button>
+          <button class="btn btn-success" onclick="exportStatement()">📊 Excel</button>
+          <button class="btn btn-secondary" onclick="closeStatementModal()">إغلاق</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✍️ نافذة القيد اليدوي (تعديل ذمم بدون حركة خزينة) -->
+  <div class="modal" id="manualEntryModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title"><span>✍️</span> قيد يدوي على حساب العميل</h2>
+        <button class="modal-close" onclick="closeManualEntryModal()">✕</button>
+      </div>
+      <form id="manualEntryForm" onsubmit="event.preventDefault(); saveClientAdjustment();">
+        <div class="modal-body" style="padding: 20px; display:flex; flex-direction:column; gap:16px;">
+          <div style="padding:10px 14px; background:var(--bg-tertiary); border-radius:8px; font-size:13px;">
+            العميل: <strong id="manualEntryClientName">—</strong>
+            <div style="font-size:11px; color:var(--muted); margin-top:4px;">القيد يعدّل رصيد الذمم فقط — لا يحرّك الخزينة.</div>
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:8px;">نوع القيد</label>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <label style="flex:1; min-width:160px; display:flex; align-items:center; gap:8px; cursor:pointer; padding:10px 14px; background:var(--bg-secondary); border:2px solid var(--danger); border-radius:8px;" id="manualEntryIncreaseLabel">
+                <input type="radio" name="manualEntryEffect" value="increase" checked style="accent-color:var(--danger);">
+                <div>
+                  <div style="font-weight:600;">➕ على العميل (دين)</div>
+                  <div style="font-size:11px; color:var(--muted);">يزيد المستحق عليه</div>
+                </div>
+              </label>
+              <label style="flex:1; min-width:160px; display:flex; align-items:center; gap:8px; cursor:pointer; padding:10px 14px; background:var(--bg-secondary); border:2px solid var(--border); border-radius:8px;" id="manualEntryDecreaseLabel">
+                <input type="radio" name="manualEntryEffect" value="decrease" style="accent-color:var(--success);">
+                <div>
+                  <div style="font-weight:600;">➖ للعميل (رصيد له)</div>
+                  <div style="font-size:11px; color:var(--muted);">يقلّل المستحق عليه</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:6px;">المبلغ (ج.م)</label>
+            <input type="number" id="manualEntryAmount" class="form-control" min="0.01" step="0.01" required placeholder="0.00" style="width:100%;">
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:6px;">البيان / السبب</label>
+            <input type="text" id="manualEntryDescription" class="form-control" maxlength="200" placeholder="مثال: تسوية رصيد قديم" style="width:100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeManualEntryModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary">💾 حفظ القيد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 💵 نافذة القبض والصرف (حركة خزينة فعلية على حساب العميل) -->
+  <div class="modal" id="cashEntryModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title"><span id="cashEntryIcon">💵</span> <span id="cashEntryTitle">قبض من العميل</span></h2>
+        <button class="modal-close" onclick="closeCashEntryModal()">✕</button>
+      </div>
+      <form id="cashEntryForm" onsubmit="event.preventDefault(); saveCashEntry();">
+        <div class="modal-body" style="padding: 20px; display:flex; flex-direction:column; gap:16px;">
+          <div style="padding:10px 14px; background:var(--bg-tertiary); border-radius:8px; font-size:13px;">
+            العميل: <strong id="cashEntryClientName">—</strong>
+            <div id="cashEntryHint" style="font-size:11px; color:var(--muted); margin-top:4px;"></div>
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:6px;">المبلغ (ج.م)</label>
+            <input type="number" id="cashEntryAmount" class="form-control" min="0.01" step="0.01" required placeholder="0.00" style="width:100%;">
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:6px;">المحفظة / الخزينة</label>
+            <select id="cashEntryWallet" class="form-control" style="width:100%;"></select>
+          </div>
+
+          <div>
+            <label style="font-weight:600; display:block; margin-bottom:6px;">البيان / السبب</label>
+            <input type="text" id="cashEntryNotes" class="form-control" maxlength="200" placeholder="مثال: دفعة مقدمة" style="width:100%;">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeCashEntryModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary" id="cashEntrySubmitBtn">💾 حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <script src="libs/xlsx.full.min.js"></script>
+  <!-- سكانر الباركود بيبعت Enter بعد المسح، وفورمات العميل/التحصيل/الصرف
+       والقيد اليدوي والقبض كلها <form> بـsubmit — يعني مسحة واحدة كانت
+       بتحفظ فورم نص-مكتمل. form-flow بيخلي Enter ينقل للخانة اللي بعدها.
+       سيليكتوره بيطابق `.modal` وهي اتفاقية الغلاف في الصفحة دي، فمفيش
+       حاجة زيادة مطلوبة. كل مودال فيه زرار submit واحد بس فمفيش
+       حاجة لـ[data-save]. -->
+  <script src="js/form-flow.js"></script>
+  <script src="js/wh-row-menu.js"></script>
+  <!-- 📝 سبب القبض/الصرف في كشف الحساب (دوال نقية — tests/client-statement-reason.test.js) -->
+  <script src="js/client-statement-reason.js"></script>
+  <!-- 📄 بناء الكشف المشترك للشاشة والطباعة والـPDF (tests/client-statement-builder.test.js) -->
+  <script src="js/client-statement-builder.js"></script>
+  <script src="clients.js"></script>
+  <script>
+    let allClients = [];
+    // ⚠️ الحالة القديمة اتشالت — `listState` بقت المصدر الوحيد.
+    // الأسماء دي باقية كـaliases عشان أي كود قديم مايكسرش، بس القيم
+    // بتتقرا من `listState`/`listPagination` مش بتتخزّن هنا.
+    let currentFilter = 'all';
+    let currentDetailClient = null;
+    let currentStatementClient = null;
+    let statementTransactions = [];
+    
+    // Pagination — الترقيم server-side (Phase 4)؛ حجم الصفحة والفلترة
+    // بقوا في listState، فاتشال itemsPerPage/filteredClients.
+    let currentPage = 1;
+    let totalPages = 1;
+
+    // Sorting
+    let currentSort = { field: 'id', direction: 'asc' };
+    
+    // Category filter
+    let activeCategories = [];
+
+    // SoundFX is already defined in shared.js - use window.SoundFX
+
+    // ملحوظة: `updateTime` و`setInterval` كل ثانية اتشالوا مع الهيدر —
+    // كانوا بيكتبوا في `#currentTime` اللي جوه هيدر مخفي في وضع SPA.
+    // تايمر شغال 24 ساعة عشان عنصر محدش شايفه.
+
+    // Toast notifications
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      // الرسايل بتحمل `error.message` جاي من رد السيرفر — مهرّبة (صفر
+      // مستدعي بيمرر HTML، اتفحصوا كلهم)
+      toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : '⚠️'}</span> ${escapeHtml(message)}`;
+      container.appendChild(toast);
+      
+      // Play sound
+      if (type === 'success') SoundFX.play('success');
+      else if (type === 'error') SoundFX.play('error');
+      
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    // Filter functionality
+    function setFilter(filter) {
+      currentFilter = filter;
+      currentPage = 1; // Reset to first page
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active', 'danger', 'success');
+        if (btn.dataset.filter === filter) {
+          btn.classList.add('active');
+          if (filter === 'debt') btn.classList.add('danger');
+          if (filter === 'credit') btn.classList.add('success');
+        }
+      });
+      reloadClients({ filter: filter, page: 1 });
+      SoundFX.play('click');
+    }
+
+    // Category toggle
+    function toggleCategory(category) {
+      const btn = document.querySelector(`.category-btn[data-category="${category}"]`);
+      const index = activeCategories.indexOf(category);
+      
+      if (index > -1) {
+        activeCategories.splice(index, 1);
+        btn.classList.remove('active', category);
+      } else {
+        activeCategories.push(category);
+        btn.classList.add('active', category);
+      }
+      
+      reloadClients({ categories: activeCategories.slice(), page: 1 });
+      SoundFX.play('click');
+    }
+
+    // Sort table
+    function sortTable(field) {
+      if (currentSort.field === field) {
+        currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        currentSort.field = field;
+        currentSort.direction = 'asc';
+      }
+      
+      // Update header styles
+      document.querySelectorAll('th.sortable').forEach(th => {
+        th.classList.remove('asc', 'desc');
+        if (th.dataset.sort === field) {
+          th.classList.add(currentSort.direction);
+        }
+      });
+      
+      reloadClients({ sort: currentSort.field, dir: currentSort.direction, page: 1 });
+      SoundFX.play('click');
+    }
+
+    // Get client category
+    // ═══════════════════════════════════════════════════════════════
+    // 🏷️ عتبات الفئات — **من السيرفر** (Phase 4)
+    // ═══════════════════════════════════════════════════════════════
+    // كانت أرقامًا حرفية هنا (3000/50000/30) وفي `checkAlerts` (5000)
+    // وفي صف الجدول (5000) — نفس المفهوم بأرقام مختلفة. دلوقتي السيرفر
+    // بيفلتر بالعتبات دي **وبيشحنها** في `clients?stats=true`، فالشارة
+    // اللي بتتعرض والفلتر اللي بيتطبّق مستحيل يفترقوا.
+    // القيم تحت fallback بس لو الرد القديم من غير `tiers`.
+    let CLIENT_TIERS = { vip_purchases: 50000, late_balance: 3000, late_days: 30, new_days: 30, high_debt: 5000 };
+
+    function getClientCategory(client) {
+      const categories = [];
+      const balance = client.balance || 0;
+      const createdAt = new Date(client.created_at);
+      const now = new Date();
+      const daysSinceCreated = Math.floor((now - createdAt) / (1000 * 60 * 60 * 24));
+
+      // Check for stored category
+      if (client.category === 'vip') categories.push('vip');
+
+      if (daysSinceCreated <= CLIENT_TIERS.new_days) categories.push('new');
+
+      if (balance > CLIENT_TIERS.late_balance) {
+        const lastActivity = client.last_activity ? new Date(client.last_activity) : createdAt;
+        const daysSinceActivity = Math.floor((now - lastActivity) / (1000 * 60 * 60 * 24));
+        if (daysSinceActivity > CLIENT_TIERS.late_days) categories.push('late');
+      }
+
+      if ((client.total_purchases || 0) > CLIENT_TIERS.vip_purchases) categories.push('vip');
+      
+      return categories;
+    }
+
+    // Enhanced stats loading
+    async function loadStats() {
+      try {
+        // ⚡ العملاء + المبيعات (للعمود «عدد الفواتير» وآخر نشاط) + **الكروت
+        //    من السيرفر**. الكروت كانت بتتحسب من `data` المحمّلة — المبتورة
+        //    بسقف الصفوف — ودلالة «الذمم» فيها كانت مختلفة عن التنبيهات.
+        //    `clients?stats=true` بيحسبها على **كل** العملاء بـclientBalanceSQL.
+        // ⚠️ `loadStats` كانت بتجيب **كل** العملاء (المسار غير المرقّم)
+        //    وترسم بيهم الجدول في آخرها — يعني بتدهس الصفحة المرقّمة اللي
+        //    `reloadClients` رسمتها لتوّها. اتشال الطلب ده والرسم.
+        //    وكانت بتجيب **كل** المبيعات عشان تحسب `total_purchases`
+        //    و`last_activity` للشارات — والاتنين بقوا أعمدة في استعلام
+        //    القائمة نفسه، فالشارة والفلتر على نفس الرقم.
+        //    الكروت من `stats=true` والجدول من `reloadClients`.
+        const statsRes = await fetch('elos-db://clients?stats=true');
+        const srvStats = statsRes.ok ? await statsRes.json().catch(() => null) : null;
+        
+        
+        // ═══════════════════════════════════════════════════════════
+        // الكروت الستة — من السيرفر (Phase 2)
+        // ═══════════════════════════════════════════════════════════
+        // كانت كلها بتتحسب من `data` (الصفحة المحمّلة، **مبتورة بسقف
+        // الصفوف**) وبدلالة محلية. دلوقتي `clients?stats=true` بيحسبها
+        // على كل العملاء بـ`clientBalanceSQL`، و«تحصيلات اليوم» بيجمع
+        // التلات مصادر (فاتورة + صفحة العملاء + نقطة البيع) في SQL.
+        // ⚠️ الـfallback كان `?? data.length` — و`data` **مبقاش موجود**
+        // بعد ما Phase 4 شالت طلب «كل العملاء» من هنا. يعني أول ما
+        // `stats=true` يفشل (جلسة منتهية مثلًا) الدالة كانت ترمي
+        // ReferenceError وتسيب الشريط كله فاضي بدل ما تعرض أصفار.
+        // اتكشف وأنا بفحص الهجرة البصرية — الجلسة خلصت فبان.
+        const st = srvStats || {};
+        if (st.tiers) CLIENT_TIERS = st.tiers;   // العتبات من السيرفر
+        const totalClients   = st.total_clients   ?? 0;
+        const totalDebt      = st.total_debt      ?? 0;
+        const debtorsCount   = st.debtors_count   ?? 0;
+        const todayPayments  = st.today_collected ?? 0;
+        const highestDebtVal = st.highest_debt    ?? 0;
+        const highestDebtNm  = st.highest_debt_name ?? '—';
+        const newThisMonth   = st.new_this_month  ?? 0;
+        const avgBalance     = st.avg_balance     ?? 0;
+
+        // Update UI
+        document.getElementById('statTotal').textContent = totalClients;
+        // 💰 الأرقام كاملة بالجنيه — الاختصار الافتراضي (1.2M) كان بيخفي الرقم الحقيقي
+        //    لما الذمم تعدي المليون، والمستخدمين طلبوا يشوفوا المبلغ بالظبط
+        document.getElementById('statDebt').textContent = fmtMoney(totalDebt, { abbrev: false });
+        document.getElementById('statDebtCount').textContent = debtorsCount + ' عميل';
+        document.getElementById('statTodayPayments').textContent = fmtMoney(todayPayments, { abbrev: false });
+        document.getElementById('statHighestDebt').textContent = highestDebtVal > 0 ? fmtMoney(highestDebtVal, { abbrev: false }) : '0';
+        document.getElementById('statHighestDebtName').textContent = highestDebtNm || '—';
+        document.getElementById('statNewMonth').textContent = newThisMonth;
+        document.getElementById('statAvgBalance').textContent = fmtMoney(avgBalance, { abbrev: false });
+
+        // التنبيهات بعدّاداتها من السيرفر (على كل العملاء)
+        checkAlerts(srvStats);
+        
+      } catch (error) {
+        console.error('Error loading stats:', error);
+      }
+    }
+
+    // Smart alerts
+    // ═══════════════════════════════════════════════════════════════
+    // 🚨 التنبيهات — عدّاداتها من السيرفر (Phase 4)
+    // ═══════════════════════════════════════════════════════════════
+    // كانت بتعدّ من المصفوفة المحمّلة. بعد ما الترقيم بقى server-side
+    // المصفوفة دي فيها **صفحة واحدة بس** — فالتنبيه كان هيقول «3 عملاء
+    // برصيد عالي» والحقيقة 40. العدّادات دلوقتي من `clients?stats=true`
+    // (على كل العملاء) وبنفس عتبة الفلترة.
+    // كان شريطين بعرض الشاشة فوق الكروت — بيدفعوا الجدول تحت. بقوا
+    // شرايح في نفس شريط المؤشرات، و`is-empty` بتخفيهم لوحدها لما
+    // يبقى مفيش تنبيه (القاعدة في warehouse.css).
+    function checkAlerts(srvStats) {
+      const st = srvStats || {};
+      const highDebtCount = Number(st.high_debt_count) || 0;
+      const noPhoneCount  = Number(st.no_phone_count)  || 0;
+
+      const chipDebt = document.getElementById('alertHighDebt');
+      chipDebt.classList.toggle('is-empty', highDebtCount === 0);
+      chipDebt.title = `العتبة ${fmtMoney(CLIENT_TIERS.high_debt)} — من CLIENT_TIERS.high_debt في السيرفر · اضغط لفلترة المدينين`;
+      chipDebt.innerHTML = highDebtCount === 0 ? '' :
+        `<i data-lucide="siren"></i><span>مديونية عالية</span><strong>${highDebtCount}</strong>`;
+
+      const chipPhone = document.getElementById('alertNoPhone');
+      chipPhone.classList.toggle('is-empty', noPhoneCount <= 3);
+      chipPhone.title = 'عملاء من غير رقم هاتف — التنبيه بيظهر فوق 3';
+      chipPhone.innerHTML = noPhoneCount <= 3 ? '' :
+        `<i data-lucide="phone-off"></i><span>بلا هاتف</span><strong>${noPhoneCount}</strong>`;
+
+      document.getElementById('alertSep').style.display =
+        (highDebtCount > 0 || noPhoneCount > 3) ? '' : 'none';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Enhanced render with filter, sort and pagination
+    // ═══════════════════════════════════════════════════════════════
+    // 📋 قائمة العملاء — الفلترة والفرز والترقيم **من السيرفر** (Phase 4)
+    // ═══════════════════════════════════════════════════════════════
+    // كل ده كان بيتعمل هنا على `allClients` المحمّلة — واللي كان بيسبب
+    // تلات باجات مترابطة:
+    //  ١. **سقف 500**: السيرفر بيرجّع 500 صف بحد أقصى، والفلترة والفرز
+    //     بيشتغلوا عليهم بس. محل عنده 700 عميل: «أعلى مديونية» ممكن
+    //     تكون في الـ200 اللي مارجعوش أصلاً.
+    //  ٢. **«صفحة 2 بتلغي البحث»**: الترقيم كان محلي والبحث كان بيروح
+    //     للسيرفر — فأول ما تنقل صفحة، الطلب بيروح من غير `q`.
+    //  ٣. **«الأرقام بترجع قديمة بعد الدفع»**: بعد التحصيل الصفحة كانت
+    //     بتعيد الفلترة على النسخة القديمة في الذاكرة.
+    // دلوقتي حالة واحدة (`listState`) بتتحول لكويري واحد، والرد بيترسم
+    // زي ما هو. `renderClients` بقت **رسم بس** — بلا أي منطق.
+
+    const listState = { page: 1, pageSize: 50, q: '', filter: 'all', categories: [], sort: 'id', dir: 'desc' };
+    let listPagination = { page: 1, total: 0, totalPages: 1 };
+
+    async function reloadClients(opts) {
+      Object.assign(listState, opts || {});
+      const p = new URLSearchParams({
+        page: listState.page,
+        pageSize: listState.pageSize,
+        filter: listState.filter,
+        sort: listState.sort,
+        dir: listState.dir
+      });
+      if (listState.q) p.set('q', listState.q);
+      if (listState.categories.length) p.set('categories', listState.categories.join(','));
+      try {
+        const res = await fetch('elos-db://clients?' + p.toString());
+        if (!res.ok) throw new Error(await res.text());
+        const body = await res.json();
+        const rows = Array.isArray(body) ? body : (body.data || []);
+        listPagination = body.pagination || { page: 1, total: rows.length, totalPages: 1 };
+        allClients = rows;
+        renderClients(rows);
+        const from = listPagination.total ? (listPagination.page - 1) * listState.pageSize + 1 : 0;
+        updatePagination(from, from ? from + rows.length - 1 : 0, listPagination.total);
+      } catch (e) {
+        console.error('[Clients] reload failed:', e);
+        showToast('فشل تحميل قائمة العملاء', 'error');
+      }
+    }
+    window.reloadClients = reloadClients;
+
+    // رسم بس — الصفوف بتيجي جاهزة مفلترة ومرتّبة ومقطوعة من السيرفر
+    // ═══════════════════════════════════════════════════════════════
+    // ☑️ التحديد المتعدد — التحديد بيفضل محفوظ وانت بتقلّب الصفحات/الفلاتر
+    //    (Map: id → {name, balance}) عشان الحذف يعرف مين عليه فلوس.
+    // ═══════════════════════════════════════════════════════════════
+    const selectedClients = new Map();
+
+    function updateClientsBulkBar() {
+      const bar = document.getElementById('clientsBulkBar');
+      if (bar) bar.style.display = selectedClients.size ? 'flex' : 'none';
+      const cnt = document.getElementById('clientsBulkCount');
+      if (cnt) cnt.textContent = `${selectedClients.size} عميل محدد`;
+      const all = document.getElementById('clientsSelectAll');
+      const boxes = [...document.querySelectorAll('#clientsTable .client-select')];
+      if (all) {
+        const n = boxes.filter(b => b.checked).length;
+        all.checked = boxes.length > 0 && n === boxes.length;
+        all.indeterminate = n > 0 && n < boxes.length;
+      }
+    }
+
+    window.toggleClientSelection = function(id, on) {
+      const c = (allClients || []).find(x => x.id === id);
+      if (on) selectedClients.set(id, { name: c ? c.name : String(id), balance: Number(c && c.balance) || 0 });
+      else selectedClients.delete(id);
+      document.querySelector(`#clientsTable .client-select[data-id="${id}"]`)?.closest('tr')?.classList.toggle('row-selected', !!on);
+      updateClientsBulkBar();
+    };
+
+    window.toggleSelectAllClients = function(on) {
+      document.querySelectorAll('#clientsTable .client-select').forEach(b => {
+        b.checked = on;
+        window.toggleClientSelection(Number(b.dataset.id), on);
+      });
+    };
+
+    window.clearClientSelection = function() {
+      selectedClients.clear();
+      document.querySelectorAll('#clientsTable .client-select').forEach(b => { b.checked = false; b.closest('tr')?.classList.remove('row-selected'); });
+      updateClientsBulkBar();
+    };
+
+    // 🗑️ حذف المحدد — نفس مسار الحذف الفردي (clients-delete) واحد واحد.
+    //    🔴 العميل اللي عليه أو ليه رصيد **مش بيتحذف** في الحذف الجماعي: العميل
+    //    اللي ملوش مبيعات بيتمسح نهائي حتى لو عليه دين (صيانة/رصيد افتتاحي)،
+    //    والجماعي ممكن يضيّع فلوس من غير ما حد ياخد باله. الفردي زي ما هو.
+    window.bulkDeleteClients = async function() {
+      if (typeof checkPermission === 'function' && !checkPermission('delete')) return;
+      if (!selectedClients.size) return;
+      const entries = [...selectedClients.entries()];
+      const withBalance = entries.filter(([, c]) => Math.abs(c.balance) > 0.005);
+      const deletable = entries.filter(([, c]) => Math.abs(c.balance) <= 0.005);
+      if (!deletable.length) {
+        showToast('كل العملاء المحددين عليهم أو ليهم رصيد — سوّي الرصيد الأول أو احذفهم واحد واحد', 'warning', 5000);
+        return;
+      }
+      let msg = `حذف ${deletable.length} عميل؟\n\nاللي ليهم مبيعات هيتخفوا من القائمة وسجلاتهم محفوظة، واللي ملهمش هيتحذفوا نهائي.`;
+      if (withBalance.length) {
+        msg += `\n\n⚠️ ${withBalance.length} عميل مش هيتحذف لأن عليه أو ليه رصيد:\n` +
+          withBalance.slice(0, 8).map(([, c]) => `• ${c.name} (${fmtMoney(c.balance, { abbrev: false })})`).join('\n') +
+          (withBalance.length > 8 ? `\n… و${withBalance.length - 8} كمان` : '');
+      }
+      const ok = await showConfirm(msg, `حذف ${deletable.length}`, 'إلغاء', 'danger');
+      if (!ok) return;
+
+      let hard = 0, soft = 0;
+      const failed = [];
+      for (const [id, c] of deletable) {
+        try {
+          const res = await fetch('elos-db://clients-delete', { method: 'POST', body: JSON.stringify({ id }) });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || 'فشل');
+          if (data.softDeleted) soft++; else hard++;
+          selectedClients.delete(id);
+        } catch (e) {
+          failed.push(c.name);
+        }
+      }
+      const parts = [];
+      if (hard) parts.push(`${hard} اتحذفوا نهائي`);
+      if (soft) parts.push(`${soft} اتخفوا (ليهم مبيعات)`);
+      if (withBalance.length) parts.push(`${withBalance.length} اتسابوا (عليهم رصيد)`);
+      if (failed.length) parts.push(`${failed.length} فشلوا: ${failed.slice(0, 5).join('، ')}`);
+      showToast(parts.join(' · '), failed.length ? 'warning' : 'success', 6000);
+      // اللي اتسابوا بيفضلوا محددين عشان تشوفهم
+      if (typeof loadClients === 'function') await loadClients(); else await reloadClients();
+      updateClientsBulkBar();
+    };
+
+    function renderClients(data) {
+      const tbody = document.getElementById('clientsTable');
+      const pageData = data || [];
+
+      if (!pageData.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="empty-state">
+              <div class="empty-state-icon">👥</div>
+              <div>لا توجد نتائج</div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+      setTimeout(updateClientsBulkBar, 0);
+      tbody.innerHTML = pageData.map(client => {
+        const balance = client.balance || 0;
+        // كل حقل جاي من الداتا بيعدي على escapeHtml الموحّدة (decode-ثم-escape):
+        // الجدول ده كان بيرندر الاسم/التليفون/العنوان **خام** — أي عميل اسمه
+        // `<img onerror=...>` كان بينفّذ. الـinitials كمان مشتقة من الاسم.
+        const initials = escapeHtml((function(n){ if(!n) return '?'; const p=String(n).trim().split(/\s+/); return (p.length>=2 ? (p[0][0]+p[1][0]) : String(n).substring(0,2)); })(client.name));
+        const nameHtml = escapeHtml(client.name);
+        const phoneHtml = escapeHtml(client.phone || '—');
+        const addressHtml = escapeHtml(client.address || '—');
+        const isHighDebt = balance > CLIENT_TIERS.high_debt;
+        const categories = getClientCategory(client);
+        
+        const balanceBadge = balance > 0
+          ? `<span class="badge badge-negative">${fmtMoney(balance, { abbrev: false })}</span>`
+          : balance < 0
+          ? `<span class="badge badge-positive">${fmtMoney(Math.abs(balance), { abbrev: false })}</span>`
+          : `<span class="badge badge-zero">متوازن</span>`;
+        
+        const _dateOpts = { year: 'numeric', month: 'short', day: 'numeric' };
+        const lastActivity = client.last_activity
+          ? new Date(client.last_activity).toLocaleDateString('ar-EG-u-nu-latn', _dateOpts)
+          : new Date(client.created_at).toLocaleDateString('ar-EG-u-nu-latn', _dateOpts);
+        
+        // الشارات جوه سطر الميتا نفسه — سطر تالت مستقل كان بيوصّل
+        // ارتفاع الصف لـ110px والجدول كله يبان «تقيل»
+        let tagsHtml = '';
+        if (categories.includes('vip')) tagsHtml += '<span class="tag tag-vip">VIP</span>';
+        if (categories.includes('new')) tagsHtml += '<span class="tag tag-new">جديد</span>';
+        if (categories.includes('late')) tagsHtml += '<span class="tag tag-late">متأخر</span>';
+
+        // ✅ شارة نوع العميل (مُشتقة من النشاط: مبيعات / صيانة / الاتنين)
+        const _et = client.effective_type || client.client_type || 'sales';
+        const _tc = _et === 'both' ? ['الاتنين', '#8b5cf6', '139,92,246']
+          : _et === 'repair' ? ['صيانة', '#06b6d4', '6,182,212']
+          : ['مبيعات', '#3b82f6', '59,130,246'];
+        const typeBadge = `<span style="display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(${_tc[2]},0.12);color:${_tc[1]};margin-right:6px;">${_tc[0]}</span>`;
+
+        return `
+          <tr class="${isHighDebt ? 'row-danger' : ''} clickable-row${selectedClients.has(client.id) ? ' row-selected' : ''}" onclick="viewClientDetails(${client.id})">
+            <td class="col-select" onclick="event.stopPropagation()"><input type="checkbox" class="client-select" data-id="${client.id}" ${selectedClients.has(client.id) ? 'checked' : ''} onchange="toggleClientSelection(${client.id}, this.checked)"></td>
+            <td>${client.id}</td>
+            <td>
+              <div class="client-info">
+                <div class="client-avatar">${initials}</div>
+                <div>
+                  <div class="client-name">${nameHtml} ${client.notes ? '<span class="has-notes" title="يوجد ملاحظات">📝</span>' : ''}</div>
+                  <div class="client-meta">
+                    ${typeBadge}${tagsHtml}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td><span class="client-phone-cell" dir="ltr">${phoneHtml}</span></td>
+            <td>${addressHtml}</td>
+            <td>${balanceBadge}</td>
+            <td>${client.invoice_count || client.invoices_count || 0}</td>
+            <td><span class="last-activity">${lastActivity}</span></td>
+            <td onclick="event.stopPropagation()">
+              <div class="wh-row-actions">
+                <button class="wh-row-btn" onclick="openStatementModal(${client.id})" title="كشف حساب" aria-label="كشف حساب">
+                  <i data-lucide="file-text"></i>
+                </button>
+                ${balance > 0 && window.currentUser?.role === 'admin' ? `
+                <button class="wh-row-btn" onclick="openPaymentModal(${client.id})" title="تحصيل دفعة" aria-label="تحصيل دفعة">
+                  <i data-lucide="hand-coins"></i>
+                </button>
+                ` : ''}
+                <div class="wh-menu">
+                  <button class="wh-row-btn" onclick="toggleWhRowMenu(event)" title="إجراءات أكتر" aria-label="إجراءات أكتر">
+                    <i data-lucide="more-horizontal"></i>
+                  </button>
+                  <div class="wh-menu-list">
+                    <button class="wh-menu-item" onclick="closeWhRowMenus(); editClient(${client.id})">
+                      <i data-lucide="pencil"></i><span>تعديل البيانات</span>
+                    </button>
+                    ${client.phone ? `
+                    <button class="wh-menu-item" onclick="closeWhRowMenus(); sendWhatsAppStatement(${client.id}, '${escapeJsAttr(client.phone)}', '${escapeJsAttr(client.name)}')">
+                      <i data-lucide="message-circle"></i><span>كشف على واتساب</span>
+                    </button>
+                    ` : ''}
+                    <button class="wh-menu-item" onclick="closeWhRowMenus(); deleteClient(${client.id})">
+                      <i data-lucide="trash-2"></i><span>حذف العميل</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // ✅ ترقية الإيموجي لأيقونات Lucide (يتدهور بأمان للإيموجي لو Lucide غير محمّل)
+      if (window.LucideInit) window.LucideInit.autoReplaceEmojis(tbody);
+    }
+
+    // Update pagination UI
+    function updatePagination(from, to, total) {
+      // الأرقام دي كلها من رد السيرفر — `total` هو **إجمالي المطابقين**
+      // مش عدد اللي في الذاكرة، فالعدّاد بقى بيقول الحقيقة على أي عدد.
+      const cur = listPagination.page || 1;
+      const pages = listPagination.totalPages || 1;
+      currentPage = cur; totalPages = pages;   // aliases للكود القديم
+      document.getElementById('paginationInfo').textContent = `عرض ${from} - ${to} من ${total} عميل`;
+      document.getElementById('floatingPageInfo').textContent = `صفحة ${cur} من ${pages}`;
+      // سطر تحت العنوان: المستخدم يعرف إيه المعروض من غير ما ينزل لآخر الجدول
+      const sub = document.getElementById('clientsSubtitle');
+      if (sub) sub.textContent = `${total} عميل · معروض ${from}–${to} · صفحة ${cur} من ${pages}`;
+
+      // Update buttons state
+      document.getElementById('btnFirst').disabled = cur === 1;
+      document.getElementById('btnPrev').disabled = cur === 1;
+      document.getElementById('btnNext').disabled = cur >= pages;
+      document.getElementById('btnLast').disabled = cur >= pages;
+      
+      // Generate page numbers
+      const pageNumbersContainer = document.getElementById('pageNumbers');
+      let pageNumbersHTML = '';
+      
+      const maxVisible = 5;
+      let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+      let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+      
+      if (endPage - startPage < maxVisible - 1) {
+        startPage = Math.max(1, endPage - maxVisible + 1);
+      }
+      
+      for (let i = startPage; i <= endPage; i++) {
+        pageNumbersHTML += `
+          <button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>
+        `;
+      }
+      
+      pageNumbersContainer.innerHTML = pageNumbersHTML;
+    }
+
+    // Pagination functions
+    // التنقل بين الصفحات بيطلب من السيرفر ومعاه **كل** الحالة (بحث +
+    // فلتر + فئات + فرز) — ده اللي بيقفل باج «صفحة 2 بتلغي البحث».
+    function goToPage(page) {
+      const p = Math.max(1, Math.min(Number(page) || 1, listPagination.totalPages || 1));
+      reloadClients({ page: p });
+      scrollToTop();
+    }
+
+    function prevPage() {
+      if (listPagination.page > 1) goToPage(listPagination.page - 1);
+    }
+
+    function nextPage() {
+      if (listPagination.page < (listPagination.totalPages || 1)) goToPage(listPagination.page + 1);
+    }
+
+    function scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Floating nav visibility on scroll
+    function checkScrollPosition() {
+      const scrollPosition = window.scrollY;
+      const windowHeight = window.innerHeight;
+      const documentHeight = document.documentElement.scrollHeight;
+      const scrollPercentage = (scrollPosition + windowHeight) / documentHeight;
+      
+      const floatingNav = document.getElementById('floatingNav');
+      
+      if (scrollPercentage >= 0.6 && totalPages > 1) {
+        floatingNav.classList.add('visible');
+      } else {
+        floatingNav.classList.remove('visible');
+      }
+    }
+
+    window.addEventListener('scroll', checkScrollPosition);
+
+    // View client details
+    async function viewClientDetails(id) {
+      try {
+        const res = await fetch(`elos-db://clients?id=${id}`);
+        const client = await res.json();
+        if (!client) return;
+        
+        // Get client's sales for stats
+        const salesRes = await fetch(`elos-db://sales?client_id=${id}&include_returned=true`);
+        const sales = await salesRes.json();
+        
+        // Calculate stats
+        const invoicesCount = sales ? sales.length : 0;
+        const totalPurchases = sales ? sales.reduce((sum, s) => sum + (s.sell_price || 0), 0) : 0;
+        const avgInvoice = invoicesCount > 0 ? totalPurchases / invoicesCount : 0;
+        const lastSale = sales && sales.length > 0 ? sales[0].created_at : null;
+        
+        client.invoices_count = invoicesCount;
+        client.total_purchases = totalPurchases;
+        client.avg_invoice = avgInvoice;
+        client.last_activity = lastSale;
+        
+        currentDetailClient = client;
+        
+        // Fill header
+        document.getElementById('detailAvatar').textContent = (function(n){ if(!n) return '?'; const p=n.trim().split(/\s+/); return (p.length>=2 ? (p[0][0]+p[1][0]) : n.substring(0,2)); })(client.name);
+        document.getElementById('detailName').textContent = client.name;
+        document.getElementById('detailPhone').textContent = client.phone || 'لا يوجد رقم';
+        
+        // Fill info
+        document.getElementById('detailAddress').textContent = client.address || '—';
+        document.getElementById('detailBalance').innerHTML = client.balance > 0 
+          ? `<span style="color:var(--danger)">${fmtMoney(client.balance, { abbrev: false })} (مدين)</span>`
+          : client.balance < 0
+          ? `<span style="color:var(--success)">${fmtMoney(Math.abs(client.balance), { abbrev: false })} (دائن)</span>`
+          : 'متوازن';
+        document.getElementById('detailCreated').textContent = new Date(client.created_at).toLocaleDateString('ar-EG-u-nu-latn');
+        document.getElementById('detailInvoices').textContent = invoicesCount;
+        document.getElementById('detailNotes').textContent = client.notes || 'لا توجد ملاحظات';
+        
+        // Stats
+        document.getElementById('detailTotalPurchases').textContent = fmtMoney(totalPurchases, { abbrev: false });
+        document.getElementById('detailTotalPayments').textContent = (fmtMoney(totalPurchases - client.balance), { abbrev: false });
+        document.getElementById('detailAvgInvoice').textContent = fmtMoney(avgInvoice, { abbrev: false });
+        document.getElementById('detailLastActivity').textContent = lastSale 
+          ? new Date(lastSale).toLocaleDateString('ar-EG-u-nu-latn')
+          : '—';
+        
+        // Load transactions
+        loadClientTransactions(id);
+
+        // ⭐ سجل نقاط الولاء (التاب بيظهر بس لو النظام مفعّل)
+        loadClientLoyalty(id);
+
+        // Show modal
+        document.getElementById('detailsModal').classList.add('active');
+        showDetailTab('info');
+        SoundFX.play('click');
+        
+      } catch (error) {
+        showToast('فشل تحميل بيانات العميل', 'error');
+      }
+    }
+
+    // Load transactions
+    async function loadClientTransactions(clientId) {
+      const container = document.getElementById('transactionList');
+      
+      try {
+        // Use sales route filtered by client_id
+        const res = await fetch(`elos-db://sales?client_id=${clientId}&include_returned=true`);
+        const sales = await res.json();
+        
+        // Also get payments from clients-payment history if available
+        let transactions = [];
+        
+        // Add sales as transactions
+        if (sales && sales.length > 0) {
+          sales.forEach(s => {
+            transactions.push({
+              id: s.id,
+              type: 'sale',
+              amount: s.sell_price || 0,
+              description: `فاتورة رقم ${s.id}`,
+              created_at: s.created_at,
+              invoice_id: s.id
+            });
+          });
+        }
+        
+        // Sort by date descending
+        transactions.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        
+        if (transactions.length === 0) {
+          container.innerHTML = '<div class="empty-state" style="padding:30px;"><div>لا توجد معاملات</div></div>';
+          return;
+        }
+        
+        container.innerHTML = transactions.slice(0, 20).map(t => `
+          <div class="transaction-item">
+            <div class="transaction-info">
+              <div class="transaction-icon ${t.type === 'sale' ? 'sale' : 'payment'}">
+                ${t.type === 'sale' ? '🛒' : '💵'}
+              </div>
+              <div class="transaction-details">
+                <div>${t.type === 'sale' ? 'فاتورة مبيعات' : 'دفعة'}</div>
+                <small>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</small>
+              </div>
+            </div>
+            <div class="transaction-amount ${t.type === 'sale' ? 'negative' : 'positive'}">
+              ${t.type === 'sale' ? '+' : '-'}${fmtMoney(Math.abs(t.amount), { abbrev: false })}
+            </div>
+          </div>
+        `).join('');
+        
+      } catch (error) {
+        container.innerHTML = '<div class="empty-state" style="padding:30px;"><div>فشل تحميل المعاملات</div></div>';
+      }
+    }
+
+    // ═══════════════════════════════════════
+    // ⭐ نقاط الولاء
+    // ═══════════════════════════════════════
+    let loyaltyPointValue = 0.5;
+    let _openLoyaltyTabAfterDetails = false;
+
+    // زر «⭐ نقاط الولاء» يظهر لو النظام مفعّل أو فيه نشاط ولاء مسجّل —
+    // قفل النظام بعد ما عملاء كسبوا أرصدة ماينفعش يخفي أرصدتهم عن صاحب المحل
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const res = await fetch('elos-db://loyalty-summary');
+        if (!res.ok) return;
+        const s = await res.json();
+        if (s.enabled || s.has_activity) {
+          const btn = document.getElementById('loyaltyOverviewBtn');
+          if (btn) btn.style.display = '';
+        }
+      } catch (e) { /* النظام مش متاح — الزر يفضل مخفي */ }
+    });
+
+    async function openLoyaltyOverview() {
+      const modal = document.getElementById('loyaltyOverviewModal');
+      const tbody = document.getElementById('loyaltyOverviewTable');
+      if (!modal || !tbody) return;
+      modal.classList.add('active');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted);">جاري التحميل...</td></tr>';
+
+      try {
+        const [sumRes, clientsRes] = await Promise.all([
+          fetch('elos-db://loyalty-summary'),
+          fetch('elos-db://clients')
+        ]);
+        const summary = sumRes.ok ? await sumRes.json() : { enabled: false, point_value: 0.5, max_redeem_percent: 50 };
+        const allClients = clientsRes.ok ? await clientsRes.json() : [];
+
+        loyaltyPointValue = Number(summary.point_value) || 0.5;
+        const maxPct = Number(summary.max_redeem_percent) || 50;
+
+        const note = document.getElementById('lovDisabledNote');
+        if (note) note.style.display = summary.enabled ? 'none' : 'block';
+
+        const withPoints = (Array.isArray(allClients) ? allClients : [])
+          .filter(c => Number(c.loyalty_points || 0) !== 0)
+          .sort((a, b) => Number(b.loyalty_points || 0) - Number(a.loyalty_points || 0));
+
+        // الملخص فوق
+        const totalPts = withPoints.reduce((s, c) => s + Math.max(0, Number(c.loyalty_points || 0)), 0);
+        document.getElementById('lovTotalPoints').textContent = totalPts.toLocaleString('ar-EG-u-nu-latn');
+        document.getElementById('lovTotalValue').textContent = (fmtMoney(totalPts * loyaltyPointValue), { abbrev: false });
+        document.getElementById('lovClientsCount').textContent = withPoints.length;
+        const top = withPoints[0];
+        document.getElementById('lovTopClient').textContent = top ? top.name : '—';
+        document.getElementById('lovTopClientPoints').textContent = top
+          ? `${top.loyalty_points} نقطة ≈ ${fmtMoney((top.loyalty_points * loyaltyPointValue), { abbrev: false })}` : '—';
+
+        if (withPoints.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted);">مفيش عملاء عندهم نقاط لسه — النقاط بتتجمع تلقائياً مع كل بيع لعميل مسجل</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = withPoints.map(c => {
+          const pts = Number(c.loyalty_points || 0);
+          const value = pts * loyaltyPointValue;
+          const negative = pts < 0;
+          return `
+            <tr style="cursor:pointer;" onclick="openClientLoyaltyFromOverview(${c.id})">
+              <td style="font-weight:700;">${escapeHtmlLoyalty(c.name)}</td>
+              <td>${escapeHtmlLoyalty(c.phone || '—')}</td>
+              <td style="font-weight:900;color:${negative ? 'var(--danger)' : '#f59e0b'};">${pts}</td>
+              <td>${negative ? '—' : fmtMoney(value, { abbrev: false })}</td>
+              <td>${negative ? 'الاستبدال موقوف (رصيد سالب)' : `لحد ${fmtMoney(value, { abbrev: false })} (بحد أقصى ${maxPct}% من الفاتورة)`}</td>
+              <td><button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="event.stopPropagation(); openClientLoyaltyFromOverview(${c.id})">السجل</button></td>
+            </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--danger);">فشل تحميل البيانات</td></tr>';
+      }
+    }
+
+    function closeLoyaltyOverview() {
+      document.getElementById('loyaltyOverviewModal')?.classList.remove('active');
+    }
+
+    // فتح بطاقة العميل على تاب النقاط مباشرة
+    function openClientLoyaltyFromOverview(clientId) {
+      closeLoyaltyOverview();
+      _openLoyaltyTabAfterDetails = true;
+      viewClientDetails(clientId);
+    }
+
+    async function loadClientLoyalty(clientId) {
+      const tabBtn = document.getElementById('loyaltyTabBtn');
+      const container = document.getElementById('loyaltyTransactionList');
+      if (!tabBtn || !container) return;
+
+      try {
+        const sumRes = await fetch(`elos-db://loyalty-summary?client_id=${clientId}`);
+        if (!sumRes.ok) { tabBtn.style.display = 'none'; return; }
+        const summary = await sumRes.json();
+
+        // التاب بيظهر لو النظام مفعّل أو العميل عنده رصيد/حركات سابقة
+        if (!summary.enabled && !summary.balance) { tabBtn.style.display = 'none'; _openLoyaltyTabAfterDetails = false; return; }
+        tabBtn.style.display = '';
+
+        // جاي من شاشة النظرة العامة → افتح تاب النقاط على طول
+        if (_openLoyaltyTabAfterDetails) {
+          _openLoyaltyTabAfterDetails = false;
+          showDetailTab('loyalty');
+        }
+
+        loyaltyPointValue = Number(summary.point_value) || 0.5;
+        const balance = Number(summary.balance) || 0;
+        const balEl = document.getElementById('loyaltyPointsBalance');
+        if (balEl) {
+          balEl.textContent = balance;
+          balEl.style.color = balance < 0 ? 'var(--danger)' : '#f59e0b';
+        }
+        const valEl = document.getElementById('loyaltyPointsValue');
+        if (valEl) valEl.textContent = `≈ ${fmtMoney((balance * loyaltyPointValue), { abbrev: false })}` + (summary.enabled ? '' : ' — النظام مقفول حالياً');
+
+        const txRes = await fetch(`elos-db://loyalty-transactions?client_id=${clientId}&limit=200`);
+        const data = txRes.ok ? await txRes.json() : { transactions: [] };
+        const rows = data.transactions || [];
+
+        if (rows.length === 0) {
+          container.innerHTML = '<div class="empty-state" style="padding:30px;"><div>لا توجد حركات نقاط</div></div>';
+          return;
+        }
+
+        const kindLabels = { earn: 'كسب', redeem: 'استبدال', reverse: 'عكس', adjust: 'تسوية' };
+        const kindIcons = { earn: '⭐', redeem: '🎁', reverse: '↩️', adjust: '⚖️' };
+        const refLabels = {
+          sale: 'بيع جهاز', accessory_sale: 'بيع إكسسوار',
+          repair_part_sale: 'بيع قطعة غيار', invoice: 'فاتورة', manual: 'يدوي'
+        };
+
+        container.innerHTML = rows.map(tx => {
+          const pts = Number(tx.points || 0);
+          const positive = pts > 0;
+          const ref = tx.ref_type ? (refLabels[tx.ref_type] || tx.ref_type) + (tx.ref_id ? ` #${tx.ref_id}` : '') : '';
+          const when = tx.created_at ? new Date(tx.created_at.replace(' ', 'T')).toLocaleString('ar-EG-u-nu-latn', {
+            year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+          }) : '';
+          return `
+            <div class="transaction-item" style="display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line);">
+              <div style="font-size:20px;">${kindIcons[tx.kind] || '•'}</div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:700;font-size:13px;">${kindLabels[tx.kind] || tx.kind}${ref ? ' — ' + escapeHtmlLoyalty(ref) : ''}</div>
+                <div style="font-size:12px;color:var(--muted);margin-top:2px;">${escapeHtmlLoyalty(tx.note || '')}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">${when}${tx.username ? ' · ' + escapeHtmlLoyalty(tx.username) : ''}</div>
+              </div>
+              <div style="font-weight:900;font-size:15px;color:${positive ? 'var(--success)' : 'var(--danger)'};white-space:nowrap;">
+                ${positive ? '+' : ''}${pts}
+              </div>
+            </div>`;
+        }).join('');
+      } catch (e) {
+        tabBtn.style.display = 'none';
+      }
+    }
+
+    // نسخة محلية قديمة — بقت واجهة رفيعة على الهيلبر الموحّد في shared.js
+    // (decode-ثم-escape) عشان جدول الولاء يعرض «A & B» زي باقي الجداول.
+    function escapeHtmlLoyalty(s) {
+      return escapeHtml(s);
+    }
+
+    async function openLoyaltyAdjustModal() {
+      if (!currentDetailClient) return;
+      // ⚠️ prompt() غير مدعوم في Electron — بنستخدم مودال المشروع (js/modal-dialogs.js)
+      const raw = await showPrompt(
+        'اكتب عدد النقاط — موجب للإضافة، سالب للخصم (مثال: 50 أو -20)',
+        '',
+        `تسوية نقاط: ${currentDetailClient.name}`,
+        { placeholder: 'مثال: 50 أو -20' }
+      );
+      if (raw === null) return;
+      const points = Math.trunc(Number(raw));
+      if (!points) { showToast('عدد النقاط غير صحيح', 'error'); return; }
+
+      const note = (await showPrompt('سبب التسوية (اختياري)', '', 'سبب التسوية')) || '';
+
+      try {
+        const res = await fetch('elos-db://loyalty-adjust', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ client_id: currentDetailClient.id, points, note })
+        });
+        const data = JSON.parse(await res.text());
+        if (!data.ok) { showToast(data.error || 'فشلت التسوية', 'error'); return; }
+        showToast(`✅ اتسجلت التسوية — الرصيد ${data.balance} نقطة`, 'success');
+        loadClientLoyalty(currentDetailClient.id);
+      } catch (e) {
+        showToast('فشلت التسوية — تأكد من الصلاحيات', 'error');
+      }
+    }
+
+    // Tab switching
+    function showDetailTab(tab) {
+      document.querySelectorAll('.detail-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.detail-content').forEach(c => c.classList.remove('active'));
+      
+      document.querySelector(`.detail-tab[onclick="showDetailTab('${tab}')"]`).classList.add('active');
+      document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+    }
+
+    // Actions from details modal
+    // ⚠️ الـid بيتقرا **قبل** الإغلاق: closeDetailsModal بتصفّر currentDetailClient،
+    //    فقراية .id بعدها كانت بترمي TypeError على null والزرارين مابيعملوش حاجة.
+    function editFromDetails() {
+      const id = currentDetailClient?.id;
+      if (!id) return;
+      closeDetailsModal();
+      editClient(id);
+    }
+
+    function payFromDetails() {
+      const id = currentDetailClient?.id;
+      if (!id) return;
+      closeDetailsModal();
+      openPaymentModal(id);
+    }
+
+    // Export to Excel (CSV)
+    function exportToExcel() {
+      if (!allClients || allClients.length === 0) {
+        showToast('لا توجد بيانات للتصدير', 'error');
+        return;
+      }
+
+      showToast('جاري تصدير البيانات...', 'info');
+
+      try {
+        // إنشاء CSV مع BOM للعربية
+        const BOM = '\uFEFF';
+        const headers = ['الاسم', 'رقم الهاتف', 'العنوان', 'الرصيد', 'تاريخ الإضافة'];
+
+        const rows = allClients.map(client => [
+          client.name || '',
+          client.phone || '',
+          client.address || '',
+          (client.balance || 0).toFixed(elosDp()),
+          client.created_at ? new Date(client.created_at).toLocaleDateString('ar-EG-u-nu-latn') : ''
+        ]);
+
+        const csvContent = BOM + [headers, ...rows]
+          .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        // إنشاء ملف وتحميله
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `العملاء_${localDateStr()}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('تم التصدير بنجاح', 'success');
+      } catch (error) {
+        console.error('Export error:', error);
+        showToast('فشل في التصدير', 'error');
+      }
+    }
+
+    // Print Clients List
+    function printClients() {
+      if (!allClients || allClients.length === 0) {
+        showToast('لا توجد بيانات للطباعة', 'error');
+        return;
+      }
+
+      // Get settings
+      const settings = JSON.parse(localStorage.getItem('appSettings') || '{}');
+      const companyName = settings.companyName || ElosBrand.fallback();
+      const companyLogo = settings.companyLogo || '';
+
+      // Calculate totals
+      const totalBalance = allClients.reduce((sum, c) => sum + (c.balance || 0), 0);
+      const clientsWithDebt = allClients.filter(c => (c.balance || 0) > 0).length;
+
+      const printHTML = `
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>قائمة العملاء</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, Tahoma, sans-serif; padding: 20px; background: #fff; color: #000; }
+    .header { text-align: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #000; }
+    .header img { max-height: 50px; margin-bottom: 10px; }
+    .header h1 { font-size: 20px; margin-bottom: 5px; }
+    .header p { font-size: 12px; color: #666; }
+    .summary { display: flex; justify-content: space-around; margin-bottom: 20px; padding: 10px; background: #f5f5f5; border-radius: 8px; }
+    .summary-item { text-align: center; }
+    .summary-item .value { font-size: 18px; font-weight: bold; color: #2563eb; }
+    .summary-item .label { font-size: 11px; color: #666; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #2563eb; color: #fff; padding: 10px 8px; text-align: right; }
+    td { padding: 8px; border-bottom: 1px solid #ddd; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .balance-positive { color: #dc2626; font-weight: bold; }
+    .balance-zero { color: #16a34a; }
+    .footer { margin-top: 20px; text-align: center; font-size: 10px; color: #666; border-top: 1px solid #ddd; padding-top: 10px; }
+    @media print { body { padding: 10px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    ${companyLogo ? '<img src="' + companyLogo + '" alt="Logo">' : ''}
+    <h1>${companyName}</h1>
+    <p>قائمة العملاء - ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}</p>
+  </div>
+
+  <div class="summary">
+    <div class="summary-item">
+      <div class="value">${allClients.length}</div>
+      <div class="label">إجمالي العملاء</div>
+    </div>
+    <div class="summary-item">
+      <div class="value">${clientsWithDebt}</div>
+      <div class="label">عملاء لديهم رصيد</div>
+    </div>
+    <div class="summary-item">
+      <div class="value">${fmtMoney(totalBalance, { abbrev: false })}</div>
+      <div class="label">إجمالي المديونية</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>اسم العميل</th>
+        <th>رقم الهاتف</th>
+        <th>العنوان</th>
+        <th>الرصيد</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${allClients.map((client, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(client.name || '-')}</td>
+          <td>${escapeHtml(client.phone || '-')}</td>
+          <td>${escapeHtml(client.address || '-')}</td>
+          <td class="${(client.balance || 0) > 0 ? 'balance-positive' : 'balance-zero'}">
+            ${fmtMoney((client.balance || 0), { abbrev: false })}
+          </td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <p>تم الطباعة${ElosBrand.hidden() ? '' : ' بواسطة ELOS Accounting System'} - ${new Date().toLocaleString('ar-EG-u-nu-latn')}</p>
+  </div>
+</body>
+</html>`;
+
+      // فتح نافذة طباعة
+      const printWindow = window.open('', '_blank', 'width=800,height=600');
+      if (!printWindow) {
+        showToast('فشل فتح نافذة الطباعة', 'error');
+        return;
+      }
+
+      printWindow.document.write(printHTML);
+      printWindow.document.close();
+
+      printWindow.onload = function() {
+        setTimeout(() => {
+          printWindow.print();
+          printWindow.close();
+        }, 300);
+      };
+    }
+
+    // Close modals
+    function closeDetailsModal() {
+      document.getElementById('detailsModal').classList.remove('active');
+      currentDetailClient = null;
+    }
+
+    // Statement Modal Functions
+    async function openStatementModal(clientId) {
+      try {
+        const res = await fetch(`elos-db://clients?id=${clientId}`);
+        const client = await res.json();
+        if (!client) return;
+        
+        currentStatementClient = client;
+        
+        // Fill header
+        document.getElementById('statementClientName').textContent = client.name;
+        document.getElementById('statementClientPhone').textContent = client.phone || 'لا يوجد رقم';
+        
+        // Set default dates (last 30 days)
+        const today = new Date();
+        const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+        document.getElementById('statementDateTo').value = localDateStr(today);
+        document.getElementById('statementDateFrom').value = localDateStr(thirtyDaysAgo);
+        
+        // Load transactions
+        await loadStatementData(clientId);
+
+        // Load installment plans
+        await loadClientInstallments(clientId);
+
+        document.getElementById('statementModal').classList.add('active');
+        
+      } catch (error) {
+        showToast('فشل تحميل كشف الحساب', 'error');
+      }
+    }
+
+    async function loadStatementData(clientId) {
+      const tbody = document.getElementById('statementTableBody');
+
+      try {
+        // ═══════════════════════════════════════════════════════════
+        // 📄 كشف الحساب — **مسار سيرفر واحد** (Phase 4)
+        // ═══════════════════════════════════════════════════════════
+        // الشاشة كانت بتعمل **ثمن طلبات** لثمن راوتات مختلفة وتجمّعهم
+        // في الكلاينت، بينما الطباعة/الـPDF بتعمل طلب واحد على
+        // `client-statement`. مسارين مختلفين لنفس الكشف = ممكن الشاشة
+        // تقول رقم والمطبوع يقول رقم تاني، والمستخدم يمضي على الورقة.
+        // (والثمن طلبات كان فيهم سقوف مختلفة كمان: `limit=500` للتذاكر
+        //  و`limit=10000` لقطع الغيار.)
+        // دلوقتي الاتنين على نفس الرد بالحرف.
+        const stRes = await fetch(`elos-db://client-statement?id=${clientId}`);
+        if (!stRes.ok) throw new Error(await stRes.text());
+        const stData = await stRes.json();
+        const sales = stData.sales || [];
+        const payments = stData.payments || [];
+        const accessorySales = stData.accessory_sales || [];
+        const repairPartsSales = stData.repair_parts_sales || [];
+        const deferredTransfers = stData.deferred_transfers || [];
+        const repairTickets = stData.repair_tickets || [];
+        const showItemDetails = JSON.parse(localStorage.getItem('appSettings') || '{}').printerShowDetails !== false;
+        console.log('[Statement] مسار واحد:', {
+          sales: sales.length, payments: payments.length, acc: accessorySales.length,
+          parts: repairPartsSales.length, transfers: deferredTransfers.length, tickets: repairTickets.length
+        });
+
+        // 📄 الحركات من البنّاء المشترك (js/client-statement-builder.js) — نفس اللي بتستخدمه
+        //    الطباعة والـPDF، فالمطبوع مايختلفش عن الشاشة (كان ناقصه «دفع للعميل» ورصيده بيتجاهله)
+        const transactions = ElosClientStatementBuilder.buildStatementTransactions(stData, {
+          clientName: currentStatementClient?.name,
+          showItemDetails
+        });
+        statementTransactions = transactions;
+        console.log('[Statement] Total transactions:', transactions.length);
+
+        // حساب وعرض الإجماليات
+        updateStatementSummary(transactions);
+        renderStatementTable(transactions);
+        
+      } catch (error) {
+        console.error('Error loading statement:', error);
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="padding:30px;">فشل تحميل البيانات</td></tr>';
+      }
+    }
+
+    // ✅ حساب وعرض إجماليات كشف الحساب (مبيعات - مدفوعات - مرتجعات)
+    function updateStatementSummary(transactions) {
+      // 🧮 نفس حسبة الطباعة والـPDF بالحرف — ElosClientStatementBuilder.statementTotals
+      const openingBalance = currentStatementClient?.opening_balance || 0;
+      const { totalSales, totalPayments, totalReturns, totalAdjustments, totalPayouts, currentBalance: calculatedBalance } =
+        ElosClientStatementBuilder.statementTotals(transactions, openingBalance);
+      window.currentClientStatementSummary = {
+        clientId: currentStatementClient?.id,
+        totalSales,
+        totalPayments,
+        totalReturns,
+        totalAdjustments,
+        totalPayouts,
+        currentBalance: calculatedBalance
+      };
+
+      document.getElementById('statementTotalSales').textContent = fmtMoney(totalSales, { abbrev: false });
+      document.getElementById('statementTotalPayments').textContent = fmtMoney(totalPayments, { abbrev: false });
+
+      // إظهار/إخفاء سطر المرتجعات
+      const returnsItem = document.getElementById('statementReturnsItem');
+      if (totalReturns > 0) {
+        returnsItem.style.display = '';
+        document.getElementById('statementTotalReturns').textContent = fmtMoney(totalReturns, { abbrev: false });
+      } else {
+        returnsItem.style.display = 'none';
+      }
+
+      document.getElementById('statementBalance').innerHTML = calculatedBalance > 0
+        ? `<span style="color:var(--danger)">${fmtMoney(calculatedBalance, { abbrev: false })}</span>`
+        : calculatedBalance < 0
+        ? `<span style="color:var(--success)">${fmtMoney(calculatedBalance, { abbrev: false })}</span>`
+        : fmtMoney(0, { abbrev: false });
+      const balanceStatus = document.getElementById('statementBalanceStatus');
+      if (balanceStatus) {
+        balanceStatus.textContent = calculatedBalance > 0
+          ? 'مبلغ مستحق على العميل'
+          : calculatedBalance < 0
+            ? 'رصيد لصالح العميل'
+            : 'الحساب متعادل';
+      }
+    }
+
+    function renderStatementTable(transactions) {
+      const tbody = document.getElementById('statementTableBody');
+
+      const openingBalance = currentStatementClient.opening_balance || 0;
+
+      // لو مفيش معاملات ومفيش رصيد افتتاحي
+      if ((!transactions || transactions.length === 0) && openingBalance === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="padding:30px;">لا توجد معاملات</td></tr>';
+        return;
+      }
+
+      // ✅ الخطوة 1: ترتيب زمني (ASC) لحساب الرصيد التراكمي الصحيح
+      const sorted = transactions && transactions.length > 0
+        ? [...transactions].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        : [];
+
+      // ✅ الخطوة 2: بناء كل الصفوف مع الرصيد التراكمي
+      let runningBalance = openingBalance;
+      const allRows = [];
+
+      // صف الرصيد الافتتاحي
+      if (openingBalance !== 0) {
+        allRows.push({
+          html: `
+          <tr class="statement-row-opening">
+            <td>${new Date(currentStatementClient.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+            <td><span class="type-badge opening">رصيد افتتاحي</span></td>
+            <td class="opening-desc">رصيد افتتاحي</td>
+            <td class="debit">${openingBalance > 0 ? openingBalance.toFixed(elosDp()) : ''}</td>
+            <td class="credit">${openingBalance < 0 ? Math.abs(openingBalance).toFixed(elosDp()) : ''}</td>
+            <td class="balance-cell">${openingBalance.toFixed(elosDp())}</td>
+          </tr>`,
+          date: currentStatementClient.created_at,
+          isOpening: true
+        });
+      }
+
+      sorted.forEach(t => {
+        const isSale = t.type === 'sale' || t.type === 'accessory_sale' || t.type === 'repair_part_sale' || t.type === 'repair_service';
+        const isDeferredTransfer = t.type === 'deferred_transfer';
+        const isReturn = t.type === 'return';
+        const isPayout = t.type === 'payout';
+        const isAccessory = t.type === 'accessory_sale';
+        const isRepairPart = t.type === 'repair_part_sale';
+        const isRepairService = t.type === 'repair_service';
+        const isAdjustment = t.type === 'adjustment';
+        const amount = Math.abs(t.amount);
+
+        let typeLabel = isSale ? 'فاتورة' : 'دفعة';
+        let typeBadgeClass = isSale ? 'sale' : 'payment';
+        if (isPayout) {
+          typeLabel = 'دفع للعميل';
+          typeBadgeClass = 'payout';
+        } else if (isRepairService) {
+          typeLabel = 'صيانة';
+          typeBadgeClass = 'repair-service';
+        } else if (isAccessory) {
+          typeLabel = 'إكسسوار';
+          typeBadgeClass = 'accessory';
+        } else if (isRepairPart) {
+          typeLabel = 'قطع غيار';
+          typeBadgeClass = 'repair-part';
+        } else if (isDeferredTransfer) {
+          typeLabel = 'تحويل آجل';
+          typeBadgeClass = 'deferred';
+        } else if (isReturn) {
+          typeLabel = 'مرتجع';
+          typeBadgeClass = 'return';
+        }
+        // بيتحقن في 6 مواضع (نص + أتربيوت title) — التهريب هنا مرة واحدة عند
+        // المصدر. البيان بييجي من ملاحظات قيود يدوية ومن أسماء أجهزة/أصناف،
+        // يعني نص مستخدم بالكامل.
+        const description = escapeHtml(t.description || (isSale ? `فاتورة رقم ${t.invoice_id || t.id}` : 'تحصيل دفعة'));
+
+        if (isPayout) {
+          // دفع للعميل: يزيد الرصيد (يقلل الدين اللي علينا)
+          runningBalance += amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge" style="background:#fef3c7;color:#d97706;">💸 دفع للعميل</span></td>
+              <td title="${escapeHtml(t.description || 'دفع للعميل')}">${escapeHtml(t.description || 'دفع للعميل')}</td>
+              <td class="debit">${amount.toFixed(elosDp())}</td>
+              <td class="credit"></td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+        } else if (isDeferredTransfer) {
+          runningBalance += amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge ${typeBadgeClass}">${typeLabel}</span></td>
+              <td title="${description}">${description}</td>
+              <td class="debit">${amount.toFixed(elosDp())}</td>
+              <td class="credit"></td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+        } else if (isReturn) {
+          runningBalance -= amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge return" style="background:#fef3c7;color:#d97706;">مرتجع</span></td>
+              <td title="${description}">${description}</td>
+              <td class="debit"></td>
+              <td class="credit">${amount.toFixed(elosDp())}</td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+        } else if (isAdjustment) {
+          // قيد يدوي: موجب = دين على العميل (عليه)، سالب = لصالحه (دفع)
+          const isDebit = t.amount >= 0;
+          runningBalance += t.amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge" style="background:#ede9fe;color:#7c3aed;">✍️ قيد يدوي</span></td>
+              <td title="${description}">${description} <button onclick="deleteClientAdjustment(${t.id})" title="حذف القيد" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:13px;padding:0 4px;">✕</button></td>
+              <td class="debit">${isDebit ? amount.toFixed(elosDp()) : ''}</td>
+              <td class="credit">${!isDebit ? amount.toFixed(elosDp()) : ''}</td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+        } else if (isSale) {
+          runningBalance += amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge ${typeBadgeClass}">${typeLabel}</span></td>
+              <td title="${description}">${isRepairService ? '' : 'بيع '}${description}</td>
+              <td class="debit">${amount.toFixed(elosDp())}</td>
+              <td class="credit"></td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+
+          const paidNow = Number(t.paid_now || 0);
+          if (paidNow > 0) {
+            runningBalance -= paidNow;
+            allRows.push({ html: `
+              <tr>
+                <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+                <td><span class="type-badge payment">دفع مقدم</span></td>
+                <td title="مدفوع مع الفاتورة">مدفوع مقدم - ${description}</td>
+                <td class="debit"></td>
+                <td class="credit">${paidNow.toFixed(elosDp())}</td>
+                <td>${runningBalance.toFixed(elosDp())}</td>
+              </tr>`, date: t.created_at });
+          }
+        } else {
+          runningBalance -= amount;
+          allRows.push({ html: `
+            <tr>
+              <td>${new Date(t.created_at).toLocaleDateString('ar-EG-u-nu-latn')}</td>
+              <td><span class="type-badge ${typeBadgeClass}">${typeLabel}</span></td>
+              <td title="${description}">${description}</td>
+              <td class="debit"></td>
+              <td class="credit">${amount.toFixed(elosDp())}</td>
+              <td>${runningBalance.toFixed(elosDp())}</td>
+            </tr>`, date: t.created_at });
+        }
+      });
+
+      // ✅ الخطوة 3: عكس الترتيب للعرض (الأحدث فوق) مع الحفاظ على الرصيد التراكمي الصحيح
+      const displayRows = allRows.reverse();
+      tbody.innerHTML = displayRows.map(r => r.html).join('');
+    }
+
+    // ═══════════════════════════════════════
+    // ✍️ القيد اليدوي على ذمم العميل
+    // ═══════════════════════════════════════
+    function openManualEntryModal() {
+      if (!currentStatementClient) { showToast('لا يوجد عميل محدد', 'error'); return; }
+      document.getElementById('manualEntryClientName').textContent = currentStatementClient.name || '—';
+      document.getElementById('manualEntryForm').reset();
+      const inc = document.querySelector('input[name="manualEntryEffect"][value="increase"]');
+      if (inc) inc.checked = true;
+      updateManualEntryVisual();
+      document.getElementById('manualEntryModal').classList.add('active');
+      setTimeout(() => document.getElementById('manualEntryAmount').focus(), 100);
+    }
+    function closeManualEntryModal() {
+      document.getElementById('manualEntryModal').classList.remove('active');
+    }
+    function updateManualEntryVisual() {
+      const effect = document.querySelector('input[name="manualEntryEffect"]:checked')?.value || 'increase';
+      const incL = document.getElementById('manualEntryIncreaseLabel');
+      const decL = document.getElementById('manualEntryDecreaseLabel');
+      if (incL) incL.style.borderColor = effect === 'increase' ? 'var(--danger)' : 'var(--border)';
+      if (decL) decL.style.borderColor = effect === 'decrease' ? 'var(--success)' : 'var(--border)';
+    }
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.name === 'manualEntryEffect') updateManualEntryVisual();
+    });
+    async function saveClientAdjustment() {
+      if (!currentStatementClient) { showToast('لا يوجد عميل محدد', 'error'); return; }
+      const amount = parseFloat(document.getElementById('manualEntryAmount').value);
+      const effect = document.querySelector('input[name="manualEntryEffect"]:checked')?.value || 'increase';
+      const description = document.getElementById('manualEntryDescription').value.trim();
+      if (!amount || amount <= 0) { showToast('الرجاء إدخال مبلغ صحيح', 'error'); return; }
+      try {
+        const res = await fetch('elos-db://account-adjustment-add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_type: 'client', account_id: currentStatementClient.id, amount, effect, description })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const result = await res.json();
+        if (result.ok) {
+          showToast('تم إضافة القيد بنجاح', 'success');
+          closeManualEntryModal();
+          await loadStatementData(currentStatementClient.id);
+          if (typeof loadClients === 'function') loadClients();
+        }
+      } catch (err) {
+        showToast('فشل إضافة القيد: ' + err.message, 'error');
+      }
+    }
+    async function deleteClientAdjustment(id) {
+      const ok = await showConfirm('هل تريد حذف هذا القيد؟', 'حذف', 'إلغاء', 'danger');
+      if (!ok) return;
+      try {
+        const res = await fetch('elos-db://account-adjustment-delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_type: 'client', id })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const result = await res.json();
+        if (result.ok) {
+          showToast('تم حذف القيد', 'success');
+          if (currentStatementClient) await loadStatementData(currentStatementClient.id);
+          if (typeof loadClients === 'function') loadClients();
+        }
+      } catch (err) {
+        // السيرفر بيرجّع {error:"..."} — اعرض الرسالة نفسها مش الـJSON (مثلاً: قيد سداد تحويل آجل)
+        let msg = err.message;
+        try { const j = JSON.parse(msg); if (j && j.error) msg = j.error; } catch (_) {}
+        showToast(msg.startsWith('القيد ده') ? msg : 'فشل حذف القيد: ' + msg, 'error');
+      }
+    }
+    // ═══════════════════════════════════════════════════════════════
+    // 💵 قبض / صرف على حساب العميل — حركة خزينة فعلية (مش مجرد قيد)
+    //    قبض  → الفلوس تدخل الخزينة والمستحق على العميل بينقص
+    //    صرف  → الفلوس تخرج من الخزينة وتتسجل دين عليه في كشف الحساب
+    // ═══════════════════════════════════════════════════════════════
+    let _cashEntryMode = 'receipt';
+    async function openCashEntryModal(mode) {
+      if (!currentStatementClient) { showToast('لا يوجد عميل محدد', 'error'); return; }
+      _cashEntryMode = mode === 'disbursement' ? 'disbursement' : 'receipt';
+      const isReceipt = _cashEntryMode === 'receipt';
+
+      document.getElementById('cashEntryClientName').textContent = currentStatementClient.name || '—';
+      document.getElementById('cashEntryIcon').textContent = isReceipt ? '💵' : '💸';
+      document.getElementById('cashEntryTitle').textContent = isReceipt ? 'قبض من العميل' : 'صرف للعميل';
+      document.getElementById('cashEntryHint').textContent = isReceipt
+        ? 'الفلوس هتدخل الخزينة، والمستحق على العميل هينقص بنفس المبلغ.'
+        : 'الفلوس هتخرج من الخزينة، وهتتسجل دين على العميل في كشف الحساب.';
+      document.getElementById('cashEntrySubmitBtn').textContent = isReceipt ? '💵 تأكيد القبض' : '💸 تأكيد الصرف';
+      document.getElementById('cashEntryForm').reset();
+
+      // تعبئة المحافظ النشطة
+      const sel = document.getElementById('cashEntryWallet');
+      sel.innerHTML = '<option value="">⏳ تحميل المحافظ…</option>';
+      try {
+        const res = await fetch('elos-db://payment-wallets?active_only=true');
+        const wallets = res.ok ? await res.json() : [];
+        const icons = { cash: '💵', mobile_wallet: '📱', bank: '🏦' };
+        sel.innerHTML = (wallets || []).length
+          ? wallets.map(w => `<option value="${w.id}" data-type="${w.type}"${w.is_default ? ' selected' : ''}>${icons[w.type] || '💰'} ${escapeHtml(w.name)}</option>`).join('')
+          : '<option value="" data-type="cash">💵 الخزينة (كاش)</option>';
+      } catch (e) {
+        sel.innerHTML = '<option value="" data-type="cash">💵 الخزينة (كاش)</option>';
+      }
+
+      document.getElementById('cashEntryModal').classList.add('active');
+      setTimeout(() => document.getElementById('cashEntryAmount').focus(), 100);
+    }
+    function closeCashEntryModal() {
+      document.getElementById('cashEntryModal').classList.remove('active');
+    }
+    async function saveCashEntry() {
+      if (!currentStatementClient) { showToast('لا يوجد عميل محدد', 'error'); return; }
+      const amount = parseFloat(document.getElementById('cashEntryAmount').value);
+      if (!amount || amount <= 0) { showToast('الرجاء إدخال مبلغ صحيح', 'error'); return; }
+      const sel = document.getElementById('cashEntryWallet');
+      const opt = sel.options[sel.selectedIndex];
+      const walletId = sel.value ? Number(sel.value) : null;
+      const walletType = (opt && opt.dataset.type) || 'cash';
+      const notes = document.getElementById('cashEntryNotes').value.trim();
+      const btn = document.getElementById('cashEntrySubmitBtn');
+      const oldTxt = btn.textContent;
+      btn.disabled = true; btn.textContent = '⏳ جارٍ التنفيذ…';
+      try {
+        const route = _cashEntryMode === 'receipt' ? 'account-receipt' : 'account-disbursement';
+        const res = await fetch('elos-db://' + route, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_type: 'client', account_id: currentStatementClient.id, amount, wallet_id: walletId, wallet_type: walletType, notes })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        await res.json();
+        showToast(_cashEntryMode === 'receipt' ? '💵 تم القبض وتسجيله في الخزينة' : '💸 تم الصرف وتسجيله على حساب العميل', 'success');
+        closeCashEntryModal();
+        await loadStatementData(currentStatementClient.id);
+        if (typeof loadClients === 'function') loadClients();
+        notifyWalletsChanged(); // 🔔 حركة خزينة فعلية
+      } catch (err) {
+        showToast('فشل تنفيذ العملية: ' + (err.message || ''), 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = oldTxt;
+      }
+    }
+    window.openCashEntryModal = openCashEntryModal;
+    window.closeCashEntryModal = closeCashEntryModal;
+    window.saveCashEntry = saveCashEntry;
+
+    window.openManualEntryModal = openManualEntryModal;
+    window.closeManualEntryModal = closeManualEntryModal;
+    window.saveClientAdjustment = saveClientAdjustment;
+    window.deleteClientAdjustment = deleteClientAdjustment;
+
+    function setStatementDateRange(range) {
+      const today = new Date();
+      let fromDate = new Date();
+      let toDate = today;
+
+      switch (range) {
+        case 'week':
+          fromDate.setDate(today.getDate() - 7);
+          break;
+        case 'month':
+          fromDate.setMonth(today.getMonth() - 1);
+          break;
+        case '3months':
+          fromDate.setMonth(today.getMonth() - 3);
+          break;
+        case 'year':
+          fromDate.setFullYear(today.getFullYear() - 1);
+          break;
+        case 'all':
+          fromDate = null;
+          toDate = null;
+          break;
+      }
+
+      // تحديث حقول الإدخال
+      // مدى كشف الحساب بيتبعت للسيرفر اللي بيقارن بتوقيت محلي
+      document.getElementById('statementDateFrom').value = fromDate ? localDateStr(fromDate) : '';
+      document.getElementById('statementDateTo').value = toDate ? localDateStr(toDate) : '';
+
+      // تحديث معلومات الفلتر
+      const labels = { 'week': 'آخر أسبوع', 'month': 'آخر شهر', '3months': 'آخر 3 شهور', 'year': 'آخر سنة', 'all': 'كل المعاملات' };
+      const infoEl = document.getElementById('statementFilterInfo');
+      if (infoEl) infoEl.textContent = labels[range] || '';
+
+      // تحديث تمييز الأزرار
+      document.querySelectorAll('.statement-filters .btn-ghost').forEach(btn => {
+        btn.style.background = '';
+        btn.style.color = '';
+      });
+      if (event?.target) {
+        event.target.style.background = 'rgba(59,130,246,0.15)';
+        event.target.style.color = 'var(--primary)';
+      }
+
+      // تطبيق الفلتر
+      filterStatement();
+    }
+
+    function filterStatement() {
+      const fromDate = document.getElementById('statementDateFrom').value;
+      const toDate = document.getElementById('statementDateTo').value;
+
+      let filtered = statementTransactions;
+
+      if (fromDate) {
+        filtered = filtered.filter(t => new Date(t.created_at) >= new Date(fromDate));
+      }
+
+      if (toDate) {
+        const to = new Date(toDate);
+        to.setHours(23, 59, 59);
+        filtered = filtered.filter(t => new Date(t.created_at) <= to);
+      }
+
+      updateStatementSummary(filtered);
+      renderStatementTable(filtered);
+    }
+
+    async function loadClientInstallments(clientId) {
+      const section = document.getElementById('installmentPlansSection');
+      const list = document.getElementById('installmentPlansList');
+      if (!section || !list) return;
+
+      try {
+        const res = await fetch(`elos-db://installment-plans?client_id=${clientId}`);
+        const plans = await res.json();
+        const activePlans = (Array.isArray(plans) ? plans : []).filter(p => p.status === 'active' || p.status === 'completed');
+
+        if (activePlans.length === 0) {
+          section.style.display = 'none';
+          return;
+        }
+
+        section.style.display = 'block';
+        let html = '';
+
+        for (const plan of activePlans) {
+          // جلب تفاصيل الأقساط
+          const detailRes = await fetch(`elos-db://installment-plans/${plan.id}`);
+          const detail = await detailRes.json();
+          const payments = detail.payments || [];
+          const paidCount = payments.filter(p => p.status === 'paid').length;
+          const paidPct = Math.round((paidCount / plan.installments_count) * 100);
+          const isCompleted = plan.status === 'completed';
+
+          html += `
+            <div style="border:1px solid var(--border);border-radius:12px;overflow:hidden;${isCompleted ? 'opacity:0.7;' : ''}">
+              <div style="padding:12px 16px;background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(139,92,246,0.03));border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-weight:700;font-size:14px;color:var(--text-primary);">📋 فاتورة ${plan.invoice_number || '#' + plan.id}</div>
+                  <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${plan.installments_count} ${plan.frequency === 'monthly' ? 'شهر' : 'أسبوع'} × ${fmtMoney(Number(plan.installment_amount), { abbrev: false })}</div>
+                </div>
+                <div style="text-align:left;">
+                  <div style="font-size:11px;color:var(--text-secondary);">الإجمالي: ${Number(plan.total_amount).toLocaleString()} | المقدم: ${Number(plan.down_payment).toLocaleString()}</div>
+                  <div style="margin-top:4px;height:6px;background:var(--border);border-radius:3px;width:120px;">
+                    <div style="height:100%;background:${isCompleted ? '#10b981' : '#8b5cf6'};border-radius:3px;width:${paidPct}%;"></div>
+                  </div>
+                  <div style="font-size:10px;color:var(--text-secondary);margin-top:2px;">${paidCount}/${plan.installments_count} ${isCompleted ? '✅ مكتمل' : ''}</div>
+                </div>
+              </div>
+              <div style="padding:8px 12px;">
+                <table style="width:100%;font-size:12px;border-collapse:collapse;">
+                  <thead><tr style="color:var(--text-secondary);border-bottom:1px solid var(--border);">
+                    <th style="padding:6px 4px;text-align:right;">#</th>
+                    <th style="padding:6px 4px;text-align:right;">التاريخ</th>
+                    <th style="padding:6px 4px;text-align:right;">المبلغ</th>
+                    <th style="padding:6px 4px;text-align:right;">الحالة</th>
+                    <th style="padding:6px 4px;text-align:center;">إجراء</th>
+                  </tr></thead>
+                  <tbody>
+          `;
+
+          for (const pay of payments) {
+            const isPaid = pay.status === 'paid';
+            const isOverdue = !isPaid && new Date(pay.due_date) < new Date();
+            const statusBadge = isPaid
+              ? '<span style="color:#10b981;font-weight:600;">✅ مدفوع</span>'
+              : isOverdue
+                ? '<span style="color:#ef4444;font-weight:600;">⚠️ متأخر</span>'
+                : '<span style="color:#f59e0b;font-weight:600;">⏳ قادم</span>';
+
+            html += `
+              <tr style="border-bottom:1px solid var(--border);">
+                <td style="padding:6px 4px;">${pay.installment_number}</td>
+                <td style="padding:6px 4px;">${new Date(pay.due_date).toLocaleDateString('ar-EG-u-nu-latn', {year:'numeric',month:'short',day:'numeric'})}</td>
+                <td style="padding:6px 4px;font-weight:600;">${fmtMoney(Number(pay.amount), { abbrev: false })}</td>
+                <td style="padding:6px 4px;">${statusBadge}</td>
+                <td style="padding:6px 4px;text-align:center;">
+                  ${!isPaid ? `<button onclick="payInstallment(${pay.id}, ${pay.amount}, ${pay.installment_number}, ${plan.installments_count})" style="padding:4px 10px;border-radius:6px;border:none;background:#10b981;color:#fff;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;">💰 سداد</button>` : `<span style="font-size:11px;color:var(--text-secondary);">${pay.paid_date ? new Date(pay.paid_date).toLocaleDateString('ar-EG-u-nu-latn') : ''}</span>`}
+                </td>
+              </tr>
+            `;
+          }
+
+          html += `</tbody></table></div></div>`;
+        }
+
+        list.innerHTML = html;
+      } catch (e) {
+        console.error('[INSTALLMENT] Load error:', e);
+        section.style.display = 'none';
+      }
+    }
+
+    async function payInstallment(paymentId, amount, num, total) {
+      if (!confirm(`سداد القسط ${num}/${total} بمبلغ ${fmtMoney(Number(amount), { abbrev: false })}؟`)) return;
+
+      try {
+        const res = await fetch(`elos-db://installment-pay/${paymentId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payment_method: 'cash', wallet_type: 'cash', from_pos: false })
+        });
+
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.error || 'فشل سداد القسط');
+
+        showToast(`✅ ${result.message}`, 'success');
+
+        // إعادة تحميل الأقساط + كشف الحساب
+        if (currentStatementClient?.id) {
+          await loadStatementData(currentStatementClient.id);
+          await loadClientInstallments(currentStatementClient.id);
+        }
+        notifyWalletsChanged(); // 🔔 سداد قسط = فلوس دخلت الخزينة
+      } catch (e) {
+        showToast(e.message || 'فشل سداد القسط', 'error');
+      }
+    }
+
+    function closeStatementModal() {
+      document.getElementById('statementModal').classList.remove('active');
+      currentStatementClient = null;
+      statementTransactions = [];
+      window.currentClientStatementSummary = null;
+    }
+
+    // نسخة الكشف الظاهرة حاليًا لخدمة واتساب؛ الخدمة تحول الـHTML إلى PDF.
+    // نسخ الجدول من الشاشة يجعل الملف يحترم فترة البحث والحركات المعروضة بالحرف.
+    function buildCurrentClientStatementWhatsAppHTML() {
+      if (!currentStatementClient) return '';
+      const settings = JSON.parse(localStorage.getItem('appSettings') || '{}');
+      const companyName = escapeHtml(settings.companyName || ElosBrand.fallback());
+      const companyPhone = escapeHtml(settings.companyPhone || '');
+      const companyAddress = escapeHtml(settings.companyAddress || '');
+      const footerMessage = escapeHtml(settings.printerFooterMessage || 'شكراً لتعاملكم معنا');
+      const table = document.querySelector('.statement-table')?.cloneNode(true);
+      if (!table) return '';
+      table.querySelectorAll('button').forEach(button => button.remove());
+
+      const value = id => escapeHtml(document.getElementById(id)?.textContent?.trim() || '0');
+      const dateFrom = escapeHtml(document.getElementById('statementDateFrom')?.value || 'بداية الحساب');
+      const dateTo = escapeHtml(document.getElementById('statementDateTo')?.value || localDateStr());
+      const hasReturns = document.getElementById('statementReturnsItem')?.style.display !== 'none';
+      const clientName = escapeHtml(currentStatementClient.name || 'عميل');
+      const clientPhone = escapeHtml(currentStatementClient.phone || 'غير مسجل');
+      const clientAddress = escapeHtml(currentStatementClient.address || 'غير مسجل');
+
+      return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
+        @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;color:#172033;margin:0;background:#fff;font-size:12px}
+        .head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #2563eb;padding-bottom:14px;margin-bottom:16px}.brand{font-size:22px;font-weight:900;color:#2563eb}.muted,.label{color:#64748b;font-size:9px}
+        .client{display:grid;grid-template-columns:2fr 1fr 2fr;gap:12px;background:#f8fafc;border:1px solid #dbe3ef;border-radius:10px;padding:13px;margin-bottom:13px}.value{display:block;font-weight:800;font-size:13px;margin-top:3px}
+        .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}.card{border:1px solid #dbe3ef;border-top:3px solid #2563eb;border-radius:9px;padding:10px}.pay{border-top-color:#10b981}.ret{border-top-color:#f59e0b}.bal{border-top-color:#8b5cf6;background:#f7f4ff}.card strong{display:block;font-size:14px;margin-top:4px}.status{font-size:9px;color:#64748b;margin-top:3px}
+        h2{font-size:14px;margin:0 0 8px}table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}th{background:#1e293b;color:#fff;padding:8px 5px;font-size:10px}td{padding:7px 5px;border:1px solid #e2e8f0;text-align:center;font-size:9.5px;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f8fafc}tr{break-inside:avoid}.debit{color:#dc2626;font-weight:700}.credit{color:#059669;font-weight:700}.type-badge{font-weight:700}
+        .foot{text-align:center;color:#64748b;border-top:1px solid #e2e8f0;margin-top:18px;padding-top:10px;font-size:9px}
+      </style></head><body>
+        <div class="head"><div><div class="brand">${companyName}</div><div class="muted">كشف حساب عميل</div>${companyPhone ? `<div class="muted" dir="ltr">📞 ${companyPhone}</div>` : ''}${companyAddress ? `<div class="muted">📍 ${companyAddress}</div>` : ''}</div><div><strong>الفترة</strong><div class="muted">من ${dateFrom} إلى ${dateTo}</div></div></div>
+        <div class="client"><div><span class="label">اسم العميل</span><span class="value">${clientName}</span></div><div><span class="label">الهاتف</span><span class="value">${clientPhone}</span></div><div><span class="label">العنوان</span><span class="value">${clientAddress}</span></div></div>
+        <div class="summary"><div class="card"><span class="label">إجمالي المبيعات</span><strong>${value('statementTotalSales')}</strong></div><div class="card pay"><span class="label">إجمالي المدفوعات</span><strong>${value('statementTotalPayments')}</strong></div>${hasReturns ? `<div class="card ret"><span class="label">إجمالي المرتجعات</span><strong>${value('statementTotalReturns')}</strong></div>` : ''}<div class="card bal"><span class="label">صافي الرصيد</span><strong>${value('statementBalance')}</strong><div class="status">${value('statementBalanceStatus')}</div></div></div>
+        <h2>تفاصيل الحركات</h2>${table.outerHTML}
+        <div class="foot"><strong style="display:block;color:#172033;font-size:11px;margin-bottom:4px;">${footerMessage}</strong>كشف صادر من ${companyName}${companyPhone || companyAddress ? ` — ${[companyPhone, companyAddress].filter(Boolean).join(' — ')}` : ''}<br>${new Date().toLocaleString('ar-EG-u-nu-latn')}</div>
+      </body></html>`;
+    }
+    window.buildCurrentClientStatementWhatsAppHTML = buildCurrentClientStatementWhatsAppHTML;
+
+    function printStatement() {
+      // كل التلاتة بيتحقنوا في HTML الطباعة — مهرّبين من المصدر
+      const clientName = escapeHtml(currentStatementClient?.name || 'عميل');
+      const clientPhone = escapeHtml(currentStatementClient?.phone || '-');
+      const clientAddress = escapeHtml(currentStatementClient?.address || '-');
+      const balance = currentStatementClient?.balance || 0;
+      
+      // Get summary values
+      const totalSales = document.getElementById('statementTotalSales').textContent;
+      const totalPayments = document.getElementById('statementTotalPayments').textContent;
+      const totalReturns = document.getElementById('statementTotalReturns')?.textContent || '';
+      const hasReturns = document.getElementById('statementReturnsItem')?.style.display !== 'none';
+      
+      // Get table content
+      const tableContent = document.querySelector('.statement-table-container').innerHTML;
+      
+      // Get date range
+      const dateFrom = document.getElementById('statementDateFrom').value || '-';
+      const dateTo = document.getElementById('statementDateTo').value || '-';
+      
+      const printContent = `
+        <!DOCTYPE html>
+        <html dir="rtl" lang="ar">
+        <head>
+          <meta charset="UTF-8">
+          <title>كشف حساب - ${clientName}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 1.5cm;
+            }
+            
+            * {
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+            }
+            
+            body {
+              font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+              background: white;
+              color: #1e293b;
+              line-height: 1.6;
+              padding: 20px;
+            }
+            
+            .header {
+              text-align: center;
+              margin-bottom: 30px;
+              padding-bottom: 20px;
+              border-bottom: 3px solid #3b82f6;
+            }
+            
+            .logo {
+              font-size: 36px;
+              font-weight: 900;
+              color: #3b82f6;
+              letter-spacing: 3px;
+              margin-bottom: 5px;
+            }
+            
+            .subtitle {
+              font-size: 18px;
+              color: #64748b;
+              margin-bottom: 10px;
+            }
+            
+            .date-range {
+              font-size: 12px;
+              color: #94a3b8;
+            }
+            
+            .client-box {
+              background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+              border: 2px solid #e2e8f0;
+              border-radius: 12px;
+              padding: 20px;
+              margin-bottom: 20px;
+            }
+            
+            .client-box h3 {
+              color: #3b82f6;
+              margin-bottom: 15px;
+              font-size: 14px;
+            }
+            
+            .client-info {
+              display: grid;
+              grid-template-columns: repeat(2, 1fr);
+              gap: 15px;
+            }
+            
+            .info-item {
+              display: flex;
+              flex-direction: column;
+            }
+            
+            .info-item label {
+              font-size: 10px;
+              color: #64748b;
+              margin-bottom: 3px;
+            }
+            
+            .info-item span {
+              font-size: 14px;
+              font-weight: 600;
+              color: #1e293b;
+            }
+            
+            .summary-box {
+              display: grid;
+              grid-template-columns: repeat(4, 1fr);
+              gap: 10px;
+              margin-bottom: 25px;
+            }
+            
+            .summary-item {
+              background: #f8fafc;
+              border: 1px solid #e2e8f0;
+              border-radius: 8px;
+              padding: 12px;
+              text-align: center;
+            }
+            
+            .summary-item.highlight {
+              background: #3b82f6;
+              border-color: #3b82f6;
+              color: white;
+            }
+            
+            .summary-item label {
+              display: block;
+              font-size: 9px;
+              color: #64748b;
+              margin-bottom: 5px;
+            }
+            
+            .summary-item.highlight label {
+              color: rgba(255,255,255,0.8);
+            }
+            
+            .summary-item span {
+              font-size: 14px;
+              font-weight: 700;
+            }
+            
+            .summary-item.highlight span {
+              color: white;
+            }
+            
+            .transactions-title {
+              font-size: 14px;
+              font-weight: 700;
+              color: #1e293b;
+              margin-bottom: 10px;
+              padding-bottom: 8px;
+              border-bottom: 2px solid #e2e8f0;
+            }
+            
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 11px;
+            }
+            
+            th {
+              background: #1e293b;
+              color: white;
+              padding: 10px 8px;
+              text-align: center;
+              font-weight: 600;
+              font-size: 10px;
+            }
+            
+            td {
+              padding: 8px;
+              text-align: center;
+              border-bottom: 1px solid #e2e8f0;
+            }
+            
+            tr:nth-child(even) td {
+              background: #f8fafc;
+            }
+            
+            .debit {
+              color: #ef4444;
+              font-weight: 600;
+            }
+            
+            .credit {
+              color: #10b981;
+              font-weight: 600;
+            }
+            
+            .footer {
+              margin-top: 30px;
+              padding-top: 20px;
+              border-top: 1px solid #e2e8f0;
+              text-align: center;
+              font-size: 10px;
+              color: #94a3b8;
+            }
+            
+            .balance-positive { color: #ef4444; }
+            .balance-negative { color: #10b981; }
+            
+            @media print {
+              body { padding: 0; }            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div class="logo">ELOS</div>
+            <div class="subtitle">كشف حساب العميل</div>
+            <div class="date-range">من ${dateFrom} إلى ${dateTo}</div>
+          </div>
+          
+          <div class="client-box">
+            <h3>بيانات العميل</h3>
+            <div class="client-info">
+              <div class="info-item">
+                <label>اسم العميل</label>
+                <span>${clientName}</span>
+              </div>
+              <div class="info-item">
+                <label>رقم الهاتف</label>
+                <span>${clientPhone}</span>
+              </div>
+              <div class="info-item">
+                <label>العنوان</label>
+                <span>${clientAddress}</span>
+              </div>
+              <div class="info-item">
+                <label>الرصيد الحالي</label>
+                <span class="${balance > 0 ? 'balance-positive' : balance < 0 ? 'balance-negative' : ''}">${fmtMoney(balance, { abbrev: false })}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="summary-box">
+            <div class="summary-item">
+              <label>إجمالي المبيعات</label>
+              <span>${totalSales}</span>
+            </div>
+            <div class="summary-item">
+              <label>إجمالي المدفوعات</label>
+              <span>${totalPayments}</span>
+            </div>
+            ${hasReturns ? `<div class="summary-item" style="border-color: #f59e0b;">
+              <label>إجمالي المرتجعات</label>
+              <span style="color: #f59e0b;">${totalReturns}</span>
+            </div>` : ''}
+            <div class="summary-item highlight">
+              <label>الرصيد المستحق</label>
+              <span>${balance < 0 ? '-' : ''}${fmtMoney(Math.abs(balance), { abbrev: false })}</span>
+            </div>
+          </div>
+          
+          <div class="transactions-title">تفاصيل الحركات</div>
+          ${tableContent}
+          
+          <div class="footer">
+            <p>تم إنشاء هذا الكشف بتاريخ ${new Date().toLocaleString('ar-EG-u-nu-latn')}</p>
+            <p style="margin-top: 5px; font-weight: 600;">ELOS - نظام إدارة المبيعات</p>
+          </div>
+        </body>
+        </html>
+      `;
+      
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(printContent);
+      printWindow.document.close();
+      
+      // Wait for content to load then print
+      printWindow.onload = function() {
+        printWindow.print();
+      };
+      
+      SoundFX.play('success');
+    }
+
+    function exportStatement() {
+      const clientName = currentStatementClient?.name || 'عميل';
+      // نسخ مهرّبة للحقن في الـHTML — `clientName` الخام بيفضل للـfilename بس
+      const clientNameHtml = escapeHtml(clientName);
+      const clientPhone = escapeHtml(currentStatementClient?.phone || '-');
+      const clientAddress = escapeHtml(currentStatementClient?.address || '-');
+
+      // Get summary values (already calculated correctly)
+      const totalSalesText = document.getElementById('statementTotalSales').textContent;
+      const totalPaymentsText = document.getElementById('statementTotalPayments').textContent;
+      const totalReturnsText = document.getElementById('statementTotalReturns')?.textContent || '0';
+      const hasReturns = document.getElementById('statementReturnsItem')?.style.display !== 'none';
+      const balanceText = document.getElementById('statementBalance').textContent;
+
+      // Parse numbers from text
+      const totalSales = parseFloat(totalSalesText.replace(/[^\d.-]/g, '')) || 0;
+      const totalPayments = parseFloat(totalPaymentsText.replace(/[^\d.-]/g, '')) || 0;
+      const totalReturns = parseFloat(totalReturnsText.replace(/[^\d.-]/g, '')) || 0;
+      const openingBalance = currentStatementClient?.opening_balance || 0;
+      const balance = openingBalance + totalSales - totalPayments - totalReturns;
+      
+      // Get table content
+      const tableContent = document.querySelector('.statement-table-container').innerHTML;
+      
+      // Get date range
+      const dateFrom = document.getElementById('statementDateFrom').value || '-';
+      const dateTo = document.getElementById('statementDateTo').value || '-';
+      
+      // Create PDF content
+      const pdfContent = document.createElement('div');
+      pdfContent.innerHTML = `
+        <div style="font-family: 'Segoe UI', Tahoma, Arial, sans-serif; direction: rtl; padding: 20px; background: white; color: #1e293b;">
+          <div style="text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px solid #3b82f6;">
+            <div style="font-size: 36px; font-weight: 900; color: #3b82f6; letter-spacing: 3px; margin-bottom: 5px;">ELOS</div>
+            <div style="font-size: 18px; color: #64748b; margin-bottom: 10px;">كشف حساب العميل</div>
+            <div style="font-size: 12px; color: #94a3b8;">من ${dateFrom} إلى ${dateTo}</div>
+          </div>
+          
+          <div style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 2px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+            <h3 style="color: #3b82f6; margin-bottom: 15px; font-size: 14px;">بيانات العميل</h3>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+              <div style="display: flex; flex-direction: column;">
+                <label style="font-size: 10px; color: #64748b; margin-bottom: 3px;">اسم العميل</label>
+                <span style="font-size: 14px; font-weight: 600; color: #1e293b;">${clientNameHtml}</span>
+              </div>
+              <div style="display: flex; flex-direction: column;">
+                <label style="font-size: 10px; color: #64748b; margin-bottom: 3px;">رقم الهاتف</label>
+                <span style="font-size: 14px; font-weight: 600; color: #1e293b;">${clientPhone}</span>
+              </div>
+              <div style="display: flex; flex-direction: column;">
+                <label style="font-size: 10px; color: #64748b; margin-bottom: 3px;">العنوان</label>
+                <span style="font-size: 14px; font-weight: 600; color: #1e293b;">${clientAddress}</span>
+              </div>
+              <div style="display: flex; flex-direction: column;">
+                <label style="font-size: 10px; color: #64748b; margin-bottom: 3px;">الرصيد الحالي</label>
+                <span style="font-size: 14px; font-weight: 600; color: ${balance > 0 ? '#ef4444' : balance < 0 ? '#10b981' : '#1e293b'};">${fmtMoney(balance, { abbrev: false })}</span>
+              </div>
+            </div>
+          </div>
+          
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 25px;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; text-align: center;">
+              <label style="display: block; font-size: 9px; color: #64748b; margin-bottom: 5px;">إجمالي المبيعات</label>
+              <span style="font-size: 14px; font-weight: 700;">${fmtMoney(totalSales, { abbrev: false })}</span>
+            </div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; text-align: center;">
+              <label style="display: block; font-size: 9px; color: #64748b; margin-bottom: 5px;">إجمالي المدفوعات</label>
+              <span style="font-size: 14px; font-weight: 700;">${fmtMoney(totalPayments, { abbrev: false })}</span>
+            </div>
+            ${hasReturns ? `<div style="background: #f8fafc; border: 1px solid #f59e0b; border-radius: 8px; padding: 12px; text-align: center;">
+              <label style="display: block; font-size: 9px; color: #64748b; margin-bottom: 5px;">إجمالي المرتجعات</label>
+              <span style="font-size: 14px; font-weight: 700; color: #f59e0b;">${fmtMoney(totalReturns, { abbrev: false })}</span>
+            </div>` : ''}
+            <div style="background: #3b82f6; border-color: #3b82f6; border-radius: 8px; padding: 12px; text-align: center; color: white;">
+              <label style="display: block; font-size: 9px; color: rgba(255,255,255,0.8); margin-bottom: 5px;">الرصيد المستحق</label>
+              <span style="font-size: 14px; font-weight: 700; color: white;">${balance < 0 ? '-' : ''}${fmtMoney(Math.abs(balance), { abbrev: false })}</span>
+            </div>
+          </div>
+          
+          <div style="font-size: 14px; font-weight: 700; color: #1e293b; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0;">تفاصيل الحركات</div>
+          <div style="font-size: 11px;">${tableContent}</div>
+          
+          <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 10px; color: #94a3b8;">
+            <p>تم إنشاء هذا الكشف بتاريخ ${new Date().toLocaleString('ar-EG-u-nu-latn')}</p>
+            <p style="margin-top: 5px; font-weight: 600;">ELOS - نظام إدارة المبيعات</p>
+          </div>
+        </div>
+      `;
+      
+      // Fix table styles for PDF
+      const tables = pdfContent.querySelectorAll('table');
+      tables.forEach(table => {
+        table.style.width = '100%';
+        table.style.borderCollapse = 'collapse';
+        table.style.fontSize = '11px';
+        table.style.fontFamily = "'Segoe UI', Tahoma, Arial, sans-serif";
+        table.style.direction = 'rtl';
+      });
+      
+      const ths = pdfContent.querySelectorAll('th');
+      ths.forEach(th => {
+        th.style.background = '#1e293b';
+        th.style.color = 'white';
+        th.style.padding = '12px 8px';
+        th.style.textAlign = 'center';
+        th.style.fontWeight = '700';
+        th.style.fontSize = '11px';
+        th.style.border = '1px solid #1e293b';
+        th.style.whiteSpace = 'nowrap';
+      });
+      
+      const tds = pdfContent.querySelectorAll('td');
+      tds.forEach((td, index) => {
+        td.style.padding = '10px 8px';
+        td.style.textAlign = 'center';
+        td.style.border = '1px solid #e2e8f0';
+        td.style.fontSize = '10px';
+        td.style.verticalAlign = 'middle';
+        
+        // Stripe rows
+        const row = Math.floor(index / 6);
+        if (row % 2 === 0) {
+          td.style.background = '#f8fafc';
+        }
+      });
+      
+      // Fix badges styling
+      const badges = pdfContent.querySelectorAll('.type-badge');
+      badges.forEach(badge => {
+        badge.style.padding = '4px 10px';
+        badge.style.borderRadius = '4px';
+        badge.style.fontSize = '9px';
+        badge.style.fontWeight = '600';
+        badge.style.display = 'inline-block';
+      });
+      
+      // Fix debit/credit colors
+      const debits = pdfContent.querySelectorAll('.debit');
+      debits.forEach(d => {
+        if (d.textContent.trim() && d.textContent.trim() !== '' && d.textContent.trim() !== '-') {
+          d.style.color = '#ef4444';
+          d.style.fontWeight = '700';
+        }
+      });
+      
+      const credits = pdfContent.querySelectorAll('.credit');
+      credits.forEach(c => {
+        if (c.textContent.trim() && c.textContent.trim() !== '' && c.textContent.trim() !== '-') {
+          c.style.color = '#10b981';
+          c.style.fontWeight = '700';
+        }
+      });
+      
+      // PDF options
+      const fileName = `كشف_حساب_${clientName}_${new Date().toLocaleDateString('ar-EG-u-nu-latn').replace(/\//g, '-')}.pdf`;
+      
+      const opt = {
+        margin: 10,
+        filename: fileName,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { 
+          scale: 2,
+          useCORS: true,
+          letterRendering: true
+        },
+        jsPDF: { 
+          unit: 'mm', 
+          format: 'a4', 
+          orientation: 'portrait' 
+        }
+      };
+      
+      // Show loading message
+      showToast('جاري تجهيز ملف PDF...', 'warning');
+      
+      // Generate and save PDF
+      html2pdf().set(opt).from(pdfContent).save().then(() => {
+        showToast('تم حفظ ملف PDF بنجاح', 'success');
+        SoundFX.play('success');
+        
+        // Open the PDF after saving (create blob URL and open)
+        html2pdf().set(opt).from(pdfContent).outputPdf('blob').then((blob) => {
+          const blobUrl = URL.createObjectURL(blob);
+          window.open(blobUrl, '_blank');
+        });
+      }).catch((error) => {
+        console.error('خطأ في تصدير PDF:', error);
+        showToast('فشل في تصدير PDF', 'error');
+      });
+    }
+
+    function shareStatement() {
+      if (!currentStatementClient?.phone) {
+        showToast('لا يوجد رقم هاتف للعميل', 'error');
+        return;
+      }
+
+      const balance = currentStatementClient.balance || 0;
+      const message = `كشف حساب - ${currentStatementClient.name}\n` +
+        `الرصيد الحالي: ${fmtMoney(balance, { abbrev: false })}\n` +
+        `التاريخ: ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}\n\n` +
+        // كان «ELOS - نظام إدارة المبيعات» — اسم البرنامج رايح للعميل بدل ختام المحل
+        `{{WA_CLOSING}}`;
+
+      // إرسال موحّد: خدمة Baileys أو wa.me
+      window.elosSendWhatsApp({ phone: currentStatementClient.phone || '', text: message, customerName: currentStatementClient.name || '' });
+    }
+
+    // Send WhatsApp statement directly from table
+    async function sendWhatsAppStatement(clientId, phone, name) {
+      if (!phone) {
+        showToast('لا يوجد رقم هاتف للعميل', 'error');
+        return;
+      }
+
+      try {
+        // 📄 نفس مسار الشاشة والطباعة: `client-statement` (Phase 4).
+        //    كان بيجيب العميل من راوت والمبيعات من راوت تاني — فرسالة
+        //    الواتساب كانت ممكن تقول رصيدًا غير اللي على الشاشة.
+        const stRes = await fetch(`elos-db://client-statement?id=${clientId}`);
+        if (!stRes.ok) throw new Error('فشل جلب بيانات العميل');
+        const stData = await stRes.json();
+        const client = stData.client || {};
+
+        const balance = client.balance || 0;
+        const settings = JSON.parse(localStorage.getItem('appSettings') || '{}');
+        const companyName = settings.companyName || 'ELOS';
+        const companyPhone = settings.companyPhone || '';
+
+        const recentSales = (stData.sales || [])
+          .filter(s => s.status === 'completed')
+          .slice(0, 5);
+
+        // Build message with details
+        let message = `*${companyName}*%0A`;
+        message += `━━━━━━━━━━━━━━━%0A`;
+        message += `📋 *كشف حساب*%0A`;
+        message += `━━━━━━━━━━━━━━━%0A`;
+        message += `👤 العميل: ${name}%0A`;
+        message += `📅 التاريخ: ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}%0A`;
+        message += `━━━━━━━━━━━━━━━%0A%0A`;
+
+        // Add recent transactions
+        if (recentSales.length > 0) {
+          message += `📝 *آخر المعاملات:*%0A`;
+          recentSales.forEach(sale => {
+            const date = new Date(sale.created_at).toLocaleDateString('ar-EG-u-nu-latn');
+            const device = sale.model || sale.type || 'جهاز';
+            // amount من السيرفر = سعر − خصم + رسوم إضافية (نفس اللي في الكشف)
+            const amount = Number(sale.amount ?? sale.sell_price ?? 0).toFixed(0);
+            const paid = Number(sale.paid_now || 0).toFixed(0);
+            message += `• ${date} - ${device}%0A`;
+            message += `  💵 ${amount} ${curSym()} | مدفوع: ${paid} ${curSym()}%0A`;
+          });
+          message += `%0A`;
+        }
+
+        message += `━━━━━━━━━━━━━━━%0A`;
+        if (balance > 0) {
+          message += `💰 *المبلغ المستحق: ${fmtMoney(balance, { abbrev: false })}*%0A`;
+          message += `%0A`;
+          message += `نرجو سداد المبلغ في أقرب وقت.%0A`;
+        } else if (balance < 0) {
+          message += `✅ *لديك رصيد دائن: ${fmtMoney(Math.abs(balance), { abbrev: false })}*%0A`;
+        } else {
+          message += `✅ *الحساب متوازن - لا يوجد مستحقات*%0A`;
+        }
+
+        message += `━━━━━━━━━━━━━━━%0A`;
+        if (companyPhone) {
+          message += `📞 للاستفسار: ${companyPhone}%0A`;
+        }
+        // ختام الرسالة من إعدادات واتساب (elosSendWhatsApp بيبدّله)
+        message += `{{WA_CLOSING}}`;
+
+        // إرسال موحّد: خدمة Baileys أو wa.me (نحوّل %0A لأسطر حقيقية قبل التمرير)
+        await window.elosSendWhatsApp({ phone: phone, text: message.replace(/%0A/g, '\n'), customerName: name });
+
+      } catch (error) {
+        console.error('Error sending WhatsApp:', error);
+        showToast('فشل إرسال الرسالة', 'error');
+      }
+    }
+
+    // User display
+    function updateNavButton() {
+      const navBtn = document.getElementById('navHomeBtn');
+      if (!navBtn) return;
+      
+      if (window.currentUser && window.currentUser.role === 'cashier') {
+        navBtn.href = './pos.html';
+        navBtn.innerHTML = '<i data-lucide="shopping-cart"></i> نقطة البيع';
+      } else {
+        navBtn.href = './app.html#home';
+        navBtn.innerHTML = '<i data-lucide="home"></i> الرئيسية';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // `updateUserBadge` اتشالت مع الهيدر — شارة المستخدم بقت في شل الـSPA
+    // (`user-controls.js`)، وكانت هنا نسخة تانية في هيدر مخفي.
+    function updateUserDisplay() {
+      updateNavButton();
+    }
+
+    // إخفاء العناصر المقيدة للمدير فقط
+    function applyPermissions() {
+      if (!window.currentUser) return;
+
+      // إخفاء العناصر التي تحتاج صلاحية admin للكاشير
+      if (window.currentUser.role !== 'admin') {
+        document.querySelectorAll('[data-permission="admin"]').forEach(el => {
+          el.style.display = 'none';
+        });
+      }
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.currentUser) {
+        updateUserDisplay();
+        applyPermissions();
+      }
+      // ⚠️ كان فيه `loadStats()` هنا — و`clients.js` بينده `loadClients()`
+      //    اللي جواها `loadStats()` أصلًا (والتعليق عندها بيقول كده بالنص).
+      //    النتيجة: نداءين متتاليين لنفس الراوت الغالي. **مقيس**: 163ms +
+      //    162ms على قاعدة بـ604 عميل — نص زمن فتح الصفحة ضايع في نسخة
+      //    مكررة بترسم نفس الأرقام فوق نفسها.
+      // شريط الأفعال بقى دايم في الوضعين — مافيش toggle خاص بالـSPA.
+    });
+
+    // Close modals on ESC
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closePaymentModal();
+        closeDetailsModal();
+        closeStatementModal();
+      }
+    });
+  </script>
+
+  <!-- سكربت «اسم الشركة واللوجو» اتشال مع الهيدر: كان بيدوّر على
+       `.logo`/`.brand`/`.hdr .brand` — كلهم كانوا جوه الهيدر المخفي.
+       الشل (`app.html`) هو اللي بيعرض هوية الشركة في وضع SPA. -->
+
+  <!-- ═══════════════════════════════════════
+       📄 FOOTER
+       ═══════════════════════════════════════ -->
+  <footer style="
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 24px;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+  ">
+    <span>Developed by ElOs | 4Accounting System © 2025</span>
+    <span style="font-family: 'Tajawal', 'Cairo', sans-serif;">نسخة محسّنة • واجهة حديثة</span>
+  </footer>
+
+  <!-- Add padding to container for footer -->
+  <style>
+    body.spa-mode {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+    }
+    body.spa-mode .container {
+      padding-bottom: 20px !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+  </style>
+
+  <!-- 🔄 Real-time Sync Client -->
+  <script src="sync-client.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,251 @@
+{
+  "stock": {
+    "ref": {
+      "status": 200,
+      "json": {
+        "success": true,
+        "id": 1,
+        "short_code": "500000",
+        "message": "تم إضافة \"كابل شحن Type-C\" بنجاح"
+      },
+      "text": "{\"success\":true,\"id\":1,\"short_code\":\"500000\",\"message\":\"تم إضافة \\\"كابل شحن Type-C\\\" بنجاح\"}"
+    },
+    "new": {
+      "status": 200,
+      "json": {
+        "via": "SliceBackend.createItem",
+        "id": 1
+      }
+    }
+  },
+  "client": {
+    "ref": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "id": 1
+      },
+      "text": "{\"ok\":true,\"id\":1}"
+    },
+    "new": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "id": 1
+      },
+      "text": "{\"ok\":true,\"id\":1}"
+    }
+  },
+  "sale": {
+    "ref": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "sale_id": 2,
+        "accessory_name": "كابل شحن Type-C",
+        "quantity": 3,
+        "total_price": 120,
+        "paid_amount": 120,
+        "remaining": 0,
+        "profit": 45
+      },
+      "text": "{\"ok\":true,\"sale_id\":2,\"accessory_name\":\"كابل شحن Type-C\",\"quantity\":3,\"total_price\":120,\"paid_amount\":120,\"remaining\":0,\"profit\":45}"
+    },
+    "new": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "sale_id": 2,
+        "invoice_number": "AUD-0001",
+        "accessory_name": "كابل شحن Type-C",
+        "quantity": 3,
+        "total_price": 120,
+        "paid_amount": 120,
+        "remaining": 0
+      },
+      "text": "{\"ok\":true,\"sale_id\":2,\"invoice_number\":\"AUD-0001\",\"accessory_name\":\"كابل شحن Type-C\",\"quantity\":3,\"total_price\":120,\"paid_amount\":120,\"remaining\":0}"
+    }
+  },
+  "return": {
+    "ref": {
+      "status": 404,
+      "json": {
+        "error": "sale_not_found"
+      },
+      "text": "{\"error\":\"sale_not_found\"}"
+    },
+    "new": {
+      "status": 404,
+      "json": {
+        "error": "الفاتورة مش موجودة"
+      },
+      "text": "{\"error\":\"الفاتورة مش موجودة\"}"
+    },
+    "afterRef": {
+      "accessory": [
+        {
+          "quantity": 7
+        }
+      ],
+      "movements": [
+        {
+          "type": "adjustment",
+          "quantity": 10,
+          "total_price": 250,
+          "paid_amount": 0
+        },
+        {
+          "type": "sale",
+          "quantity": -3,
+          "total_price": 120,
+          "paid_amount": 120
+        }
+      ],
+      "drawer": 120,
+      "sales": []
+    },
+    "afterNew": {
+      "accessory": [
+        {
+          "quantity": 7
+        }
+      ],
+      "movements": [
+        {
+          "type": "adjustment",
+          "quantity": 10,
+          "total_price": 250,
+          "paid_amount": 0
+        },
+        {
+          "type": "sale",
+          "quantity": -3,
+          "total_price": 120,
+          "paid_amount": 120
+        }
+      ],
+      "drawer": 120,
+      "sales": []
+    }
+  },
+  "state": {
+    "ref": {
+      "accessory": [
+        {
+          "id": 1,
+          "name": "كابل شحن Type-C",
+          "quantity": 7,
+          "purchase_price": 25,
+          "sale_price": 40
+        }
+      ],
+      "movements": [
+        {
+          "type": "adjustment",
+          "quantity": 10,
+          "unit_price": 25,
+          "total_price": 250,
+          "paid_amount": 0,
+          "client_id": null,
+          "invoice_number": null
+        },
+        {
+          "type": "sale",
+          "quantity": -3,
+          "unit_price": 40,
+          "total_price": 120,
+          "paid_amount": 120,
+          "client_id": 1,
+          "invoice_number": "AUD-0001"
+        }
+      ],
+      "drawer": {
+        "wallets": [
+          {
+            "id": 1,
+            "name": "كاش سائل - افتراضي",
+            "type": "cash",
+            "is_default": 1,
+            "balance": 120,
+            "sales": 120
+          },
+          {
+            "id": 2,
+            "name": "محفظة إلكترونية - افتراضي",
+            "type": "mobile_wallet",
+            "is_default": 1,
+            "balance": 0,
+            "sales": 0
+          },
+          {
+            "id": 3,
+            "name": "حساب بنكي - افتراضي",
+            "type": "bank",
+            "is_default": 1,
+            "balance": 0,
+            "sales": 0
+          }
+        ],
+        "transactions_count": 1,
+        "cash": 120,
+        "mobile_wallet": 0,
+        "bank": 0
+      },
+      "mainSafe": {
+        "balance": 0
+      },
+      "salesList": []
+    },
+    "new": {
+      "accessory": [
+        {
+          "id": 1,
+          "name": "كابل شحن Type-C",
+          "quantity": 7,
+          "purchase_price": 25,
+          "sale_price": 40
+        }
+      ],
+      "movements": [
+        {
+          "type": "adjustment",
+          "quantity": 10,
+          "unit_price": 25,
+          "total_price": 250,
+          "paid_amount": 0,
+          "client_id": null,
+          "invoice_number": null
+        },
+        {
+          "type": "sale",
+          "quantity": -3,
+          "unit_price": 40,
+          "total_price": 120,
+          "paid_amount": 120,
+          "client_id": 1,
+          "invoice_number": "AUD-0001"
+        }
+      ],
+      "drawer": {
+        "wallets": [
+          {
+            "id": 1,
+            "name": "الخزنة النقدية",
+            "type": "cash",
+            "is_default": 1,
+            "balance": 120,
+            "sales": 120
+          }
+        ],
+        "transactions_count": 1,
+        "cash": 120,
+        "mobile_wallet": 0,
+        "bank": 0
+      },
+      "mainSafe": {
+        "balance": 0
+      },
+      "salesList": []
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "mode": "client",
+  "host": {
+    "address": "192.168.1.5",
+    "port": 48572
+  },
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "history": [
+    {
+      "at": "2026-01-01T00:00:00.000Z",
+      "from": "unconfigured",
+      "to": "standalone",
+      "forced": false
+    },
+    {
+      "at": "2026-01-01T00:00:00.000Z",
+      "from": "standalone",
+      "to": "host",
+      "forced": false
+    },
+    {
+      "at": "2026-01-01T00:00:00.000Z",
+      "from": "host",
+      "to": "client",
+      "forced": true,
+      "reason": "اختبار"
+    }
+  ]
+}

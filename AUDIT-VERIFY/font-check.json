@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-15T09:29:34.120Z",
+  "font": {
+    "main": true,
+    "frame": null,
+    "ready": "loaded"
+  },
+  "totalErrors": 8,
+  "corsErrors": [],
+  "allErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://api/sync/check"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://license/addons"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://wa-status/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+      "url": "elos-db://update-status/"
+    }
+  ]
+}

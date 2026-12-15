@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>تقرير الهالك • ElOs Accounting</title>
+    <script>
+      (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+    </script>
+    <script src="session-inject.js"></script>
+    <script src="js/white-label.js"></script>
+    <script src="js/country.js"></script>
+    <script src="js/industry.js"></script>
+    <script src="spa-mode.js"></script>
+    <script src="shared.js"></script>
+    <script src="theme-sync.js"></script>
+    <script src="js/font-scale-manager.js"></script>
+    <link rel="stylesheet" href="styles/tokens.css">
+    <link rel="stylesheet" href="styles/tokens-alias.css">
+    <link rel="stylesheet" href="styles/design-system.css">
+    <link rel="stylesheet" href="styles/theme-fixes.css">
+    <link rel="stylesheet" href="styles/font-sizes.css">
+    <link rel="stylesheet" href="styles/warehouse-unified.css">
+    <!-- 📊 شريط المؤشرات — نفس اللي في باقي صفحات المخازن -->
+    <link rel="stylesheet" href="styles/kpi-strip.css">
+    <!-- 🏭 القالب الموحّد للمخازن (يتحمّل بعد الكل عشان يكسب) -->
+    <link rel="stylesheet" href="styles/warehouse.css">
+    <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+    <script src="icons/lucide.min.js"></script>
+    <script src="js/lucide-init.js"></script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+        background: var(--bg-primary, #0f172a);
+        color: var(--text-primary, #e2e8f0);
+        margin: 0;
+        overflow: hidden;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      /* شرايح النوع في الجدول — ألوان الأنواع التلاتة (مش حالة، فمش من .wh-badge) */
+      .type-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+      .type-device    { background: rgba(59,130,246,0.15); color: #60a5fa; }
+      .type-accessory { background: rgba(139,92,246,0.15); color: #a78bfa; }
+      .type-part      { background: rgba(249,115,22,0.15); color: #fb923c; }
+      /* ⚠️ !important مقصودة: theme-fixes.css:65 بيفرض على كل <td>
+         `background-color: transparent !important` و`color: var(--ds-text)
+         !important`. من غير كسر القاعدة دي صف الإجمالي كان بيطلع بلا
+         خلفية والخسارة بلا لونها الأحمر — يعني الرقم المهم مش مميّز. */
+      .loss { color: var(--danger, #ef4444) !important; font-weight: 700; }
+
+      /* صف الإجمالي أسفل الجدول */
+      tfoot td {
+        padding: 12px 10px !important;
+        font-weight: 800;
+        background-color: var(--ds-bg-tertiary) !important;
+        border-top: 2px solid var(--border, var(--ds-border));
+      }
+      tfoot .loss { font-size: calc(15px * var(--font-scale, 1)); }
+    </style>
+  </head>
+  <body>
+    <div class="wh-wrap">
+      <div class="wh-head">
+        <div>
+          <h1 class="wh-title" style="--wh-accent: #ef4444;">
+            <span class="wh-ico"><i data-lucide="trash-2"></i></span>
+            <span>تقرير الهالك</span>
+          </h1>
+          <div class="wh-sub">
+            الأصناف اللي اتعلّمت تالفة واتخصمت من المخزون — القيمة محسوبة كخسارة (نقص رأس المال بالتكلفة).
+          </div>
+        </div>
+
+        <div class="wh-head-actions">
+          <button class="btn btn-secondary" onclick="printDamagedReport()">
+            <i data-lucide="printer"></i><span>طباعة</span>
+          </button>
+          <div class="wh-menu" id="dmgToolsMenu">
+            <button class="wh-row-btn" onclick="toggleDmgTools(event)" title="أدوات" aria-label="أدوات">
+              <i data-lucide="more-horizontal"></i>
+            </button>
+            <div class="wh-menu-list">
+              <button class="wh-menu-item" onclick="closeDmgTools(); exportDamagedToExcel()">
+                <i data-lucide="download"></i><span>تصدير Excel</span>
+              </button>
+              <button class="wh-menu-item" onclick="closeDmgTools(); loadDamaged()">
+                <i data-lucide="refresh-cw"></i><span>تحديث</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- شريط المؤشرات — إجمالي الخسارة وتفكيكها بالنوع -->
+      <div class="kpi-strip">
+        <span class="kpi-chip kpi-chip--alert">
+          <i data-lucide="alert-triangle"></i>
+          <span>إجمالي الخسارة</span>
+          <strong id="cardTotal">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </span>
+        <span class="kpi-sep"></span>
+        <span class="kpi-chip">
+          <i data-lucide="smartphone"></i>
+          <span>أجهزة</span>
+          <strong id="cardDevice">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </span>
+        <span class="kpi-sep"></span>
+        <span class="kpi-chip">
+          <i data-lucide="headphones"></i>
+          <span>إكسسوارات</span>
+          <strong id="cardAccessory">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </span>
+        <span class="kpi-sep"></span>
+        <span class="kpi-chip">
+          <i data-lucide="wrench"></i>
+          <span>قطع غيار</span>
+          <strong id="cardPart">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </span>
+      </div>
+
+      <div class="wh-toolbar">
+        <label class="wh-date-fld">
+          <span>من</span>
+          <input type="date" id="fromDate">
+        </label>
+        <label class="wh-date-fld">
+          <span>إلى</span>
+          <input type="date" id="toDate">
+        </label>
+
+        <select id="typeFilter" title="النوع">
+          <option value="all">كل الأنواع</option>
+          <option value="device">أجهزة</option>
+          <option value="accessory">إكسسوارات</option>
+          <option value="repair_part">قطع غيار</option>
+        </select>
+
+        <button class="btn btn-primary btn-sm" onclick="loadDamaged()">
+          <i data-lucide="filter"></i><span>تطبيق</span>
+        </button>
+        <button class="btn btn-secondary btn-sm" onclick="resetFilters()" title="مسح الفلاتر">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+
+        <span class="wh-count">النتائج: <strong id="resCount">—</strong></span>
+      </div>
+
+      <div class="wh-table-wrap">
+        <table class="wh-table" id="damagedTable">
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>النوع</th>
+              <th>الصنف</th>
+              <th>المخزن</th>
+              <th>الكمية</th>
+              <th>تكلفة الوحدة</th>
+              <th>الخسارة</th>
+              <th>السبب</th>
+              <th>المستخدم</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="9" style="text-align:center;padding:30px;">جارٍ التحميل…</td></tr>
+          </tbody>
+          <tfoot id="tfoot" style="display:none;">
+            <tr>
+              <td colspan="4">الإجمالي</td>
+              <td class="num" id="footQty">—</td>
+              <td></td>
+              <td class="num loss" id="footLoss">—</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="wh-empty" id="emptyState" style="display:none;">
+        <div class="wh-empty-ico"><i data-lucide="package-open"></i></div>
+        <div class="wh-empty-title">مفيش هالك في الفترة دي</div>
+        <div class="wh-empty-hint">وسّع الفترة أو غيّر النوع — أو ده معناه إن مفيش خسائر مسجّلة، وده كويس.</div>
+      </div>
+    </div>
+
+    <script src="utils.js"></script>
+    <script src="damaged-items.js"></script>
+  </body>
+</html>
+

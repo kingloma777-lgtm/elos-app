@@ -1,0 +1,433 @@
+{
+  "generatedAt": "2026-12-13T05:36:15.335Z",
+  "denominators": {
+    "A": {
+      "name": "مسح الباك-إند المصحّح",
+      "pairs": 504,
+      "raw": 522,
+      "unit": "route::method"
+    },
+    "B": {
+      "name": "parity-01/original-routes",
+      "pairs": 514,
+      "distinctRoutes": 456,
+      "unit": "guard × method"
+    },
+    "C": {
+      "name": "parity-01/calls.json (واجهة)",
+      "pairs": 368,
+      "distinctRoutes": 515,
+      "unit": "call-site × method"
+    }
+  },
+  "comparison": {
+    "A_and_B": 470,
+    "onlyA": 34,
+    "onlyB": 27,
+    "C_not_in_A": 130,
+    "C_in_A": 238
+  },
+  "onlyA_byCause": {
+    "UNVERIFIED — يحتاج فحصاً يدوياً": 17,
+    "D1 — تعليق عربي كسر موازنة الأقواس": 2,
+    "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح": 15
+  },
+  "onlyA": [
+    {
+      "key": "^bank-accounts/\\d+$::DELETE",
+      "at": "db.js:41719",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "regex"
+    },
+    {
+      "key": "accessories::GET",
+      "at": "db.js:5623",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "account-disbursement::POST",
+      "at": "db.js:13576",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "account-receipt::POST",
+      "at": "db.js:13576",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "auth/logout::POST",
+      "at": "db.js:4327",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-advances::POST",
+      "at": "db.js:22107",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-attendance::POST",
+      "at": "db.js:21813",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-bonuses::POST",
+      "at": "db.js:22425",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-deductions::POST",
+      "at": "db.js:22367",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-salaries::POST",
+      "at": "db.js:21383",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "employee-vacations::POST",
+      "at": "db.js:22485",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "export-csv::GET",
+      "at": "db.js:17613",
+      "cause": "D1 — تعليق عربي كسر موازنة الأقواس",
+      "kind": "exact"
+    },
+    {
+      "key": "held-invoices/::GET",
+      "at": "db/held-invoices.js:1330",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "prefix"
+    },
+    {
+      "key": "held-invoices/::PATCH",
+      "at": "db/held-invoices.js:1330",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "prefix"
+    },
+    {
+      "key": "held-invoices/::POST",
+      "at": "db/held-invoices.js:1330",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "prefix"
+    },
+    {
+      "key": "held-invoices/::PUT",
+      "at": "db/held-invoices.js:1330",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "prefix"
+    },
+    {
+      "key": "held-invoices/legacy-import::POST",
+      "at": "db/held-invoices.js:1327",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-invoices/mark-paid-manually::POST",
+      "at": "db/held-invoices.js:1328",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-invoices::PATCH",
+      "at": "db/held-invoices.js:1322",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-invoices::POST",
+      "at": "db/held-invoices.js:1322",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-invoices::PUT",
+      "at": "db/held-invoices.js:1322",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-purchases::GET",
+      "at": "db/held-purchases.js:597",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-purchases::POST",
+      "at": "db/held-purchases.js:597",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-settings::GET",
+      "at": "db/held-invoices.js:1305",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-settings::PATCH",
+      "at": "db/held-invoices.js:1305",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-settings::POST",
+      "at": "db/held-invoices.js:1305",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "held-settings::PUT",
+      "at": "db/held-invoices.js:1305",
+      "cause": "D4 — سطح إرسال ثانٍ db/held-*.js لم يُمسح",
+      "kind": "exact"
+    },
+    {
+      "key": "login::POST",
+      "at": "db.js:4212",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "logout::POST",
+      "at": "db.js:4327",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "partner-distributions::POST",
+      "at": "db.js:17480",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "partner-transactions::POST",
+      "at": "db.js:16712",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "partners::POST",
+      "at": "db.js:16417",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "reminders::POST",
+      "at": "db.js:18262",
+      "cause": "UNVERIFIED — يحتاج فحصاً يدوياً",
+      "kind": "exact"
+    },
+    {
+      "key": "repairs/open-day::POST",
+      "at": "db.js:38774",
+      "cause": "D1 — تعليق عربي كسر موازنة الأقواس",
+      "kind": "exact"
+    }
+  ],
+  "onlyB": [
+    {
+      "key": "accessories/::GET",
+      "at": 26245
+    },
+    {
+      "key": "cash-drawer-balance::GET",
+      "at": 31622
+    },
+    {
+      "key": "clients::GET",
+      "at": 12692
+    },
+    {
+      "key": "dashboard-alerts::GET",
+      "at": 18037
+    },
+    {
+      "key": "dashboard-kpis::GET",
+      "at": 17718
+    },
+    {
+      "key": "dashboard-timeseries::GET",
+      "at": 17903
+    },
+    {
+      "key": "drawer-wallets-balance::GET",
+      "at": 31876
+    },
+    {
+      "key": "employee-attendance::GET",
+      "at": 21813
+    },
+    {
+      "key": "employee-bonuses::GET",
+      "at": 22425
+    },
+    {
+      "key": "employee-deductions::GET",
+      "at": 22367
+    },
+    {
+      "key": "employee-salaries::GET",
+      "at": 21383
+    },
+    {
+      "key": "employee-vacations::GET",
+      "at": 22485
+    },
+    {
+      "key": "employees-stats::GET",
+      "at": 22028
+    },
+    {
+      "key": "inventory-stats::GET",
+      "at": 5035
+    },
+    {
+      "key": "invoices::GET",
+      "at": 7949
+    },
+    {
+      "key": "main-safe-balance::GET",
+      "at": 32274
+    },
+    {
+      "key": "partner-distributions::GET",
+      "at": 17480
+    },
+    {
+      "key": "partner-transactions::GET",
+      "at": 16712
+    },
+    {
+      "key": "purchase-returns::GET",
+      "at": 10109
+    },
+    {
+      "key": "purchases::GET",
+      "at": 10296
+    },
+    {
+      "key": "reminders::GET",
+      "at": 18262
+    },
+    {
+      "key": "repairs::POST",
+      "at": 34405
+    },
+    {
+      "key": "safe-reconciliation::GET",
+      "at": 19288
+    },
+    {
+      "key": "shift-close::POST",
+      "at": 20004
+    },
+    {
+      "key": "users/::DELETE",
+      "at": 23373
+    },
+    {
+      "key": "users/::PUT",
+      "at": 23373
+    },
+    {
+      "key": "wallet-transactions::GET",
+      "at": 18385
+    }
+  ],
+  "onlyC": [
+    "0…::GET",
+    "0…::POST",
+    ":id::DELETE",
+    ":id::GET",
+    ":id::POST",
+    ":id::PUT",
+    "accessories/:id/add-quantity::POST",
+    "accessories/:id::DELETE",
+    "accessories/:id::GET",
+    "accessories/:id::PATCH",
+    "accessories/:id::PUT",
+    "accessory-history/:id::GET",
+    "api/network/block-client::GET",
+    "api/network/remove-client::GET",
+    "api/network/rename-client::GET",
+    "bank-accounts/:id::DELETE",
+    "bank-accounts/:id::GET",
+    "blacklist/:id::DELETE",
+    "branch-requests/create::GET",
+    "branch-sync/now::GET",
+    "branches-delete::GET",
+    "branches-update::GET",
+    "branches/join-by-code::GET",
+    "branches/join-code::GET",
+    "branches/join-preview::GET",
+    "branches/join::GET",
+    "branches/set-device::GET",
+    "branches/set-sync-token::GET",
+    "check-imei/:id::GET",
+    "clients::GET",
+    "dashboard-alerts::GET",
+    "dashboard-kpis::GET",
+    "dashboard-timeseries::GET",
+    "debtors/remind::GET",
+    "device-history/:id::GET",
+    "device/:id::DELETE",
+    "devices/:id::GET",
+    "devices/:id::PATCH",
+    "employee-advance-add::GET",
+    "employee-advance-approve/:id::POST",
+    "employee-advance-delete/:id::POST",
+    "employee-advance-pay/:id::POST",
+    "employee-advance-reject/:id::POST",
+    "employee-attendance-delete/:id::POST",
+    "employee-attendance::GET",
+    "employee-bonus-delete/:id::POST",
+    "employee-bonuses::GET",
+    "employee-deduction-delete/:id::POST",
+    "employee-deductions::GET",
+    "employee-delete/:id::POST",
+    "employee-salaries::GET",
+    "employee-salary-add::GET",
+    "employee-salary-deduction-delete/:id::POST",
+    "employee-salary-delete/:id::POST",
+    "employee-salary-pay/:id::GET",
+    "employee-salary-pay/:id::POST",
+    "employee-update/:id::POST",
+    "employee-vacation-approve/:id::POST",
+    "employee-vacation-delete/:id::POST",
+    "employee-vacation-reject/:id::POST",
+    "employee-vacations::GET",
+    "employees-stats::GET",
+    "health::GET",
+    "http://127.0.0.1:48572/api/network/discover::GET",
+    "http://127.0.0.1:48572/api/network/local-ips::GET",
+    "http://127.0.0.1:48572/api/network/test-connection::GET",
+    "http://127.0.0.1:48572/license/machine-id::GET",
+    "http://127.0.0.1:::GET",
+    "http://:id::id/api/network/client-info::GET",
+    "http://:id::id/api/network/ping::GET",
+    "http://:id::id/api/network/register-client::GET",
+    "installment-delete::POST",
+    "installment-pay/:id::POST",
+    "installment-pay::POST",
+    "installment-plans/:id::GET",
+    "installment-settle::POST",
+    "installment-update::POST",
+    "inventory-stats::GET",
+    "invoice-by-code/:id::GET",
+    "invoice-counters/:id::PUT"
+  ]
+}

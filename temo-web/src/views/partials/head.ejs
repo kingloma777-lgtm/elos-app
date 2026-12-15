@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title><%= (locals.title ? locals.title + ' · ' : '') + 'تيمو' %></title>
+    <meta
+      name="description"
+      content="<%= locals.description || 'تيمو: كاشير ومخزون وتقارير لمحلك. البرنامج بيشتغل من غير إنترنت، وبيانات مبيعاتك بتفضل على جهازك.' %>"
+    />
+    <meta name="theme-color" content="#0e5a55" />
+    <% if (!locals.noindex) { %>
+    <link rel="canonical" href="<%= locals.canonical || 'https://inseka.net/' %>" />
+    <% } %>
+    <% if (locals.ogImage) { %>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="تيمو" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:title" content="<%= locals.title || 'تيمو — كاشير ومخزون وتقارير لمحلك' %>" />
+    <meta property="og:description" content="<%= locals.description || 'كاشير ومخزون وتقارير لمحلك، بيشتغل من غير إنترنت.' %>" />
+    <meta property="og:image" content="<%= locals.ogImage %>" />
+    <% if (locals.ogImageAlt) { %>
+    <meta property="og:image:alt" content="<%= locals.ogImageAlt %>" />
+    <% } %>
+    <meta property="og:url" content="<%= locals.canonical || 'https://inseka.net/' %>" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <% } %>
+    <% if (locals.noindex) { %>
+    <meta name="robots" content="noindex, nofollow" />
+    <% } %>
+    <link rel="stylesheet" href="<%= assetUrl('app.css') %>" />
+    <% (locals.styles || []).forEach(function (href) { %>
+    <link rel="stylesheet" href="<%= assetUrl(href) %>" />
+    <% }); %>
+    <%# أيقونة المتصفح من مسار ثابت يقرأ الشعار المنشور، فتتغيّر في كل الصفحات
+        — بما فيها اللوحة — من غير نشر ملفات. الافتراضي هو الأيقونة المرسومة. %>
+    <link rel="icon" href="/brand/icon" />
+    <link rel="apple-touch-icon" href="/brand/icon" />
+    <%# JSON-LD يُبنى على الخادم ويُهرَّب قبل الإدراج، فلا يغلق نصٌّ داخله الوسم. %>
+    <% if (locals.jsonLd) { %>
+    <script type="application/ld+json"><%- locals.jsonLd %></script>
+    <% } %>
+    <script src="<%= assetUrl('app.js') %>" defer></script>
+  </head>
+  <body>

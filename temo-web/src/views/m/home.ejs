@@ -1,0 +1,116 @@
+<%- include('../partials/panel-head', {
+  title: 'حسابي',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: [
+    { href: '/m', label: 'الرئيسية' },
+    { href: '/m/history', label: 'الدفعات' },
+    { href: '/m/downloads', label: 'التحميل' }
+  ]
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1><%= account.shop_name %></h1>
+    <div class="sub">
+      <%= account.whatsapp %> ·
+      <%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %> ·
+      <span class="badge badge-<%= account.derived_status %>"><%= helpers.stateLabelAr(account.derived_status) %></span>
+    </div>
+  </div>
+  <% if (support) { %>
+  <a class="btn btn-sm" href="<%= support %>" rel="noopener">كلّم الدعم على واتساب</a>
+  <% } %>
+</div>
+
+<% if (pendingCount) { %>
+<div class="alert alert-warn">
+  عندك <%= pendingCount %> دفعة قيد المراجعة. هنأكدها ونمدد الترخيص، ولو استعجلت كلّم الدعم.
+</div>
+<% } %>
+
+<div class="stats">
+  <div class="stat"><div class="k">الفروع</div><div class="v"><%= account.branch_count %></div></div>
+  <div class="stat"><div class="k">فروع شغّالة</div><div class="v"><%= account.selling_branches %></div></div>
+  <div class="stat">
+    <div class="k">أقصى انتهاء</div>
+    <div class="v">
+      <% if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else if (account.expiry) { %><%= helpers.dateOnly(account.expiry) %><% } else { %>—<% } %>
+    </div>
+  </div>
+</div>
+
+<h2 class="mt-12">الفروع</h2>
+<div class="grid grid-2">
+  <% branches.forEach(function (b) { %>
+  <article class="section-card">
+    <h2>
+      <span>
+        <%= b.name %>
+        <% if (b.is_hq) { %><span class="badge badge-unlicensed">رئيسي</span><% } %>
+        <span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span>
+      </span>
+    </h2>
+
+    <dl class="kv">
+      <dt>الخطة</dt>
+      <dd><%= b.plan ? (prices.plans[b.plan] ? prices.plans[b.plan].label_ar : b.plan) : '—' %></dd>
+      <dt>الانتهاء</dt>
+      <dd>
+        <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% } %>
+      </dd>
+      <dt>الجهاز</dt>
+      <dd>
+        <% if (b.activated_at) { %>مربوط · <%= helpers.dateOnly(b.activated_at) %><% } else { %>لسه ما اتفاعلش<% } %>
+      </dd>
+    </dl>
+
+    <div class="actions mt-1">
+      <% if (b.licence) { %>
+      <a class="btn btn-sm" href="/m/renew/<%= b.id %>">تجديد</a>
+      <% } else { %>
+      <span class="text-soft"><small>الفرع ده محتاج ترخيص من الدعم.</small></span>
+      <% } %>
+    </div>
+  </article>
+  <% }); %>
+</div>
+
+<% if (addons.length || addonPrice) { %>
+<h2 class="mt-12">الإضافات</h2>
+<div class="grid grid-auto">
+  <% addons.forEach(function (a) { %>
+  <div class="section-card">
+    <h2>
+      <span>
+        <%= prices.addons[a.kind] ? prices.addons[a.kind].label_ar : a.kind %>
+        <span class="badge badge-<%= a.status === 'active' ? 'active' : 'expired' %>">
+          <%= a.status === 'active' ? 'نشط' : 'منتهي' %>
+        </span>
+      </span>
+    </h2>
+    <dl class="kv">
+      <dt>مقاعد</dt><dd><%= a.seats %></dd>
+      <dt>الانتهاء</dt><dd><%= a.expires_at ? helpers.dateOnly(a.expires_at) : '—' %></dd>
+    </dl>
+  </div>
+  <% }); %>
+  <% if (addonPrice) { %>
+  <div class="section-card">
+    <h2><span><%= addonPrice.label_ar %></span></h2>
+    <p class="text-soft mb-0"><%= addonPrice.summary_ar %></p>
+    <p class="mt-1"><strong><%= addonPrice.amount %> <%= currency %></strong> / سنة</p>
+    <% if (support) { %>
+    <a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">اطلب من الدعم</a>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+<% } %>
+
+<div class="alert alert-info mt-12">
+  بيانات مبيعاتك على جهاز المحل — إحنا مش بنخزنها. الحساب ده للتراخيص والدفعات بس.
+</div>
+
+<%- include('../partials/panel-foot') %>

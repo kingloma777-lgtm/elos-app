@@ -1,0 +1,16 @@
+{
+  "_note": "مفاتيح التحقق من توقيع الترخيص. تُقرأ من هنا فقط، ولا تُؤخذ أبدًا من ردّ الخادم.",
+  "_rule": "الترتيب داخل كل مجموعة هو ترتيب الثقة: الأول هو المفتاح الحالي، وما بعده مقبول أثناء التدوير.",
+  "production": [
+    {
+      "kid": "cb82ac2aafb6cf5f",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAoKD2UOmCupPOZt8pKNj1nBzpavPH+GyucoCOKuL/KqM=\n-----END PUBLIC KEY-----\n"
+    }
+  ],
+  "test": [
+    {
+      "kid": "9ef04903c2ed12f7",
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAHhsGbsZqzzTugwYCmWZJe95MPGQwmwGyE0E1RldvWwg=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
+}

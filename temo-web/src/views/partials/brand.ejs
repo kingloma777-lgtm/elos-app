@@ -1,0 +1,19 @@
+<%#
+  العلامة في رأس الصفحة — صورة إن رُفعت من اللوحة، ونصّ إن لم تُرفع.
+  لا مسار ثالث: لو الشعار الطويل مرفوع، النصّ «تيمو» بيتشال عشان ما يتقالش مرتين.
+%>
+<% const brand = (locals.brand && typeof locals.brand === 'object') ? locals.brand : {}; %>
+<% if (brand.wordmark) { %>
+<a class="brand brand-has-logo" href="/">
+  <img
+    class="brand-wordmark"
+    src="<%= brand.wordmark %>"
+    alt="<%= brand.wordmark_alt || 'تيمو' %>"
+    width="203"
+    height="44"
+    decoding="async"
+  />
+</a>
+<% } else { %>
+<a class="brand" href="/"><span class="brand-mark">ت</span><span>تيمو</span></a>
+<% } %>

@@ -1,0 +1,414 @@
+'use strict';
+
+/**
+ * ⚙️ الإعدادات — النطاق والكتابة وفئات المصروفات.
+ *
+ * المرجع:
+ *   `D:\elos-full\db\context.js:442-515`  BRANCH_SCOPED_SETTINGS · currentBranchId
+ *                                          · settingScope · readSetting · writeSetting
+ *   `D:\elos-full\db.js:23987`            POST /settings  (دفعة مفاتيح)
+ *   `D:\elos-full\db.js:24053`            PUT  /settings/:key
+ *   `D:\elos-full\db.js:19133-19159`      فئات المصروفات: قائمة · إضافة · تعطيل
+ *
+ * ═══ لماذا النطاق مهم ═══
+ * كل مفتاح يُكتب في نطاقه: إعدادات الشركة على `branch_id = 0`، وإعدادات
+ * **العتاد** على رقم الفرع — فتغيير طابعة في فرع لا يغيّرها عند الباقين.
+ * وهذا ليس تفصيلًا: مفتاح واحد في النطاق الخطأ يُزامَن لكل الفروع (الإعدادات
+ * تتزامن بشرط `branch_id = 0`)، فيصير جهاز فرع يطبع على طابعة فرع آخر.
+ *
+ * ═══ قيد UNIQUE ═══
+ * `ON CONFLICT (branch_id, key)` لا `(key)`: القيد القديم أُزيل في Migration
+ * 139، و SQLite يرمي استثناءً على أي `ON CONFLICT` يسمّي عمودًا بلا فهرس
+ * فريد مطابق.
+ *
+ * ═══ مفتاح PUT لا يُؤخذ من المسار المطبَّع ═══
+ * الأصل يحذّر (db.js:24062): المسار عندهم مُطبَّع إلى أحرف صغيرة، فـ
+ * `settings/companyName` كان يُقرأ «companyname» — مفتاح آخر يُكتب ولا يقرأه
+ * أحد، والمسار يرجّع 200 كأنه نجح. هنا `ctx.params.id` يأتي من المسار الخام
+ * (`raw: true` في الموزِّع)، و`p.key` من الجسم يتقدّم عليه — نفس ترتيب الأصل.
+ */
+
+const { ValidationError, NotFoundError, ForbiddenError } = require('./errors');
+const { withTransaction } = require('./tx');
+const { reqStr, num } = require('./text');
+const country = require('./country');
+
+/**
+ * المفاتيح التي تُكتب على **الفرع** لا على الشركة — 35 مفتاحًا، منقولة كما هي
+ * من `db/context.js:442`. ترتيبها هناك مقصود (مجموعات بتعليقاتها)، وهنا
+ * مجموعات لا قائمة واحدة بلا سبب.
+ */
+const BRANCH_SCOPED_SETTINGS = new Set([
+  // 🖨️ الطابعات — كل جهاز بطابعته
+  'printerDeviceName', 'printerSilentMode', 'printerAutoCut', 'printerFontSize',
+  'printerPaperWidth', 'printerShowDetails', 'printerSilentBodyWidth',
+  'barcodePrinterDeviceName', 'barcodePrinterSilentMode', 'a4PrinterDeviceName',
+  'repairLabelOffsetMm', 'repairLabelSize', 'posInvoicePaper', 'repairInvoicePaper',
+  // 🔔 التنبيهات والنسخ الاحتياطي — لكل جهاز
+  'autoBackup', 'notifications', 'sounds', 'salesNotif', 'stockNotif', 'reminderNotif',
+  // 🌐 الشبكة والواتساب
+  'network_pairing_pin', 'connected_clients', 'whatsappConnectedNumber',
+  // 📱 حساب الموبايل لكل فرع
+  'mobile_link_email', 'mobile_link_password', 'mobile_link_shop_id', 'mobile_machine_id',
+  // ☁️ حالة الرفع السحابي — لكل جهاز
+  'cloud_backup_last_hash', 'cloud_backup_last_at', 'cloud_backup_last_status',
+  // 🔓 درج الكاش
+  'cashDrawerPrinter', 'cashDrawerCommand', 'cashDrawerCustom',
+  // 👻 «نضّف السحابة» — للجهاز الذي دُوس عليه فقط
+  'syncCloudCleanupRequestedAt', 'syncCloudCleanupConfirmedAt',
+]);
+
+/** فرع الجهاز الحالي (من `sync_control`). 1 لو أي شيء أخطأ — الافتراضي الآمن. */
+function currentBranchId(db) {
+  try {
+    const r = db.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+    return (r && r.branch_id) || 1;
+  } catch (_) { return 1; }
+}
+
+/** نطاق المفتاح: 0 = الشركة كلها · رقم الفرع = هذا الفرع فقط */
+function settingScope(key, db) {
+  return BRANCH_SCOPED_SETTINGS.has(key) ? currentBranchId(db) : 0;
+}
+
+/** قراءة إعداد بنطاقه الصحيح. يعيد نصًّا أو null. */
+function readSetting(key, db) {
+  try {
+    const r = db.prepare('SELECT value FROM settings WHERE branch_id = ? AND key = ?')
+      .get(settingScope(key, db), key);
+    return r ? r.value : null;
+  } catch (_) { return null; }
+}
+
+/** كتابة إعداد بنطاقه الصحيح — `ON CONFLICT (branch_id, key)` لا `(key)`. */
+function writeSetting(db, key, value, category, description) {
+  return db.prepare(`
+    INSERT INTO settings (branch_id, key, value, category, description, updated_at)
+    VALUES (?, ?, ?, COALESCE(?, 'general'), ?, datetime('now', 'localtime'))
+    ON CONFLICT(branch_id, key) DO UPDATE SET
+      value = excluded.value,
+      category = COALESCE(excluded.category, settings.category),
+      description = COALESCE(excluded.description, settings.description),
+      updated_at = datetime('now', 'localtime')
+  `).run(
+    settingScope(key, db), key, value,
+    category === undefined ? null : category,
+    description === undefined ? null : description
+  );
+}
+
+/** فئات المصروفات — نفس تصنيف الأصل (أي قيمة أخرى تسقط على `operating`). */
+const EXPENSE_KINDS = Object.freeze(['operating', 'salary', 'owner_withdrawal']);
+
+class SettingsBackend {
+  constructor({ db } = {}) {
+    if (!db) throw new Error('قاعدة البيانات مطلوبة لشريحة الإعدادات');
+    this.app = db;
+  }
+
+  get conn() { return this.app.db; }
+
+  _tx(fn) { return withTransaction(this.conn, fn); }
+
+  _audit(action, details, userId) {
+    try {
+      let uid = null;
+      const id = Number(userId);
+      if (Number.isInteger(id) && id > 0 && this.conn.prepare('SELECT id FROM users WHERE id = ?').get(id)) uid = id;
+      this.conn.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+        .run(action, JSON.stringify(details), uid);
+    } catch (_e) { /* السجل لا يمنع العملية */ }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // PUT /settings/:key — db.js:24053
+  // ══════════════════════════════════════════════════════════════════
+  /**
+   * @param {string} routeKey مفتاح المسار كما ورد (بلا تطبيع) — `settings/companyName`
+   * @param {object} payload `{ key?, value, category?, description? }`
+   */
+  updateOne(routeKey, payload = {}, actor = {}) {
+    const p = payload || {};
+    // `p.key` يتقدّم على المسار — نفس ترتيب الأصل (db.js:24070).
+    const key = (typeof p.key === 'string' && p.key) ? p.key : String(routeKey || '').trim();
+    if (!key) throw new ValidationError('settings', 'key', 'مفتاح الإعداد مطلوب');
+
+    if (p.value === undefined && p.value !== false && p.value !== 0) {
+      throw new ValidationError('settings', 'value', 'قيمة الإعداد مطلوبة');
+    }
+
+    const valueStr = typeof p.value === 'boolean' ? p.value.toString() : String(p.value);
+
+    return this._tx(() => {
+      writeSetting(this.conn, key, valueStr, p.category || 'general', p.description || '');
+      // اسم الشركة → اسم الفرع الرئيسي (db.js:24084). بدونها تبقى الفاتورة
+      // تحمل اسمًا قديمًا في ترويسة الفرع بعد تغيير الاسم من الإعدادات.
+      if (key === 'companyName') this._refreshHqBranchName();
+      this._audit('SETTING_UPDATED', { key, value: valueStr }, actor.userId);
+      return { success: true, message: `تم تحديث ${key}`, key, value: valueStr };
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // POST /settings — db.js:23987 (دفعة مفاتيح)
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * حفظ دفعة مفاتيح. كل مفتاح يُكتب في نطاقه (`settingScope`).
+   *
+   * ═══ ترتيب الأصل — مُحافَظ عليه ═══
+   *   ١. رفض جسم فارغ: «لا توجد بيانات للحفظ» (400).
+   *   ٢. مفاتيح `sync*` **للمدير وحده** (db.js:24010 — مراجعة Fable C2):
+   *      `syncCloudCleanupRequestedAt` يمسح من السحابة، و`syncUploadForBranches`
+   *      يغيّر مَن يكتب أرقام فرع. ليست إعدادات عرض.
+   *   ٣. الكتابة كلها في معاملة واحدة — دفعة نصفها مكتوب أسوأ من دفعة مرفوضة.
+   *   ٤. `companyName` → اسم الفرع الرئيسي (refreshHqBranchName).
+   *   ٥. تغيّر `country` → تجهيزات الدولة (محافظ البنك/التحويلات).
+   *
+   * ═══ لماذا تُقارَن الدولة قبل الكتابة ═══
+   * التجهيزات تعمل مرة عند **التغيّر** لا عند كل حفظ. إعدادات تُحفظ عشرين مرة
+   * في اليوم ودولتها ثابتة لا يجوز أن تُعيد زرع محافظ في كل مرة — وهذا ما
+   * يمنع `ON CONFLICT` من إنقاذنا لاحقًا: الزرع `INSERT` لا `UPSERT`.
+   *
+   * @param {object} payload `{ key: value, … }`
+   * @param {{userId?:number, role?:string}} actor
+   */
+  saveBatch(payload = {}, actor = {}) {
+    const p = payload || {};
+    // كائن عادي فقط. مصفوفة تُترجم `Object.keys` فيها إلى مفاتيح «0» و«1»
+    // فتُكتب صفوف إعدادات لا يقرأها أحد — وتُزامَن لكل الفروع لأنها بلا نطاق
+    // فرع. الأصل لم يفحص، لكن هذا فحص إدخال لا قاعدة عمل: لا أحد يقصد حفظ
+    // مفتاح اسمه «0».
+    if (Array.isArray(p) || typeof p !== 'object') {
+      throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
+    }
+    if (Object.keys(p).length === 0) {
+      throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
+    }
+
+    // ☁️ مفاتيح المزامنة للمدير وحده — نفس الشرط والرسالة (db/middleware.js:835).
+    if (Object.keys(p).some((k) => /^sync/i.test(String(k)))) {
+      if (String(actor.role || '') !== 'admin') {
+        throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
+      }
+    }
+
+    const hasCountry = Object.prototype.hasOwnProperty.call(p, 'country');
+    const countryBefore = hasCountry ? String(readSetting('country', this.conn) || '') : '';
+
+    return this._tx(() => {
+      for (const [key, value] of Object.entries(p)) {
+        const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
+        writeSetting(this.conn, key, valueStr);
+      }
+
+      if (Object.prototype.hasOwnProperty.call(p, 'companyName')) {
+        this._refreshHqBranchName();
+      }
+
+      // 🌍 الدولة اتغيّرت → محافظ الدفع/التحويلات بتاعتها (K-NET للكويت …).
+      // فشل التجهيزات لا يُفشل الحفظ: الإعداد مكتوب، والمحافظ تُعدَّل يدويًا من
+      // الخزنة. نفس قرار الأصل (try/catch مع console.error).
+      let countryChanges = [];
+      if (hasCountry && String(p.country || '') !== countryBefore) {
+        try {
+          countryChanges = country.applyCountryDefaults(this.conn, p.country).changes;
+        } catch (e) {
+          console.error('[COUNTRY] apply failed:', e && e.message);
+        }
+      }
+
+      this._audit('SETTINGS_UPDATED', { keys: Object.keys(p), changes: p }, actor.userId);
+
+      return {
+        success: true,
+        message: 'تم حفظ الإعدادات بنجاح',
+        updatedKeys: Object.keys(p),
+        country_changes: countryChanges,
+      };
+    });
+  }
+
+  /**
+   * اسم الفرع الرئيسي يتبع اسم الشركة — db.js:875.
+   * الفرع 1 وحده (الرئيسي)، وفقط لو للشركة اسم غير فارغ.
+   */
+  _refreshHqBranchName() {
+    try {
+      if (currentBranchId(this.conn) !== 1) return 0;
+      const name = String(readSetting('companyName', this.conn) || '').trim();
+      if (!name) return 0;
+      return this.conn.prepare(
+        "UPDATE branches SET name = ?, updated_at = datetime('now','localtime') WHERE id = 1 AND name <> ?"
+      ).run(name, name).changes;
+    } catch (_) { return 0; }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // التنصيب الأول — db.js:3695 (check-setup) · db.js:4034 (first-setup)
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * العلامة **وحدها** (`setupCompleted = 'true'`) — لا وجود مستخدم معها.
+   *
+   * تُستخدم في بوّابة المسارين العامَّين أثناء التنصيب، ويجب أن تبقى
+   * العلامة وحدها هنا: شاشة التنصيب تنادي `setup-admin` ثم `first-setup`
+   * **بلا جلسة**، فلو دخل وجود المستخدم في هذا الشرط لصار `first-setup`
+   * محميًّا في منتصف السيكل بعد إنشاء الحساب ⇒ 401 وشاشة تقول «نجح» بلا
+   * إعدادات. الثقب المُحتمل (قاعدة فيها حساب والعلامة ضائعة) يُسدّ في
+   * معالج `users/setup-admin` نفسه بشرط «مدير فقط إن وُجد أي مستخدم».
+   */
+  isSetupCompleted() {
+    return String(readSetting('setupCompleted', this.conn) || '') === 'true';
+  }
+
+  /**
+   * GET /settings/check-setup — بوّابة الإقلاع: هل انتهى الإعداد؟
+   *
+   * الأصل يقرأ العلامة وحدها. هنا تُقرأ **مع** وجود مستخدم: قاعدة فيها مالك
+   * فعلًا لا يجوز أن تعود إلى شاشة التنصيب لأن العلامة ضاعت (استعادة نسخة
+   * قديمة، أو تنصيب توقّف في منتصفه). إشارتان، وأيّهما صحيح يكفي.
+   */
+  checkSetup() {
+    const flag = this.isSetupCompleted();
+    let hasOwner = false;
+    try {
+      hasOwner = Number(this.conn.prepare('SELECT COUNT(*) AS c FROM auth_users').get().c) > 0;
+    } catch (_e) { hasOwner = false; }
+    const done = flag || hasOwner;
+    return { setupCompleted: done, redirectTo: done ? null : './first-setup.html' };
+  }
+
+  /**
+   * POST /settings/first-setup — يحفظ إعدادات التنصيب ويرفع علامة الإكمال.
+   *
+   * الترتيب عندهم مقصود (first-setup-screen.js:284): إنشاء الأدمن **قبل**
+   * رفع العلامة، لأن رفعها يغلق المسار على غير المصادق. هذا الترتيب مسؤولية
+   * المستدعي، والعلامة هنا لا تُرفع إلا بعد حفظ المفاتيح كلها في معاملة واحدة.
+   */
+  firstSetup(payload = {}, actor = {}) {
+    const p = payload || {};
+    if (!p || Object.keys(p).length === 0) {
+      throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
+    }
+
+    return this._tx(() => {
+      for (const [key, value] of Object.entries(p)) {
+        const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
+        writeSetting(this.conn, key, valueStr);
+      }
+      writeSetting(this.conn, 'setupCompleted', 'true');
+      writeSetting(this.conn, 'setupDate', new Date().toISOString());
+
+      // 🏢 الفرع الرئيسي — Migration 135 عندهم (db/schema.js:7618) تزرعه على
+      // قاعدة جديدة باسم المحل. زرعه هنا له نفس الأثر في اللحظة الصحيحة:
+      // قبل الإعداد لا مستخدم ولا بيانات، وبعده يجب أن يكون للبيانات فرع.
+      // (بلا هذا يبقى `branches` فارغًا فلا تُسنَد مبيعات ولا مخزون لفرع،
+      // وتظهر لوحة التحكم فارغة لمحلٍّ سجّل للتوّ.)
+      const company = p.companyName !== undefined ? String(p.companyName).trim() : '';
+      try {
+        const n = Number(this.conn.prepare('SELECT COUNT(*) AS n FROM branches').get().n) || 0;
+        if (n === 0) {
+          let shopName = 'الفرع الرئيسي';
+          if (company) shopName = company;
+          else {
+            const s = this.conn.prepare(
+              "SELECT value FROM settings WHERE key IN ('companyName','company_name','shopName') AND value IS NOT NULL AND TRIM(value) <> '' LIMIT 1"
+            ).get();
+            if (s && s.value) shopName = String(s.value).trim();
+          }
+          this.conn.prepare(
+            "INSERT INTO branches (id, code, name, is_hq, is_active) VALUES (1, 'B1', ?, 1, 1)"
+          ).run(shopName);
+        } else if (company) {
+          // موجود ⇒ يتسمى باسم الشركة (refreshHqBranchName).
+          this.conn.prepare('UPDATE branches SET name = ? WHERE COALESCE(is_hq, 0) = 1').run(company);
+        }
+        // هوية الجهاز: الافتراضي الفرع 1 — الصف قد يكون غائبًا على قاعدة جديدة.
+        this.conn.prepare('INSERT OR IGNORE INTO sync_control (id, branch_id) VALUES (1, 1)').run();
+      } catch (_e) { /* الفرع لا يمنع الإعداد — لكنه يُصلح لو أمكن */ }
+
+      // 🌍 محافظ الدولة من أول يوم (الكويت: K-NET + تحويل بنكي) — db.js:4066.
+      // تُنادى عند **وجود** `country` فقط، لا عند تغيّره: في التنصيب لا «قبل»
+      // يُقارَن به. وفشلها لا يُفشل التنصيب (نفس try/catch عندهم).
+      let countryChanges = [];
+      if (p.country) {
+        try {
+          countryChanges = country.applyCountryDefaults(this.conn, p.country).changes;
+        } catch (e) {
+          console.error('[COUNTRY] apply failed:', e && e.message);
+        }
+      }
+
+      this._audit('FIRST_SETUP_COMPLETED', { keys: Object.keys(p) }, actor.userId);
+      return {
+        success: true,
+        message: 'تم حفظ الإعدادات بنجاح',
+        setupCompleted: true,
+        country_changes: countryChanges,
+      };
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // فئات المصروفات — db.js:19133 · 19141 · 19152
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /expense-categories?all=1&kind=… — النشط افتراضيًا. */
+  listExpenseCategories(query = {}) {
+    const q = query || {};
+    let where = q.all === '1' ? '' : ' WHERE is_active = 1';
+    if (q.kind) where += (where ? ' AND' : ' WHERE') + ' kind = @kind';
+    return this.conn.prepare(`SELECT * FROM expense_categories${where} ORDER BY sort ASC, name ASC`)
+      .all(q.kind ? { kind: q.kind } : {});
+  }
+
+  /** POST /expense-category-add — التكرار بالاسم مرفوض، والترتيب 10 خطوات. */
+  addExpenseCategory(payload = {}, actor = {}) {
+    const p = payload || {};
+    const name = reqStr(p.name, 'اسم الفئة مطلوب', 'name');
+    const kind = EXPENSE_KINDS.includes(p.kind) ? p.kind : 'operating';
+
+    return this._tx(() => {
+      const exists = this.conn.prepare('SELECT id FROM expense_categories WHERE name = ?').get(name);
+      if (exists) throw new ValidationError('settings', 'name', 'الفئة موجودة بالفعل');
+
+      const maxSort = Number(this.conn.prepare(
+        'SELECT COALESCE(MAX(sort), 0) AS m FROM expense_categories WHERE kind = ?'
+      ).get(kind).m) || 0;
+
+      const info = this.conn.prepare('INSERT INTO expense_categories(name, kind, sort) VALUES (?, ?, ?)')
+        .run(name, kind, maxSort + 10);
+
+      this._audit('EXPENSE_CATEGORY_ADDED', { id: Number(info.lastInsertRowid), name, kind }, actor.userId);
+      return { ok: true, id: Number(info.lastInsertRowid) };
+    });
+  }
+
+  /** POST /expense-category-toggle — تبديل الحالة، وغير الموجود 404. */
+  toggleExpenseCategory(payload = {}, actor = {}) {
+    const p = payload || {};
+    const id = num(p.id, 0);
+    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('settings', 'id', 'رقم الفئة غير صحيح');
+
+    return this._tx(() => {
+      const cur = this.conn.prepare('SELECT id, name, is_active FROM expense_categories WHERE id = ?').get(id);
+      if (!cur) throw new NotFoundError('settings', `فئة المصروف #${id}`);
+
+      const next = cur.is_active ? 0 : 1;
+      this.conn.prepare('UPDATE expense_categories SET is_active = ? WHERE id = ?').run(next, id);
+      this._audit('EXPENSE_CATEGORY_TOGGLED', { id, is_active: next }, actor.userId);
+      return { ok: true };
+    });
+  }
+}
+
+module.exports = {
+  SettingsBackend,
+  BRANCH_SCOPED_SETTINGS,
+  currentBranchId,
+  settingScope,
+  readSetting,
+  writeSetting,
+  EXPENSE_KINDS,
+};

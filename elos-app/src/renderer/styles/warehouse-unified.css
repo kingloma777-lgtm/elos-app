@@ -1,0 +1,214 @@
+/* ═══════════════════════════════════════════════════════════════════
+   WAREHOUSE PAGES — UNIFIED BUTTON SYSTEM
+   ───────────────────────────────────────────────────────────────────
+   يوحّد شكل/ألوان أزرار كل صفحات المخازن لتطابق نقطة البيع والصيانة
+   (نفس لغة أزرار components.css: تعبئة solid، radius موحّد، hover موحّد).
+   - يعتمد على متغيرات الألوان المشتركة (--accent / --success / …) الموجودة
+     عبر tokens-alias.css، مع قيم ثابتة للمقاسات/الظل (آمنة للثيم الفاتح والغامق).
+   - يجب تحميله بعد design-system.css و warehouse-accessories.css عشان يكسب.
+   - !important مطلوب لأن design-system.css بيستخدمها على الأزرار.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── القاعدة المشتركة ── */
+.btn,
+.elos-acc-btn,
+.elos-acc-header-btn,
+.elos-acc-action-btn-main,
+.fa-btn,
+.action-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  padding: 9px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease,
+              filter .15s ease, color .15s ease, border-color .15s ease !important;
+}
+
+.btn:hover,
+.elos-acc-btn:hover,
+.elos-acc-header-btn:hover,
+.elos-acc-action-btn-main:hover,
+.fa-btn:hover,
+.action-btn:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, .38) !important;
+}
+
+.btn:active,
+.elos-acc-btn:active,
+.fa-btn:active,
+.action-btn:active {
+  transform: translateY(0) !important;
+}
+
+.btn:disabled,
+.btn.btn-disabled,
+.elos-acc-btn:disabled,
+.fa-btn:disabled,
+.action-btn:disabled {
+  opacity: .55 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* ── الأحجام ── */
+.btn-sm { padding: 6px 12px !important; font-size: 13px !important; }
+.btn-lg { padding: 12px 24px !important; font-size: 16px !important; }
+
+/* ── اللون الافتراضي للأزرار الأساسية (شكل فقط) — موضوع قبل الـ variants ──
+   عشان أي كلاس لون (primary/success/danger/…) متضاف على نفس الزر يكسب بترتيب المصدر. */
+.elos-acc-header-btn,
+.elos-acc-action-btn-main {
+  background: var(--bg-tertiary, #1a1f29) !important;
+  color: var(--text-primary, #e5e7eb) !important;
+  border: 1px solid var(--border-primary, var(--border, #2d3544)) !important;
+}
+.elos-acc-header-btn:hover,
+.elos-acc-action-btn-main:hover {
+  background: var(--bg-hover, #232a36) !important;
+  border-color: var(--accent, #3b82f6) !important;
+}
+
+/* ───────────────────────── الألوان (variants) ───────────────────────── */
+
+/* Primary — اللون الأساسي (accent) تعبئة كاملة زي نقطة البيع */
+.btn-primary,
+.btn-main,
+.btn-action,
+.btn-submit,
+.btn-add-item,
+.elos-acc-btn-primary,
+.fa-btn-primary,
+.action-btn.primary {
+  background: var(--accent, #3b82f6) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  background-image: none !important; /* إلغاء التدرّج القديم */
+}
+.btn-primary:hover,
+.btn-main:hover,
+.btn-action:hover,
+.btn-submit:hover,
+.btn-add-item:hover,
+.elos-acc-btn-primary:hover,
+.fa-btn-primary:hover,
+.action-btn.primary:hover {
+  background: var(--accent-hover, #2563eb) !important;
+  filter: brightness(1.04) !important;
+}
+
+/* Success — أخضر */
+.btn-success,
+.elos-acc-btn-success,
+.action-btn.excel-export {
+  background: var(--success, #22c55e) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  background-image: none !important;
+}
+.btn-success:hover,
+.elos-acc-btn-success:hover,
+.action-btn.excel-export:hover {
+  background: var(--success-hover, #16a34a) !important;
+}
+
+/* Danger — أحمر */
+.btn-danger,
+.btn-delete,
+.elos-acc-btn-danger,
+.fa-btn-danger,
+.action-btn.danger {
+  background: var(--danger, #ef4444) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  background-image: none !important;
+}
+.btn-danger:hover,
+.btn-delete:hover,
+.elos-acc-btn-danger:hover,
+.fa-btn-danger:hover,
+.action-btn.danger:hover {
+  background: var(--danger-hover, #dc2626) !important;
+}
+
+/* Warning — أصفر/برتقالي */
+.btn-warning {
+  background: var(--warning, #f59e0b) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  background-image: none !important;
+}
+.btn-warning:hover { background: var(--warning-hover, #d97706) !important; }
+
+/* Info — أزرق فاتح (التحويل + الاستيراد) */
+.btn-info,
+.action-btn.transfer,
+.action-btn.excel-import {
+  background: var(--info, #06b6d4) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  background-image: none !important;
+}
+.btn-info:hover,
+.action-btn.transfer:hover,
+.action-btn.excel-import:hover {
+  background: var(--info-hover, #0891b2) !important;
+}
+
+/* Secondary / Neutral — رمادي بحدود */
+.btn-secondary,
+.btn-outline,
+.btn-cancel,
+.elos-acc-btn-secondary,
+.fa-btn-secondary,
+.action-btn.secondary {
+  background: var(--bg-tertiary, #1a1f29) !important;
+  color: var(--text-primary, #e5e7eb) !important;
+  border: 1px solid var(--border-primary, var(--border, #2d3544)) !important;
+  background-image: none !important;
+}
+.btn-secondary:hover,
+.btn-outline:hover,
+.btn-cancel:hover,
+.elos-acc-btn-secondary:hover,
+.fa-btn-secondary:hover,
+.action-btn.secondary:hover {
+  background: var(--bg-hover, #232a36) !important;
+  border-color: var(--accent, #3b82f6) !important;
+  color: var(--text-primary, #fff) !important;
+}
+
+/* Ghost — شفّاف */
+.btn-ghost,
+.fa-btn-ghost {
+  background: transparent !important;
+  color: var(--text-secondary, #8b93a6) !important;
+  border: 1px solid var(--border-primary, var(--border, #2d3544)) !important;
+}
+.btn-ghost:hover,
+.fa-btn-ghost:hover {
+  background: var(--bg-tertiary, #1a1f29) !important;
+  border-color: var(--accent, #3b82f6) !important;
+  color: var(--accent, #3b82f6) !important;
+}
+
+/* ── بطاقات المخازن: الأزرار الأيقونية تاخد عرض محتواها، و"فتح المخزن" (primary) ياخد الباقي ── */
+.warehouse-actions .action-btn {
+  flex: 0 0 auto !important;
+  padding: 9px 11px !important;
+  font-size: 12px !important;
+}
+.warehouse-actions .action-btn.primary {
+  flex: 1 1 auto !important;        /* زر فتح المخزن يتمدّد ليسع النص */
+  min-width: 0;
+}
+

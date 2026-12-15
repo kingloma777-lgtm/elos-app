@@ -1,0 +1,18 @@
+{
+  "_source": "baseline.json",
+  "_note": "مُولَّد بـ tools/sync-baseline.js — لا يُحرَّر باليد. القيم من baseline.json المعتمد.",
+  "ref": {
+    "tables": 112,
+    "fks": 75,
+    "indexes": 350,
+    "indexesExplicit": 318,
+    "indexesAuto": 32,
+    "triggers": 514,
+    "views": 2,
+    "statements": 940,
+    "failures": 0,
+    "integrity": "ok",
+    "sqlObjects": 946,
+    "sqlHash": "fbec7703ad7c66d47f0d4c3e71117f029f21153e2375b0133cf8b5181b589a6c"
+  }
+}

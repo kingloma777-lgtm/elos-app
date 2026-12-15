@@ -1,0 +1,467 @@
+<%- include('../partials/panel-head', {
+  title: 'محتوى الصفحة',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>محتوى الصفحة</h1>
+    <div class="sub">
+      كل نصّ في الصفحة الرئيسية بيتعدّل من هنا. التعديل بيتحفظ في مسوّدة، والصفحة
+      الحيّة مش بتتغير غير لما تنشر.
+    </div>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost btn-sm" href="/op/content/preview" target="_blank" rel="noopener">معاينة المسوّدة</a>
+  </div>
+</div>
+
+<% if (done) { %>
+<div class="alert alert-ok"><%= done %></div>
+<% } %>
+<% if (locals.error) { %>
+<div class="alert alert-error"><%= error %></div>
+<% } %>
+
+<div class="section-card">
+  <h2>الحالة</h2>
+  <p class="sub">
+    النسخة المنشورة: <strong><%= version %></strong>
+    <% if (publishedAt) { %>· اتنشرت <%= new Date(publishedAt).toLocaleString('ar-EG') %><% } else { %>· لسه ما اتنشرش تعديل<% } %>
+    <% if (draftAt) { %>· المسوّدة اتعدّلت <%= new Date(draftAt).toLocaleString('ar-EG') %><% } %>
+  </p>
+  <form method="post" action="/op/content/publish">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <button class="btn" type="submit">انشر المسوّدة</button>
+  </form>
+  <p class="sub mt-1">
+    الأرقام اللي بين قوسين زي <code>{days}</code> و<code>{screens}</code> و<code>{live}</code>
+    بتتحوّل عند العرض لأرقام حقيقية: مدة التجربة من إعدادات الخادم، وعدد الشاشات
+    والوحدات من البرنامج نفسه. سيبها زي ما هي عشان الصفحة ما تعِدش بحاجة مش صحيحة.
+  </p>
+</div>
+
+<form method="post" action="/op/content">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+
+  <div class="section-card">
+    <h2>الهوية</h2>
+    <p class="sub">
+      ثلاث صور، كل واحدة ليها مكان مختلف: الشعار الطويل في رأس الصفحة، والمربّع
+      في أيقونة المتصفح والتذييل، وبطاقة المشاركة في واتساب وفيسبوك. لو سبتها
+      فاضية، الصفحة بتعرض العلامة النصّية «تيمو» زي ما هي.
+    </p>
+    <div class="lead-grid">
+      <div class="field">
+        <label for="brand_wordmark">الشعار الطويل</label>
+        <input id="brand_wordmark" name="brand_wordmark" dir="ltr" maxlength="200" value="<%= draft.brand.wordmark %>" placeholder="/assets/uploads/…" />
+      </div>
+      <div class="field">
+        <label for="brand_wordmark_alt">النصّ البديل</label>
+        <input id="brand_wordmark_alt" name="brand_wordmark_alt" maxlength="120" value="<%= draft.brand.wordmark_alt %>" />
+      </div>
+    </div>
+    <% if (draft.brand.wordmark) { %>
+    <img class="brand-thumb is-wordmark" src="<%= draft.brand.wordmark %>" alt="<%= draft.brand.wordmark_alt %>" width="240" height="70" loading="lazy" />
+    <% } %>
+    <div class="lead-grid mt-1">
+      <div class="field">
+        <label for="brand_icon">الأيقونة المربّعة</label>
+        <input id="brand_icon" name="brand_icon" dir="ltr" maxlength="200" value="<%= draft.brand.icon %>" placeholder="/assets/uploads/…" />
+      </div>
+      <div class="field">
+        <label for="brand_icon_alt">النصّ البديل</label>
+        <input id="brand_icon_alt" name="brand_icon_alt" maxlength="120" value="<%= draft.brand.icon_alt %>" />
+      </div>
+    </div>
+    <% if (draft.brand.icon) { %>
+    <img class="brand-thumb is-icon" src="<%= draft.brand.icon %>" alt="<%= draft.brand.icon_alt %>" width="72" height="72" loading="lazy" />
+    <% } %>
+    <div class="lead-grid mt-1">
+      <div class="field">
+        <label for="brand_share">بطاقة المشاركة</label>
+        <input id="brand_share" name="brand_share" dir="ltr" maxlength="200" value="<%= draft.brand.share %>" placeholder="/assets/uploads/…" />
+        <div class="sub">دي اللي بتظهر كصورة لما حد يبعت الرابط على واتساب أو فيسبوك.</div>
+      </div>
+      <div class="field">
+        <label for="brand_share_alt">النصّ البديل</label>
+        <input id="brand_share_alt" name="brand_share_alt" maxlength="120" value="<%= draft.brand.share_alt %>" />
+      </div>
+    </div>
+    <% if (draft.brand.share) { %>
+    <img class="brand-thumb is-share" src="<%= draft.brand.share %>" alt="<%= draft.brand.share_alt %>" width="360" height="189" loading="lazy" />
+    <% } %>
+  </div>
+
+  <div class="section-card">
+    <h2>الشريط العلوي</h2>
+    <div class="lead-grid">
+      <div class="field">
+        <label for="topbar_text">النصّ</label>
+        <input id="topbar_text" name="topbar_text" maxlength="200" value="<%= draft.topbar.text %>" />
+      </div>
+      <div class="field">
+        <label for="topbar_href">الرابط</label>
+        <input id="topbar_href" name="topbar_href" dir="ltr" maxlength="80" value="<%= draft.topbar.href %>" />
+      </div>
+    </div>
+  </div>
+
+  <div class="section-card">
+    <h2>أول حاجة يشوفها الزائر</h2>
+    <div class="field">
+      <label for="hero_eyebrow">السطر الصغير فوق العنوان</label>
+      <input id="hero_eyebrow" name="hero_eyebrow" maxlength="200" value="<%= draft.hero.eyebrow %>" />
+    </div>
+    <div class="field">
+      <label for="hero_headline">العنوان الرئيسي</label>
+      <input id="hero_headline" name="hero_headline" maxlength="200" value="<%= draft.hero.headline %>" />
+    </div>
+    <div class="field">
+      <label for="hero_lede">الفقرة اللي تحته</label>
+      <textarea id="hero_lede" name="hero_lede" rows="3" maxlength="2000"><%= draft.hero.lede %></textarea>
+    </div>
+    <div class="field">
+      <label for="hero_proof">سطر الدليل</label>
+      <input id="hero_proof" name="hero_proof" maxlength="400" value="<%= draft.hero.proof %>" />
+      <div class="sub">ده اللي بيظهر تحته خط دهبي. فيه <code>{screens}</code> و<code>{live}</code>.</div>
+    </div>
+    <div class="lead-grid">
+      <div class="field">
+        <label for="hero_cta_primary">نصّ الزر الأساسي</label>
+        <input id="hero_cta_primary" name="hero_cta_primary" maxlength="60" value="<%= draft.hero.cta_primary %>" />
+      </div>
+      <div class="field">
+        <label for="hero_cta_secondary">نصّ الزر الثاني</label>
+        <input id="hero_cta_secondary" name="hero_cta_secondary" maxlength="60" value="<%= draft.hero.cta_secondary %>" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="hero_note">السطر الصغير تحت الأزرار</label>
+      <input id="hero_note" name="hero_note" maxlength="200" value="<%= draft.hero.note %>" />
+    </div>
+    <div class="lead-grid">
+      <div class="field">
+        <label for="hero_image">صورة الهيرو</label>
+        <input id="hero_image" name="hero_image" dir="ltr" maxlength="200" value="<%= draft.hero.image %>" placeholder="/assets/uploads/…" />
+        <div class="sub">لو فاضية، مفيش إطار على الصفحة خالص — مش صندوق مرسوم.</div>
+      </div>
+      <div class="field">
+        <label for="hero_image_alt">النصّ البديل للصورة</label>
+        <input id="hero_image_alt" name="hero_image_alt" maxlength="240" value="<%= draft.hero.image_alt %>" />
+      </div>
+    </div>
+    <% if (draft.hero.image) { %>
+    <img class="screen-thumb" src="<%= draft.hero.image %>" alt="<%= draft.hero.image_alt %>" width="360" height="225" loading="lazy" />
+    <% } %>
+  </div>
+
+  <div class="section-card">
+    <h2>المشكلة</h2>
+    <div class="field">
+      <label for="pain_title">العنوان</label>
+      <input id="pain_title" name="pain_title" maxlength="200" value="<%= draft.pain.title %>" />
+    </div>
+    <div class="field">
+      <label for="pain_intro">المقدمة</label>
+      <textarea id="pain_intro" name="pain_intro" rows="2" maxlength="2000"><%= draft.pain.intro %></textarea>
+    </div>
+    <% draft.pain.items.forEach(function (item, i) { %>
+    <fieldset class="sub-group">
+      <legend>وجع <%= i + 1 %></legend>
+      <div class="field">
+        <label for="pain_item_title_<%= i %>">العنوان</label>
+        <input id="pain_item_title_<%= i %>" name="pain_item_title" maxlength="80" value="<%= item.title %>" />
+      </div>
+      <div class="field">
+        <label for="pain_item_body_<%= i %>">النصّ</label>
+        <textarea id="pain_item_body_<%= i %>" name="pain_item_body" rows="2" maxlength="400"><%= item.body %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>الوحدات</h2>
+    <p class="sub">
+      تكتب الاسم والوصف بس. حالة الوحدة (جاهز / قريبًا) مقفولة على اللي البرنامج
+      بيعمله فعلًا — مش بتتعدّل من هنا.
+    </p>
+    <% draft.modules.forEach(function (m, i) { %>
+    <fieldset class="sub-group">
+      <legend>
+        <%= m.title %>
+        <% if (m.status === 'live') { %><span class="badge badge-live">جاهز</span><% } else { %><span class="badge badge-soon">قريبًا</span><% } %>
+      </legend>
+      <input type="hidden" name="module_key" value="<%= m.key %>" />
+      <div class="field">
+        <label for="module_title_<%= i %>">الاسم</label>
+        <input id="module_title_<%= i %>" name="module_title" maxlength="80" value="<%= m.title %>" />
+      </div>
+      <div class="field">
+        <label for="module_body_<%= i %>">الوصف</label>
+        <textarea id="module_body_<%= i %>" name="module_body" rows="2" maxlength="400"><%= m.body %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>الشاشات</h2>
+    <p class="sub">
+      الصورة تظهر بس لو كانت مرفوعة من هنا. الشاشة اللي ملهاش صورة مش بتظهر خالص.
+    </p>
+    <% draft.screens.forEach(function (s, i) { %>
+    <fieldset class="sub-group">
+      <legend><%= s.title || s.key %></legend>
+      <input type="hidden" name="screen_key" value="<%= s.key %>" />
+      <div class="lead-grid">
+        <div class="field">
+          <label for="screen_title_<%= i %>">العنوان</label>
+          <input id="screen_title_<%= i %>" name="screen_title" maxlength="80" value="<%= s.title %>" />
+        </div>
+        <div class="field">
+          <label for="screen_image_<%= i %>">مسار الصورة</label>
+          <input id="screen_image_<%= i %>" name="screen_image" dir="ltr" maxlength="200" value="<%= s.image %>" placeholder="/assets/uploads/…" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="screen_alt_<%= i %>">النصّ البديل (لازم يوصف الشاشة)</label>
+        <input id="screen_alt_<%= i %>" name="screen_alt" maxlength="240" value="<%= s.alt %>" />
+      </div>
+      <% if (s.image) { %>
+      <img class="screen-thumb" src="<%= s.image %>" alt="<%= s.alt %>" width="320" height="200" loading="lazy" />
+      <% } %>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>ليه تيمو</h2>
+    <% draft.why.forEach(function (w, i) { %>
+    <fieldset class="sub-group">
+      <legend>سبب <%= i + 1 %></legend>
+      <div class="field">
+        <label for="why_point_title_<%= i %>">العنوان</label>
+        <input id="why_point_title_<%= i %>" name="why_point_title" maxlength="80" value="<%= w.title %>" />
+      </div>
+      <div class="field">
+        <label for="why_point_body_<%= i %>">النصّ</label>
+        <textarea id="why_point_body_<%= i %>" name="why_point_body" rows="2" maxlength="400"><%= w.body %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>عناوين الأقسام</h2>
+    <% [['modules','الوحدات'],['screens','الشاشات'],['why','ليه تيمو'],['plans','الأسعار'],['steps','الخطوات'],['faq','الأسئلة']].forEach(function (pair) { %>
+    <% const k = pair[0]; %>
+    <div class="lead-grid">
+      <div class="field">
+        <label for="sections_<%= k %>_title">عنوان <%= pair[1] %></label>
+        <input id="sections_<%= k %>_title" name="sections_<%= k %>_title" maxlength="200" value="<%= draft.sections[k + '_title'] %>" />
+      </div>
+      <% if (draft.sections[k + '_intro'] !== undefined) { %>
+      <div class="field">
+        <label for="sections_<%= k %>_intro">مقدمة <%= pair[1] %></label>
+        <input id="sections_<%= k %>_intro" name="sections_<%= k %>_intro" maxlength="2000" value="<%= draft.sections[k + '_intro'] %>" />
+      </div>
+      <% } %>
+    </div>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>الخطوات</h2>
+    <% draft.steps.forEach(function (s, i) { %>
+    <fieldset class="sub-group">
+      <legend>خطوة <%= i + 1 %></legend>
+      <div class="lead-grid">
+        <div class="field">
+          <label for="step_n_<%= i %>">الرقم</label>
+          <input id="step_n_<%= i %>" name="step_n" maxlength="4" value="<%= s.n %>" />
+        </div>
+        <div class="field">
+          <label for="step_title_<%= i %>">العنوان</label>
+          <input id="step_title_<%= i %>" name="step_title" maxlength="80" value="<%= s.title %>" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="step_body_<%= i %>">الوصف</label>
+        <textarea id="step_body_<%= i %>" name="step_body" rows="2" maxlength="400"><%= s.body %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>الأسعار</h2>
+    <p class="sub">الأسعار دي هي نفسها اللي بتتباع بيها في اللوحة.</p>
+    <% [['trial','التجربة'],['annual','السنوي'],['lifetime','مدى الحياة']].forEach(function (pair) { %>
+    <% const key = pair[0]; const plan = draft.prices[key]; %>
+    <fieldset class="sub-group">
+      <legend><%= pair[1] %></legend>
+      <div class="lead-grid">
+        <div class="field">
+          <label for="prices_<%= key %>_label_ar">الاسم</label>
+          <input id="prices_<%= key %>_label_ar" name="prices_<%= key %>_label_ar" maxlength="60" value="<%= plan.label_ar %>" />
+        </div>
+        <div class="field">
+          <label for="prices_<%= key %>_amount_egp">السعر (ج.م)</label>
+          <input id="prices_<%= key %>_amount_egp" name="prices_<%= key %>_amount_egp" type="number" min="0" step="1" value="<%= plan.amount_egp %>" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="prices_<%= key %>_per">الوحدة</label>
+        <input id="prices_<%= key %>_per" name="prices_<%= key %>_per" maxlength="80" value="<%= plan.per %>" />
+      </div>
+      <div class="field">
+        <label for="prices_<%= key %>_features">المميزات — سطر لكل ميزة</label>
+        <textarea id="prices_<%= key %>_features" name="prices_<%= key %>_features" rows="4" maxlength="2000"><%= plan.features.join('\n') %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+    <% if (draft.prices.addon) { %>
+    <fieldset class="sub-group">
+      <legend>الإضافة</legend>
+      <div class="lead-grid">
+        <div class="field">
+          <label for="prices_addon_label_ar">الاسم</label>
+          <input id="prices_addon_label_ar" name="prices_addon_label_ar" maxlength="60" value="<%= draft.prices.addon.label_ar %>" />
+        </div>
+        <div class="field">
+          <label for="prices_addon_amount_egp">السعر (ج.م)</label>
+          <input id="prices_addon_amount_egp" name="prices_addon_amount_egp" type="number" min="0" step="1" value="<%= draft.prices.addon.amount_egp %>" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="prices_addon_summary_ar">الوصف</label>
+        <input id="prices_addon_summary_ar" name="prices_addon_summary_ar" maxlength="200" value="<%= draft.prices.addon.summary_ar %>" />
+      </div>
+    </fieldset>
+    <% } %>
+  </div>
+
+  <div class="section-card">
+    <h2>الأسئلة</h2>
+    <% draft.faq.forEach(function (f, i) { %>
+    <fieldset class="sub-group">
+      <legend>سؤال <%= i + 1 %></legend>
+      <div class="field">
+        <label for="faq_q_<%= i %>">السؤال</label>
+        <input id="faq_q_<%= i %>" name="faq_q" maxlength="200" value="<%= f.q %>" />
+      </div>
+      <div class="field">
+        <label for="faq_a_<%= i %>">الجواب</label>
+        <textarea id="faq_a_<%= i %>" name="faq_a" rows="3" maxlength="800"><%= f.a %></textarea>
+      </div>
+    </fieldset>
+    <% }); %>
+  </div>
+
+  <div class="section-card">
+    <h2>قسم الطلب</h2>
+    <div class="field">
+      <label for="cta_form_title">العنوان</label>
+      <input id="cta_form_title" name="cta_form_title" maxlength="200" value="<%= draft.cta.form_title %>" />
+    </div>
+    <div class="field">
+      <label for="cta_form_body">النصّ</label>
+      <textarea id="cta_form_body" name="cta_form_body" rows="2" maxlength="2000"><%= draft.cta.form_body %></textarea>
+    </div>
+    <div class="field">
+      <label for="cta_form_note">الملاحظة</label>
+      <input id="cta_form_note" name="cta_form_note" maxlength="200" value="<%= draft.cta.form_note %>" />
+    </div>
+    <div class="field">
+      <label for="cta_submit">نصّ زر الإرسال</label>
+      <input id="cta_submit" name="cta_submit" maxlength="60" value="<%= draft.cta.submit %>" />
+    </div>
+  </div>
+
+  <div class="section-card">
+    <button class="btn" type="submit">احفظ المسوّدة</button>
+    <span class="sub">الحفظ مش بينشر. الصفحة الحيّة بتتغير من زر النشر فوق.</span>
+  </div>
+</form>
+
+<div class="section-card">
+  <h2>رفع صورة</h2>
+  <p class="sub">
+    WebP أو PNG أو JPG، وأقصى حجم ٢ ميجابايت. النوع بيتحدد من محتوى الملف نفسه،
+    مش من امتداد الاسم. الصورة بتتحفظ في المسوّدة، والصورة القديمة بتفضل على
+    الصفحة لحد ما تنشر.
+  </p>
+  <form class="upload-row" method="post" action="/op/content/image?key=brand-wordmark" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <span class="upload-label">الشعار الطويل</span>
+    <input type="file" name="image" accept="image/webp,image/png,image/jpeg" required />
+    <button class="btn btn-sm btn-ghost" type="submit">ارفع</button>
+  </form>
+  <form class="upload-row" method="post" action="/op/content/image?key=brand-icon" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <span class="upload-label">الأيقونة المربّعة</span>
+    <input type="file" name="image" accept="image/webp,image/png,image/jpeg" required />
+    <button class="btn btn-sm btn-ghost" type="submit">ارفع</button>
+  </form>
+  <form class="upload-row" method="post" action="/op/content/image?key=brand-share" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <span class="upload-label">بطاقة المشاركة</span>
+    <input type="file" name="image" accept="image/webp,image/png,image/jpeg" required />
+    <button class="btn btn-sm btn-ghost" type="submit">ارفع</button>
+  </form>
+  <form class="upload-row" method="post" action="/op/content/image?key=hero" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <span class="upload-label">صورة الهيرو</span>
+    <input type="file" name="image" accept="image/webp,image/png,image/jpeg" required />
+    <button class="btn btn-sm btn-ghost" type="submit">ارفع</button>
+  </form>
+  <% draft.screens.forEach(function (s) { %>
+  <form class="upload-row" method="post" action="/op/content/image?key=<%= encodeURIComponent(s.key) %>" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <span class="upload-label"><%= s.title || s.key %></span>
+    <input type="file" name="image" accept="image/webp,image/png,image/jpeg" required />
+    <button class="btn btn-sm btn-ghost" type="submit">ارفع</button>
+  </form>
+  <% }); %>
+</div>
+
+<div class="section-card">
+  <h2>النسخ السابقة</h2>
+  <% if (!history.length) { %>
+  <p class="sub">مفيش نشر لسه. أول نشر هو اللي بيفتح السجل ده.</p>
+  <% } else { %>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>النسخة</th>
+          <th>العملية</th>
+          <th>الوقت</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% history.forEach(function (row) { %>
+        <tr>
+          <td><%= row.version %></td>
+          <td><%= row.action === 'publish' ? 'نشر' : 'استرجاع' %></td>
+          <td><%= new Date(row.created_at).toLocaleString('ar-EG') %></td>
+          <td>
+            <form method="post" action="/op/content/restore">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <input type="hidden" name="version_id" value="<%= row.id %>" />
+              <button class="btn btn-sm btn-ghost" type="submit">رجّع للمسوّدة</button>
+            </form>
+          </td>
+        </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <p class="sub mt-1">الاسترجاع بيرجّع المحتوى للمسوّدة بس. لازم تنشر بعده عشان الزوار يشوفوه.</p>
+  <% } %>
+</div>

@@ -1,0 +1,85 @@
+{
+  "seeded": {
+    "item": true,
+    "stock": true
+  },
+  "frameApi": {
+    "src": "pages/sale.html",
+    "loaded": true,
+    "elos": "object",
+    "keys": [
+      "channels",
+      "status",
+      "state",
+      "createItem",
+      "stockIn",
+      "movements",
+      "sale",
+      "returnLookup",
+      "returnSubmit",
+      "ledger",
+      "deviceList",
+      "deviceCreate",
+      "deviceSell"
+    ],
+    "text": "\n  \n    \n      \n        البيع\n        إكسسوار بالكمية، أو جهاز بوحدة واحدة — والخصم على الجهاز وحده.\n      \n      لا أصن"
+  },
+  "saleScreen": {
+    "drawer": "0.00",
+    "items": "1",
+    "sales": "0.00"
+  },
+  "sale": {
+    "invoice": "ACC-000001",
+    "item": "كابل شحن Type-C",
+    "qty": "3",
+    "price": "40.00",
+    "total": "120.00",
+    "stockBefore": "15",
+    "stockAfter": "12",
+    "drawerBefore": "0.00",
+    "drawerAfter": "120.00"
+  },
+  "open": {
+    "item": "كابل شحن Type-C",
+    "openQty": "3",
+    "paid": "120.00",
+    "unitCap": "40.00",
+    "invoiceCap": "120.00",
+    "drawer": "120.00",
+    "capNoteHidden": true
+  },
+  "ret": {
+    "invoice": "RET-000001",
+    "sale": "ACC-000001",
+    "refund": "40.00",
+    "fee": "0.00",
+    "stockBefore": "12",
+    "stockAfter": "13",
+    "drawerBefore": "120.00",
+    "drawerAfter": "80.00"
+  },
+  "shell": {
+    "dock": 43,
+    "built": [
+      "sale",
+      "returns"
+    ],
+    "soon": 41,
+    "soonLabel": "قيد التنفيذ",
+    "tabs": [
+      "sale",
+      "returns"
+    ],
+    "activeTab": "returns",
+    "title": "المرتجع",
+    "size": [
+      1440,
+      900
+    ],
+    "itemWidth": 86,
+    "navScroll": 4140,
+    "navClient": 1416,
+    "css": "86px | 0 0 auto"
+  }
+}

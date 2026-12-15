@@ -1,0 +1,4673 @@
+'use strict';
+
+const {
+  computeStatement, ownerWithdrawalWhere, safeExpenseWhere, profitExpenseWhere, statsSelect,
+  EXPENSE_KEYS, OWNER_WITHDRAWAL_KEYS, EXPR,
+} = require('./statement');
+const { withTransaction } = require('../backend/tx');
+const { verifyPassword } = require('./auth');
+// تعريف رصيد العميل الواحد — db.js:967. مشترك مع `src/backend/clients.js`
+// عبر وحدة نقيّة (نصّ SQL فقط، بلا حالة) حتى لا يوجد رقمان لنفس العميل.
+const { clientBalanceSQL: clientBalanceSQLFrom } = require('./balance-sql');
+// النواقص: تعريف النقص و«آخر شراء» في وحدة واحدة — الكارت والقائمة والبحث
+// الثلاثة يقرأون منها، فلا يفترق رقم عن رقم (db.js:1937 و2064 و29460).
+const {
+  ACC_SHORT_BASE, ACC_OUT, ACC_LOW, PART_OUT, PART_LOW,
+  shortageItems, deviceStockStatus, phoneOk, stripCosts,
+} = require('../backend/shortages');
+// تشخيص المرتجعات القديمة: القراءة والكتابة على تعريف واحد
+// (`RETURN_REFS`) وفرع واحد، فلا تعدّ الشاشة ما لا يُصلحه الزر.
+const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
+
+
+/**
+ * طبقة القراءة — المسارات التي تقرأ من قاعدتنا وتردّ بشكل `db.js` عندهم.
+ *
+ * لماذا ملف منفصل عن `elos-db.js`: ذاك جسر (تحويل طلب إلى نداء، وردّ إلى JSON)،
+ * وهذا استعلامات. خلط الاثنين كان سيجعل الجسر 900 سطرًا لا يُقرأ.
+ *
+ * ثلاث قواعد:
+ *   ١. **لا رقم مخترع.** كل عدد هنا يخرج من `SELECT`، أو صفرٌ لأن الجدول فارغ
+ *      فعلًا. ما لا نستطيع حسابه بدلالتهم لا يُكتب صفرًا صامتًا: يُترك المسار
+ *      بديلًا ويُسمّى في `docs/route-map.md`.
+ *   ٢. **لا حساب على المال في JavaScript.** الجمع والطرح في SQL. الوحيد الذي
+ *      يُحسب هنا نصوص (`sku_key`) — وليس مالًا.
+ *   ٣. **الشكل من عندهم.** أسماء الحقول مأخوذة من `db.js` سطرًا بسطر، والمرجع
+ *      مكتوب فوق كل دالة. حقل لا نملكه يخرج `null` ويُذكر، ولا يُحذف.
+ *
+ * نطاق الفرع: `branchScope` عندهم للعرض (يتبع `?branch_scope=`)، و
+ * `ownBranchOnly` للحرّاس. نحن فرع واحد، فالنطاق = `branch_id` من
+ * `sync_control`، ويُحترم `?branch_scope=all` في العرض فقط.
+ */
+
+/** جدول الأنواع الذي يحكم رصيد الخزنة — من `db/stats.js:198`. */
+const SAFE_IN = "('deposit','sale')";
+const SAFE_OUT = "('withdrawal','purchase','expense')";
+
+/**
+ * رصيد المورد المشتق — `supplierBalanceSQL` (db/stats.js:601) بالنص.
+ * الفروق الثلاثة التي يشرحها تعليقهم (القبض موجب، المرتجع/السداد بالقيمة
+ * المطلقة، البيع للمورد سالب) كلها هنا، وإلا اختلفت قائمة الموردين عن
+ * «مستحق الموردين» في الحسابات العامة.
+ */
+const supplierBalanceSQL = (a) => `(
+    COALESCE(${a}.opening_balance, 0)
+    + COALESCE((SELECT SUM(
+        CASE
+          WHEN stx.type IN ('purchase', 'opening', 'receipt') THEN stx.amount
+          WHEN stx.type IN ('payment', 'return') THEN -ABS(stx.amount)
+          WHEN stx.type = 'adjustment' THEN stx.amount
+          WHEN stx.type = 'sale' THEN -stx.amount
+          WHEN stx.type = 'sale_return' THEN stx.amount
+          ELSE 0
+        END
+      ) FROM supplier_transactions stx WHERE stx.supplier_id = ${a}.id), 0)
+  )`;
+
+/** «المورد الحي» — `supplierLiveWhere` (db/stats.js:644). */
+const supplierLiveWhere = (a) => `(COALESCE(${a}.is_active, 1) = 1 AND ${a}.deleted_at IS NULL)`;
+
+/** حركات عربي وتطويل وعلامات — نفس نطاق `db/device-sku.js:25`. */
+const MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+const clean = (v) => String(v == null ? '' : v).replace(MARKS, '').replace(/\s+/g, ' ').trim();
+const squash = (v) => clean(v).toLowerCase().replace(/[^0-9a-z\u0600-\u06FF+]/g, '');
+
+/** 128 / 128gb / 128 GB / 128G → 128GB · 1T → 1TB — `device-sku.js:62`. */
+function sizeKey(v) {
+  const s = clean(v).toUpperCase().replace(/\s+/g, '');
+  if (!s) return '';
+  if (/^\d+(\.\d+)?$/.test(s)) return `${s}GB`;
+  const m = /^(\d+(?:\.\d+)?)(G|GB|T|TB|M|MB)$/.exec(s);
+  if (m) return m[1] + (m[2][0] === 'T' ? 'TB' : m[2][0] === 'M' ? 'MB' : 'GB');
+  return s;
+}
+
+const BRAND_PREFIX = {
+  apple: ['iphone', 'ايفون', 'آيفون'],
+  samsung: ['galaxy', 'سامسونج'],
+};
+
+/**
+ * مفتاح الصنف — نسخة من `device-sku.js:76`.
+ *
+ * الفرق الوحيد: هم يمرّرون الشركة على `ctx.normalizeBrand` (خريطة أسماء
+ * تجارية)، ونحن لا نملك تلك الخريطة، فنستخدم الاسم كما هو. لذلك قد يختلف
+ * `sku_key` بين اسمين لنفس الشركة («ايفون» و«Apple») — تجميع فقط، لا رقم مال.
+ * مسجَّل في KNOWN-GAPS.
+ */
+function skuKey(type, model, storage, ram, condition) {
+  const brand = clean(type);
+  const b = brand.toLowerCase();
+  let m = clean(model).toLowerCase();
+  const prefixes = [b, ...(BRAND_PREFIX[b] || [])].filter(Boolean).sort((x, y) => y.length - x.length);
+  for (const p of prefixes) {
+    if (m.startsWith(p) && m.length > p.length) { m = m.slice(p.length); break; }
+  }
+  return [squash(brand), squash(m) || squash(model), sizeKey(storage), sizeKey(ram), clean(condition).toLowerCase()].join('|');
+}
+
+/** `'true'`/`'false'` → منطقي، كما يفعل فرع `category` عندهم (db.js:23967). */
+const coerce = (v) => (v === 'true' ? true : v === 'false' ? false : v);
+
+function createViews({ app }) {
+  const db = app.db;
+  const conn = db.conn || db;
+
+  /**
+   * فرع الطلب الحالي.
+   *
+   * الأصل هو الجهاز (`sync_control.branch_id`)، وهذا ما كان قبل المرحلة 13.
+   * والمستخدم المربوط بفرع (`auth_users.branch_id > 0`) يتقدّم عليه:
+   * `useBranch()` يُنادى في `elos-db.js` قبل تنفيذ أي مسار، فيصير كل ما
+   * يقرأ `currentBranch()` — النطاق والاستعلامات و`branch-scopes` — على
+   * فرع المستخدم لا على فرع الجهاز.
+   *
+   * آمن بلا أقفال: أجسام مسارات القراءة كلها متزامنة (استعلامات
+   * `node:sqlite` بلا `await`)، فلا يتسلّل طلب بين الضبط والتنفيذ.
+   */
+  let branchOverride = 0;
+
+  function useBranch(id) {
+    branchOverride = Number(id) || 0;
+    return branchOverride;
+  }
+
+  function currentBranch() {
+    if (branchOverride) return branchOverride;
+    const row = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+    return row && row.branch_id ? row.branch_id : 1;
+  }
+
+  /** هل جهازنا في الفرع الرئيسي — `isHqDevice()` عندهم يقرأ `branches.is_hq`. */
+  function isHq() {
+    const row = conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(currentBranch());
+    return Boolean(row && row.is_hq);
+  }
+
+  /**
+   * نطاق العرض — `branchScope(alias, url)` عندهم (db.js:348).
+   * غير الرئيسي: فرعه وبس. الرئيسي: `?branch_scope=all` أو رقم فرع.
+   *
+   * الأولوية كما عندهم: بارامتر الرابط (لطلب واحد بعينه) ← النطاق المحفوظ
+   * على الجلسة (`url.__scope`، يُعلَّق في البوابة) ← فرع الجهاز.
+   */
+  function scope(alias, url) {
+    const col = alias ? `${alias}.branch_id` : 'branch_id';
+    const me = currentBranch();
+    if (!isHq()) return `${col} = ${me}`;
+    const raw = String(
+      (url && url.searchParams.get('branch_scope'))
+      || (url && url.__scope)
+      || ''
+    );
+    if (raw === 'all') return '1=1';
+    if (/^\d+$/.test(raw)) return `${col} = ${Number(raw)}`;
+    return `${col} = ${me}`;
+  }
+
+  /** حدّ النداء الافتراضي — كما `UNPAGED_CAP` عندهم. */
+  const cap = (url, dflt = 500) => {
+    const raw = String((url && url.searchParams.get('limit')) || '');
+    if (!/^\d+$/.test(raw)) return dflt;
+    const n = Number(raw);
+    return n > 0 && n < 2000 ? n : dflt;
+  };
+
+  // ══════════════════════════════════════════════════════════════════
+  // S1 — الإعدادات والفروع. أولًا لأن كل رقم مالي عندهم يقرأ العملة
+  //       والخانات العشرية من `settings`، فتوصيلها بعد غيره يعني أرقامًا
+  //       بصيغة خاطئة.
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * GET /settings — db.js:23945.
+   * الشكل: خريطة `{key: value}`، أو `{[key]: value|null}` عند `?key=`.
+   * فرع `?category=` يرشّح بالفئة ويحوّل `'true'/'false'` إلى منطقي.
+   */
+  function settings(url) {
+    const key = url.searchParams.get('key');
+    const category = url.searchParams.get('category');
+    const me = currentBranch();
+
+    // الشركة (branch_id = 0) ثم فرعي فوقها — نفس ترتيب الكاش عندهم.
+    const rows = category
+      ? conn.prepare(`
+          SELECT key, value FROM settings
+          WHERE category = ? AND (branch_id = 0 OR branch_id = ?)
+          ORDER BY branch_id
+        `).all(category, me)
+      : conn.prepare(`
+          SELECT key, value FROM settings
+          WHERE branch_id = 0 OR branch_id = ?
+          ORDER BY branch_id
+        `).all(me);
+
+    const map = {};
+    for (const r of rows) map[r.key] = coerce(r.value);
+
+    if (key) return { [key]: key in map ? map[key] : null };
+    return map;
+  }
+
+  /** GET /branches — db.js:14928: `SELECT * FROM branches ORDER BY id`، و`?id=` صفًّا واحدًا. */
+  function branches(url) {
+    const id = url.searchParams.get('id');
+    if (id) return conn.prepare('SELECT * FROM branches WHERE id = ?').get(Number(id)) || null;
+    return conn.prepare('SELECT * FROM branches ORDER BY id').all();
+  }
+
+  /**
+   * GET /branch-scopes — db.js:16132.
+   * الشكل: `{isHq, current, multiBranch?, options:[{value,label}]}`.
+   * عندهم «كل الفروع مجمّعة» يظهر فقط إذا وُجد فرع آخر فعليًا.
+   */
+  function branchScopes() {
+    const me = currentBranch();
+    const hq = isHq();
+    const mine = conn.prepare('SELECT id, code, name FROM branches WHERE id = ?').get(me)
+      || { id: me, name: 'فرعي' };
+
+    // مستخدم مربوط بفرع: نطاقه فرعه، لا فرع الجهاز. لا مبدّل ولا «كل
+    // الفروع» — حتى لو كان فرعه هو الرئيسي، لأن الربط صريح.
+    if (branchOverride) {
+      return { isHq: false, current: me, options: [{ value: String(me), label: mine.name }] };
+    }
+
+    if (!hq) return { isHq: false, current: me, options: [{ value: String(me), label: mine.name }] };
+
+    const others = conn.prepare(
+      'SELECT id, code, name FROM branches WHERE is_active = 1 AND id <> ? ORDER BY id'
+    ).all(me);
+
+    if (!others.length) {
+      return { isHq: true, current: me, multiBranch: false, options: [{ value: String(me), label: mine.name }] };
+    }
+
+    return {
+      isHq: true,
+      current: me,
+      multiBranch: true,
+      options: [
+        { value: String(me), label: `${mine.name} (الرئيسي)` },
+        ...others.map((b) => ({ value: String(b.id), label: b.name })),
+        { value: 'all', label: 'كل الفروع مجمّعة' },
+      ],
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // S2 — نقطة البيع من طرفها: المحافظ، الإكسسوارات، قطع الصيانة،
+  //       المبيعات، وحركات الإكسسوار.
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * GET /payment-wallets — db.js:41253.
+   * `pw.*` + `bank_name` + `bank_account_name`، مرتّبة كما عندهم.
+   *
+   * لا نُنشئ المحافظ الافتراضية تلقائيًا كما يفعلون: ذلك كتابة داخل GET،
+   * والبذر عندنا في `tools/seed-phase10.js` صراحةً.
+   */
+  function paymentWallets(url) {
+    const type = url.searchParams.get('type');
+    const activeOnly = url.searchParams.get('active_only') === 'true';
+
+    let sql = `
+      SELECT pw.*, ba.bank_name, ba.account_name AS bank_account_name
+      FROM payment_wallets pw
+      LEFT JOIN bank_accounts ba ON pw.bank_id = ba.id
+      WHERE ${scope('pw', url)}`;
+    const params = [];
+
+    if (type) {
+      sql += ' AND pw.type = ?';
+      params.push(type === 'mobile' ? 'mobile_wallet' : type);
+    }
+    if (activeOnly) sql += ' AND pw.is_active = 1';
+    sql += ' ORDER BY pw.type, pw.is_default DESC, pw.name';
+
+    return conn.prepare(sql).all(...params);
+  }
+
+  /**
+   * GET /accessories — db.js:5623، الوضع الافتراضي.
+   * `SELECT *, last_movement_at` مع استبعاد مخزن الأصول الثابتة.
+   *
+   * ⚠️ شرطهم الأخير فيه `OR` مفقود القوس (`… AND ${BRANCH} OR …`) فيُسرّب
+   * صفوفًا خارج الفرع. نحن نكتب `AND` صحيحة — فرقٌ في الترشيح لا في الشكل.
+   */
+  function accessories(url) {
+    const search = url.searchParams.get('search');
+    const countOnly = url.searchParams.get('count_only') === 'true';
+    const posStats = url.searchParams.get('action') === 'pos-stats';
+    const me = currentBranch();
+
+    const where = `a.is_active = 1 AND a.branch_id = ${me}
+      AND (a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`;
+
+    if (countOnly) {
+      const row = conn.prepare(`SELECT COUNT(*) AS count FROM accessories a WHERE ${where} AND a.quantity > 0`).get();
+      return { count: row.count };
+    }
+
+    if (posStats) {
+      return conn.prepare(`
+        SELECT COUNT(CASE WHEN a.quantity > 0 THEN 1 END) AS itemCount,
+               COALESCE(SUM(a.quantity), 0) AS totalQty,
+               COALESCE(AVG(CASE WHEN a.quantity > 0 THEN COALESCE(NULLIF(a.sell_price, 0), a.sale_price, 0) END), 0) AS avgPrice
+        FROM accessories a WHERE ${where}
+      `).get();
+    }
+
+    // ── ملخّص التقارير — db.js:5697 ──
+    // `stockValue` عندهم معلَن صفرًا ولا يُجمع في حلقتهم (capitalCost وحده
+    // يُجمع). نُخرجه من نفس تعبير capitalCost فلا يبقى حقلًا ميتًا يُظهر
+    // «0 قيمة» فوق مخزون قيمته معروفة. الفرق مسجَّل في docs/route-map.md.
+    if (url.searchParams.get('report_summary') === 'true') {
+      const rawThreshold = parseInt(url.searchParams.get('threshold'), 10) || 5;
+      const threshold = rawThreshold < 1 ? 1 : rawThreshold;
+      const live = `a.is_active = 1 AND a.branch_id = ${me}
+        AND (a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`;
+      const totals = conn.prepare(`
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(a.quantity), 0) AS totalQty,
+               COALESCE(SUM(a.quantity * COALESCE(a.purchase_price, 0)), 0) AS stockValue,
+               COALESCE(SUM(CASE WHEN a.quantity <= COALESCE(NULLIF(a.min_stock, 0), @threshold)
+                                 THEN 1 ELSE 0 END), 0) AS lowStock
+        FROM accessories a WHERE ${live}`).get({ threshold });
+      const categoryQty = {};
+      for (const r of conn.prepare(
+        `SELECT COALESCE(a.category, 'other') AS category, COALESCE(SUM(a.quantity), 0) AS qty
+         FROM accessories a WHERE ${live} GROUP BY category`).all()) {
+        categoryQty[r.category] = r.qty;
+      }
+      return {
+        total: totals.total,
+        totalQty: totals.totalQty,
+        stockValue: totals.stockValue,
+        capitalCost: totals.stockValue,
+        lowStock: totals.lowStock,
+        categoryQty,
+      };
+    }
+
+    // ── الوضع المُصفَّح — db.js:5743 · `{rows, total, page, pageSize}` ──
+    // لاحظ: بلا شرط `quantity > 0`، لأن فلتر «نفذ» يحتاج الصفوف الصفرية.
+    if (url.searchParams.get('page')) {
+      const rawPage = parseInt(url.searchParams.get('page'), 10) || 1;
+      const page = rawPage < 1 ? 1 : rawPage;
+      const rawSize = parseInt(url.searchParams.get('pageSize'), 10) || 50;
+      const pageSize = rawSize < 10 ? 10 : (rawSize > 200 ? 200 : rawSize);
+      const rawThreshold = parseInt(url.searchParams.get('threshold'), 10) || 5;
+      const threshold = rawThreshold < 1 ? 1 : rawThreshold;
+
+      const conds = [`a.is_active = 1`, `a.branch_id = ${me}`,
+        `(a.warehouse_id IS NULL OR a.warehouse_id NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`];
+      const filters = {};
+      const search = String(url.searchParams.get('search') || '').trim();
+      const category = String(url.searchParams.get('category') || '').trim();
+      const stock = String(url.searchParams.get('stock') || '').trim();
+      if (search) { conds.push('(a.name LIKE @search OR a.location LIKE @search)'); filters.search = `%${search}%`; }
+      if (category) { conds.push('a.category = @category'); filters.category = category; }
+      if (stock === 'low') { conds.push('a.quantity > 0 AND a.quantity <= COALESCE(NULLIF(a.min_stock, 0), @threshold)'); filters.threshold = threshold; }
+      else if (stock === 'out') conds.push('a.quantity = 0');
+      else if (stock === 'available') { conds.push('a.quantity > COALESCE(NULLIF(a.min_stock, 0), @threshold)'); filters.threshold = threshold; }
+      const pageWhere = conds.join(' AND ');
+
+      const stat = conn.prepare(`SELECT COUNT(*) AS total FROM accessories a WHERE ${pageWhere}`).get(filters);
+      const rows = conn.prepare(`
+        SELECT a.*,
+               (SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = a.id) AS last_movement_at,
+               COALESCE((SELECT SUM(am.quantity) FROM accessory_movements am
+                          WHERE am.accessory_id = a.id AND am.type = 'sale'), 0) AS sales_count
+        FROM accessories a
+        WHERE ${pageWhere}
+        ORDER BY a.id DESC LIMIT @limit OFFSET @offset`)
+        .all(Object.assign({}, filters, { limit: pageSize, offset: (page - 1) * pageSize }));
+
+      return { rows, total: stat.total, page, pageSize };
+    }
+
+    let sql = `
+      SELECT a.*,
+             (SELECT MAX(am.created_at) FROM accessory_movements am WHERE am.accessory_id = a.id) AS last_movement_at
+      FROM accessories a
+      WHERE ${where} AND a.quantity > 0`;
+    const params = [];
+
+    if (search) {
+      sql += ' AND (a.name LIKE ? OR a.barcode LIKE ? OR a.sku LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    sql += ' ORDER BY a.name LIMIT ?';
+    params.push(cap(url, 500));
+
+    return conn.prepare(sql).all(...params);
+  }
+
+  /**
+   * GET /inventory — الشكلان اللذان تطلبهما شاشة التقارير فقط.
+   *
+   * `db.js:4629` (`report_summary=true`) و`db.js:4850` (`page`). القائمة
+   * العادية (مصفوفة أجهزة) تبقى على شريحتنا في `elos-db.js`، فلا تمسّ هذه
+   * الدالة شاشة المخزون ولا نقطة البيع. ترجع `null` حين لا يكون الطلب
+   * واحدًا من الشكلين، والجسر يقع على سلوكه القديم.
+   *
+   * الجمع كله في SQL: `stockValue` و`soldValue` و`soldCost` مبالغ، ولا
+   * تُجمع في JS (t94). وعدّ الحالات والماركات `GROUP BY` لا حلقة.
+   */
+  function inventoryReport(url) {
+    const q = url.searchParams;
+    const wantSummary = q.get('report_summary') === 'true';
+    const wantPage = q.get('page') !== null && q.get('page') !== '';
+    if (!wantSummary && !wantPage) return null;
+
+    // آخر بيعة مكتملة لكل جهاز — نفس استعلامهم الفرعي في الفرعين.
+    const src = `
+      FROM (SELECT d.id, d.type, d.model, d.imei1, d.imei2, d.status, d.purchase_cost,
+                   d.purchase_date, d.created_at,
+                   (SELECT s.sell_price FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sell_price,
+                   (SELECT s.discount FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sale_discount,
+                   COALESCE(w.name, 'مخزن الأجهزة الرئيسي') AS warehouse_display_name
+            FROM devices d
+            LEFT JOIN warehouses w ON w.id = d.warehouse_id
+            WHERE ${scope('d', url)}) dv`;
+
+    if (wantSummary) {
+      const totals = conn.prepare(`
+        SELECT COUNT(*) AS total,
+               COALESCE(SUM(CASE WHEN dv.status = 'in_stock' THEN dv.purchase_cost ELSE 0 END), 0) AS stockValue,
+               COALESCE(SUM(CASE WHEN dv.status = 'sold' THEN dv.sell_price ELSE 0 END), 0) AS soldValue,
+               COALESCE(SUM(CASE WHEN dv.status = 'sold' THEN dv.purchase_cost ELSE 0 END), 0) AS soldCost
+        ${src}`).get();
+
+      const statusCounts = {};
+      for (const r of conn.prepare(
+        `SELECT dv.status AS status, COUNT(*) AS n ${src} GROUP BY dv.status`
+      ).all()) statusCounts[r.status] = r.n;
+
+      // تطبيع الماركة كما في حلقتهم: iPhone→Apple، وAndroid تُقرأ من الموديل.
+      const brandCounts = {};
+      for (const r of conn.prepare(`
+        SELECT CASE
+                 WHEN dv.type = 'iPhone' THEN 'Apple'
+                 WHEN dv.type = 'Android' AND (LOWER(COALESCE(dv.model, '')) LIKE '%samsung%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%galaxy%') THEN 'Samsung'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%oppo%' THEN 'Oppo'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%realme%' THEN 'Realme'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%vivo%' THEN 'Vivo'
+                 WHEN dv.type = 'Android' AND (LOWER(COALESCE(dv.model, '')) LIKE '%xiaomi%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%redmi%'
+                                            OR LOWER(COALESCE(dv.model, '')) LIKE '%poco%') THEN 'Xiaomi'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%huawei%' THEN 'Huawei'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%honor%' THEN 'Honor'
+                 WHEN dv.type = 'Android' AND LOWER(COALESCE(dv.model, '')) LIKE '%nokia%' THEN 'Nokia'
+                 WHEN dv.type = 'Android' THEN 'أخرى'
+                 ELSE COALESCE(NULLIF(dv.type, ''), 'أخرى')
+               END AS brand,
+               COUNT(*) AS n
+        ${src} GROUP BY brand`).all()) brandCounts[r.brand] = r.n;
+
+      return {
+        total: totals.total,
+        stockValue: totals.stockValue,
+        soldValue: totals.soldValue,
+        soldCost: totals.soldCost,
+        statusCounts,
+        brandCounts,
+      };
+    }
+
+    // ── الوضع المُصفَّح: `{data, pagination}` كما `paginatedJson` عندهم ──
+    const rawPage = parseInt(q.get('page'), 10) || 1;
+    const page = rawPage < 1 ? 1 : rawPage;
+    const rawSize = parseInt(q.get('pageSize'), 10) || 50;
+    const pageSize = rawSize < 10 ? 10 : (rawSize > 200 ? 200 : rawSize);
+    const offset = (page - 1) * pageSize;
+
+    const conds = [];
+    const filters = {};
+    const status = String(q.get('status') || '').trim();
+    const ALLOWED = ['in_stock', 'sold', 'reserved', 'returned', 'scrapped', 'archived'];
+    if (status) {
+      const wanted = status.split(',').map((s) => s.trim()).filter((s) => ALLOWED.includes(s));
+      if (wanted.length === 1) { conds.push('dv.status = @st'); filters.st = wanted[0]; }
+      else if (wanted.length > 1) conds.push(`dv.status IN (${wanted.map((s) => `'${s}'`).join(',')})`);
+      else conds.push('1 = 0');
+    }
+    const type = String(q.get('type') || '').trim();
+    if (type) { conds.push('(dv.type = @ty OR dv.type LIKE @tyLike OR dv.model LIKE @tyLike)'); filters.ty = type; filters.tyLike = `%${type}%`; }
+    const imei = String(q.get('imei') || '').trim();
+    if (imei) { conds.push('(dv.imei1 LIKE @imei OR dv.imei2 LIKE @imei OR dv.model LIKE @imei)'); filters.imei = `%${imei}%`; }
+    const where = conds.length ? ` WHERE ${conds.join(' AND ')}` : '';
+
+    const stat = conn.prepare(`
+      SELECT COUNT(*) AS total,
+             CAST((COUNT(*) + @pageSize - 1) / @pageSize AS INTEGER) AS totalPages
+      ${src}${where}`).get(Object.assign({}, filters, { pageSize }));
+
+    const data = conn.prepare(`
+      SELECT dv.id, dv.type, dv.model, dv.imei1, dv.imei2, dv.status, dv.purchase_cost,
+             dv.sell_price, dv.sale_discount AS discount,
+             dv.purchase_date, dv.created_at, dv.warehouse_display_name
+      ${src}${where}
+      ORDER BY dv.id DESC LIMIT @limit OFFSET @offset`)
+      .all(Object.assign({}, filters, { limit: pageSize, offset }));
+
+    return {
+      data,
+      pagination: {
+        page,
+        pageSize,
+        total: stat.total,
+        totalPages: stat.totalPages,
+        hasNext: page < stat.totalPages,
+        hasPrev: page > 1,
+      },
+    };
+  }
+
+  /**
+   * GET /repair-parts — db.js:39358، الوضع الافتراضي.
+   * قائمة أعمدة صريحة عندهم، ومحسوبات ثلاثة: `reserved_qty` · `sales_count` ·
+   * `last_movement_at` — كلها استعلامات فرعية، لا جمع في JS.
+   */
+  function repairParts(url) {
+    const search = url.searchParams.get('search');
+    const me = currentBranch();
+
+    // رأس مال قطع الصيانة — db.js:39373 · `{totalItems, totalQty, totalCost}`
+    if (url.searchParams.get('capital_summary') === 'true') {
+      return conn.prepare(`
+        SELECT COUNT(*) AS totalItems,
+               COALESCE(SUM(qty), 0) AS totalQty,
+               COALESCE(SUM(qty * unit_cost), 0) AS totalCost
+        FROM repair_parts
+        WHERE ${scope('', url)}
+      `).get();
+    }
+
+    // وضع العدّ — db.js:39358 يعيد `{count}` للشارة، لا مصفوفة. بلا هذا
+    // الفرع تقرأ الشارة `undefined` فتعرض 0 والأصناف موجودة.
+    if (url.searchParams.get('count_only') === 'true') {
+      const row = conn.prepare(
+        `SELECT COUNT(*) AS count FROM repair_parts WHERE branch_id = ${me}`
+      ).get();
+      return { count: row.count };
+    }
+
+    let sql = `
+      SELECT rp.id, rp.name, rp.category, rp.sku, rp.color, rp.brand, rp.unit_cost,
+             rp.sell_price, rp.wholesale_price, rp.qty, rp.min_qty, rp.notes,
+             rp.warehouse_id, rp.barcode, rp.created_at, rp.location,
+             COALESCE((SELECT SUM(rtp.qty) FROM repair_ticket_parts rtp
+                        WHERE rtp.part_id = rp.id AND rtp.status = 'reserved'), 0) AS reserved_qty,
+             COALESCE((SELECT SUM(rps.quantity) FROM repair_parts_pos_sales rps
+                        WHERE rps.part_id = rp.id), 0) AS sales_count,
+             (SELECT MAX(m.created_at) FROM repair_parts_movements m
+               WHERE m.part_id = rp.id) AS last_movement_at,
+             w.name AS warehouse_name,
+             rp.supplier_id,
+             sup.name AS supplier_name,
+             rp.branch_id
+      FROM repair_parts rp
+      LEFT JOIN warehouses w ON rp.warehouse_id = w.id
+      LEFT JOIN suppliers sup ON sup.id = rp.supplier_id
+      WHERE rp.branch_id = ${me}`;
+    const params = [];
+
+    if (search) {
+      sql += ' AND (rp.name LIKE ? OR rp.barcode LIKE ? OR rp.sku LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    sql += ' ORDER BY rp.name LIMIT ?';
+    params.push(cap(url, 500));
+
+    return conn.prepare(sql).all(...params);
+  }
+
+  /**
+   * شرط `sales` المشترك — نفس الفلاتر للقائمة والتلخيص.
+   * سبب وجودها دالة واحدة: لو كتبنا الشرط مرتين، اختلف الرقم عن الجدول
+   * بصمت، وهذا بالضبط ما حذّرت منه Phase 5 عندهم (db.js:6013).
+   */
+  function salesFilter(url) {
+    const q = url.searchParams;
+    const me = currentBranch();
+    const scoped = isHq() && q.get('branch_scope') === 'all' ? '1=1' : `s.branch_id = ${me}`;
+
+    let where = `WHERE ${scoped}`;
+    const args = [];
+
+    if (q.get('include_returned') !== 'true') where += " AND (s.status IS NULL OR s.status != 'returned')";
+    if (q.get('status') === 'returned') where += " AND s.status = 'returned'";
+    else if (q.get('status') === 'completed') where += " AND COALESCE(s.status, '') != 'returned'";
+    if (q.get('client_id')) { where += ' AND s.client_id = ?'; args.push(q.get('client_id')); }
+    if (q.get('device_type')) { where += ' AND d.type = ?'; args.push(q.get('device_type')); }
+    if (q.get('warehouse_id')) { where += ' AND (d.warehouse_id IS NULL OR d.warehouse_id = ?)'; args.push(q.get('warehouse_id')); }
+    if (q.get('from')) { where += ' AND date(s.created_at) >= date(?)'; args.push(q.get('from')); }
+    if (q.get('to')) { where += ' AND date(s.created_at) <= date(?)'; args.push(q.get('to')); }
+
+    const search = (q.get('search') || '').trim();
+    if (search) {
+      if (/^\d+$/.test(search)) {
+        where += ' AND (s.id = ? OR d.imei1 = ? OR d.imei2 = ?)';
+        args.push(search, search, search);
+      } else {
+        where += ` AND (s.customer_name LIKE ? OR s.customer_phone LIKE ? OR c.name LIKE ?
+                  OR c.phone LIKE ? OR d.model LIKE ? OR d.imei1 LIKE ? OR d.imei2 LIKE ?)`;
+        const like = `%${search}%`;
+        args.push(like, like, like, like, like, like, like);
+      }
+    }
+
+    return { where, args };
+  }
+
+  const SALES_FROM = `FROM sales s
+      LEFT JOIN clients c ON c.id = s.client_id
+      LEFT JOIN devices d ON d.id = s.device_id
+      LEFT JOIN users us ON us.username = s.username`;
+
+  /**
+   * GET /sales?stats=true — db.js:6050.
+   * الرئيسية والشاشة تقرآن: count · revenue · profit · avg · returned_count
+   * و`by_day`/`by_type` للتفكيك. كلها SQL على **نفس** شرط القائمة.
+   */
+  function salesStats(url) {
+    const { where, args } = salesFilter(url);
+
+    const row = conn.prepare(`
+      SELECT COUNT(*) AS count,
+             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
+             COALESCE(SUM(s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount), 0) AS profit,
+             CASE WHEN COUNT(*) > 0
+                  THEN COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) * 1.0 / COUNT(*) ELSE 0 END AS avg
+      ${SALES_FROM} ${where}
+    `).get(...args);
+
+    const returned = conn.prepare(`
+      SELECT COUNT(*) AS c ${SALES_FROM} ${where} AND s.status = 'returned'
+    `).get(...args);
+
+    const byDay = conn.prepare(`
+      SELECT date(s.created_at) AS day,
+             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
+             COALESCE(SUM(s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount), 0) AS profit,
+             COUNT(*) AS count
+      ${SALES_FROM} ${where} GROUP BY date(s.created_at) ORDER BY day
+    `).all(...args);
+
+    const byType = conn.prepare(`
+      SELECT COALESCE(NULLIF(TRIM(d.type), ''), 'غير محدد') AS type,
+             COALESCE(SUM(s.sell_price - s.discount - s.refund_amount), 0) AS revenue,
+             COUNT(*) AS count
+      ${SALES_FROM} ${where} GROUP BY type ORDER BY revenue DESC
+    `).all(...args);
+
+    return {
+      count: row.count,
+      revenue: row.revenue,
+      profit: row.profit,
+      avg: row.avg,
+      returned_count: returned.c,
+      by_day: byDay,
+      by_type: byType,
+    };
+  }
+
+  /** GET /sales?facets=true — db.js:6044: `{types:[…]}` بلا فلتر النوع نفسه. */
+  function salesFacets(url) {
+    const { where, args } = salesFilter(url);
+    const rows = conn.prepare(
+      `SELECT DISTINCT COALESCE(NULLIF(TRIM(d.type), ''), '') AS type ${SALES_FROM} ${where} ORDER BY type`
+    ).all(...args);
+    return { types: rows.map((r) => r.type).filter(Boolean) };
+  }
+
+  /**
+   * GET /sales — db.js:5923، الوضع الافتراضي (بلا `page` ولا `stats`).
+   * نفس قائمة أعمدة `SALES_FROM` عندهم (db.js:5935-5970).
+   *
+   * `sku_key` يُحسب هنا في JS لأنه دالة SQLite مسجّلة عندهم؛ الحساب نصّي بحت.
+   */
+  function sales(url) {
+    const q = url.searchParams;
+    if (q.get('stats') === 'true') return salesStats(url);
+    if (q.get('facets') === 'true') return salesFacets(url);
+
+    const { where, args } = salesFilter(url);
+
+    let sql = `
+      SELECT s.id, s.sell_price, s.paid_now, s.customer_name, s.customer_phone, s.created_at,
+             s.status, s.refund_amount, s.return_reason, s.returned_at, s.device_id,
+             s.discount, s.extra_fees, s.client_id, c.name AS client_name, s.invoice_number,
+             s.return_invoice_number, s.cost_at_sale, s.branch_id, s.vat_amount, s.vat_rate,
+             d.type, d.model, d.storage, d.color, d.imei1, d.imei2, d.ram,
+             d.purchase_cost, d.expected_price, d.warehouse_id, d.condition,
+             d.battery_health, d.battery_cycles, d.status AS device_status,
+             d.type AS device_type, d.model AS device_model,
+             d.storage AS device_storage, d.color AS device_color,
+             COALESCE(s.payment_method, 'cash') AS payment_method, s.payment_methods,
+             s.user_id, s.username,
+             COALESCE(s.seller_employee_name, us.display_name, s.username) AS seller_name,
+             (SELECT n.note FROM invoice_notes n WHERE n.invoice_number = s.invoice_number) AS invoice_note,
+             (SELECT b.name FROM branches b WHERE b.id = s.branch_id) AS branch_name
+      ${SALES_FROM} ${where} ORDER BY s.id DESC`;
+
+    // الترقيم كما يطلبه صفحتهم: `{data, pagination}` — والغلاف يُقرأ في
+    // sales.js:309. بلا `page` يبقى الشكل مصفوفة كما في db.js:5923.
+    const rawPage = String(q.get('page') || '');
+    if (/^\d+$/.test(rawPage) && Number(rawPage) > 0) {
+      const page = Number(rawPage);
+      const rawSize = String(q.get('pageSize') || '');
+      const pageSize = /^\d+$/.test(rawSize) && Number(rawSize) > 0 && Number(rawSize) <= 200 ? Number(rawSize) : 50;
+      const total = conn.prepare(`SELECT COUNT(*) AS c ${SALES_FROM} ${where}`).get(...args).c;
+      const data = conn.prepare(`${sql} LIMIT ? OFFSET ?`).all(...args, pageSize, (page - 1) * pageSize);
+      return {
+        data: data.map((r) => ({ ...r, sku_key: skuKey(r.type, r.model, r.storage, r.ram, r.condition) })),
+        pagination: { total, page, pageSize },
+      };
+    }
+
+    return conn.prepare(`${sql} LIMIT ?`).all(...args, cap(url, 500)).map((r) => ({
+      ...r,
+      sku_key: skuKey(r.type, r.model, r.storage, r.ram, r.condition),
+    }));
+  }
+
+  /**
+   * GET /accessory-movements — db.js:29797، الوضع الافتراضي.
+   * `am.*` + اسم البائع + ملاحظة الفاتورة + بيانات الصنف والعميل والمورد.
+   */
+  function accessoryMovements(url) {
+    const q = url.searchParams;
+    const me = currentBranch();
+
+    let sql = `
+      SELECT am.*,
+             COALESCE(am.seller_employee_name, ua.display_name, am.username) AS seller_name,
+             (SELECT n.note FROM invoice_notes n
+               WHERE am.type = 'sale' AND n.invoice_number = am.invoice_number) AS invoice_note,
+             a.name AS accessory_name, a.category, a.barcode, a.purchase_price,
+             COALESCE(am.client_name, c.name) AS client_name,
+             COALESCE(am.client_phone, c.phone) AS client_phone,
+             s.name AS supplier_name
+      FROM accessory_movements am
+      LEFT JOIN users ua ON ua.username = am.username
+      LEFT JOIN accessories a ON am.accessory_id = a.id
+      LEFT JOIN clients c ON am.client_id = c.id
+      LEFT JOIN suppliers s ON am.supplier_id = s.id
+      WHERE am.branch_id = ${me}`;
+    const args = [];
+
+    if (q.get('client_id')) { sql += ' AND am.client_id = ?'; args.push(Number(q.get('client_id'))); }
+    if (q.get('type')) { sql += ' AND am.type = ?'; args.push(q.get('type')); }
+    if (q.get('from')) { sql += ' AND date(am.created_at) >= date(?)'; args.push(q.get('from')); }
+    if (q.get('to')) { sql += ' AND date(am.created_at) <= date(?)'; args.push(q.get('to')); }
+
+    sql += ' ORDER BY am.id DESC LIMIT ?';
+    args.push(cap(url, 500));
+
+    return conn.prepare(sql).all(...args);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // S4 — المخزون: المخازن، العلامات، والإحصاءات.
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * GET /warehouses — db.js:25068.
+   * `{warehouses:[…]}`، وكل صفّ `w.*` + ثلاثة محسوبات + `branch_name`.
+   */
+  function warehouses(url) {
+    const rows = conn.prepare(`
+      SELECT w.*,
+             (SELECT COUNT(*) FROM warehouse_items wi
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS items_count,
+             (SELECT COALESCE(SUM(wi.quantity * wi.sell_price), 0) FROM warehouse_items wi
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS total_value,
+             (SELECT COALESCE(SUM(wi.quantity), 0) FROM warehouse_items wi
+               WHERE wi.warehouse_id = w.id AND wi.is_active = 1) AS total_quantity,
+             (SELECT b.name FROM branches b WHERE b.id = w.branch_id) AS branch_name
+      FROM warehouses w
+      WHERE w.is_active = 1 AND ${scope('w', url)}
+      ORDER BY w.branch_id, w.created_at
+    `).all();
+
+    return { warehouses: rows };
+  }
+
+  /** GET /device-brands — db.js:5575: مصفوفة نصوص، لا كائنات. */
+  function deviceBrands() {
+    return conn.prepare(`
+      SELECT DISTINCT TRIM(type) AS brand FROM devices
+      WHERE TRIM(COALESCE(type, '')) <> ''
+      ORDER BY brand
+    `).all().map((r) => r.brand);
+  }
+
+  /** GET /inventory-stats — db.js:5035: عدّ وتكلفة وقيمة متوقّعة للمتاح. */
+  function inventoryStats(url) {
+    const stats = conn.prepare(`
+      SELECT COUNT(*) AS count,
+             COALESCE(SUM(purchase_cost), 0) AS totalCost,
+             COALESCE(SUM(expected_price), 0) AS totalExpectedPrice
+      FROM devices
+      WHERE ${scope('', url)} AND status = 'in_stock'
+    `).get();
+
+    // ── ملخّص التقارير — db.js:5073 ──
+    // فوقه: `soldCount` · `soldValue` · `soldCost` · `products[]` · `clients[]`.
+    // الحسابات كلها في SQL، والتجميع بـGROUP BY لا بحلقة — إلا بناء المصفوفة.
+    if (url.searchParams.get('report_summary') !== 'true') return stats;
+
+    const sold = conn.prepare(`
+      SELECT COUNT(*) AS soldCount,
+             COALESCE(SUM(sv.sell_price), 0) AS soldValue,
+             COALESCE(SUM(sv.purchase_cost), 0) AS soldCost
+      FROM (SELECT d.id, d.purchase_cost,
+                   (SELECT s.sell_price FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sell_price
+            FROM devices d
+            WHERE ${scope('d', url)} AND d.status = 'sold') sv`).get();
+
+    const products = conn.prepare(`
+      SELECT COALESCE(sv.model, 'غير محدد') AS name,
+             COUNT(*) AS qty,
+             COALESCE(SUM(sv.sell_price), 0) AS revenue
+      FROM (SELECT d.model,
+                   (SELECT s.sell_price FROM sales s
+                     WHERE s.device_id = d.id AND s.status = 'completed'
+                     ORDER BY s.id DESC LIMIT 1) AS sell_price
+            FROM devices d
+            WHERE ${scope('d', url)} AND d.status = 'sold') sv
+      GROUP BY name ORDER BY revenue DESC`).all()
+      .map((r) => ({ name: r.name, type: 'جهاز', qty: r.qty, revenue: r.revenue }));
+
+    // تجميعهم القديم يضع مبيعات الأجهزة كلها تحت «نقدي» — نبقي الدلالة كما هي.
+    const clients = sold.soldCount
+      ? [{ name: 'نقدي', count: sold.soldCount, total: sold.soldValue, lastDate: '' }]
+      : [];
+
+    return Object.assign({}, stats, {
+      soldCount: sold.soldCount,
+      soldValue: sold.soldValue,
+      soldCost: sold.soldCost,
+      products,
+      clients,
+    });
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // S5 — الرئيسية: الخزنة، حركاتها، والسلاسل الزمنية.
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * `safeFlowSelect` — db/stats.js:362. داخل/خارج/مصروف/عدد كتعبيرات على
+   * أي WHERE. التحويل الداخلي (`sub_type='internal_transfer'`) مستبعد من
+   * الطرفين: الفلوس ما خرجتش من الخزنة، اتنقلت جوّاها.
+   *
+   * `net` يُحسب هنا في SQL لا في JS — قاعدة المشروع: لا عملية على المال في
+   * كودنا (t94). فالصفّ يخرج جاهزًا و`balance` يُقرأ كما هو.
+   */
+  function safeFlowSelect(a) {
+    const notInternal = `COALESCE(${a}.sub_type, '') <> 'internal_transfer'`;
+    const inSum = `COALESCE(SUM(CASE WHEN ${a}.type IN ${SAFE_IN} AND ${notInternal} THEN ${a}.amount ELSE 0 END), 0)`;
+    const outSum = `COALESCE(SUM(CASE WHEN ${a}.type IN ${SAFE_OUT} AND ${notInternal} THEN ${a}.amount ELSE 0 END), 0)`;
+    return `
+      ${inSum} AS flow_in,
+      ${outSum} AS flow_out,
+      ${inSum} - ${outSum} AS net,
+      COALESCE(SUM(CASE WHEN ${safeExpenseWhere(a)} THEN ${a}.amount ELSE 0 END), 0) AS expenses,
+      COUNT(*) AS tx_count`;
+  }
+
+  /**
+   * `safeWalletBalances` — db/stats.js:404، والأساس الذي يُبنى عليه تفكيك
+   * `by_wallet` أيضًا (استعلام واحد، لا نسخة ثانية بمعنى ثالث).
+   *
+   * شرط الانتماء كما هو: `wallet_id` المطابق، أو (فاضي **و**النوع مطابق
+   * **و**دي الافتراضية للنوع) — الشرط الثالث يمنع العدّ المزدوج للصفوف القديمة.
+   * والتحويل القديم (`type='transfer'`) يُحسب هنا: على مستوى المحفظة الواحدة
+   * الفلوس فعلًا اتنقلت.
+   */
+  function walletBalanceSql(url) {
+    const dp = Number(readSetting('decimal_places') || 2);
+    const mine = '(st.wallet_id = w.id OR (st.wallet_id IS NULL AND st.wallet_type = w.type AND w.is_default = 1))';
+    const alive = `st.deleted_at IS NULL AND ${scope('st', url)}`;
+    return {
+      dp,
+      sql: `
+      SELECT w.id, w.name, w.type, w.is_default, w.is_active,
+        ROUND(
+          COALESCE((SELECT SUM(st.amount) FROM safe_transactions st
+                    WHERE ${alive} AND st.type IN ${SAFE_IN} AND ${mine}), 0)
+        - COALESCE((SELECT SUM(st.amount) FROM safe_transactions st
+                    WHERE ${alive} AND st.type IN ${SAFE_OUT} AND ${mine}), 0)
+        + COALESCE((SELECT SUM(st.amount) FROM safe_transactions st
+                    WHERE ${alive} AND st.type = 'transfer'
+                      AND (st.target_wallet_id = w.id
+                           OR (st.target_wallet_id IS NULL AND st.target_wallet = w.type AND w.is_default = 1))), 0)
+        - COALESCE((SELECT SUM(st.amount) FROM safe_transactions st
+                    WHERE ${alive} AND st.type = 'transfer' AND ${mine}), 0)
+        , ${dp}) AS balance
+      FROM payment_wallets w
+      WHERE w.is_active = 1 AND ${scope('w', url)}`,
+    };
+  }
+
+  function safeWalletBalances(url) {
+    const { sql } = walletBalanceSql(url);
+    return conn.prepare(`${sql} ORDER BY w.type, w.is_default DESC, w.name`).all().map((w) => ({
+      id: w.id, name: w.name, type: w.type,
+      balance: w.balance,
+      is_default: Boolean(w.is_default), is_active: Boolean(w.is_active),
+    }));
+  }
+
+  /**
+   * رصيد الخزنة — `main-safe-balance` (db.js:32274).
+   *
+   * الشكل بلا `days`: `{balance}`. مع `days=2`: يزيد `today` و`yesterday`
+   * (`{in, out, net, expenses}`) — وهي التي تقرأها كارت «صافي حركة الخزينة
+   * الرئيسية اليوم» في الرئيسية (`pages/home.html:2592-2599`). بلا هذا
+   * الفرع كان الكارت يبقى `--` أبدًا مهما صحّ الرصيد.
+   *
+   * مع `breakdown=1` يزيد `by_wallet` (مجموع أرصدة المحافظ بالنوع، في SQL
+   * على نفس استعلام المحافظ) و`today_by_category` و`drawer_today` و
+   * `drawer_today_rows` — مودال «الرقم ده جه منين».
+   */
+  function safeBalance(url) {
+    const row = conn.prepare(`
+      SELECT ${safeFlowSelect('st')}
+      FROM safe_transactions st
+      WHERE st.deleted_at IS NULL AND ${scope('st', url)}
+    `).get() || {};
+
+    const days = parseInt(url.searchParams.get('days') || '0', 10);
+    if (!(days > 0)) return { balance: row.net };
+
+    const dayFlow = conn.prepare(`
+      SELECT ${safeFlowSelect('st')}
+      FROM safe_transactions st
+      WHERE st.deleted_at IS NULL AND ${scope('st', url)}
+        AND date(st.created_at) = date('now','localtime', ?)
+    `);
+    const pack = (r) => ({ in: r.flow_in, out: r.flow_out, net: r.net, expenses: r.expenses });
+
+    const result = { balance: row.net, today: pack(dayFlow.get('-0 days')) };
+    if (days >= 2) result.yesterday = pack(dayFlow.get('-1 days'));
+
+    if (url.searchParams.get('breakdown') === '1') {
+      const { sql, dp } = walletBalanceSql(url);
+      result.by_wallet = conn.prepare(`
+        SELECT COALESCE(type, 'cash') AS wallet, ROUND(SUM(balance), ${dp}) AS balance
+        FROM (${sql})
+        GROUP BY COALESCE(type, 'cash')
+        HAVING ABS(SUM(balance)) > 0.001
+        ORDER BY balance DESC
+      `).all();
+
+      result.today_by_category = conn.prepare(`
+        SELECT type,
+          COALESCE(NULLIF(TRIM(category), ''), '—') AS category,
+          COUNT(*) AS count,
+          COALESCE(SUM(amount), 0) AS total
+        FROM safe_transactions
+        WHERE deleted_at IS NULL AND ${scope('', url)}
+          AND date(created_at) = date('now','localtime')
+        GROUP BY type, category
+        ORDER BY total DESC
+      `).all().map((r) => ({
+        ...r,
+        direction: ['deposit', 'sale'].includes(r.type) ? 'in' : 'out',
+      }));
+
+      // حركة درج الكاش اليوم — فلوس اليوم تقعد في الدرج لحد التقفيل، فبلاها
+      // يقول الكارت «صفر» في يوم دخلت فيه آلاف.
+      result.drawer_today = conn.prepare(`
+        SELECT kind, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS total
+        FROM cash_ledger
+        WHERE ${scope('', url)} AND date(created_at) = date('now','localtime')
+        GROUP BY kind
+      `).all();
+      result.drawer_today_rows = conn.prepare(`
+        SELECT kind, amount, ref, note, created_at
+        FROM cash_ledger
+        WHERE ${scope('', url)} AND date(created_at) = date('now','localtime')
+        ORDER BY id DESC LIMIT 60
+      `).all();
+    }
+
+    return result;
+  }
+
+  /**
+   * GET /safe-transactions — db.js:18335.
+   * بلا `page`: مصفوفة صفوف. مع `page`: `{transactions, pagination}`.
+   */
+  function safeTransactions(url) {
+    const q = url.searchParams;
+    let where = `WHERE st.deleted_at IS NULL AND ${scope('st', url)}`;
+    const args = {};
+
+    if (q.get('from')) { where += ' AND date(st.created_at) >= date(@from)'; args.from = q.get('from'); }
+    if (q.get('to')) { where += ' AND date(st.created_at) <= date(@to)'; args.to = q.get('to'); }
+    if (q.get('type')) { where += ' AND st.type = @type'; args.type = q.get('type'); }
+
+    if (q.get('page')) {
+      const rawPage = String(q.get('page') || '');
+      const rawLimit = String(q.get('limit') || '');
+      const page = /^\d+$/.test(rawPage) && Number(rawPage) > 0 ? Number(rawPage) : 1;
+      const limit = /^\d+$/.test(rawLimit) && Number(rawLimit) > 0 ? Number(rawLimit) : 50;
+      const total = conn.prepare(`SELECT COUNT(*) AS c FROM safe_transactions st ${where}`).get(args).c;
+      // عدد الصفحات بحساب صحيح بلا `Math`: العدّ ليس مالًا، لكن الملف كله
+      // بلا `Math.` حتى لا يختلط عدّ الصفحات بحساب مبلغ.
+      const pages = total === 0 ? 0 : (total - (total % limit)) / limit + (total % limit > 0 ? 1 : 0);
+      const rows = conn.prepare(
+        `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT @limit OFFSET @offset`
+      ).all({ ...args, limit, offset: (page - 1) * limit });
+      return {
+        transactions: rows,
+        pagination: {
+          page,
+          limit,
+          total,
+          total_pages: pages,
+          has_next: page * limit < total,
+          has_prev: page > 1,
+        },
+      };
+    }
+
+    return conn.prepare(
+      `SELECT st.* FROM safe_transactions st ${where} ORDER BY st.id DESC LIMIT ${cap(url, 200)}`
+    ).all(args);
+  }
+
+  /**
+   * GET /dashboard-timeseries — db.js:17903.
+   * الشكل: `{days:[…], sales:[…], profit:[…], cash_in:[…], cash_out:[…]}` —
+   * مصفوفات بنفس الطول، صفر لكل يوم بلا حركة.
+   *
+   * المجاميع اليومية في SQL (`GROUP BY date(...)`)، والتركيب على المحور هنا.
+   */
+  function dashboardTimeseries(url) {
+    const rawDays = String(url.searchParams.get('days') || '');
+    const days = /^\d+$/.test(rawDays) && Number(rawDays) > 0 && Number(rawDays) <= 90 ? Number(rawDays) : 14;
+    const me = currentBranch();
+
+    const daysList = conn.prepare(`
+      WITH RECURSIVE seq(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM seq WHERE n < ?)
+      SELECT date('now', 'localtime', '-' || n || ' days') AS d FROM seq ORDER BY d ASC
+    `).all(days - 1).map((r) => r.d);
+    const fromDate = daysList[0];
+
+    const zero = () => daysList.map(() => 0);
+    const out = { sales: zero(), profit: zero(), cash_in: zero(), cash_out: zero() };
+    const idx = new Map(daysList.map((d, i) => [d, i]));
+
+    const add = (key, rows, field) => {
+      for (const r of rows) {
+        const i = idx.get(r.d);
+        if (i !== undefined) out[key][i] += Number(r[field]) || 0;
+      }
+    };
+
+    add('sales', conn.prepare(`
+      SELECT date(s.created_at) AS d,
+             COALESCE(SUM(CASE WHEN s.status = 'returned' THEN 0
+               ELSE s.sell_price - s.discount - s.refund_amount END), 0) AS revenue,
+             COALESCE(SUM(CASE WHEN s.status = 'returned' THEN 0
+               ELSE s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount END), 0) AS profit
+      FROM sales s
+      WHERE s.branch_id = ${me} AND date(s.created_at) >= date(?)
+      GROUP BY date(s.created_at)
+    `).all(fromDate), 'revenue');
+
+    add('profit', conn.prepare(`
+      SELECT date(s.created_at) AS d,
+             COALESCE(SUM(CASE WHEN s.status = 'returned' THEN 0
+               ELSE s.sell_price - s.discount - COALESCE(s.cost_at_sale, 0) - s.refund_amount END), 0) AS profit
+      FROM sales s
+      WHERE s.branch_id = ${me} AND date(s.created_at) >= date(?)
+      GROUP BY date(s.created_at)
+    `).all(fromDate), 'profit');
+
+    const cash = conn.prepare(`
+      SELECT date(cl.created_at) AS d,
+             COALESCE(SUM(CASE WHEN cl.kind = 'in' THEN cl.amount ELSE 0 END), 0) AS cash_in,
+             COALESCE(SUM(CASE WHEN cl.kind = 'out' THEN cl.amount ELSE 0 END), 0) AS cash_out
+      FROM cash_ledger cl
+      WHERE cl.branch_id = ${me} AND date(cl.created_at) >= date(?)
+      GROUP BY date(cl.created_at)
+    `).all(fromDate);
+    add('cash_in', cash, 'cash_in');
+    add('cash_out', cash, 'cash_out');
+
+    return { days: daysList, ...out };
+  }
+
+  /**
+   * GET /dashboard-kpis — db.js:17718.
+   *
+   * الرئيسية تقرأ منه: `totals.{revenue,profit,count,avg,margin}` و
+   * `sales.revenue` و`accessories.revenue` و`repair_parts.revenue`
+   * و`repairs.{revenue,profit}` و`transfers.commissions` (home.html:2526).
+   *
+   * كل رقم هنا من `SELECT`. المتوسط والهامش يُقسمان **في SQL** لا في JS:
+   * القسمة على مال حسابٌ على المال، ومكانه الاستعلام.
+   *
+   * المرحلة 14: الحقول الخمسة التي كانت `null` بالبناء — `repairs.profit` ·
+   * `repairs.deferred` · `transfers.commissions` · `expenses.operating` ·
+   * `statement` — صارت تُقرأ من `src/main/statement.js` المنقول. لم يبق
+   * `null` في أي منها، ولا واحد منها يُعاد حسابه هنا.
+   *
+   * ⚠️ انحراف مسمًّى (ليس من هذه المرحلة): `accessories.profit` و
+   * `sales.profit` في **أقسام** الكروت تُحسب بشظيرة هذا الملف
+   * (`total_price − cost_at_sale`)، لا بـ`stats.EXPR` عندهم التي تضرب
+   * التكلفة في الكمية (`cost_at_sale × quantity`). الرقمان يتفقان عند
+   * الكمية ١ ويفترقان فوقها. الأقسام ليست من نطاق S2 (البيان فقط)،
+   * والفرق مسجَّل في `KNOWN-GAPS.md` بالاسم بدل تسويته صامتًا.
+   */
+  function dashboardKpis(url) {
+    const q = url.searchParams;
+    const to = q.get('to') || conn.prepare("SELECT date('now','localtime') AS d").get().d;
+    const from = q.get('from') || to;
+    const me = currentBranch();
+
+    const row = conn.prepare(`
+      WITH s AS (
+        SELECT COUNT(*) AS c,
+               COALESCE(SUM(sell_price - discount - refund_amount), 0) AS rev,
+               COALESCE(SUM(sell_price - discount - COALESCE(cost_at_sale, 0) - refund_amount), 0) AS pr
+        FROM sales
+        WHERE branch_id = ${me} AND COALESCE(status, '') <> 'returned'
+          AND date(created_at) BETWEEN date(?) AND date(?)
+      ),
+      a AS (
+        SELECT COUNT(*) AS c,
+               COALESCE(SUM(total_price - refund_amount), 0) AS rev,
+               COALESCE(SUM(total_price - COALESCE(cost_at_sale, 0) - refund_amount), 0) AS pr
+        FROM accessory_movements
+        WHERE branch_id = ${me} AND type = 'sale'
+          AND date(created_at) BETWEEN date(?) AND date(?)
+      ),
+      p AS (
+        SELECT COUNT(*) AS c,
+               COALESCE(SUM(total_price), 0) AS rev,
+               COALESCE(SUM(profit), 0) AS pr
+        FROM repair_parts_pos_sales
+        WHERE date(created_at) BETWEEN date(?) AND date(?)
+      )
+      SELECT s.c AS sc, s.rev AS srev, s.pr AS spr,
+             a.c AS ac, a.rev AS arev, a.pr AS apr,
+             p.c AS pc, p.rev AS prev, p.pr AS ppr,
+             (s.rev + a.rev + p.rev) AS rev,
+             (s.pr + a.pr + p.pr) AS pr,
+             (s.c + a.c + p.c) AS cnt,
+             CASE WHEN (s.c + a.c + p.c) > 0
+                  THEN (s.rev + a.rev + p.rev) * 1.0 / (s.c + a.c + p.c) ELSE 0 END AS avg,
+             CASE WHEN (s.rev + a.rev + p.rev) > 0
+                  THEN (s.pr + a.pr + p.pr) * 100.0 / (s.rev + a.rev + p.rev) ELSE 0 END AS margin
+      FROM s, a, p
+    `).get(from, to, from, to, from, to);
+
+    const repairs = conn.prepare(`
+      SELECT COUNT(*) AS total,
+             COUNT(CASE WHEN status = 'delivered' THEN 1 END) AS delivered,
+             COUNT(CASE WHEN status IN ('received','diagnosing','waiting_approval','in_repair','ready') THEN 1 END) AS active,
+             COALESCE((SELECT SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END)
+                         FROM repair_payments rp
+                        WHERE rp.branch_id = ${me}
+                          AND date(rp.created_at) BETWEEN date(?) AND date(?)), 0) AS revenue
+      FROM repair_tickets
+      WHERE branch_id = ${me} AND date(created_at) BETWEEN date(?) AND date(?)
+    `).get(from, to, from, to);
+
+    const purchases = conn.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(total_cost), 0) AS total
+      FROM purchases
+      WHERE branch_id = ${me} AND date(created_at) BETWEEN date(?) AND date(?)
+    `).get(from, to);
+
+    const cash = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN kind = 'in' THEN amount ELSE 0 END), 0) AS cin,
+             COALESCE(SUM(CASE WHEN kind = 'out' THEN amount ELSE 0 END), 0) AS cout,
+             COALESCE(SUM(CASE WHEN kind = 'in' THEN amount ELSE -amount END), 0) AS net
+      FROM cash_ledger
+      WHERE branch_id = ${me} AND date(created_at) BETWEEN date(?) AND date(?)
+    `).get(from, to);
+
+    const newClients = conn.prepare(`
+      SELECT COUNT(*) AS c FROM clients
+      WHERE branch_id = ${me} AND date(created_at) BETWEEN date(?) AND date(?)
+    `).get(from, to);
+
+    // الآجل: إجمالي التذاكر المسلَّمة بعد الخصم ناقص المحصّل منها — لكل تذكرة،
+    // ثم مجموع، ثم `MAX(0, …)` على الإجمالي كما عندهم (`db.js:17785`).
+    const deferred = conn.prepare(`
+      SELECT MAX(0, COALESCE(SUM(
+        CASE
+          WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0
+            THEN COALESCE(rt.total_cost, rt.package_price, 0) * (1 - MIN(rt.discount_value, 100) / 100.0)
+          WHEN rt.discount_type = 'fixed' AND COALESCE(rt.discount_value, 0) > 0
+            THEN MAX(0, COALESCE(rt.total_cost, rt.package_price, 0) - rt.discount_value)
+          ELSE COALESCE(rt.total_cost, rt.package_price, 0)
+        END -
+        COALESCE((SELECT SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END)
+                    FROM repair_payments rp WHERE rp.ticket_id = rt.id), 0)
+      ), 0)) AS v
+      FROM repair_tickets rt
+      WHERE rt.branch_id = ${me} AND rt.status = 'delivered'
+        AND date(COALESCE(rt.delivered_at, rt.updated_at, rt.created_at)) BETWEEN date(?) AND date(?)
+    `).get(from, to);
+
+    // نسبة التغيير عن الفترة السابقة — نفس عدد الأيام، وكل الحساب في SQL.
+    const days = conn.prepare(
+      "SELECT CAST(julianday(@to) - julianday(@from) + 1 AS INTEGER) AS d"
+    ).get({ from, to }).d;
+
+    const change = conn.prepare(`
+      WITH r AS (
+        SELECT
+          COALESCE(SUM(CASE WHEN date(created_at) BETWEEN date(@from) AND date(@to)
+                            THEN sell_price - discount - refund_amount ELSE 0 END), 0) AS cur,
+          COALESCE(SUM(CASE WHEN date(created_at) BETWEEN date(@from, '-' || @days || ' day')
+                                        AND date(@from, '-1 day')
+                            THEN sell_price - discount - refund_amount ELSE 0 END), 0) AS prev
+        FROM sales
+        WHERE branch_id = ${me} AND COALESCE(status, '') <> 'returned'
+      )
+      SELECT cur, prev,
+             CASE WHEN prev > 0 THEN CAST(ROUND((cur - prev) * 100.0 / prev) AS INTEGER) ELSE 0 END AS pct
+      FROM r
+    `).get({ from, to, days });
+
+    // البيان المنقول — كل فروعه من `src/main/statement.js`.
+    const statement = computeStatement(conn, (alias) => scope(alias, url), from, to);
+
+    return {
+      period: { from, to, days },
+      sales: { count: row.sc, revenue: row.srev, profit: row.spr },
+      accessories: { count: row.ac, revenue: row.arev, profit: row.apr },
+      repair_parts: { count: row.pc, revenue: row.prev, profit: row.ppr },
+      repairs: {
+        total: repairs.total,
+        delivered: repairs.delivered,
+        active: repairs.active,
+        revenue: repairs.revenue,
+        profit: statement.categories.repairs.profit,
+        deferred: deferred.v,
+      },
+      purchases: { count: purchases.count, total: purchases.total },
+      cash: { in: cash.cin, out: cash.cout, net: cash.net },
+      clients: { new: newClients.c },
+      transfers: { commissions: statement.categories.transfers.revenue },
+      expenses: { operating: statement.operating_expenses },
+      totals: {
+        revenue: row.rev,
+        profit: statement.net_profit,
+        count: row.cnt,
+        avg: row.avg,
+        margin: statement.margin,
+        gross_profit: statement.gross_profit,
+        operating_expenses: statement.operating_expenses,
+        gross_margin: statement.gross_margin,
+      },
+      statement,
+      trends: { revenue_change_pct: change.pct },
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 14 — إغلاق التوصيل. كل دالة هنا منقولة من معالج عندهم
+  // (السطر مكتوب فوقها)، والمال كله يُجمع في SQL لا في JS.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** إعداد واحد — الشركة (0) ثم فرعنا فوقها، نفس ترتيب `settings()`. */
+  function readSetting(key) {
+    const row = conn.prepare(`
+      SELECT value FROM settings
+      WHERE key = ? AND (branch_id = 0 OR branch_id = ?)
+      ORDER BY branch_id DESC LIMIT 1
+    `).get(String(key), currentBranch());
+    return row ? row.value : null;
+  }
+
+  /**
+   * `clientBalanceSQL` — db.js:967-1002.
+   *
+   * النصّ نفسه انتقل إلى `src/main/balance-sql.js` (منقول حرفًا من الأصل)،
+   * لأن `src/backend/clients.js` يحتاجه هو الآخر: كان يجمع بندين فقط
+   * (مبيعات + إكسسوارات) بينما هنا أحد عشر بندًا — فرق يظهر في كل عميل له
+   * صيانة أو تحويل أو تسوية أو تحصيل قديم في `cash_ledger`.
+   *
+   * هنا ربط محلي بالاسم الذي تنادي به بقية دوال هذا الملف، لا نسخة ثانية.
+   */
+  const clientBalanceSQL = clientBalanceSQLFrom;
+
+  /**
+   * GET /repair-parts-pos-sales — db.js:27816.
+   * الشكل: `{sales:[صفوف], totals:{count, total_sales, total_paid,
+   * total_remaining, total_profit, total_quantity}}`.
+   * `total_remaining` عندهم طرح في JS؛ هنا `SUM(total_price - paid_amount)`
+   * على نفس الصفوف — نفس الرقم بلا حساب في كودنا.
+   *
+   * `seller_name` يُقرأ من `auth_users` لا من `users`: جدول حساباتنا هو
+   * `auth_users` (المرحلة 13)، وجدولهم فارغ. نفس الحساب، نفس الاسم.
+   */
+  function repairPartsPosSales(url) {
+    const includeReturned = url.searchParams.get('include_returned') === 'true';
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const clientId = url.searchParams.get('client_id');
+    const search = url.searchParams.get('search');
+    const limit = cap(url, 100);
+    const offset = Number(url.searchParams.get('offset') || 0) || 0;
+
+    const where = [scope('s', url)];
+    const args = [];
+    if (!includeReturned) where.push("(s.status IS NULL OR s.status != 'returned')");
+    if (from) { where.push('date(s.created_at) >= date(?)'); args.push(from); }
+    if (to) { where.push('date(s.created_at) <= date(?)'); args.push(to); }
+    if (clientId) { where.push('s.client_id = ?'); args.push(Number(clientId)); }
+    if (search) {
+      where.push('(p.name LIKE ? OR s.client_name LIKE ? OR s.invoice_number LIKE ?)');
+      const term = `%${search}%`;
+      args.push(term, term, term);
+    }
+    const w = where.join(' AND ');
+
+    const sales = conn.prepare(`
+      SELECT s.*,
+             COALESCE(s.seller_employee_name, us.full_name, s.username) AS seller_name,
+             (SELECT n.note FROM invoice_notes n WHERE n.invoice_number = s.invoice_number) AS invoice_note,
+             p.name AS part_name, p.category AS part_category, p.sku AS part_sku
+      FROM repair_parts_pos_sales s
+      -- عندهم الجدول users (db.js:…)، وعندنا المستخدمون في auth_users (المرحلة 13)؛
+      -- العمود المقابل لـ display_name هناك هو full_name هنا.
+      LEFT JOIN auth_users us ON us.username = s.username
+      LEFT JOIN repair_parts p ON s.part_id = p.id
+      WHERE ${w}
+      ORDER BY s.created_at DESC LIMIT ? OFFSET ?
+    `).all(...args, limit, offset);
+
+    const totals = conn.prepare(`
+      SELECT COUNT(*) AS count,
+             COALESCE(SUM(total_price), 0) AS total_sales,
+             COALESCE(SUM(paid_amount), 0) AS total_paid,
+             COALESCE(SUM(total_price - paid_amount), 0) AS total_remaining,
+             COALESCE(SUM(profit), 0) AS total_profit,
+             COALESCE(SUM(quantity), 0) AS total_quantity
+      FROM repair_parts_pos_sales s
+      LEFT JOIN repair_parts p ON s.part_id = p.id
+      WHERE ${w}
+    `).get(...args);
+
+    return { sales, totals };
+  }
+
+  /**
+   * GET /repairs — db.js:34405.
+   * فرعان: `?action=changestamp` (بصمة خفيفة للـauto-refresh) والقائمة.
+   * القائمة بنفس CTEs الخمسة عندهم (paid · alloc · pcost · prev · adj).
+   */
+  function repairs(url) {
+    if (url.searchParams.get('action') === 'changestamp') {
+      const me = currentBranch();
+      const s = conn.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM repair_tickets WHERE branch_id = ${me}) AS tc,
+          (SELECT MAX(id) FROM repair_tickets WHERE branch_id = ${me}) AS tmax,
+          (SELECT MAX(updated_at) FROM repair_tickets WHERE branch_id = ${me}) AS tup,
+          (SELECT COUNT(*) FROM repair_payments WHERE branch_id = ${me}) AS pc,
+          (SELECT MAX(id) FROM repair_payments WHERE branch_id = ${me}) AS pmax,
+          (SELECT COUNT(*) FROM repair_ticket_parts) AS rc,
+          (SELECT MAX(updated_at) FROM repair_ticket_parts) AS rup,
+          (SELECT MAX(closed_at) FROM repair_day_closings WHERE branch_id = ${me}) AS dcl
+      `).get();
+      return { stamp: [s.tc, s.tmax, s.tup, s.pc, s.pmax, s.rc, s.rup, s.dcl].join('|') };
+    }
+
+    const me = currentBranch();
+    const status = url.searchParams.get('status');
+    const q = url.searchParams.get('q');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const type = url.searchParams.get('type');
+    const dateMode = url.searchParams.get('date_mode');
+    const clientId = url.searchParams.get('client_id');
+    const groupNo = url.searchParams.get('group_no');
+    const limit = cap(url, 10000);
+    const offset = Number(url.searchParams.get('offset') || 0) || 0;
+
+    const lastCloseRow = conn.prepare(
+      `SELECT MAX(closed_at) AS m FROM repair_day_closings WHERE (reopened_at IS NULL OR reopened_at = '') AND branch_id = ${me}`
+    ).get();
+    const lastClose = lastCloseRow ? lastCloseRow.m : null;
+
+    const where = [scope('rt', url)];
+    const args = { lastClose };
+
+    if (type === 'adjustment') where.push('rt.is_adjustment = 1');
+    else if (type !== 'all') where.push('(rt.is_adjustment = 0 OR rt.is_adjustment IS NULL)');
+
+    if (status) { where.push('rt.status = @status'); args.status = status; }
+    if (q) { where.push('(rt.ticket_no LIKE @q OR rt.customer_name LIKE @q OR rt.customer_phone LIKE @q)'); args.q = `%${q}%`; }
+    if (clientId) { where.push('rt.client_id = @client_id'); args.client_id = Number(clientId); }
+    if (groupNo) { where.push('rt.group_no = @group_no'); args.group_no = groupNo; }
+
+    if (from || to) {
+      args.from = from || '0000-01-01';
+      args.to = to || '9999-12-31';
+      if (dateMode === 'activity') {
+        where.push(`((DATE(rt.created_at) BETWEEN @from AND @to)
+          OR (rt.delivered_at IS NOT NULL AND DATE(rt.delivered_at) BETWEEN @from AND @to))`);
+      } else {
+        where.push('(DATE(rt.created_at) BETWEEN @from AND @to)');
+      }
+    }
+
+    return conn.prepare(`
+      WITH paid AS (
+        SELECT ticket_id, SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS total_paid
+        FROM repair_payments GROUP BY ticket_id
+      ),
+      alloc AS (
+        SELECT cpa.ticket_id, SUM(cpa.amount) AS account_paid
+        FROM client_payment_allocations cpa
+        WHERE cpa.source <> 'safe'
+           OR EXISTS (SELECT 1 FROM safe_transactions cst WHERE cst.id = cpa.source_id AND cst.deleted_at IS NULL)
+        GROUP BY cpa.ticket_id
+      ),
+      pcost AS (
+        SELECT ticket_id, SUM(qty * unit_cost) AS parts_cost
+        FROM repair_ticket_parts WHERE status IN ('consumed','deducted','damaged') GROUP BY ticket_id
+      ),
+      prev AS (
+        SELECT ticket_id, SUM(qty * COALESCE(NULLIF(unit_price, 0), unit_cost, 0)) AS parts_revenue
+        FROM repair_ticket_parts WHERE status IN ('consumed','deducted') GROUP BY ticket_id
+      ),
+      adj AS (
+        SELECT original_repair_id AS oid, COUNT(*) AS adj_count,
+               COALESCE(SUM(CASE WHEN is_adjustment = 1 THEN total_cost ELSE 0 END), 0) AS adj_total
+        FROM repair_tickets WHERE is_adjustment = 1 GROUP BY original_repair_id
+      )
+      SELECT rt.*,
+             COALESCE(paid.total_paid, 0) + COALESCE(alloc.account_paid, 0) AS total_paid,
+             COALESCE(pcost.parts_cost, 0) AS parts_cost,
+             COALESCE(prev.parts_revenue, 0) AS parts_revenue,
+             COALESCE(adj.adj_count, 0) AS adjustments_count,
+             COALESCE(adj.adj_total, 0) AS adjustments_total,
+             (SELECT b.name FROM branches b WHERE b.id = rt.branch_id) AS branch_name,
+             CASE WHEN rt.delivered_at IS NOT NULL AND @lastClose IS NOT NULL
+                       AND rt.delivered_at <= @lastClose THEN 1 ELSE 0 END AS is_financially_closed
+      FROM repair_tickets rt
+      LEFT JOIN clients c ON rt.client_id = c.id
+      LEFT JOIN repair_tickets orig ON rt.original_repair_id = orig.id
+      LEFT JOIN paid ON paid.ticket_id = rt.id
+      LEFT JOIN alloc ON alloc.ticket_id = rt.id
+      LEFT JOIN pcost ON pcost.ticket_id = rt.id
+      LEFT JOIN prev ON prev.ticket_id = rt.id
+      LEFT JOIN adj ON adj.oid = rt.id
+      WHERE ${where.join(' AND ')}
+      ORDER BY rt.created_at DESC LIMIT @limit OFFSET @offset
+    `).all(Object.assign({ limit, offset }, args));
+  }
+
+  /**
+   * GET /purchases — db.js:10296.
+   * الشكل: مصفوفة صفوف، أو `{data, pagination}` مع `?page`، أو ملخص مع
+   * `?stats=true`. الشظايا الثلاث كلها هنا؛ `attachments_count` استعلام فرعي.
+   */
+  function purchases(url) {
+    const q = Object.fromEntries(url.searchParams.entries());
+    const where = [scope('p', url)];
+    const args = {};
+    if (q.from) { where.push('date(p.created_at) >= date(@from)'); args.from = q.from; }
+    if (q.to) { where.push('date(p.created_at) <= date(@to)'); args.to = q.to; }
+    if (q.src) { where.push('p.source_type = @src'); args.src = q.src; }
+    if (q.supplier_id) { where.push('p.supplier_id = @supplier_id'); args.supplier_id = Number(q.supplier_id); }
+    if (q.search) {
+      where.push(`(COALESCE(p.device_model, d.model, '') LIKE @psearch
+        OR COALESCE(p.device_type, d.type, '') LIKE @psearch
+        OR COALESCE(p.party_name, s.name, '') LIKE @psearch
+        OR COALESCE(p.imei1, d.imei1, '') LIKE @psearch
+        OR COALESCE(p.imei2, d.imei2, '') LIKE @psearch
+        OR COALESCE(p.notes, '') LIKE @psearch)`);
+      args.psearch = `%${String(q.search).trim()}%`;
+    }
+    const w = where.join(' AND ');
+
+    const from = `FROM purchases p
+      LEFT JOIN suppliers s ON s.id = p.supplier_id
+      LEFT JOIN devices d ON d.id = p.device_id
+      LEFT JOIN purchase_returns pr ON pr.purchase_id = p.id`;
+
+    const listSql = `
+      SELECT p.id, p.device_id, p.source_type, p.party_name, p.party_phone,
+             p.total_cost, p.paid_now, p.payment_method, p.notes, p.created_at,
+             p.device_type, p.device_model, p.device_color, p.device_storage,
+             p.device_condition, p.imei1, p.imei2, p.battery_health, p.battery_cycles, p.has_box,
+             p.ntra_tax, p.expected_price, p.purchase_type, p.supplier_id,
+             -- انحراف مسمّى: جدول purchase_attachments ينشئه
+             -- db/purchase-attachments.js عندهم خارج schema.js، وليس في
+             -- مخططنا (112 جدولًا مجمَّدة). فلا نستعلم عنه: صفرٌ صادق لأننا
+             -- لا نخزّن مرفقات توريد أصلًا. الاختيار بين صفر صادق ورمي.
+             0 AS attachments_count,
+             s.name AS supplier_name,
+             d.type AS dev_type, d.model AS dev_model, d.color AS dev_color,
+             d.storage AS dev_storage, d.condition AS dev_condition,
+             d.imei1 AS dev_imei1, d.imei2 AS dev_imei2,
+             d.battery_health AS dev_battery, d.battery_cycles AS dev_cycles, d.has_box AS dev_box,
+             d.warehouse_id AS device_warehouse_id, d.status AS device_status,
+             (SELECT COALESCE(pw.name, st.wallet_type) FROM safe_transactions st
+                LEFT JOIN payment_wallets pw ON pw.id = st.wallet_id
+               WHERE st.reference_type = 'purchase' AND st.reference_id = p.id AND st.deleted_at IS NULL
+               ORDER BY st.id LIMIT 1) AS paid_wallet_name,
+             CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 'returned' ELSE 'completed' END AS status
+      ${from} WHERE ${w}`;
+
+    const mapRow = (row) => Object.assign({}, row, {
+      device_type: row.device_type || row.dev_type || '',
+      device_model: row.device_model || row.dev_model || '',
+      device_color: row.device_color || row.dev_color || '',
+      device_storage: row.device_storage || row.dev_storage || '',
+      device_condition: row.device_condition || row.dev_condition || '',
+      imei1: row.imei1 || row.dev_imei1 || '',
+      imei2: row.imei2 || row.dev_imei2 || '',
+      battery_health: row.battery_health || row.dev_battery || '',
+      battery_cycles: row.battery_cycles === null || row.battery_cycles === undefined ? row.dev_cycles : row.battery_cycles,
+      has_box: row.has_box || row.dev_box || '',
+    });
+
+    if (q.stats === 'true') {
+      const base = conn.prepare(`
+        SELECT COUNT(CASE WHEN (CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) > 0 THEN 1 END) AS count,
+               COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue,
+               COALESCE(SUM(COALESCE(p.total_cost, 0)), 0) AS total_cost,
+               COALESCE(SUM(p.paid_now), 0) AS paid_now
+        ${from} WHERE ${w}
+      `).get(args);
+
+      const inStock = conn.prepare(
+        `SELECT COUNT(*) AS c FROM devices WHERE ${scope('', url)} AND (status = 'in_stock' OR status IS NULL)`
+      ).get().c || 0;
+
+      const monthPrefix = conn.prepare("SELECT strftime('%Y-%m', 'now', 'localtime') AS m").get().m;
+      const month = conn.prepare(`
+        SELECT COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue
+        ${from} WHERE ${w} AND strftime('%Y-%m', p.created_at) = @monthPrefix
+      `).get(Object.assign({ monthPrefix }, args));
+
+      const supExpr = `COALESCE(NULLIF(TRIM(COALESCE(p.party_name, s.name)), ''), 'بدون مورد')`;
+      const bySupplier = conn.prepare(`
+        SELECT ${supExpr} AS name,
+               COUNT(CASE WHEN (CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) > 0 THEN 1 END) AS count,
+               COALESCE(SUM((CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END) * COALESCE(p.total_cost, 0)), 0) AS revenue
+        ${from} WHERE ${w} GROUP BY ${supExpr} ORDER BY revenue DESC
+      `).all(args);
+
+      return Object.assign({}, base, {
+        devices_in_stock: inStock,
+        month_revenue: month.revenue,
+        by_supplier: bySupplier,
+      });
+    }
+
+    if (q.page) {
+      const pageRaw = Number(q.page);
+      const page = pageRaw > 0 ? pageRaw : 1;
+      const sizeRaw = Number(q.pageSize) || 50;
+      const pageSize = sizeRaw > 0 && sizeRaw <= 200 ? sizeRaw : 50;
+      const offset = (page - 1) * pageSize;
+      const total = conn.prepare(`SELECT COUNT(*) AS total FROM (${listSql})`).get(args).total || 0;
+      const data = conn.prepare(`${listSql} ORDER BY p.id DESC LIMIT @limit OFFSET @offset`)
+        .all(Object.assign({ limit: pageSize, offset }, args))
+        .map(mapRow);
+      const totalPages = ((total + pageSize - 1) / pageSize) | 0;
+      return { data, pagination: { page, pageSize, total, totalPages } };
+    }
+
+    return conn.prepare(`${listSql} ORDER BY p.created_at DESC, p.id DESC LIMIT 1000`).all(args).map(mapRow);
+  }
+
+  /** GET /shift-closings — db.js:19735: صفوف `shift_closings` بنطاق العرض. */
+  function shiftClosings(url) {
+    const limit = Number(url.searchParams.get('limit') || 30);
+    const userId = url.searchParams.get('user_id');
+    const where = [scope('', url)];
+    const args = [];
+    if (userId) { where.push('user_id = ?'); args.push(userId); }
+    return conn.prepare(
+      `SELECT * FROM shift_closings WHERE ${where.join(' AND ')} ORDER BY closed_at DESC LIMIT ?`
+    ).all(...args, limit);
+  }
+
+  /**
+   * GET /dashboard-alerts — db.js:18037.
+   * الشكل: `{alerts[], totals:{urgent,warning,info,total}, checked_at}`.
+   *
+   * ما نُقل: ديون العملاء (بـ`clientBalanceSQL`)، صيانات متأخرة، نواقص
+   * مخزون، وعجز الخزينة. ما لم يُنقل ومسمًّى: تنبيهات واتساب وبريد المحل
+   * والترخيص — ثلاثة تحتاج خدمات لا نملكها (`db.js` يقرأها من حالة عميل
+   * واتساب ومن إعداد بريد؛ لا جدول لها عندنا).
+   */
+  function dashboardAlerts(url) {
+    const alerts = [];
+    const me = currentBranch();
+
+    const debts = conn.prepare(`
+      SELECT
+        COUNT(CASE WHEN balance > 10000 THEN 1 END) AS very_high_count,
+        COALESCE(SUM(CASE WHEN balance > 10000 THEN balance END), 0) AS very_high_total,
+        COUNT(CASE WHEN balance > 5000 AND balance <= 10000 THEN 1 END) AS high_count,
+        COALESCE(SUM(CASE WHEN balance > 5000 AND balance <= 10000 THEN balance END), 0) AS high_total
+      FROM (SELECT ${clientBalanceSQL('c')} AS balance FROM clients c WHERE ${scope('c', url)})
+    `).get();
+
+    if (debts.very_high_count > 0) {
+      alerts.push({
+        id: 'debt_very_high', type: 'client_debt', severity: 'urgent', priority: 10,
+        icon: 'credit-card', title: 'ديون عملاء عالية جداً',
+        message: `${debts.very_high_count} عميل بدين أكبر من 10,000 ج.م (إجمالي ${debts.very_high_total} ج.م)`,
+        count: debts.very_high_count,
+        meta: { total_debt: debts.very_high_total },
+        action: { label: 'عرض العملاء', route: 'clients' },
+      });
+    }
+    if (debts.high_count > 0) {
+      alerts.push({
+        id: 'debt_high', type: 'client_debt', severity: 'warning', priority: 20,
+        icon: 'credit-card', title: 'ديون عملاء عالية',
+        message: `${debts.high_count} عميل بدين بين 5,000 و 10,000 ج.م (إجمالي ${debts.high_total} ج.م)`,
+        count: debts.high_count,
+        meta: { total_debt: debts.high_total },
+        action: { label: 'عرض العملاء', route: 'clients' },
+      });
+    }
+
+    // صيانات متأخرة — عمرها > 7 أيام.
+    //
+    // ⚠️ انحراف مسمًّى: عندهم الشرط `(expected_date IS NOT NULL AND
+    // date(expected_date) < date('now'))` — والعمود `expected_date` **غير
+    // موجود** في مخططهم (`elos-schema.sql` و272 ترحيلًا، لا عمود بهذا الاسم؛
+    // العمود الموجود `expected_cost`). فاستعلامهم يرمي، و`catch (_) {}`
+    // يبتلع الخطأ، فالتنبيه **لا يظهر أبدًا** عندهم. نقلُ الرمي حرفًا كان
+    // سيُسقط الراوت كله عندنا (لا catch هنا)، ونقلُ الصمت كان سيُبقي تنبيهًا
+    // ميتًا. فنقلنا **الدلالة** على الأعمدة الموجودة: العمر > 7 أيام.
+    const late = conn.prepare(`
+      SELECT COUNT(*) AS n,
+             COALESCE(MAX(CAST(julianday('now','localtime') - julianday(created_at) AS INTEGER)), 0) AS oldest_days
+      FROM repair_tickets
+      WHERE branch_id = ${me}
+        AND status NOT IN ('delivered','cancelled')
+        AND date(created_at) < date('now','localtime','-7 day')
+    `).get();
+    if (late.n > 0) {
+      alerts.push({
+        id: 'repairs_late', type: 'repair', severity: 'warning', priority: 30,
+        icon: 'wrench', title: 'صيانات متأخرة',
+        message: `${late.n} تذكرة صيانة تجاوزت موعدها`,
+        count: late.n,
+        action: { label: 'عرض الصيانة', route: 'repairs' },
+      });
+    }
+
+    const counts = shortageSummary();
+    if (counts.total > 0) {
+      alerts.push({
+        id: 'shortages', type: 'stock', severity: counts.devices.out > 0 ? 'urgent' : 'warning', priority: 40,
+        icon: 'package', title: 'نواقص مخزون',
+        message: `${counts.total} صنف ناقص أو تحت الحد الأدنى`,
+        count: counts.total,
+        meta: counts,
+        action: { label: 'عرض النواقص', route: 'shortages' },
+      });
+    }
+
+    alerts.sort((a, b) => a.priority - b.priority);
+    const totals = { urgent: 0, warning: 0, info: 0, total: alerts.length };
+    for (const a of alerts) totals[a.severity] = (totals[a.severity] || 0) + 1;
+
+    return { alerts, totals, checked_at: new Date().toISOString() };
+  }
+
+  /**
+   * GET /drawer-wallets-balance — db.js:31876.
+   * الشكل: `{wallets:[{id,name,type,is_default,balance,sales}],
+   * transactions_count, cash, mobile_wallet, bank}`.
+   *
+   * عندهم الرصيد يُبنى بحلقة `+=` في JS. هنا معادلة واحدة في SQL تعطي نفس
+   * الناتج بالحرف: مبيعات (`ref='sale'` و`accessory_sale_%`) تُضاف موجبة
+   * دائمًا، والحركات الأخرى بإشارتها، والمشتريات ومدفوعات الموردين
+   * ومرتجعات التوريد الداخلة مستبعدة — نفس `ignoredRefs` عندهم.
+   */
+  function drawerWalletsBalance(url) {
+    const after = url.searchParams.get('after');
+    const afterTime = after ? String(after).replace('T', ' ').replace('Z', '').slice(0, 19) : null;
+    const filterUserId = url.searchParams.get('user_id');
+
+    const timeCond = afterTime ? 'AND datetime(cl.created_at) > datetime(@after)' : '';
+    const userCond = filterUserId ? 'AND cl.user_id = @uid' : '';
+    const args = {};
+    if (afterTime) args.after = afterTime;
+    if (filterUserId) args.uid = Number(filterUserId);
+
+    const wallets = conn.prepare(`
+      SELECT w.id, w.name, w.type, w.is_default,
+        COALESCE((
+          SELECT SUM(
+            CASE
+              WHEN cl.ref = 'sale' OR cl.ref LIKE 'accessory_sale_%' THEN cl.amount
+              WHEN cl.ref IN ('accessory_sale','purchase','device_purchase','accessory_purchase','accessory_invoice') THEN 0
+              WHEN cl.ref LIKE 'supplier_payment_%' THEN 0
+              WHEN cl.kind = 'in' AND cl.ref LIKE '%purchase_return%' THEN 0
+              WHEN cl.kind = 'in' THEN cl.amount
+              ELSE -cl.amount
+            END)
+          FROM cash_ledger cl
+          LEFT JOIN payment_wallets pw ON pw.id = cl.wallet_id
+          WHERE COALESCE(pw.id, (SELECT d.id FROM payment_wallets d
+                                  WHERE d.type = COALESCE(pw.type, cl.wallet_type, 'cash')
+                                    AND d.is_default = 1 AND d.is_active = 1 LIMIT 1)) = w.id
+            AND cl.branch_id = ${currentBranch()}
+            ${timeCond} ${userCond}
+        ), 0) AS balance,
+        COALESCE((
+          SELECT SUM(CASE WHEN cl.ref = 'sale' OR cl.ref LIKE 'accessory_sale_%'
+                            OR cl.ref LIKE 'repair_part_sale_%' THEN cl.amount ELSE 0 END)
+          FROM cash_ledger cl
+          LEFT JOIN payment_wallets pw ON pw.id = cl.wallet_id
+          WHERE COALESCE(pw.id, (SELECT d.id FROM payment_wallets d
+                                  WHERE d.type = COALESCE(pw.type, cl.wallet_type, 'cash')
+                                    AND d.is_default = 1 AND d.is_active = 1 LIMIT 1)) = w.id
+            AND cl.branch_id = ${currentBranch()}
+            ${timeCond} ${userCond}
+        ), 0) AS sales
+      FROM payment_wallets w
+      WHERE w.branch_id = ${currentBranch()} AND w.is_active = 1
+      ORDER BY w.type, w.is_default DESC, w.name
+    `).all(args);
+
+    const byType = conn.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN type = 'cash' THEN balance ELSE 0 END), 0) AS cash,
+        COALESCE(SUM(CASE WHEN type = 'mobile_wallet' THEN balance ELSE 0 END), 0) AS mobile_wallet,
+        COALESCE(SUM(CASE WHEN type = 'bank' THEN balance ELSE 0 END), 0) AS bank
+      FROM (${`
+        SELECT w.type,
+          COALESCE((
+            SELECT SUM(CASE
+                WHEN cl.ref = 'sale' OR cl.ref LIKE 'accessory_sale_%' THEN cl.amount
+                WHEN cl.ref IN ('accessory_sale','purchase','device_purchase','accessory_purchase','accessory_invoice') THEN 0
+                WHEN cl.ref LIKE 'supplier_payment_%' THEN 0
+                WHEN cl.kind = 'in' AND cl.ref LIKE '%purchase_return%' THEN 0
+                WHEN cl.kind = 'in' THEN cl.amount
+                ELSE -cl.amount END)
+            FROM cash_ledger cl
+            LEFT JOIN payment_wallets pw ON pw.id = cl.wallet_id
+            WHERE COALESCE(pw.id, (SELECT d.id FROM payment_wallets d
+                                    WHERE d.type = COALESCE(pw.type, cl.wallet_type, 'cash')
+                                      AND d.is_default = 1 AND d.is_active = 1 LIMIT 1)) = w.id
+              AND cl.branch_id = ${currentBranch()}
+              ${timeCond} ${userCond}
+          ), 0) AS balance
+        FROM payment_wallets w
+        WHERE w.branch_id = ${currentBranch()} AND w.is_active = 1
+      `}) AS per_wallet
+    `).get(args);
+
+    const txCount = conn.prepare(`
+      SELECT COUNT(*) AS c FROM cash_ledger cl
+      WHERE cl.branch_id = ${currentBranch()} ${timeCond} ${userCond}
+    `).get(args).c || 0;
+
+    return {
+      wallets,
+      transactions_count: txCount,
+      cash: byType.cash,
+      mobile_wallet: byType.mobile_wallet,
+      bank: byType.bank,
+    };
+  }
+
+  /**
+   * GET /loyalty-summary — db.js:13329.
+   * الشكل: `{enabled, point_value, max_redeem_percent, min_redeem_points,
+   * rates, client_id, balance, can_redeem, has_activity}`.
+   * الإعدادات من `settings` (مفاتيحهم)، والرصيد مجموع `loyalty_transactions`.
+   */
+  function loyaltySummary(url) {
+    const clientId = url.searchParams.get('client_id') ? Number(url.searchParams.get('client_id')) : null;
+    const num = (v, d) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : d;
+    };
+
+    const enabled = String(readSetting('loyalty_enabled') || '0') === '1';
+    const pointValue = num(readSetting('loyalty_point_value'), 0);
+    const maxRedeem = num(readSetting('loyalty_max_redeem_percent'), 0);
+    const minPoints = num(readSetting('loyalty_min_redeem_points'), 0);
+
+    const ratesRaw = readSetting('loyalty_rates');
+    let rates = {};
+    try { rates = ratesRaw ? JSON.parse(ratesRaw) : {}; } catch (_e) { rates = {}; }
+
+    const balance = clientId
+      ? (conn.prepare(
+          'SELECT COALESCE(SUM(points), 0) AS p FROM loyalty_transactions WHERE client_id = ?'
+        ).get(clientId).p || 0)
+      : 0;
+
+    const hasActivity = Boolean(conn.prepare(
+      `SELECT 1 FROM loyalty_transactions WHERE ${scope('', url)} LIMIT 1`
+    ).get());
+
+    return {
+      enabled,
+      point_value: pointValue,
+      max_redeem_percent: maxRedeem,
+      min_redeem_points: minPoints,
+      rates,
+      client_id: clientId,
+      balance,
+      can_redeem: enabled && balance >= minPoints,
+      has_activity: hasActivity,
+    };
+  }
+
+  /** GET /money-transfers — db.js:28114: صفوف + أسماء المحافظ والعميل. */
+  function moneyTransfers(url) {
+    const where = [scope('mt', url)];
+    const args = [];
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const userId = url.searchParams.get('user_id');
+    const type = url.searchParams.get('transfer_type');
+    const clientId = url.searchParams.get('client_id');
+    if (from) { where.push('date(mt.created_at) >= date(?)'); args.push(from); }
+    if (to) { where.push('date(mt.created_at) <= date(?)'); args.push(to); }
+    if (userId) { where.push('mt.user_id = ?'); args.push(Number(userId)); }
+    if (type) { where.push('mt.transfer_type = ?'); args.push(type); }
+    if (clientId) { where.push('mt.client_id = ?'); args.push(Number(clientId)); }
+
+    return conn.prepare(`
+      SELECT mt.*, pw_from.name AS from_wallet_name, pw_to.name AS to_wallet_name, c.name AS client_name
+      FROM money_transfers mt
+      LEFT JOIN payment_wallets pw_from ON mt.from_wallet_id = pw_from.id
+      LEFT JOIN payment_wallets pw_to ON mt.to_wallet_id = pw_to.id
+      LEFT JOIN clients c ON mt.client_id = c.id
+      WHERE ${where.join(' AND ')}
+      ORDER BY mt.created_at DESC
+    `).all(...args);
+  }
+
+  /**
+   * GET /my-sales-target — db.js:22943.
+   * الشكل: `{target, achieved, scope, pct}`، و`{target: 0}` عندهم حين لا
+   * يوجد موظف مرتبط أو لا هدف له. الربط هنا `auth_users.employee_id`
+   * (العمود المقابل لـ`users.employee_id` عندهم).
+   * النسبة تُحسب في SQL — لا قسمة في كودنا.
+   */
+  function mySalesTarget(userId) {
+    if (!userId) return { target: 0 };
+    const emp = conn.prepare(`
+      SELECT e.id, e.name, e.monthly_target, e.target_scope
+      FROM auth_users u JOIN employees e ON e.id = u.employee_id
+      WHERE u.id = ? AND e.status = 'active'
+    `).get(Number(userId));
+    if (!emp || !(Number(emp.monthly_target) > 0)) return { target: 0 };
+
+    const row = conn.prepare(`
+      SELECT
+        COALESCE(SUM(s.sell_price - s.discount), 0) AS achieved,
+        ROUND(COALESCE(SUM(s.sell_price - s.discount), 0) * 100.0 / ?, 0) AS pct
+      FROM sales s
+      WHERE s.status = 'completed'
+        AND s.seller_employee_name = ?
+        AND strftime('%Y-%m', s.created_at) = strftime('%Y-%m', 'now', 'localtime')
+    `).get(Number(emp.monthly_target), emp.name);
+
+    return {
+      target: emp.monthly_target,
+      achieved: row.achieved,
+      scope: emp.target_scope || 'all',
+      pct: row.pct || 0,
+    };
+  }
+
+  /** GET /reminders — db.js:18262: صفوف `reminders` بنطاق العرض. */
+  function reminders(url) {
+    const where = [scope('', url)];
+    const args = {};
+    const status = url.searchParams.get('status');
+    const date = url.searchParams.get('date');
+    if (status) { where.push('status = @status'); args.status = status; }
+    if (date) { where.push('date(reminder_date) = date(@date)'); args.date = date; }
+    return conn.prepare(
+      `SELECT * FROM reminders WHERE ${where.join(' AND ')} ORDER BY reminder_date ASC, reminder_time ASC`
+    ).all(args);
+  }
+
+  /** GET /repair-parts-purchases — db.js:39883: حركات توريد قطع الصيانة. */
+  function repairPartsPurchases(url) {
+    const where = [scope('rpm', url), "rpm.type IN ('in', 'purchase')", 'rpm.qty > 0'];
+    const args = [];
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    if (from) { where.push('date(rpm.created_at) >= date(?)'); args.push(from); }
+    if (to) { where.push('date(rpm.created_at) <= date(?)'); args.push(to); }
+
+    return conn.prepare(`
+      SELECT rpm.id, rpm.part_id, rpm.type, rpm.qty, rpm.unit_cost,
+             rpm.qty * rpm.unit_cost AS total_cost,
+             rpm.note, rpm.created_at, rpm.reference_type, rpm.reference_id,
+             rp.name AS part_name, rp.category AS part_category,
+             rp.sku AS part_sku, rp.barcode AS part_barcode,
+             st.supplier_id AS supplier_id, s.name AS supplier_name
+      FROM repair_parts_movements rpm
+      JOIN repair_parts rp ON rpm.part_id = rp.id
+      LEFT JOIN supplier_transactions st
+        ON st.reference_type = 'repair_parts_purchase' AND st.reference_id = rpm.id AND st.type = 'purchase'
+      LEFT JOIN suppliers s ON s.id = st.supplier_id
+      WHERE ${where.join(' AND ')}
+      ORDER BY rpm.created_at DESC
+    `).all(...args);
+  }
+
+  // ── الفاتورة المعلّقة — db/held-invoices.js ──────────────────────
+  /**
+   * إعدادات الفاتورة المعلّقة — `db/held-invoices.js:178-194`.
+   * نفس المفاتيح ونفس الحدود ونفس الافتراضيات؛ ما خرج عن الحدّ يعود للافتراضي
+   * كما عندهم بالحرف.
+   */
+  const HELD_SETTINGS = {
+    ttl_minutes: { key: 'held_invoice_ttl_minutes', def: 120, min: 15, max: 720 },
+    max_extends: { key: 'held_invoice_max_extends', def: 3, min: 0, max: 20 },
+    claim_minutes: { key: 'held_invoice_claim_minutes', def: 20, min: 5, max: 240 },
+    warn_minutes: { key: 'held_invoice_warn_minutes', def: 15, min: 1, max: 120 },
+  };
+
+  function heldSettings() {
+    const out = {};
+    for (const [k, d] of Object.entries(HELD_SETTINGS)) {
+      const raw = readSetting(d.key);
+      const n = raw === null || raw === undefined || String(raw).trim() === '' ? NaN : Number(raw);
+      // عندهم `Math.round(n)`: إعداداتهم تُكتب أعدادًا صحيحة (`String(Math.round(n))`
+      // في PUT) فلا كسر يُقرأ هنا. الحفظ بلا تقريب، والقيمة المخزّنة كما هي.
+      out[k] = Number.isFinite(n) && n >= d.min && n <= d.max ? n : d.def;
+    }
+    const s = readSetting('held_invoice_sound');
+    out.sound = s === null || s === undefined ? '1' : (String(s) === '0' ? '0' : '1');
+    return out;
+  }
+
+  /**
+   * GET /held-invoices — `db/held-invoices.js:listHeld`.
+   * الشكل: `{rows[], counts:{open,claimed,purchase}, other_branch?}`.
+   *
+   * `price_changed` عندهم يُحسب بـ`getLines`+`priceInfo` لكل صف (نداءات N+1).
+   * هنا استعلام واحد: هل سعر أي بند يخالف سعر الكتالوج الحالي؟
+   *
+   * ما لم يُنقل من الموديول (مسمًّى): كتابة الفاتورة (create/claim/convert/
+   * cancel/extend/reprice/lines) — ليست على مسار الإقلاع، ونقلها يستلزم حارس
+   * الخصم (`db/discount-guard.js`) و`pos-checkout` كاملين. تُسجَّل في
+   * `docs/route-reconciliation.md` كـ«لم تُنفَّذ بعد».
+   */
+  function heldInvoices(url, session) {
+    const where = [`h.branch_id = ${currentBranch()}`];
+    const args = {};
+
+    const statuses = String(url.searchParams.get('status') || 'open,claimed')
+      .split(',').map((s) => s.trim())
+      .filter((s) => ['open', 'claimed', 'completed', 'cancelled', 'expired'].includes(s));
+    if (statuses.length) {
+      where.push(`h.status IN (${statuses.map((s, i) => { args[`s${i}`] = s; return `@s${i}`; }).join(',')})`);
+    }
+    const kind = url.searchParams.get('kind');
+    if (kind === 'sale' || kind === 'purchase') { where.push('h.kind = @kind'); args.kind = kind; }
+    if (url.searchParams.get('mine') === '1') {
+      where.push('h.claimed_by_user_id = @me');
+      args.me = session ? session.userId : 0;
+    }
+    if (url.searchParams.get('since')) { where.push('h.updated_at > @since'); args.since = url.searchParams.get('since'); }
+    if (url.searchParams.get('today') === '1') {
+      where.push(`h.created_at >= @today`);
+      args.today = conn.prepare("SELECT date('now','localtime') || ' 00:00:00' AS t").get().t;
+    }
+
+    let token = String(url.searchParams.get('qr_token') || '').trim();
+    const m = /^ELOSH1:(\d+):([A-Z0-9]+)$/i.exec(token);
+    if (m) {
+      if (Number(m[1]) !== Number(currentBranch())) return { rows: [], counts: {}, other_branch: Number(m[1]) };
+      token = m[2];
+    }
+    if (token) { where.push('h.qr_token = @tok'); args.tok = token.toUpperCase(); }
+
+    const q = url.searchParams.get('q');
+    if (q) {
+      where.push('(h.number LIKE @q OR h.seller_employee_name LIKE @q OR h.customer_name LIKE @q OR h.customer_phone LIKE @q OR h.qr_token = @qe)');
+      args.q = `%${String(q).trim()}%`;
+      args.qe = String(q).trim().toUpperCase();
+    }
+
+    const rows = conn.prepare(`
+      SELECT h.id, h.number, h.kind, h.status, h.source, h.seller_employee_id, h.seller_employee_name, h.seller_role,
+             h.customer_name, h.customer_phone, h.client_id, h.subtotal, h.discount_total, h.total,
+             h.created_at, h.updated_at, h.expires_at, h.extend_count,
+             h.claimed_by_user_id, h.claimed_by_name, h.claim_expires_at, h.qr_token,
+             h.invoice_number, h.completed_at, h.cancel_reason,
+             (SELECT COUNT(*) FROM held_invoice_items i WHERE i.held_invoice_id = h.id AND i.dropped_at IS NULL) AS items_count,
+             EXISTS (
+               SELECT 1 FROM held_invoice_items i2
+               LEFT JOIN devices dv ON i2.kind = 'device' AND dv.id = i2.item_id
+               LEFT JOIN accessories ac ON i2.kind = 'accessory' AND ac.id = i2.item_id
+               LEFT JOIN repair_parts rp ON i2.kind = 'repair_part' AND rp.id = i2.item_id
+               WHERE i2.held_invoice_id = h.id AND i2.dropped_at IS NULL
+                 AND i2.unit_price <> COALESCE(dv.expected_price, ac.sell_price, rp.sell_price, i2.unit_price)
+             ) AS price_changed
+      FROM held_invoices h
+      WHERE ${where.join(' AND ')}
+      ORDER BY h.id DESC LIMIT 300
+    `).all(args);
+
+    const counts = { open: 0, claimed: 0, purchase: 0 };
+    for (const c of conn.prepare(
+      `SELECT kind, status, COUNT(*) AS n FROM held_invoices
+       WHERE branch_id = ? AND status IN ('open','claimed') GROUP BY kind, status`
+    ).all(currentBranch())) {
+      if (c.kind === 'purchase') counts.purchase = (counts.purchase || 0) + c.n;
+      else counts[c.status] = c.n;
+    }
+
+    return { rows, counts };
+  }
+
+  /** GET /held-invoices/:id — `getHeldDetail`: `{ok, held, lines, events}`. */
+  function heldInvoiceDetail(id) {
+    const held = conn.prepare('SELECT * FROM held_invoices WHERE id = ? AND branch_id = ?')
+      .get(Number(id), currentBranch());
+    if (!held) return null;
+    const lines = conn.prepare('SELECT * FROM held_invoice_items WHERE held_invoice_id = ? ORDER BY id').all(Number(id));
+    const events = conn.prepare('SELECT * FROM held_invoice_events WHERE held_invoice_id = ? ORDER BY id').all(Number(id));
+    return { ok: true, held, lines, events };
+  }
+
+  // ── النواقص — db.js:2028 و2064 و29460 ───────────────────────────
+  /**
+   * `shortageSummary` — db.js:2028: عدّاد النواقص لكل نوع.
+   * «ناقص» = الكمية صفر (out) أو أقل من/تساوي الحد الأدنى (low).
+   * كل الأعداد من `SELECT COUNT`، والمجموع من SQL.
+   */
+  function shortageSummary() {
+    const me = currentBranch();
+    // نفس تعريفات النقص المستخدمة في القائمة (`ACC_SHORT_BASE` · `ACC_OUT` …)
+    // — لو كُتب الشرط هنا مرة أخرى لافترق الرقم عن الصفوف بعد أول تعديل.
+    const row = conn.prepare(`
+      SELECT
+        (SELECT COUNT(*) FROM accessories WHERE branch_id = @me AND ${ACC_SHORT_BASE()} AND ${ACC_OUT()}) AS acc_out,
+        (SELECT COUNT(*) FROM accessories WHERE branch_id = @me AND ${ACC_SHORT_BASE()} AND ${ACC_LOW()}) AS acc_low,
+        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_OUT()}) AS part_out,
+        (SELECT COUNT(*) FROM repair_parts WHERE branch_id = @me AND ${PART_LOW()}) AS part_low
+    `).get({ me });
+
+    // الأجهزة من `deviceStockStatus` لا من عمود كمية غير موجود: «نقص الجهاز»
+    // يُقاس بعدد الوحدات المتاحة لكل صنف له حد أدنى مخزَّن (`deviceMinStock`).
+    const dev = deviceStockStatus(conn, me);
+
+    const out = {
+      accessories: { out: row.acc_out, low: row.acc_low },
+      repair_parts: { out: row.part_out, low: row.part_low },
+      devices: { out: dev.out_count, low: dev.low_count },
+    };
+    out.total = row.acc_out + row.acc_low + row.part_out + row.part_low + dev.out_count + dev.low_count;
+    return out;
+  }
+
+  /** موردو فرع الجهاز النشطون — `ownBranchSuppliers` عندهم (db.js:2046). */
+  function ownBranchSuppliers() {
+    return conn.prepare(
+      `SELECT id, name, phone FROM suppliers
+        WHERE branch_id = ? AND COALESCE(is_active, 1) = 1 AND deleted_at IS NULL ORDER BY name`
+    ).all(currentBranch()).map((r) => Object.assign(r, { phone_ok: phoneOk(conn, r.phone) }));
+  }
+
+  /**
+   * GET /shortages — db.js:29460 (والملخص `shortages/summary`).
+   * الشكل: `{items[], suppliers[], counts, can_see_cost}`.
+   *
+   * كل البنود من `shortageItems` — نفس ما يناديه مسار البحث بالكتالوج.
+   * `last_cost` و`supplier` حقيقيان الآن (آخر شراء)، لا `null`: طلب التوريد
+   * يُرسَل لمورّد بسعر، و`null` فيهما يجعل الشاشة تُرسل طلبًا بلا مورد.
+   */
+  function shortages(url, canSeeCost) {
+    const kind = url.searchParams.get('kind') || 'all';
+    const q = String(url.searchParams.get('q') || '').trim();
+
+    let items = shortageItems(conn, { kind, q });
+    if (!canSeeCost) items = stripCosts(items);
+
+    return {
+      items,
+      suppliers: ownBranchSuppliers(),
+      counts: shortageSummary(),
+      can_see_cost: Boolean(canSeeCost),
+    };
+  }
+
+  /**
+   * GET /old-returns-status — db.js:31830.
+   *
+   * التفصيل (مصدر المستخدمين، والنطاق) في `backend/old-returns.js` — هنا
+   * استدعاء فقط، حتى تكون القراءة والكتابة على نفس التعريف (`RETURN_REFS`)
+   * ونفس الفرع، فلا تعدّ الشاشة ما لا يُصلحه الزر.
+   */
+  function oldReturnsStatus(_url) {
+    return oldReturnsStatusFrom(conn, currentBranch());
+  }
+
+  /** GET /branches/current — db.js:14936: `{branchId, branch}`. */
+  function currentBranchInfo() {    const id = currentBranch();
+    return { branchId: id, branch: conn.prepare('SELECT * FROM branches WHERE id = ?').get(id) || null };
+  }
+
+  /**
+   * GET /clients/top — db.js:12640.
+   * الشكل: `{clients:[{id,name,phone,total_spent,deals_count,balance,last_activity}]}`،
+   * والعميل بلا أي شراء يُستبعد كما عندهم (لا نملأ القائمة أصفارًا).
+   */
+  function topClients(url) {
+    const raw = Number(url.searchParams.get('limit'));
+    const limit = raw >= 1 && raw <= 20 ? raw : 5;
+
+    const TOTAL_SQL = `(
+      COALESCE((SELECT SUM(s.sell_price - s.discount + COALESCE(s.extra_fees, 0))
+                FROM sales s WHERE s.client_id = c.id AND s.status = 'completed'), 0)
+    + COALESCE((SELECT SUM(am.total_price) FROM accessory_movements am
+                WHERE am.client_id = c.id AND am.type = 'sale'
+                  AND (am.status IS NULL OR am.status != 'returned')), 0)
+    + COALESCE((SELECT SUM(rps.total_price) FROM repair_parts_pos_sales rps
+                WHERE rps.client_id = c.id
+                  AND (rps.status IS NULL OR rps.status != 'returned')), 0)
+    + COALESCE((SELECT SUM(COALESCE(rt.total_cost, rt.package_price, 0))
+                FROM repair_tickets rt WHERE rt.client_id = c.id
+                  AND rt.status NOT IN ('cancelled', 'refunded')), 0)
+    )`;
+
+    const COUNT_SQL = `(
+      COALESCE((SELECT COUNT(*) FROM sales s WHERE s.client_id = c.id AND s.status = 'completed'), 0)
+    + COALESCE((SELECT COUNT(*) FROM accessory_movements am WHERE am.client_id = c.id
+                AND am.type = 'sale' AND (am.status IS NULL OR am.status != 'returned')), 0)
+    + COALESCE((SELECT COUNT(*) FROM repair_parts_pos_sales rps WHERE rps.client_id = c.id
+                AND (rps.status IS NULL OR rps.status != 'returned')), 0)
+    + COALESCE((SELECT COUNT(*) FROM repair_tickets rt WHERE rt.client_id = c.id
+                AND rt.status NOT IN ('cancelled', 'refunded')), 0)
+    )`;
+
+    const dp = Number(readSetting('decimal_places') || 2);
+    const rows = conn.prepare(`
+      SELECT c.id, c.name, c.phone,
+             ROUND(${TOTAL_SQL}, ${dp}) AS total_spent,
+             ${COUNT_SQL} AS deals_count,
+             ROUND(${clientBalanceSQL('c')}, ${dp}) AS balance,
+             COALESCE(c.last_visit, (SELECT MAX(s2.created_at) FROM sales s2 WHERE s2.client_id = c.id)) AS last_activity
+      FROM clients c
+      WHERE c.is_active = 1 AND ${scope('c', url)}
+      ORDER BY total_spent DESC, deals_count DESC
+      LIMIT ?
+    `).all(limit);
+
+    return { clients: rows.filter((r) => Number(r.total_spent) > 0) };
+  }
+
+  /**
+   * GET /repairs/kpis — db.js:33999.
+   * الشكل: `{revenue, parts_cost, damaged_parts_loss, net_profit,
+   * repair_expenses, net_after_expenses, tickets_count, open_tickets,
+   * ready_tickets}` (+ `tickets` مع `?detail=1`).
+   * `net_profit` و`net_after_expenses` كانا طرحًا في JS عندهم؛ هنا في SQL.
+   */
+  function repairsKpis(url) {
+    const today = conn.prepare("SELECT date('now','localtime') AS d").get().d;
+    const fromDay = url.searchParams.get('from') || today;
+    const toDay = url.searchParams.get('to') || today;
+    const toNext = conn.prepare("SELECT date(?, '+1 day') AS d").get(toDay).d;
+    const args = { fromDay, toNext };
+
+    const row = conn.prepare(`
+      WITH paid AS (
+        SELECT ticket_id, SUM(CASE WHEN kind = 'refund' THEN -amount ELSE amount END) AS total
+        FROM repair_payments
+        WHERE ${scope('', url)} AND created_at >= @fromDay AND created_at < @toNext
+        GROUP BY ticket_id
+      ),
+      parts AS (
+        SELECT COALESCE(SUM(rtp.qty * rtp.unit_cost), 0) AS cost,
+               COALESCE(SUM(CASE WHEN rtp.status = 'damaged' THEN rtp.qty * rtp.unit_cost ELSE 0 END), 0) AS damaged
+        FROM repair_ticket_parts rtp
+        WHERE rtp.status IN ('consumed', 'deducted', 'damaged')
+          AND rtp.ticket_id IN (SELECT ticket_id FROM paid)
+      ),
+      opex AS (
+        SELECT COALESCE(SUM(st.amount), 0) AS v FROM safe_transactions st
+        WHERE st.deleted_at IS NULL AND ${scope('st', url)}
+          AND st.type IN ('expense', 'withdrawal')
+          AND st.sub_type IN ('repair_shift_expense', 'repair_tech_commission')
+          AND NOT ${ownerWithdrawalWhere('st')}
+          AND st.created_at >= @fromDay AND st.created_at < @toNext
+      ),
+      tickets AS (
+        SELECT COUNT(*) AS n FROM repair_tickets
+        WHERE ${scope('', url)} AND status NOT IN ('delivered', 'cancelled', 'canceled')
+      ),
+      ready AS (
+        SELECT COUNT(*) AS n FROM repair_tickets WHERE ${scope('', url)} AND status = 'ready'
+      )
+      SELECT
+        (SELECT COALESCE(SUM(total), 0) FROM paid) AS revenue,
+        parts.cost AS parts_cost,
+        parts.damaged AS damaged_parts_loss,
+        ((SELECT COALESCE(SUM(total), 0) FROM paid) - parts.cost) AS net_profit,
+        opex.v AS repair_expenses,
+        (((SELECT COALESCE(SUM(total), 0) FROM paid) - parts.cost) - opex.v) AS net_after_expenses,
+        (SELECT COUNT(*) FROM paid) AS tickets_count,
+        tickets.n AS open_tickets,
+        ready.n AS ready_tickets
+      FROM parts, opex, tickets, ready
+    `).get(args);
+
+    return row;
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // المرحلة 15 — S1: شاشة التقارير. كل دالة هنا منقولة من معالج عندهم
+  // (السطر فوقها)، والمال كله في SQL.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** خانات الفلوس — `moneyDp()` عندهم، ومصدرها إعدادنا نفسه. */
+  const dp = () => Number(readSetting('decimal_places') || 2);
+
+  /** شرط تاريخ على عمود — `dateRangeSargable` مبنية على `date()` هنا. */
+  function dateWhere(col, from, to, args) {
+    let w = '';
+    if (from) { w += ` AND date(${col}) >= date(?)`; args.push(from); }
+    if (to) { w += ` AND date(${col}) <= date(?)`; args.push(to); }
+    return w;
+  }
+
+  /** تطبيع عربي للبحث — `arNormSQL` (db.js) مختصرة إلى الحروف الفارقة. */
+  const arNormSQL = (col) =>
+    `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${col},'أ','ا'),'إ','ا'),'آ','ا'),'ة','ه'),'ى','ي')`;
+
+  // ── safe-balance — db.js:19498 ─────────────────────────────────
+  // الشكل: {balance, deposits, withdrawals, expenses, netFlow, expense_keys,
+  //         owner_withdrawal_keys, today:{in,out,expenses,net,count}, wallets}
+  function safeBalanceFull(url) {
+    const row = conn.prepare(`
+      SELECT ${safeFlowSelect('st')}
+      FROM safe_transactions st
+      WHERE st.deleted_at IS NULL AND ${scope('st', url)}
+    `).get() || {};
+    const today = conn.prepare(`
+      SELECT ${safeFlowSelect('st')}
+      FROM safe_transactions st
+      WHERE st.deleted_at IS NULL AND ${scope('st', url)}
+        AND date(st.created_at) = date('now','localtime')
+    `).get() || {};
+
+    const expenseKeys = conn.prepare('SELECT name FROM expense_categories').all().map((r) => String(r.name).trim());
+
+    return {
+      balance: row.net,
+      deposits: row.flow_in,
+      withdrawals: row.flow_out,
+      expenses: row.expenses,
+      netFlow: row.net,
+      expense_keys: Array.from(new Set([...EXPENSE_KEYS, ...expenseKeys])),
+      owner_withdrawal_keys: OWNER_WITHDRAWAL_KEYS,
+      today: {
+        in: today.flow_in, out: today.flow_out, expenses: today.expenses,
+        net: today.net, count: today.tx_count,
+      },
+      wallets: safeWalletBalances(url),
+    };
+  }
+
+  // ── cash-balance — db.js:19575 ────────────────────────────────
+  // درج الكاش: حركات المستخدم منذ آخر تقفيلة **له** (نافذة زمنية، لا shift_id:
+  // البيانات القديمة shift_id فيها NULL حتى للشفتات المقفولة).
+  function cashBalance(url, session) {
+    const raw = url.searchParams.get('user_id');
+    const target = (raw != null && raw !== '') ? Number(raw) : (session ? Number(session.userId) : null);
+
+    if (target != null) {
+      const last = conn.prepare(
+        `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)} AND user_id = ?`
+      ).get(target);
+      let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
+               FROM cash_ledger WHERE ${scope('', url)} AND user_id = ?`;
+      const args = [target];
+      if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
+      const r = conn.prepare(q).get(...args) || {};
+      return { balance: r.balance || 0, scope: 'user', user_id: target };
+    }
+
+    const last = conn.prepare(
+      `SELECT MAX(closed_at) AS t FROM shift_closings WHERE ${scope('', url)}`
+    ).get();
+    let q = `SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS balance
+             FROM cash_ledger WHERE ${scope('', url)}`;
+    const args = [];
+    if (last && last.t) { q += ' AND datetime(created_at) > datetime(?)'; args.push(last.t); }
+    const r = conn.prepare(q).get(...args) || {};
+    return { balance: r.balance || 0, scope: 'system' };
+  }
+
+  // ── sales-return-fees — db.js:6385 ────────────────────────────
+  function salesReturnFees(url) {
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const a1 = []; const a2 = []; const a3 = [];
+    const one = (sql, args) => Number(conn.prepare(sql).get(...args).v || 0);
+    return {
+      devices: one(`SELECT COALESCE(SUM(COALESCE(s.return_fee,0)),0) v FROM sales s
+        WHERE ${scope('s', url)} AND s.status = 'returned'${dateWhere('s.created_at', from, to, a1)}`, a1),
+      accessories_full: one(`SELECT COALESCE(SUM(COALESCE(am.return_fee,0)),0) v FROM accessory_movements am
+        WHERE ${scope('am', url)} AND am.type = 'sale' AND am.status = 'returned'${dateWhere('am.created_at', from, to, a2)}`, a2),
+      parts_full: one(`SELECT COALESCE(SUM(COALESCE(rps.return_fee,0)),0) v FROM repair_parts_pos_sales rps
+        WHERE ${scope('rps', url)} AND rps.status = 'returned'${dateWhere('rps.created_at', from, to, a3)}`, a3),
+    };
+  }
+
+  // ── money-transfers-summary — db.js:28157 ─────────────────────
+  function moneyTransfersSummary(url) {
+    const args = [];
+    let w = '';
+    w += dateWhere('created_at', url.searchParams.get('from'), url.searchParams.get('to'), args);
+    const uid = url.searchParams.get('user_id');
+    if (uid) { w += ' AND user_id = ?'; args.push(uid); }
+    return conn.prepare(`
+      SELECT COUNT(*) AS count,
+             COALESCE(SUM(commission), 0) AS total_commission,
+             COALESCE(SUM(transfer_amount), 0) AS total_amount
+      FROM money_transfers
+      WHERE ${scope('', url)}${w}
+    `).get(...args);
+  }
+
+  // ── dashboard-extra-profits — db.js:32243 ─────────────────────
+  function dashboardExtraProfits(url) {
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const a1 = []; const a2 = [];
+    const row = conn.prepare(`
+      SELECT
+        (SELECT COALESCE(SUM(amount), 0) FROM cash_ledger
+          WHERE ${scope('', url)} AND ref LIKE 'money_transfer_commission_%' AND kind = 'in'
+          ${dateWhere('created_at', from, to, a1)}) AS commissions,
+        (SELECT COALESCE(SUM(amount), 0) FROM safe_transactions
+          WHERE deleted_at IS NULL AND ${scope('', url)} AND type = 'deposit' AND category = 'ربح صافي'
+          ${dateWhere('created_at', from, to, a2)}) AS extra_profits
+    `).get(...a1, ...a2);
+    // `total` عمود محسوب في SQL — لا جمع في JS.
+    const total = conn.prepare('SELECT (? + ?) AS v').get(row.commissions, row.extra_profits).v;
+    return { transfer_commissions: row.commissions, extra_profits: row.extra_profits, total };
+  }
+
+  // ── suppliers — db.js:14104 ───────────────────────────────────
+  function suppliers(url) {
+    const id = url.searchParams.get('id');
+    const SB = `ROUND(${supplierBalanceSQL('s')}, ${dp()})`;
+    if (id) {
+      // المعرّف يُحوَّل خارج سطر الاستعلام: السطر الذي يسمّي `balance` لا يحوّل أرقامًا.
+      const sid = Number(id);
+      return conn.prepare(`SELECT s.*, ${SB} AS balance FROM suppliers s WHERE s.id = ?`).get(sid) || null;
+    }
+
+    const q = String(url.searchParams.get('q') || '').trim();
+    const lastTx = `COALESCE(
+      (SELECT MAX(created_at) FROM purchases WHERE supplier_id = s.id),
+      (SELECT MAX(created_at) FROM cash_ledger WHERE ref = 'supplier_payment_' || s.id),
+      (SELECT MAX(created_at) FROM purchase_invoices WHERE supplier_id = s.id),
+      (SELECT MAX(created_at) FROM supplier_transactions WHERE supplier_id = s.id),
+      s.created_at)`;
+
+    // الشروط تُبنى قائمةً صريحة لا بقطع نصّ الاستعلام: `SB` نفسها تحتوي
+    // `WHERE` داخل استعلام فرعي، فالقطع عند أول `WHERE` كان يقصّ في وسطها.
+    const conds = [supplierLiveWhere('s'), scope('s', url)];
+    const args = {};
+
+    if (q) {
+      conds.push(`(${arNormSQL('s.name')} LIKE @qn OR s.phone LIKE @q)`);
+      args.qn = `%${q}%`;
+      args.q = `%${q}%`;
+    }
+
+    const filter = url.searchParams.get('filter');
+    if (filter === 'debt') conds.push(`${SB} > 0`);
+    else if (filter === 'credit') conds.push(`${SB} < 0`);
+    else if (filter === 'zero') conds.push(`${SB} = 0`);
+    else if (filter === 'new') conds.push(`s.created_at >= datetime('now','localtime','-30 days')`);
+    else if (filter === 'late') conds.push(`${SB} > 0`, `${lastTx} < datetime('now','localtime','-30 days')`);
+
+    const where = conds.join(' AND ');
+    const sql = `
+      SELECT s.id, s.name, s.phone, s.address, ${SB} AS balance, s.notes, s.created_at,
+             COALESCE(s.opening_balance, 0) AS opening_balance, ${lastTx} AS last_transaction
+      FROM suppliers s
+      WHERE ${where}`;
+
+    const sortMap = { id: 's.id', name: 's.name', balance: 'balance', date: 'last_transaction' };
+    const sortCol = sortMap[url.searchParams.get('sort')] || 's.id';
+    const sortDir = String(url.searchParams.get('dir') || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+    const page = url.searchParams.get('page');
+    if (!page) return conn.prepare(`${sql} ORDER BY ${sortCol} ${sortDir}`).all(args);
+
+    const pageSizeRaw = Number(url.searchParams.get('pageSize'));
+    const pageSize = pageSizeRaw > 0 ? pageSizeRaw : 50;
+    const pageNoRaw = Number(page);
+    const pageNo = pageNoRaw > 0 ? pageNoRaw : 1;
+
+    // العدّ والإجماليات من نفس الشرط — وعدد الصفحات يُحسب في SQL لا في JS.
+    // `args` هنا بلا limit/offset لأن `node:sqlite` يرفض وسيطًا مسمّى زائدًا.
+    const statRow = conn.prepare(`
+      SELECT COUNT(*) AS total,
+             COALESCE(SUM(CASE WHEN bal > 0 THEN bal ELSE 0 END), 0) AS total_debt,
+             COALESCE(SUM(CASE WHEN bal < 0 THEN -bal ELSE 0 END), 0) AS total_credit,
+             CAST((COUNT(*) + @pageSize - 1) / @pageSize AS INTEGER) AS total_pages
+      FROM (SELECT ${SB} AS bal FROM suppliers s WHERE ${where})`)
+      .get(Object.assign({}, args, { pageSize }));
+
+    args.limit = pageSize;
+    args.offset = (pageNo - 1) * pageSize;
+
+    const data = conn.prepare(`${sql} ORDER BY ${sortCol} ${sortDir} LIMIT @limit OFFSET @offset`).all(args);
+    const total = statRow.total || 0;
+    const totalPages = statRow.total_pages > 0 ? statRow.total_pages : 1;
+    return {
+      data,
+      pagination: {
+        page: pageNo, pageSize, total, totalPages,
+        hasNext: pageNo < totalPages,
+        hasPrev: pageNo > 1,
+      },
+      stats: {
+        total_suppliers: total,
+        total_debt: statRow.total_debt || 0,
+        total_credit: statRow.total_credit || 0,
+      },
+    };
+  }
+
+  // ── supplier-transactions — db.js:14608 ───────────────────────
+  function supplierTransactions(url) {
+    const supplierId = url.searchParams.get('supplier_id');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+
+    if (!supplierId) {
+      const args = [];
+      const w = dateWhere('st.created_at', from, to, args);
+      return conn.prepare(`
+        SELECT st.*, s.name AS supplier_name, s.phone AS supplier_phone
+        FROM supplier_transactions st
+        LEFT JOIN suppliers s ON s.id = st.supplier_id
+        WHERE ${scope('st', url)}${w}
+        ORDER BY st.created_at DESC
+      `).all(...args);
+    }
+
+    const supplier = conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(Number(supplierId));
+    if (!supplier) return { __status: 404, error: 'المورد غير موجود' };
+
+    const a1 = [];
+    const w1 = dateWhere('p.created_at', from, to, a1);
+    const oldPurchases = conn.prepare(`
+      SELECT 'p_' || p.id AS id, 'purchase' AS type, p.total_cost AS amount,
+             0 AS balance_before, 0 AS balance_after, p.created_at,
+             'توريد جهاز: ' || COALESCE(p.device_type,'') || ' ' || COALESCE(p.device_model,'') AS notes
+      FROM purchases p
+      WHERE ${scope('p', url)} AND p.supplier_id = ?${w1}
+        AND NOT EXISTS (SELECT 1 FROM supplier_transactions t
+                        WHERE t.reference_type = 'purchase' AND t.reference_id = p.id AND t.type = 'purchase')
+    `).all(Number(supplierId), ...a1);
+
+    const a2 = [];
+    const w2 = dateWhere('created_at', from, to, a2);
+    const tx = conn.prepare(`
+      SELECT 'st_' || id AS id, type, amount, balance_before, balance_after,
+             payment_method, created_at, notes
+      FROM supplier_transactions
+      WHERE ${scope('', url)} AND supplier_id = ?${w2}
+      ORDER BY created_at DESC
+    `).all(Number(supplierId), ...a2);
+
+    const all = [...oldPurchases, ...tx].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+
+    // الملخص — نفس الأرقام التي يحسبها معالجهم، في SQL على نفس الصفوف.
+    const summary = conn.prepare(`
+      WITH t AS (
+        SELECT type, amount FROM supplier_transactions WHERE ${scope('', url)} AND supplier_id = ?${w2}
+      ), old AS (
+        SELECT p.total_cost AS amount FROM purchases p
+        WHERE ${scope('p', url)} AND p.supplier_id = ?${w1}
+          AND NOT EXISTS (SELECT 1 FROM supplier_transactions st2
+                          WHERE st2.reference_type = 'purchase' AND st2.reference_id = p.id AND st2.type = 'purchase')
+      )
+      SELECT
+        ((SELECT COALESCE(SUM(amount),0) FROM old)
+         + (SELECT COALESCE(SUM(amount),0) FROM t WHERE type = 'purchase')) AS total_purchases,
+        (SELECT COALESCE(SUM(ABS(amount)),0) FROM t WHERE type = 'payment') AS total_payments,
+        (SELECT COALESCE(SUM(ABS(amount)),0) FROM t WHERE type = 'return') AS total_returns,
+        (SELECT COALESCE(SUM(amount),0) FROM t WHERE type = 'adjustment') AS total_adjustments,
+        ROUND(${supplierBalanceSQL('s')}, ${dp()}) AS current_balance,
+        COALESCE(s.opening_balance, 0) AS opening_balance
+      FROM suppliers s WHERE s.id = ?
+    `).get(Number(supplierId), ...a2, Number(supplierId), ...a1, Number(supplierId));
+
+    return { supplier, transactions: all, summary };
+  }
+
+  // ── product-search — db.js:10748 ──────────────────────────────
+  function productSearch(url) {
+    const q = String(url.searchParams.get('q') || '').trim();
+    if (q.length < 2) return { devices: [], accessories: [], repair_parts: [] };
+    const like = `%${q}%`;
+    return {
+      devices: conn.prepare(`
+        SELECT id, type, model, storage, color, imei1, imei2, short_code, status, created_at
+        FROM devices WHERE ${scope('', url)}
+          AND (imei1 LIKE @like OR imei2 LIKE @like OR COALESCE(short_code,'') LIKE @like
+               OR model LIKE @like OR type LIKE @like)
+        ORDER BY id DESC LIMIT 10`).all({ like }),
+      accessories: conn.prepare(`
+        SELECT id, name, brand, barcode, sku, short_code, quantity, status, created_at
+        FROM accessories WHERE ${scope('', url)}
+          AND (name LIKE @like OR COALESCE(barcode,'') LIKE @like
+               OR COALESCE(sku,'') LIKE @like OR COALESCE(short_code,'') LIKE @like)
+        ORDER BY id DESC LIMIT 10`).all({ like }),
+      repair_parts: conn.prepare(`
+        SELECT id, name, category, sku, barcode, color, qty, unit_cost, sell_price, created_at
+        FROM repair_parts WHERE ${scope('', url)}
+          AND (name LIKE @like OR COALESCE(barcode,'') LIKE @like
+               OR COALESCE(sku,'') LIKE @like OR COALESCE(category,'') LIKE @like)
+        ORDER BY id DESC LIMIT 10`).all({ like }),
+    };
+  }
+
+  // ── damaged-items — db.js:5545 ────────────────────────────────
+  function damagedItems(url) {
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const type = url.searchParams.get('type');
+    const args = [];
+    let w = ` WHERE ${scope('d', url)}`;
+    w += dateWhere('d.created_at', from, to, args);
+    if (type && type !== 'all') { w += ' AND d.item_type = ?'; args.push(type); }
+
+    const items = conn.prepare(`
+      SELECT d.*, w2.name AS warehouse_name
+      FROM damaged_items d
+      LEFT JOIN warehouses w2 ON w2.id = d.warehouse_id
+      ${w}
+      ORDER BY d.created_at DESC
+    `).all(...args);
+
+    // المجاميع في SQL على نفس الشرط — لا جمع في JS.
+    const totals = conn.prepare(`
+      SELECT COUNT(*) AS count,
+             COALESCE(SUM(d.qty), 0) AS total_qty,
+             COALESCE(SUM(d.total_loss), 0) AS total_loss,
+             COALESCE(SUM(CASE WHEN d.item_type = 'device' THEN d.total_loss ELSE 0 END), 0) AS device,
+             COALESCE(SUM(CASE WHEN d.item_type = 'accessory' THEN d.total_loss ELSE 0 END), 0) AS accessory,
+             COALESCE(SUM(CASE WHEN d.item_type = 'repair_part' THEN d.total_loss ELSE 0 END), 0) AS repair_part
+      FROM damaged_items d ${w}
+    `).get(...args);
+
+    return {
+      items,
+      total_loss: totals.total_loss,
+      by_type: { device: totals.device, accessory: totals.accessory, repair_part: totals.repair_part },
+      count: totals.count,
+      total_qty: totals.total_qty,
+    };
+  }
+
+  // ── warehouse-items — db.js:30302 ─────────────────────────────
+  function warehouseItems(url) {
+    const wid = url.searchParams.get('warehouse_id');
+    const args = [];
+    let w = `WHERE ${scope('wi', url)} AND wi.is_active = 1`;
+    if (wid) { w += ' AND wi.warehouse_id = ?'; args.push(Number(wid)); }
+    return {
+      items: conn.prepare(`
+        SELECT wi.*, w2.name AS warehouse_name, s.name AS supplier_name,
+          CASE WHEN wi.quantity <= 0 THEN 'نفذت الكمية'
+               WHEN wi.quantity <= wi.min_stock THEN 'كمية قليلة'
+               ELSE 'متوفر' END AS stock_status,
+          (wi.sell_price - wi.purchase_price) AS profit_per_unit,
+          (wi.quantity * wi.sell_price) AS total_value
+        FROM warehouse_items wi
+        LEFT JOIN warehouses w2 ON wi.warehouse_id = w2.id
+        LEFT JOIN suppliers s ON wi.supplier_id = s.id
+        ${w}
+        ORDER BY wi.created_at DESC
+      `).all(...args),
+    };
+  }
+
+  // ── accessory-purchases — db.js:29748 ─────────────────────────
+  function accessoryPurchases(url) {
+    const args = [];
+    const w = dateWhere('am.created_at', url.searchParams.get('from'), url.searchParams.get('to'), args);
+    return conn.prepare(`
+      SELECT am.id, am.accessory_id, am.type, am.quantity,
+             am.unit_price AS unit_cost, am.total_price,
+             (am.quantity * COALESCE(am.unit_price, 0)) AS total_cost,
+             am.notes AS note, am.created_at,
+             a.name AS accessory_name, a.category, a.barcode,
+             am.supplier_id, am.reference_type, am.reference_id, s.name AS supplier_name
+      FROM accessory_movements am
+      JOIN accessories a ON am.accessory_id = a.id
+      LEFT JOIN suppliers s ON s.id = am.supplier_id
+      WHERE ${scope('am', url)} AND am.type = 'purchase' AND am.quantity > 0${w}
+      ORDER BY am.created_at DESC
+    `).all(...args);
+  }
+
+  // ── purchase-returns — db.js:10109 ────────────────────────────
+  function purchaseReturns(url) {
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const limit = (from || to) ? 100000 : 200;
+    const a1 = [];
+    const w1 = dateWhere('pr.created_at', from, to, a1);
+    const a2 = [];
+    const w2 = dateWhere('am.created_at', from, to, a2);
+
+    const devices = conn.prepare(`
+      SELECT pr.id, pr.purchase_id, pr.item_type, pr.return_reason, pr.refund_amount,
+             pr.status, pr.created_at, p.device_type, p.device_model,
+             p.device_storage AS storage, p.party_name, p.supplier_id,
+             s.name AS supplier_name, d.imei1
+      FROM purchase_returns pr
+      LEFT JOIN purchases p ON p.id = pr.purchase_id
+      LEFT JOIN suppliers s ON s.id = p.supplier_id
+      LEFT JOIN devices d ON d.id = p.device_id
+      WHERE ${scope('pr', url)}${w1}
+      ORDER BY pr.created_at DESC LIMIT ${limit}
+    `).all(...a1);
+
+    const accessories = conn.prepare(`
+      SELECT am.id, am.accessory_id AS purchase_id, 'accessory' AS item_type,
+             COALESCE(am.reason, am.notes) AS return_reason,
+             ABS(am.total_price) AS refund_amount, 'completed' AS status, am.created_at,
+             a.name AS accessory_name, a.category, '' AS imei1,
+             ABS(am.quantity) AS quantity, am.unit_price, s.name AS supplier_name
+      FROM accessory_movements am
+      LEFT JOIN accessories a ON a.id = am.accessory_id
+      LEFT JOIN suppliers s ON s.id = am.supplier_id
+      WHERE ${scope('am', url)} AND am.type = 'return'
+        AND (am.reference_type IN ('purchase_return','invoice_return','quick_return')
+             OR am.notes LIKE '%مرتجع شراء%' OR am.notes LIKE '%مرتجع توريد%')${w2}
+      ORDER BY am.created_at DESC LIMIT ${limit}
+    `).all(...a2);
+
+    return [...devices, ...accessories].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  }
+
+  // ── repair-parts-purchase-returns — db.js:10241 ───────────────
+  function repairPartsPurchaseReturns() {
+    return {
+      success: true,
+      data: conn.prepare(`
+        SELECT rpm.id, rpm.part_id, ABS(rpm.qty) AS quantity, rpm.unit_cost,
+               ABS(rpm.qty * rpm.unit_cost) AS total_price, rpm.note AS notes, rpm.created_at,
+               rpm.reference_type, rpm.reference_id,
+               rp.name AS part_name, rp.category, rp.sku,
+               (SELECT st.supplier_id FROM supplier_transactions st
+                 WHERE st.reference_type IN ('invoice_return','quick_return')
+                   AND st.reference_id = rpm.reference_id ORDER BY st.id DESC LIMIT 1) AS supplier_id,
+               (SELECT s.name FROM suppliers s WHERE s.id = (
+                  SELECT st2.supplier_id FROM supplier_transactions st2
+                   WHERE st2.reference_type IN ('invoice_return','quick_return')
+                     AND st2.reference_id = rpm.reference_id ORDER BY st2.id DESC LIMIT 1)) AS supplier_name,
+               CASE
+                 WHEN rpm.note LIKE '%استرداد نقدي%' OR rpm.note LIKE '%refund_cash%' THEN 'استرداد نقدي'
+                 WHEN rpm.note LIKE '%محفظة%' OR rpm.note LIKE '%refund_wallet%' THEN 'استرداد محفظة'
+                 WHEN rpm.note LIKE '%بنك%' OR rpm.note LIKE '%refund_bank%' THEN 'استرداد بنكي'
+                 WHEN rpm.note LIKE '%دائن%' OR rpm.note LIKE '%keep_credit%' THEN 'رصيد دائن'
+                 ELSE 'خصم من الرصيد' END AS settlement_type,
+               rpm.note AS return_reason,
+               ABS(rpm.qty * rpm.unit_cost) AS refund_amount
+        FROM repair_parts_movements rpm
+        LEFT JOIN repair_parts rp ON rp.id = rpm.part_id
+        WHERE ${scope('rpm', '')} AND rpm.type = 'out' AND rpm.qty < 0
+          AND (rpm.note LIKE '%مرتجع%' OR rpm.note LIKE '%return%')
+        ORDER BY rpm.created_at DESC LIMIT 500
+      `).all(),
+    };
+  }
+
+  // ── purchase-invoices — db.js:30382 ───────────────────────────
+  function purchaseInvoices(url) {
+    const args = [];
+    let w = `WHERE ${scope('pi', url)}`;
+    const type = url.searchParams.get('type');
+    if (type === 'accessories') {
+      w += ` AND EXISTS (SELECT 1 FROM purchase_invoice_items pii WHERE pii.invoice_id = pi.id AND pii.accessory_id IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM purchase_invoice_items pii WHERE pii.invoice_id = pi.id AND pii.part_id IS NOT NULL)`;
+    } else if (type === 'repair_parts') {
+      w += ` AND EXISTS (SELECT 1 FROM purchase_invoice_items pii WHERE pii.invoice_id = pi.id AND pii.part_id IS NOT NULL)`;
+    }
+    w += dateWhere('pi.invoice_date', url.searchParams.get('from'), url.searchParams.get('to'), args);
+    const sup = url.searchParams.get('supplier_id');
+    if (sup) { w += ' AND pi.supplier_id = ?'; args.push(sup); }
+
+    return conn.prepare(`
+      SELECT pi.*, s.name AS supplier_name, u.username AS created_by,
+        (SELECT COUNT(*) FROM purchase_invoice_items WHERE invoice_id = pi.id) AS items_count,
+        (SELECT COALESCE(SUM(COALESCE(total_price, quantity * unit_price)), 0)
+           FROM purchase_invoice_items WHERE invoice_id = pi.id AND part_id IS NOT NULL) AS parts_items_total,
+        (SELECT COALESCE(SUM(COALESCE(total_price, quantity * unit_price)), 0)
+           FROM purchase_invoice_items WHERE invoice_id = pi.id AND part_id IS NULL) AS accessory_items_total
+      FROM purchase_invoices pi
+      LEFT JOIN suppliers s ON pi.supplier_id = s.id
+      LEFT JOIN auth_users u ON pi.user_id = u.id
+      ${w}
+      ORDER BY pi.created_at DESC
+    `).all(...args);
+  }
+
+  // ── purchase-invoices/:id — db.js:30461 ───────────────────────
+  function purchaseInvoice(id) {
+    const invoice = conn.prepare(`
+      SELECT pi.*, s.name AS supplier_name, u.username AS created_by
+      FROM purchase_invoices pi
+      LEFT JOIN suppliers s ON pi.supplier_id = s.id
+      LEFT JOIN auth_users u ON pi.user_id = u.id
+      WHERE pi.id = ?
+    `).get(Number(id));
+    if (!invoice) return { __status: 404, error: 'الفاتورة غير موجودة' };
+
+    const items = conn.prepare(`
+      SELECT pii.*, a.name AS accessory_name, a.category, a.brand, a.barcode
+      FROM purchase_invoice_items pii
+      LEFT JOIN accessories a ON pii.accessory_id = a.id
+      WHERE pii.invoice_id = ?
+      ORDER BY pii.id
+    `).all(Number(id));
+
+    return { invoice, items };
+  }
+
+  // ── partners — db.js:16417 ────────────────────────────────────
+  function partners(url) {
+    const id = url.searchParams.get('id');
+    if (id) return conn.prepare('SELECT * FROM partners WHERE id = ?').get(Number(id)) || null;
+    return conn.prepare('SELECT * FROM partners ORDER BY id DESC').all();
+  }
+
+  // ── partner-distributions — db.js:17480 ───────────────────────
+  function partnerDistributions(url) {
+    const args = {};
+    let sql = `SELECT d.*, p.name AS partner_name
+      FROM partner_profit_distributions d JOIN partners p ON d.partner_id = p.id WHERE 1=1`;
+    const pid = url.searchParams.get('partner_id');
+    if (pid) { sql += ' AND d.partner_id = @pid'; args.pid = Number(pid); }
+    const month = url.searchParams.get('month');
+    if (month) { sql += ' AND d.month = @month'; args.month = month; }
+    const status = url.searchParams.get('status');
+    if (status) { sql += ' AND d.status = @status'; args.status = status; }
+    return conn.prepare(`${sql} ORDER BY d.month DESC, d.created_at DESC`).all(args);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // S1 — بقية شاشة التقارير: التلخيصات، البيان، الفواتير، التواريخ، الشركاء.
+  // كل مجموع في SQL. الشكل من معالجهم لا من تصميمنا.
+  // ══════════════════════════════════════════════════════════════════
+
+  /** تاريخ ISO أو الافتراضي — `stats.isoDate` عندهم. */
+  const isoDay = (v, dflt) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : dflt);
+
+  /** حصة الصنف غير المرتجعة — `unreturnedShareSQL` (db.js:963). */
+  const unreturnedShareSQL = (a) =>
+    `(1.0 - MIN(1.0, MAX(0, COALESCE(${a}.returned_quantity, 0)) * 1.0 / MAX(1, ABS(COALESCE(${a}.quantity, 1)))))`;
+
+  // ── sales-general-stats — db.js:6399 ──────────────────────────
+  // الشكل: {count, qty, revenue, cost, profit, avg, returned_count,
+  //         returned_value, return_fees, by_type:[{kind,…}], from, to}
+  //
+  // أربعة مصادر نورملة، كل واحد بشظية `statsSelect` نفسها التي تستخدمها
+  // صفحة المبيعات — فمجموع الشرائح = الإجمالي **بالبناء** لا بالمصادفة.
+  // الربح والمتوسط يُحسبان في SQL (عندهم `finalize` في JS).
+  function salesGeneralStats(url) {
+    const from = isoDay(url.searchParams.get('from'), '1970-01-01');
+    const to = isoDay(url.searchParams.get('to'), '2999-12-31');
+    const rawType = url.searchParams.get('type');
+    const type = rawType && rawType !== 'all' ? rawType : '';
+    const status = url.searchParams.get('status') || '';
+    const term = String(url.searchParams.get('search') || '').trim();
+    const like = term ? `%${term}%` : null;
+
+    const statusCond = (a) =>
+      status === 'returned' ? ` AND ${a}.status = 'returned'`
+        : status === 'completed' ? ` AND COALESCE(${a}.status,'') != 'returned'`
+          : '';
+    // «مرتجع» = الفترة بتاريخ الإرجاع — نفس سجل المبيعات بالحرف.
+    const retDate = (a) => (status === 'returned' ? `COALESCE(${a}.returned_at, ${a}.created_at)` : `${a}.created_at`);
+
+    const parts = [];
+    const push = (kind, sql, params) => { if (!type || type === kind) parts.push({ kind, sql, params }); };
+    const likeArgs = () => (like ? [like, like, like, like] : []);
+
+    push('device', `SELECT 'device' AS kind, ${statsSelect('devices')}
+      FROM sales s LEFT JOIN devices d ON d.id = s.device_id
+      WHERE ${scope('s', url)} AND date(${retDate('s')}) BETWEEN date(?) AND date(?)${statusCond('s')}
+      ${like ? `AND (COALESCE(d.model,'') LIKE ? OR COALESCE(d.type,'') LIKE ? OR COALESCE(s.customer_name,'') LIKE ? OR COALESCE(s.customer_phone,'') LIKE ?)` : ''}`,
+    [from, to, ...likeArgs()]);
+
+    push('accessory', `SELECT 'accessory' AS kind, ${statsSelect('accessories')}
+      FROM accessory_movements am LEFT JOIN accessories a ON a.id = am.accessory_id
+      WHERE ${scope('am', url)} AND am.type = 'sale' AND date(${retDate('am')}) BETWEEN date(?) AND date(?)${statusCond('am')}
+      ${like ? `AND (COALESCE(a.name,'') LIKE ? OR COALESCE(a.category,'') LIKE ? OR COALESCE(am.client_name,'') LIKE ? OR COALESCE(am.client_name,'') LIKE ?)` : ''}`,
+    [from, to, ...likeArgs()]);
+
+    push('repair_pos', `SELECT 'repair_pos' AS kind, ${statsSelect('repair_parts_pos')}
+      FROM repair_parts_pos_sales rps LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+      WHERE ${scope('rps', url)} AND date(${retDate('rps')}) BETWEEN date(?) AND date(?)${statusCond('rps')}
+      ${like ? `AND (COALESCE(rp.name,'') LIKE ? OR COALESCE(rp.category,'') LIKE ? OR COALESCE(rp.name,'') LIKE ? OR COALESCE(rp.name,'') LIKE ?)` : ''}`,
+    [from, to, ...likeArgs()]);
+
+    push('repair', `SELECT 'repair' AS kind, ${statsSelect('repair_parts_ticket')}
+      FROM repair_invoice_items rii
+      JOIN repair_invoices ri ON rii.invoice_id = ri.id
+      JOIN repair_tickets rt ON ri.ticket_id = rt.id
+      LEFT JOIN repair_parts rp ON rp.id = rii.ref_id
+      LEFT JOIN repair_parts_movements rpm ON rpm.part_id = rii.ref_id
+        AND rpm.type = 'consume'
+        AND rpm.note LIKE '%تذكرة #' || rt.ticket_no || '%'
+      WHERE ${scope('rii', url)} AND rii.type = 'part'
+        AND date(COALESCE(rt.delivered_at, ri.created_at)) BETWEEN date(?) AND date(?)
+        ${status === 'returned' ? ' AND 1 = 0' : ''}
+      ${like ? `AND (COALESCE(rii.name,'') LIKE ? OR COALESCE(rt.customer_name,'') LIKE ? OR COALESCE(rt.ticket_no,'') LIKE ? OR COALESCE(rt.ticket_no,'') LIKE ?)` : ''}`,
+    [from, to, ...likeArgs()]);
+
+    const zero = {
+      count: 0, qty: 0, revenue: 0, cost: 0, profit: 0, avg: 0,
+      returned_count: 0, returned_value: 0, return_fees: 0,
+    };
+    if (!parts.length) return Object.assign({}, zero, { by_type: [], from, to });
+
+    const union = parts.map((p) => p.sql).join(' UNION ALL ');
+    const args = parts.reduce((a, p) => a.concat(p.params), []);
+    const AGG = `SUM(count) AS count, SUM(qty) AS qty, SUM(revenue) AS revenue, SUM(cost) AS cost,
+      SUM(returned_count) AS returned_count, SUM(returned_value) AS returned_value, SUM(return_fees) AS return_fees`;
+    const DERIVED = `(SUM(revenue) - SUM(cost)) AS profit,
+      CASE WHEN SUM(count) > 0 THEN SUM(revenue) * 1.0 / SUM(count) ELSE 0 END AS avg`;
+
+    const total = conn.prepare(`SELECT ${AGG}, ${DERIVED} FROM (${union})`).get(...args) || zero;
+    const byType = conn.prepare(
+      `SELECT kind, ${AGG}, ${DERIVED} FROM (${union}) GROUP BY kind ORDER BY revenue DESC`
+    ).all(...args).filter((r) => r.count > 0 || r.returned_count > 0);
+
+    return Object.assign({}, total, { by_type: byType, from, to });
+  }
+
+  // ── profit-statement — db.js:17709 ────────────────────────────
+  // البيان نفسه الذي تحسبه `statement.js` (منقولة من `computeProfitStatement`
+  // و`db/stats.js`). لا إعادة حساب: الدالة تُنادى ولا تُنسخ.
+  function profitStatement(url) {
+    const today = conn.prepare("SELECT date('now','localtime') AS d").get().d;
+    const from = isoDay(url.searchParams.get('from'), today);
+    const to = isoDay(url.searchParams.get('to'), from);
+    return computeStatement(conn, (a) => scope(a, url), from, to);
+  }
+
+  // ── export-csv — db.js:17613 ──────────────────────────────────
+  // الشكل: {csv, count, table} أو {csv:'', count:0, message}. بناء النص
+  // ليس حسابًا؛ الأرقام تأتي من الصفوف كما هي.
+  function exportCsv(url) {
+    const table = String(url.searchParams.get('table') || '');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+
+    const QUERIES = {
+      sales: () => {
+        let sql = `SELECT s.id, s.invoice_number, d.type, d.model, d.storage, s.sell_price, s.discount, s.paid_now,
+                     s.customer_name, s.status, s.payment_method, s.created_at, s.username
+                   FROM sales s LEFT JOIN devices d ON s.device_id = d.id WHERE 1=1`;
+        const a = {};
+        if (from) { sql += ' AND date(s.created_at) >= date(@from)'; a.from = from; }
+        if (to) { sql += ' AND date(s.created_at) <= date(@to)'; a.to = to; }
+        return { sql: `${sql} ORDER BY s.id DESC`, args: a };
+      },
+      clients: () => ({ sql: 'SELECT id, name, phone, opening_balance, credit_limit, created_at FROM clients ORDER BY name', args: {} }),
+      suppliers: () => ({ sql: 'SELECT id, name, phone, balance, created_at FROM suppliers ORDER BY name', args: {} }),
+      accessories: () => ({ sql: 'SELECT id, name, category, barcode, purchase_price, sell_price, quantity, min_stock FROM accessories ORDER BY name', args: {} }),
+      repair_tickets: () => {
+        let sql = `SELECT id, ticket_no, customer_name, customer_phone, device_brand, device_model,
+                     issue_description, status, total_cost, created_at, assigned_tech_name
+                   FROM repair_tickets WHERE ${scope('', url)} AND 1=1`;
+        const a = {};
+        if (from) { sql += ' AND date(created_at) >= date(@from)'; a.from = from; }
+        if (to) { sql += ' AND date(created_at) <= date(@to)'; a.to = to; }
+        return { sql: `${sql} ORDER BY id DESC`, args: a };
+      },
+      cash_ledger: () => {
+        let sql = `SELECT id, kind, amount, ref, note, wallet_type, username, created_at
+                   FROM cash_ledger WHERE ${scope('', url)} AND 1=1`;
+        const a = {};
+        if (from) { sql += ' AND date(created_at) >= date(@from)'; a.from = from; }
+        if (to) { sql += ' AND date(created_at) <= date(@to)'; a.to = to; }
+        return { sql: `${sql} ORDER BY id DESC`, args: a };
+      },
+      purchases: () => {
+        let sql = `SELECT p.id, d.type, d.model, p.total_cost, p.party_name, p.purchase_type, p.created_at
+                   FROM purchases p LEFT JOIN devices d ON p.device_id = d.id WHERE 1=1`;
+        const a = {};
+        if (from) { sql += ' AND date(p.created_at) >= date(@from)'; a.from = from; }
+        if (to) { sql += ' AND date(p.created_at) <= date(@to)'; a.to = to; }
+        return { sql: `${sql} ORDER BY p.id DESC`, args: a };
+      },
+      employees: () => ({ sql: 'SELECT id, name, phone, department, salary, hire_date, status FROM employees ORDER BY name', args: {} }),
+    };
+
+    const build = QUERIES[table];
+    if (!build) {
+      return { __status: 400, error: `جدول غير مدعوم. الجداول المتاحة: ${Object.keys(QUERIES).join(', ')}` };
+    }
+
+    const { sql, args } = build();
+    const rows = conn.prepare(sql).all(args);
+    if (!rows.length) return { csv: '', count: 0, message: 'لا توجد بيانات للتصدير' };
+
+    const headers = Object.keys(rows[0]);
+    const cell = (v) => {
+      if (v === null || v === undefined) return '';
+      const s = String(v).replace(/"/g, '""');
+      return /[",\n]/.test(s) ? `"${s}"` : s;
+    };
+    const lines = [headers.join(',')];
+    for (const row of rows) lines.push(headers.map((h) => cell(row[h])).join(','));
+
+    // BOM لـExcel العربي
+    return { csv: `\uFEFF${lines.join('\n')}`, count: rows.length, table };
+  }
+
+  // ── repair-parts-sales — db.js:40533 ──────────────────────────
+  // الشكل: مصفوفة صفوف؛ خصم التذكرة موزَّع على السطر بنسبته، محسوبًا في SQL.
+  function repairPartsSales(url) {
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+
+    const SUB = 'COALESCE(ri.subtotal_labor, 0) + COALESCE(ri.subtotal_parts, 0)';
+    const DISC = `CASE
+      WHEN COALESCE(rii.line_total, 0) <= 0 THEN 0
+      WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0
+        THEN ROUND(rii.line_total * MIN(rt.discount_value, 100) / 100.0, ${dp()})
+      WHEN rt.discount_type = 'fixed' AND COALESCE(rt.discount_value, 0) > 0 AND ${SUB} > 0
+        THEN ROUND(rii.line_total * MIN(rt.discount_value, ${SUB}) / NULLIF(${SUB}, 0), ${dp()})
+      ELSE 0 END`;
+
+    const inner = `SELECT rii.id, ri.ticket_id, rii.ref_id AS part_id, rii.qty, rpm.unit_cost AS unit_cost,
+        rii.unit_price, rii.line_total, 'consumed' AS status, ri.created_at, ri.created_at AS updated_at,
+        rii.name AS part_name, rp.category AS part_category, rp.sku AS part_sku,
+        rt.ticket_no, rt.customer_name, rt.customer_phone, rt.status AS ticket_status,
+        rt.created_at AS ticket_created_at, rt.delivered_at,
+        ${DISC} AS discount
+      FROM repair_invoice_items rii
+      JOIN repair_invoices ri ON rii.invoice_id = ri.id
+      JOIN repair_tickets rt ON ri.ticket_id = rt.id
+      LEFT JOIN repair_parts rp ON rp.id = rii.ref_id
+      LEFT JOIN repair_parts_movements rpm ON rpm.part_id = rii.ref_id
+        AND rpm.type = 'consume'
+        AND rpm.note LIKE '%تذكرة #' || rt.ticket_no || '%'
+      WHERE ${scope('rii', url)} AND rii.type = 'part'`;
+
+    const args = [];
+    let where = '';
+    if (from) { where += ' AND date(COALESCE(rt.delivered_at, ri.created_at)) >= date(?)'; args.push(from); }
+    if (to) { where += ' AND date(COALESCE(rt.delivered_at, ri.created_at)) <= date(?)'; args.push(to); }
+
+    return conn.prepare(`SELECT b.id, b.ticket_id, b.part_id, b.qty, b.unit_cost, b.unit_price,
+        b.status, b.created_at, b.updated_at, b.part_name, b.part_category, b.part_sku,
+        b.ticket_no, b.customer_name, b.customer_phone, b.ticket_status, b.ticket_created_at,
+        b.delivered_at, b.discount,
+        ROUND(b.line_total - b.discount, ${dp()}) AS total_price
+      FROM (${inner}${where}) b
+      ORDER BY COALESCE(b.delivered_at, b.created_at) DESC`).all(...args);
+  }
+
+  // ── repairs/damaged-parts — db.js:34216 ───────────────────────
+  // قطع الغيار التي أُتلفت على تذاكر الصيانة، بتاريخ تسجيل التلف (حركة
+  // `damaged` إن وُجدت، وإلا تاريخ تحديث القطعة). ربط الحركة بالقطعة
+  // بالتكرار داخل المفتاح نفسه — مطابقة صفوف لا حساب مال.
+  function repairsDamagedParts(url) {
+    const from = String(url.searchParams.get('from') || '').trim();
+    const to = String(url.searchParams.get('to') || '').trim();
+    const okDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && conn.prepare('SELECT date(?) AS d').get(d).d === d;
+    if (!okDay(from) || !okDay(to)) {
+      return { __status: 400, error: 'صيغة التاريخ غير صحيحة (from/to = YYYY-MM-DD)' };
+    }
+    if (from > to) return { __status: 400, error: 'تاريخ البداية بعد تاريخ النهاية' };
+
+    const parts = conn.prepare(`
+      SELECT rtp.id, rtp.ticket_id, rtp.part_id, rtp.qty, rtp.unit_cost, rtp.created_at, rtp.updated_at,
+             ROUND(rtp.qty * rtp.unit_cost, ${dp()}) AS loss,
+             rp.name AS part_name, rt.ticket_no, rt.assigned_tech_name, rt.branch_id
+      FROM repair_ticket_parts rtp
+      JOIN repair_tickets rt ON rt.id = rtp.ticket_id
+      LEFT JOIN repair_parts rp ON rp.id = rtp.part_id
+      WHERE rtp.status = 'damaged' AND ${scope('rt', url)}
+      ORDER BY rtp.ticket_id, rtp.id
+    `).all();
+
+    const ticketIds = [...new Set(parts.map((r) => r.ticket_id))];
+    const movesByKey = new Map();
+    const eventsByTicket = new Map();
+    if (ticketIds.length) {
+      const ph = ticketIds.map(() => '?').join(',');
+      for (const m of conn.prepare(`SELECT id, ticket_id, part_id, qty, unit_cost, note, created_at
+          FROM repair_parts_movements WHERE type = 'damaged' AND ticket_id IN (${ph}) ORDER BY id`).all(...ticketIds)) {
+        const k = `${m.ticket_id}:${m.part_id}:${m.qty}:${m.unit_cost}`;
+        if (!movesByKey.has(k)) movesByKey.set(k, []);
+        movesByKey.get(k).push(m);
+      }
+      for (const e of conn.prepare(`SELECT id, ticket_id, note, created_by, created_at FROM repair_events
+          WHERE event_type = 'note' AND note LIKE '🗑️ قطعة تالفة: %' AND ticket_id IN (${ph}) ORDER BY id`).all(...ticketIds)) {
+        if (!eventsByTicket.has(e.ticket_id)) eventsByTicket.set(e.ticket_id, []);
+        eventsByTicket.get(e.ticket_id).push(e);
+      }
+    }
+
+    const used = new Map();
+    for (const r of parts) {
+      const k = `${r.ticket_id}:${r.part_id}:${r.qty}:${r.unit_cost}`;
+      const i = used.get(k) || 0;
+      used.set(k, i + 1);
+      r._move = (movesByKey.get(k) || [])[i] || null;
+    }
+    const ordered = parts.slice().sort((a, b) =>
+      (a._move ? a._move.id : Infinity) - (b._move ? b._move.id : Infinity) || a.id - b.id);
+    for (const r of ordered) {
+      const evs = eventsByTicket.get(r.ticket_id) || [];
+      const prefix = `🗑️ قطعة تالفة: ${r.part_name} ×${r.qty} `;
+      const idx = evs.findIndex((e) => !e._used && String(e.note).startsWith(prefix));
+      if (idx >= 0) { evs[idx]._used = true; r._event = evs[idx]; } else r._event = null;
+    }
+
+    const items = [];
+    for (const r of parts) {
+      const damagedAt = r._move ? r._move.created_at : (r.updated_at || r.created_at);
+      const day = String(damagedAt || '').slice(0, 10);
+      if (!(day >= from && day <= to)) continue;
+      // خصم الفني على القطعة (لو اتسجّل) — `damagedPartDeduction` عندهم
+      const d = conn.prepare(`
+        SELECT d.id, d.employee_id, d.amount, d.status, d.applied_salary_id, d.applied_at, d.created_at,
+               e.name AS employee_name
+        FROM employee_deductions d LEFT JOIN employees e ON e.id = d.employee_id
+        WHERE d.repair_ticket_part_id = ?`).get(r.id) || null;
+      const state = !d ? null : (d.status === 'applied' ? 'applied' : (d.applied_salary_id ? 'reserved' : 'pending'));
+      items.push({
+        ticket_part_id: r.id,
+        ticket_id: r.ticket_id,
+        ticket_no: r.ticket_no || null,
+        part_id: r.part_id,
+        part_name: r.part_name || null,
+        qty: r.qty,
+        unit_cost: r.unit_cost,
+        loss: r.loss,
+        damaged_at: damagedAt || null,
+        date_source: r._move ? 'movement' : 'ticket_part',
+        note: r._move ? (r._move.note || null) : null,
+        technician_name: r.assigned_tech_name || null,
+        recorded_by: r._event ? r._event.created_by : null,
+        branch_id: r.branch_id,
+        charged_to: d ? 'technician' : 'shop',
+        damage_charge: d ? {
+          deduction_id: d.id, employee_id: d.employee_id, employee_name: d.employee_name || null,
+          amount: d.amount, status: state, can_undo: state === 'pending',
+          applied_at: d.applied_at || null, created_at: d.created_at || null,
+        } : null,
+        in_parts_cost: true,
+      });
+    }
+    items.sort((a, b) => String(b.damaged_at).localeCompare(String(a.damaged_at)) || b.ticket_part_id - a.ticket_part_id);
+
+    // المجاميع من نفس الصفوف، في SQL
+    const ids = items.map((r) => r.ticket_part_id);
+    let totals = { total_qty: 0, total_loss: 0, charged_to_technicians: 0 };
+    if (ids.length) {
+      const ph = ids.map(() => '?').join(',');
+      totals = conn.prepare(`
+        SELECT COALESCE(SUM(rtp.qty), 0) AS total_qty,
+               ROUND(COALESCE(SUM(rtp.qty * rtp.unit_cost), 0), ${dp()}) AS total_loss,
+               (SELECT ROUND(COALESCE(SUM(ed.amount), 0), ${dp()}) FROM employee_deductions ed
+                 WHERE ed.repair_ticket_part_id IN (${ph})) AS charged_to_technicians
+        FROM repair_ticket_parts rtp WHERE rtp.id IN (${ph})`).get(...ids, ...ids) || totals;
+    }
+
+    return {
+      items,
+      count: items.length,
+      total_qty: totals.total_qty,
+      total_loss: totals.total_loss,
+      charged_to_technicians: totals.charged_to_technicians,
+    };
+  }
+
+  // ── accessory-history/:id — db.js:10828 ───────────────────────
+  // الشكل: {accessory, movements, warehouse_name}. السجل كامل بلا سقف:
+  // هو «تاريخ منتج» يُقرأ كاملًا لا صفحة.
+  function accessoryHistory(id) {
+    const accId = Number(id);
+    if (!accId) return { __status: 400, error: 'رقم الصنف غير صحيح' };
+    const acc = conn.prepare('SELECT * FROM accessories WHERE id = ?').get(accId);
+    if (!acc) return { __status: 404, error: 'الصنف غير موجود' };
+
+    // ⚠️ عندهم `LEFT JOIN users u` — جدول المستخدمين الفعلي عندنا `auth_users`
+    // (المرحلة 13). `users` يبقى فارغًا، فالربط به كان يُرجع اسمًا فارغًا دائمًا.
+    const movements = conn.prepare(`
+      SELECT am.id, am.type, am.quantity, am.quantity_before, am.quantity_after,
+             am.unit_price, am.total_price, am.paid_amount, am.payment_method,
+             am.client_name, am.notes, am.reason, am.status, am.created_at,
+             am.invoice_number, c.name AS client_full_name, s.name AS supplier_name,
+             au.username
+      FROM accessory_movements am
+      LEFT JOIN clients c ON c.id = am.client_id
+      LEFT JOIN suppliers s ON s.id = am.supplier_id
+      LEFT JOIN auth_users au ON au.id = am.user_id
+      WHERE am.accessory_id = ?
+      ORDER BY am.created_at ASC, am.id ASC
+    `).all(accId);
+
+    const wh = acc.warehouse_id
+      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(acc.warehouse_id)
+      : null;
+
+    return {
+      accessory: {
+        id: acc.id, name: acc.name, brand: acc.brand, barcode: acc.barcode,
+        sku: acc.sku, short_code: acc.short_code, quantity: acc.quantity,
+        purchase_price: acc.purchase_price, sell_price: acc.sell_price,
+        status: acc.status, is_active: acc.is_active, created_at: acc.created_at,
+      },
+      movements,
+      warehouse_name: wh ? wh.name : null,
+    };
+  }
+
+  // ── device-history/:id — db.js:10868 ──────────────────────────
+  // الشكل: {device_id, purchase, sale, transfers, damaged, supplier, source,
+  //         source_name, warehouse_name}.
+  function deviceHistory(id) {
+    const devId = Number(id);
+    if (!devId) return { __status: 400, error: 'رقم الجهاز غير صحيح' };
+    const device = conn.prepare('SELECT * FROM devices WHERE id = ?').get(devId);
+    if (!device) return { __status: 404, error: 'الجهاز غير موجود' };
+
+    const purchase = conn.prepare(`
+      SELECT p.id, p.created_at, p.total_cost, p.paid_now, p.payment_method,
+             p.source_type, p.party_name, p.party_phone, p.purchase_type,
+             p.ntra_tax, p.notes, p.supplier_id,
+             s.name AS supplier_name, s.phone AS supplier_phone,
+             0 AS attachments_count
+      FROM purchases p
+      LEFT JOIN suppliers s ON s.id = p.supplier_id
+      WHERE p.device_id = ?
+      ORDER BY p.id DESC LIMIT 1
+    `).get(devId) || null;
+
+    const sale = conn.prepare(`
+      SELECT sa.id, sa.created_at, sa.sell_price, sa.discount, sa.paid_now,
+             sa.status, sa.returned_at, sa.refund_amount, sa.return_reason,
+             sa.customer_name, sa.customer_phone, sa.invoice_number,
+             sa.username, c.name AS client_name
+      FROM sales sa
+      LEFT JOIN clients c ON c.id = sa.client_id
+      WHERE sa.device_id = ?
+      ORDER BY sa.id DESC LIMIT 1
+    `).get(devId) || null;
+
+    const transfers = conn.prepare(`
+      SELECT wt.id, wt.created_at, wt.created_by, wt.notes,
+             wf.name AS from_warehouse, wto.name AS to_warehouse
+      FROM warehouse_transfers wt
+      LEFT JOIN warehouses wf ON wf.id = wt.from_warehouse_id
+      LEFT JOIN warehouses wto ON wto.id = wt.to_warehouse_id
+      WHERE wt.item_type = 'device' AND wt.item_id = ? AND wt.status = 'completed'
+      ORDER BY wt.created_at ASC
+    `).all(devId);
+
+    const damaged = conn.prepare(`
+      SELECT created_at, reason, total_loss, created_by
+      FROM damaged_items WHERE item_type = 'device' AND item_id = ?
+      ORDER BY id DESC LIMIT 1
+    `).get(devId) || null;
+
+    const wh = device.warehouse_id
+      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(device.warehouse_id)
+      : null;
+    const supplier = device.supplier_id
+      ? conn.prepare('SELECT id, name, phone FROM suppliers WHERE id = ?').get(device.supplier_id)
+      : null;
+
+    return {
+      device_id: devId,
+      purchase,
+      sale,
+      transfers,
+      damaged,
+      supplier,
+      source: device.source || null,
+      source_name: device.source_name || null,
+      warehouse_name: wh ? wh.name : null,
+    };
+  }
+
+  // ── repair-part-history/:id — db.js:10781 ─────────────────────
+  // الشكل: {part, movements, source, warehouse_name}. المصدر = أول حركة دخول.
+  function repairPartHistory(id) {
+    const partId = Number(id);
+    if (!partId) return { __status: 400, error: 'رقم القطعة غير صحيح' };
+    const part = conn.prepare('SELECT * FROM repair_parts WHERE id = ?').get(partId);
+    if (!part) return { __status: 404, error: 'القطعة غير موجودة' };
+
+    const movements = conn.prepare(`
+      SELECT m.id, m.type, m.qty, m.unit_cost, m.note, m.created_at, m.ticket_id,
+             m.reference_type, m.reference_id, m.status,
+             s.name AS supplier_name, rt.ticket_no,
+             CASE WHEN m.reference_type = 'invoice' THEN pi.invoice_number ELSE NULL END AS invoice_number
+      FROM repair_parts_movements m
+      LEFT JOIN suppliers s ON s.id = m.supplier_id
+      LEFT JOIN repair_tickets rt ON rt.id = m.ticket_id
+      LEFT JOIN purchase_invoices pi ON m.reference_type = 'invoice' AND pi.id = m.reference_id
+      WHERE m.part_id = ?
+      ORDER BY m.created_at ASC, m.id ASC
+    `).all(partId);
+
+    const IN_KINDS = ['in', 'initial', 'import', 'transfer_in', 'adjust', 'quick'];
+    const firstIn = movements.find((m) => m.qty > 0 && IN_KINDS.includes(String(m.type)))
+      || movements.find((m) => m.qty > 0) || null;
+    const partSupplier = part.supplier_id
+      ? conn.prepare('SELECT name FROM suppliers WHERE id = ?').get(part.supplier_id)
+      : null;
+    const source = firstIn ? {
+      type: firstIn.type,
+      created_at: firstIn.created_at,
+      supplier_name: firstIn.supplier_name || (partSupplier ? partSupplier.name : null),
+      invoice_number: firstIn.invoice_number || null,
+      note: firstIn.note || null,
+    } : {
+      type: null, created_at: part.created_at,
+      supplier_name: partSupplier ? partSupplier.name : null,
+      invoice_number: null, note: null,
+    };
+
+    const wh = part.warehouse_id
+      ? conn.prepare('SELECT name FROM warehouses WHERE id = ?').get(part.warehouse_id)
+      : null;
+
+    return {
+      part: {
+        id: part.id, name: part.name, category: part.category, sku: part.sku, barcode: part.barcode,
+        color: part.color, qty: part.qty, min_qty: part.min_qty, unit_cost: part.unit_cost,
+        sell_price: part.sell_price, created_at: part.created_at, supplier_id: part.supplier_id,
+      },
+      movements,
+      source,
+      warehouse_name: wh ? wh.name : null,
+    };
+  }
+
+  // ── invoice/:number — db.js:8234 ──────────────────────────────
+  // الشكل: مستند واحد بأصنافه وإجمالياته. رقم `RET-…` مستند **مرتجع**
+  // مستقل، لا الفاتورة الأصلية.
+  //
+  // ⚠️ الإجماليات كلها `SUM` في SQL على نفس الاتحاد الذي يُنتج الأصناف —
+  // عندهم تُجمع في JS.
+  const INVOICE_ITEM_COLS = `sale_id, item_type, item_id, item_name, type, model, storage, ram, color,
+    condition, imei1, imei2, battery_health, battery_cycles, has_box, ntra_tax,
+    cost, price, discount, extra_fees, vat_amount, vat_rate, payment_methods, paid_now,
+    username, seller_name, status, refund_amount, return_reason, returned_at,
+    return_invoice_number, customer_name, customer_phone, client_id, buyer_supplier_id,
+    client_name, created_at, payment_method, quantity, unit_price`;
+
+  function invoiceByNumber(number) {
+    const num = String(number || '').trim();
+    if (!num) return { __status: 400, error: 'رقم الفاتورة مطلوب' };
+
+    // ── مستند مرتجع: أصنافه هي الصفوف التي تحمل `return_invoice_number` ──
+    const retCount = conn.prepare('SELECT COUNT(*) AS n FROM sales WHERE return_invoice_number = ?').get(num).n;
+    if (retCount > 0) {
+      const items = conn.prepare(`
+        SELECT s.id AS sale_id, 'device' AS item_type, s.device_id AS item_id,
+               d.type || ' ' || d.model AS item_name, d.type, d.model, d.storage, d.color,
+               d.ram, d.battery_health, d.battery_cycles, d.condition, d.has_box, d.ntra_tax,
+               d.imei1, d.imei2, d.purchase_cost AS cost,
+               s.refund_amount AS price, s.sell_price AS original_price,
+               0 AS discount, 0 AS extra_fees,
+               s.payment_methods, s.paid_now, s.status,
+               s.refund_amount, s.return_reason, s.returned_at,
+               s.return_invoice_number, s.invoice_number AS source_invoice_number,
+               s.customer_name, s.customer_phone, s.client_id, s.buyer_supplier_id,
+               c.name AS client_name, s.created_at, s.payment_method, 1 AS quantity
+        FROM sales s
+        LEFT JOIN devices d ON s.device_id = d.id
+        LEFT JOIN clients c ON s.client_id = c.id
+        WHERE s.return_invoice_number = ?
+        ORDER BY s.id
+      `).all(num);
+
+      const f = items[0] || {};
+      const totals = conn.prepare(`
+        SELECT COALESCE(SUM(s.refund_amount), 0) AS total_refund
+        FROM sales s WHERE s.return_invoice_number = ?`).get(num) || {};
+
+      return {
+        invoice_number: num,
+        is_return: true,
+        return_invoice_number: num,
+        source_invoice_number: f.source_invoice_number || null,
+        customer_name: f.customer_name || f.client_name || (f.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
+        is_supplier: Boolean(f.buyer_supplier_id),
+        customer_phone: f.customer_phone || '',
+        client_id: f.client_id,
+        client_name: f.client_name,
+        created_at: f.returned_at || f.created_at,
+        sold_at: f.created_at,
+        return_reason: f.return_reason || null,
+        payment_method: f.payment_method,
+        payment_methods: f.payment_methods,
+        items,
+        total_amount: totals.total_refund,
+        total_paid: 0,
+        total_discount: 0,
+        total_extra_fees: 0,
+        total_vat: 0,
+        total_refunded: totals.total_refund,
+        devices_count: items.length,
+        accessories_count: 0,
+        repair_parts_count: 0,
+        status: 'returned',
+      };
+    }
+
+    // ── الفاتورة: ثلاث مصادر بأعمدة واحدة ────────────────────────
+    const deviceSql = `SELECT s.id AS sale_id, 'device' AS item_type, s.device_id AS item_id,
+        d.type || ' ' || d.model AS item_name, d.type, d.model, d.storage, d.color,
+        d.ram, d.battery_health, d.battery_cycles, d.condition, d.has_box, d.ntra_tax,
+        d.imei1, d.imei2, d.purchase_cost AS cost, s.sell_price AS price, s.discount,
+        COALESCE(s.extra_fees, 0) AS extra_fees, COALESCE(s.vat_amount, 0) AS vat_amount,
+        COALESCE(s.vat_rate, 0) AS vat_rate, s.payment_methods, s.paid_now, s.username,
+        COALESCE(s.seller_employee_name, au.full_name, s.username) AS seller_name,
+        s.status, s.refund_amount, s.return_reason, s.returned_at, s.return_invoice_number,
+        s.customer_name, s.customer_phone, s.client_id, s.buyer_supplier_id, c.name AS client_name,
+        s.created_at, s.payment_method, 1 AS quantity, s.sell_price AS unit_price
+      FROM sales s
+      LEFT JOIN auth_users au ON au.username = s.username
+      LEFT JOIN devices d ON d.id = s.device_id
+      LEFT JOIN clients c ON c.id = s.client_id
+      WHERE s.invoice_number = ?`;
+
+    const accessorySql = `SELECT am.id AS sale_id, 'accessory' AS item_type, am.accessory_id AS item_id,
+        a.name AS item_name, a.category AS type, a.name AS model, NULL AS storage, NULL AS color,
+        NULL AS ram, NULL AS battery_health, NULL AS battery_cycles, NULL AS condition,
+        NULL AS has_box, NULL AS ntra_tax, NULL AS imei1, NULL AS imei2,
+        a.purchase_price AS cost, am.total_price AS price, COALESCE(am.discount, 0) AS discount,
+        COALESCE(am.extra_fees, 0) AS extra_fees, COALESCE(am.vat_amount, 0) AS vat_amount,
+        COALESCE(am.vat_rate, 0) AS vat_rate, am.payment_methods, am.paid_amount AS paid_now, am.username,
+        COALESCE(am.seller_employee_name, au.full_name, am.username) AS seller_name,
+        COALESCE(am.status, 'completed') AS status, am.refund_amount, am.return_reason, am.returned_at,
+        NULL AS return_invoice_number, NULL AS customer_name, NULL AS customer_phone,
+        am.client_id, NULL AS buyer_supplier_id, c.name AS client_name,
+        am.created_at, am.payment_method, ABS(am.quantity) AS quantity, am.unit_price
+      FROM accessory_movements am
+      LEFT JOIN auth_users au ON au.username = am.username
+      LEFT JOIN accessories a ON a.id = am.accessory_id
+      LEFT JOIN clients c ON c.id = am.client_id
+      WHERE am.type = 'sale' AND am.invoice_number = ?`;
+
+    const partSql = `SELECT rps.id AS sale_id, 'repair_part' AS item_type, rps.part_id AS item_id,
+        rp.name AS item_name, rp.category AS type, rp.name AS model, NULL AS storage, NULL AS color,
+        NULL AS ram, NULL AS battery_health, NULL AS battery_cycles, NULL AS condition,
+        NULL AS has_box, NULL AS ntra_tax, NULL AS imei1, NULL AS imei2,
+        rp.unit_cost AS cost, rps.total_price AS price, COALESCE(rps.discount, 0) AS discount,
+        COALESCE(rps.extra_fees, 0) AS extra_fees, COALESCE(rps.vat_amount, 0) AS vat_amount,
+        COALESCE(rps.vat_rate, 0) AS vat_rate, rps.payment_methods, rps.paid_amount AS paid_now, rps.username,
+        COALESCE(rps.seller_employee_name, au.full_name, rps.username) AS seller_name,
+        COALESCE(rps.status, 'completed') AS status, rps.refund_amount, rps.return_reason, rps.returned_at,
+        NULL AS return_invoice_number, NULL AS customer_name, NULL AS customer_phone,
+        rps.client_id, NULL AS buyer_supplier_id, c.name AS client_name,
+        rps.created_at, rps.payment_method, ABS(rps.quantity) AS quantity, rps.unit_price
+      FROM repair_parts_pos_sales rps
+      LEFT JOIN auth_users au ON au.username = rps.username
+      LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+      LEFT JOIN clients c ON c.id = rps.client_id
+      WHERE rps.invoice_number = ?`;
+
+    const union = `${deviceSql} UNION ALL ${accessorySql} UNION ALL ${partSql}`;
+    // ترتيبهم عندهم: الأجهزة ثم الإكسسوار ثم قطع الغيار (`[...deviceItems, ...]`)،
+    // و`first` هو صفّ الجهاز — وهو مصدر اسم العميل والبائع في المستند.
+    const items = conn.prepare(`
+      SELECT ${INVOICE_ITEM_COLS} FROM (${union})
+      ORDER BY CASE item_type WHEN 'device' THEN 1 WHEN 'accessory' THEN 2 ELSE 3 END, created_at, sale_id
+    `).all(num, num, num);
+    if (!items.length) return { __status: 404, error: 'الفاتورة غير موجودة' };
+
+    const totals = conn.prepare(`
+      SELECT COALESCE(SUM(price), 0) AS total_amount,
+             COALESCE(SUM(paid_now), 0) AS total_paid,
+             COALESCE(SUM(discount), 0) AS total_discount,
+             COALESCE(SUM(extra_fees), 0) AS total_extra_fees,
+             COALESCE(SUM(vat_amount), 0) AS total_vat,
+             COALESCE(SUM(refund_amount), 0) AS total_refunded,
+             COUNT(CASE WHEN item_type = 'device' THEN 1 END) AS devices_count,
+             COALESCE(SUM(CASE WHEN item_type = 'accessory' THEN quantity ELSE 0 END), 0) AS accessories_count,
+             COALESCE(SUM(CASE WHEN item_type = 'repair_part' THEN quantity ELSE 0 END), 0) AS repair_parts_count,
+             COUNT(CASE WHEN COALESCE(status, 'completed') = 'returned' THEN 1 END) AS returned_items,
+             COUNT(*) AS all_items
+      FROM (${union})`).get(num, num, num) || {};
+
+    const note = conn.prepare('SELECT note FROM invoice_notes WHERE invoice_number = ?').get(num);
+    const first = items[0];
+    const vatItem = items.find((i) => i.vat_amount > 0);
+
+    return {
+      invoice_number: num,
+      customer_name: first.customer_name || first.client_name
+        || (first.buyer_supplier_id ? 'مورد' : 'عميل نقدي'),
+      is_supplier: Boolean(first.buyer_supplier_id),
+      customer_phone: first.customer_phone || '',
+      client_id: first.client_id,
+      client_name: first.client_name,
+      seller_name: first.seller_name || first.username || null,
+      invoice_note: (note && note.note) || null,
+      created_at: first.created_at,
+      payment_method: first.payment_method,
+      payment_methods: first.payment_methods,
+      items,
+      total_amount: totals.total_amount,
+      total_paid: totals.total_paid,
+      total_discount: totals.total_discount,
+      total_extra_fees: totals.total_extra_fees,
+      total_vat: totals.total_vat,
+      vat_rate: vatItem ? vatItem.vat_rate : 0,
+      total_refunded: totals.total_refunded,
+      devices_count: totals.devices_count,
+      accessories_count: totals.accessories_count,
+      repair_parts_count: totals.repair_parts_count,
+      status: totals.all_items > 0 && totals.returned_items === totals.all_items ? 'returned'
+        : totals.returned_items > 0 ? 'partially_returned' : 'completed',
+    };
+  }
+
+  // ── cash-in-shop — `stats.cashInShop` (db/stats.js:508) ───────
+  // الخزنة + الدرج. الدرج = حركة `cash_ledger` بعد آخر تقفيل شفت للفرع،
+  // فما قبل التقفيل اتحوّل للخزنة أصلًا ولا يُعدّ مرتين.
+  function cashInShopView(url) {
+    const safe = safeBalanceFull(url).balance;
+    const drawerRow = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN cl.kind = 'in' THEN cl.amount ELSE -cl.amount END), 0) AS total
+      FROM cash_ledger cl
+      WHERE ${scope('cl', url)}
+        AND datetime(cl.created_at) > COALESCE(
+              (SELECT MAX(datetime(sc.closed_at)) FROM shift_closings sc
+               WHERE sc.branch_id = cl.branch_id), '0000-01-01 00:00:00')
+    `).get() || {};
+    const last = conn.prepare(
+      `SELECT MAX(datetime(sc.closed_at)) AS closed_at FROM shift_closings sc WHERE ${scope('sc', url)}`
+    ).get();
+    const total = conn.prepare('SELECT ROUND(COALESCE(?, 0) + COALESCE(?, 0), ?) AS v')
+      .get(safe, drawerRow.total, dp()).v;
+    return {
+      safe_balance: safe,
+      drawer_balance: drawerRow.total,
+      total,
+      drawer_since: (last && last.closed_at) || null,
+    };
+  }
+
+  // ── general-accounts-summary — db.js:32743 ────────────────────
+  // الشكل: {success, position, summary:{…}, clients, suppliers, partners,
+  //         safeWallets, clientsBreakdown, clientsAging}
+  //
+  // ⚠️ كل رقم من مصدره الكانوني: العملاء من `clientBalanceSQL`، الموردون من
+  // `supplierBalanceSQL`، الخزينة من `safeFlowSelect`، المحافظ من استعلام
+  // المحافظ نفسه. لا معادلة منسوخة رابعة هنا.
+  // ⚠️ رصيد الشريك = الاستثمار − المسحوبات. النِسَب **نِسَب** لا تُجمع على
+  // الفلوس (خطأ عندهم اتصلّح: شريك 30% + 20% كان بيتزوّد 50 جنيه على رصيده).
+  function generalAccountsSummary(url) {
+    const CB = clientBalanceSQL('c');
+    const SB = `ROUND(${supplierBalanceSQL('s')}, ${dp()})`;
+    const LIVE_S = supplierLiveWhere('s');
+
+    const clientAgg = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN bal > 0 THEN bal ELSE 0 END), 0) AS receivable,
+             COALESCE(SUM(CASE WHEN bal < 0 THEN -bal ELSE 0 END), 0) AS credit,
+             COALESCE(SUM(bal), 0) AS net,
+             COUNT(CASE WHEN bal > 0 THEN 1 END) AS debtors,
+             COUNT(*) AS cnt
+      FROM (SELECT ${CB} AS bal FROM clients c WHERE ${scope('c', url)})
+    `).get() || {};
+
+    const supplierAgg = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN bal > 0 THEN bal ELSE 0 END), 0) AS payable,
+             COALESCE(SUM(bal), 0) AS net,
+             COUNT(CASE WHEN bal > 0 THEN 1 END) AS creditors,
+             COUNT(*) AS cnt
+      FROM (SELECT ${SB} AS bal FROM suppliers s WHERE ${LIVE_S} AND ${scope('s', url)})
+    `).get() || {};
+
+    const cash = cashInShopView(url);
+    const wallets = safeWalletBalances(url);
+
+    const partnersData = conn.prepare(`
+      SELECT COALESCE(SUM(investment_amount), 0) AS total_investment,
+             COALESCE(SUM(total_withdrawals), 0) AS total_withdrawals,
+             COUNT(*) AS cnt
+      FROM partners WHERE status = 'active'
+    `).get() || {};
+
+    const partnersPending = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN d.net_payable IS NOT NULL THEN MAX(d.net_payable, 0) ELSE d.total_share END), 0) AS total
+      FROM partner_profit_distributions d
+      JOIN partners p ON p.id = d.partner_id
+      WHERE d.status = 'pending' AND p.status = 'active'
+    `).get() || {};
+
+    const TOP = 50;
+    const clients = conn.prepare(`
+      SELECT id, name, phone, balance, created_at FROM (
+        SELECT c.id, c.name, c.phone, ${CB} AS balance, c.created_at
+        FROM clients c WHERE ${scope('c', url)}
+      ) WHERE balance <> 0 ORDER BY balance DESC LIMIT ${TOP}
+    `).all();
+
+    const suppliers = conn.prepare(`
+      SELECT id, name, phone, balance FROM (
+        SELECT s.id, s.name, s.phone, ${SB} AS balance
+        FROM suppliers s WHERE ${LIVE_S} AND ${scope('s', url)}
+      ) WHERE balance <> 0 ORDER BY balance DESC LIMIT ${TOP}
+    `).all();
+
+    const partners = conn.prepare(`
+      SELECT p.id, p.name, p.phone, p.investment_amount, p.total_withdrawals,
+             p.profit_share_devices, p.profit_share_accessories,
+             ROUND(COALESCE(p.investment_amount, 0) - COALESCE(p.total_withdrawals, 0), ${dp()}) AS balance,
+             (SELECT COALESCE(SUM(d.total_share), 0)
+                FROM partner_profit_distributions d
+               WHERE d.partner_id = p.id AND d.status = 'pending') AS pending_distributions
+      FROM partners p WHERE p.status = 'active' ORDER BY balance DESC
+    `).all();
+
+    // ── تفكيك الذمم بالمصدر ──────────────────────────────────────
+    const one = (sql) => {
+      const r = conn.prepare(sql).get();
+      return r ? r.total : 0;
+    };
+    const clientsBreakdown = {
+      opening_balance: one('SELECT COALESCE(SUM(opening_balance), 0) AS total FROM clients'),
+      device_debts: one(`SELECT COALESCE(SUM(CASE WHEN s.status = 'completed'
+          THEN (s.sell_price - s.discount + COALESCE(s.extra_fees, 0) - s.paid_now) ELSE 0 END), 0) AS total
+        FROM sales s WHERE ${scope('s', url)} AND s.client_id IS NOT NULL`),
+      accessory_debts: one(`SELECT COALESCE(SUM((am.total_price - am.paid_amount) * ${unreturnedShareSQL('am')}), 0) AS total
+        FROM accessory_movements am WHERE am.client_id IS NOT NULL AND am.type = 'sale'
+          AND (am.total_price - am.paid_amount) > 0 AND (am.status IS NULL OR am.status <> 'returned')`),
+      repair_parts_debts: one(`SELECT COALESCE(SUM(CASE WHEN rps.status = 'returned' THEN 0
+          WHEN (rps.total_price - rps.paid_amount) > 0
+          THEN (rps.total_price - rps.paid_amount) * ${unreturnedShareSQL('rps')} ELSE 0 END), 0) AS total
+        FROM repair_parts_pos_sales rps WHERE rps.client_id IS NOT NULL`),
+      repair_service_debts: one(`SELECT COALESCE(SUM(
+          CASE
+            WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0
+              THEN COALESCE(rt.total_cost, rt.package_price, 0) * (1 - MIN(rt.discount_value, 100) / 100.0)
+            WHEN rt.discount_type = 'fixed' AND COALESCE(rt.discount_value, 0) > 0
+              THEN MAX(0, COALESCE(rt.total_cost, rt.package_price, 0) - rt.discount_value)
+            ELSE COALESCE(rt.total_cost, rt.package_price, 0)
+          END -
+          COALESCE((SELECT SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END)
+                    FROM repair_payments rp WHERE rp.ticket_id = rt.id), 0)
+        ), 0) AS total
+        FROM repair_tickets rt WHERE ${scope('rt', url)} AND rt.client_id IS NOT NULL
+          AND rt.status NOT IN ('cancelled', 'refunded') AND COALESCE(rt.cancel_pending, 0) = 0
+          AND (COALESCE(rt.ledger_defer, 0) = 0 OR rt.status = 'delivered')`),
+      transfer_debts: one(`SELECT COALESCE(SUM(mt.transfer_amount + mt.commission), 0) AS total
+        FROM money_transfers mt WHERE ${scope('mt', url)} AND mt.client_id IS NOT NULL`),
+      payments: -one(`SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
+          WHERE ${scope('st', url)} AND st.reference_type = 'client_payment' AND st.deleted_at IS NULL
+            AND st.reference_id IN (SELECT id FROM clients)`)
+        - one(`SELECT COALESCE(SUM(cl.amount), 0) AS total FROM cash_ledger cl
+          WHERE ${scope('cl', url)} AND cl.kind = 'in' AND cl.ref LIKE 'client_payment_%'
+            AND CAST(REPLACE(cl.ref, 'client_payment_', '') AS INTEGER) IN (SELECT id FROM clients)`),
+      payouts: one(`SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
+        WHERE ${scope('st', url)} AND st.reference_type = 'client_payout' AND st.deleted_at IS NULL
+          AND st.reference_id IN (SELECT id FROM clients)`),
+      adjustments: one(`SELECT COALESCE(SUM(ca.amount), 0) AS total FROM client_adjustments ca
+        WHERE ca.deleted_at IS NULL AND ca.client_id IN (SELECT c.id FROM clients c WHERE ${scope('c', url)})`),
+    };
+    // الفرق المتبقي يُقال صراحةً بدل أن يبقى غامضًا
+    const bdSum = conn.prepare(`
+      SELECT ROUND(COALESCE(@a, 0) + COALESCE(@b, 0) + COALESCE(@c, 0) + COALESCE(@d, 0)
+                 + COALESCE(@e, 0) + COALESCE(@f, 0) + COALESCE(@g, 0) + COALESCE(@h, 0)
+                 + COALESCE(@i, 0) + COALESCE(@j, 0), @dp) AS s`)
+      .get({
+        a: clientsBreakdown.opening_balance, b: clientsBreakdown.device_debts,
+        c: clientsBreakdown.accessory_debts, d: clientsBreakdown.repair_parts_debts,
+        e: clientsBreakdown.repair_service_debts, f: clientsBreakdown.transfer_debts,
+        g: clientsBreakdown.payments, h: clientsBreakdown.payouts,
+        i: clientsBreakdown.adjustments, j: 0, dp: dp(),
+      }).s;
+    clientsBreakdown._net = clientAgg.net;
+    clientsBreakdown._unexplained = conn.prepare('SELECT ROUND(COALESCE(?, 0) - COALESCE(?, 0), ?) AS v')
+      .get(bdSum, clientAgg.net, dp()).v;
+
+    // ── تقادم الديون: من تاريخ نشوء القيد المدين نفسه ────────────
+    const clientsAging = conn.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN julianday('now','localtime') - julianday(created_at) <= 30 THEN debt ELSE 0 END), 0) AS current,
+        COALESCE(SUM(CASE WHEN julianday('now','localtime') - julianday(created_at) > 30
+          AND julianday('now','localtime') - julianday(created_at) <= 60 THEN debt ELSE 0 END), 0) AS days_30,
+        COALESCE(SUM(CASE WHEN julianday('now','localtime') - julianday(created_at) > 60
+          AND julianday('now','localtime') - julianday(created_at) <= 90 THEN debt ELSE 0 END), 0) AS days_60,
+        COALESCE(SUM(CASE WHEN julianday('now','localtime') - julianday(created_at) > 90
+          AND julianday('now','localtime') - julianday(created_at) <= 120 THEN debt ELSE 0 END), 0) AS days_90,
+        COALESCE(SUM(CASE WHEN julianday('now','localtime') - julianday(created_at) > 120 THEN debt ELSE 0 END), 0) AS over_90
+      FROM (
+        SELECT (sell_price - discount + COALESCE(extra_fees, 0) - paid_now) AS debt, created_at
+          FROM sales WHERE ${scope('', url)} AND client_id IS NOT NULL AND status = 'completed'
+            AND (sell_price - discount + COALESCE(extra_fees, 0) - paid_now) > 0
+        UNION ALL
+        SELECT (total_price - paid_amount) AS debt, created_at FROM accessory_movements
+          WHERE ${scope('', url)} AND client_id IS NOT NULL AND type = 'sale'
+            AND (total_price - paid_amount) > 0 AND (status IS NULL OR status <> 'returned')
+        UNION ALL
+        SELECT (CASE WHEN status = 'returned' THEN 0 WHEN (total_price - paid_amount) > 0
+                THEN (total_price - paid_amount) ELSE 0 END) AS debt, created_at FROM repair_parts_pos_sales
+          WHERE ${scope('', url)} AND client_id IS NOT NULL
+            AND (CASE WHEN status = 'returned' THEN 0 WHEN (total_price - paid_amount) > 0
+                 THEN (total_price - paid_amount) ELSE 0 END) > 0
+        UNION ALL
+        SELECT (transfer_amount + commission) AS debt, created_at FROM money_transfers
+          WHERE ${scope('', url)} AND client_id IS NOT NULL
+        UNION ALL
+        SELECT opening_balance AS debt, created_at FROM clients
+          WHERE ${scope('', url)} AND opening_balance > 0
+        UNION ALL
+        SELECT amt AS debt, created_at FROM (
+          SELECT (CASE
+              WHEN rt.discount_type = 'percentage' AND COALESCE(rt.discount_value, 0) > 0
+                THEN COALESCE(rt.total_cost, rt.package_price, 0) * (1 - MIN(rt.discount_value, 100) / 100.0)
+              WHEN rt.discount_type = 'fixed' AND COALESCE(rt.discount_value, 0) > 0
+                THEN MAX(0, COALESCE(rt.total_cost, rt.package_price, 0) - rt.discount_value)
+              ELSE COALESCE(rt.total_cost, rt.package_price, 0)
+            END -
+            COALESCE((SELECT SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END)
+                      FROM repair_payments rp WHERE rp.ticket_id = rt.id), 0)) AS amt,
+            rt.created_at
+          FROM repair_tickets rt
+          WHERE ${scope('rt', url)} AND rt.client_id IS NOT NULL
+            AND rt.status NOT IN ('cancelled', 'refunded') AND COALESCE(rt.cancel_pending, 0) = 0
+            AND (COALESCE(rt.ledger_defer, 0) = 0 OR rt.status = 'delivered')
+        ) WHERE amt > 0
+      )
+    `).get();
+
+    // ── الموقف المالي (لينا − علينا) ─────────────────────────────
+    const NOT_FIXED = (col) => `(${col} IS NULL OR ${col} NOT IN (SELECT id FROM warehouses WHERE type = 'fixed_assets'))`;
+    const dev = conn.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(purchase_cost), 0) AS cost,
+        COALESCE(SUM(expected_price), 0) AS retail
+      FROM devices WHERE ${scope('', url)} AND status = 'in_stock' AND ${NOT_FIXED('warehouse_id')}`).get() || {};
+    const acc = conn.prepare(`SELECT COALESCE(SUM(quantity), 0) AS n,
+        COALESCE(SUM(quantity * COALESCE(purchase_price, 0)), 0) AS cost,
+        COALESCE(SUM(quantity * COALESCE(NULLIF(sell_price, 0), sale_price, 0)), 0) AS retail
+      FROM accessories WHERE ${scope('', url)} AND is_active = 1 AND quantity > 0 AND ${NOT_FIXED('warehouse_id')}`).get() || {};
+    const partsInv = conn.prepare(`SELECT COALESCE(SUM(qty), 0) AS n,
+        COALESCE(SUM(qty * COALESCE(unit_cost, 0)), 0) AS cost,
+        COALESCE(SUM(qty * COALESCE(sell_price, 0)), 0) AS retail
+      FROM repair_parts WHERE ${scope('', url)} AND qty > 0 AND ${NOT_FIXED('warehouse_id')}`).get() || {};
+    const tw = conn.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(balance), 0) AS bal
+      FROM transfer_wallets WHERE ${scope('', url)} AND is_active = 1`).get() || {};
+    const repairBox = conn.prepare(`SELECT COUNT(*) AS n,
+        COALESCE(SUM(CASE WHEN rp.kind = 'refund' THEN -rp.amount ELSE rp.amount END), 0) AS bal
+      FROM repair_payments rp
+      WHERE ${scope('rp', url)}
+        AND rp.created_at > COALESCE((SELECT MAX(c.closed_at) FROM repair_day_closings c
+          WHERE c.branch_id IS rp.branch_id AND (c.reopened_at IS NULL OR c.reopened_at = '')), '0000-01-01 00:00:00')`).get() || {};
+    const loans = conn.prepare(`SELECT COALESCE(SUM(lr.amount - COALESCE((SELECT SUM(lp.amount) FROM safe_transactions lp
+          WHERE lp.deleted_at IS NULL AND lp.type = 'withdrawal' AND lp.sub_type = 'loan_payment'
+            AND lp.reference_type = 'loan' AND lp.reference_id = lr.id), 0)), 0) AS outstanding
+      FROM safe_transactions lr
+      WHERE lr.deleted_at IS NULL AND lr.type = 'deposit' AND lr.sub_type = 'loan_received' AND ${scope('lr', url)}`).get() || {};
+
+    // أرصدة المحافظ بالنوع — من استعلام المحافظ نفسه
+    const wb = walletBalanceSql(url);
+    const byTypeRows = conn.prepare(`
+      SELECT COALESCE(type, 'cash') AS t, ROUND(SUM(balance), ${dp()}) AS v
+      FROM (${wb.sql}) GROUP BY COALESCE(type, 'cash')`).all();
+    const byType = { cash: 0, mobile_wallet: 0, bank: 0 };
+    for (const r of byTypeRows) byType[r.t in byType ? r.t : 'cash'] = r.v;
+
+    const suppliersOweUs = conn.prepare('SELECT MAX(0, COALESCE(?, 0) - COALESCE(?, 0)) AS v')
+      .get(supplierAgg.payable, supplierAgg.net).v;
+
+    const assets = [
+      { key: 'devices', label: 'الأجهزة في المخزن (بالتكلفة)', amount: dev.cost, hint: `${dev.n} جهاز` },
+      { key: 'accessories', label: 'الإكسسوار (بالتكلفة)', amount: acc.cost, hint: `${acc.n} قطعة` },
+      { key: 'repair_parts', label: 'قطع الغيار (بالتكلفة)', amount: partsInv.cost, hint: `${partsInv.n} قطعة` },
+      { key: 'receivable', label: 'حسابات العملاء (ليك عندهم)', amount: clientAgg.receivable, hint: `${clientAgg.debtors} عميل مدين` },
+      { key: 'suppliers_owe', label: 'موردين عليهم فلوس ليك', amount: suppliersOweUs },
+      { key: 'drawer', label: 'النقدية بالدرج', amount: cash.drawer_balance, hint: 'من آخر تقفيل شفت' },
+      { key: 'repair_box', label: 'تحصيلات صيانة لسه ماتقفلتش', amount: repairBox.bal, hint: `${repairBox.n} دفعة` },
+      { key: 'safe_cash', label: 'النقدية بالخزينة', amount: byType.cash },
+      { key: 'mobile_wallets', label: 'المحافظ الإلكترونية', amount: byType.mobile_wallet },
+      { key: 'bank', label: 'الحسابات البنكية', amount: byType.bank },
+      { key: 'transfer_wallets', label: 'أرصدة محافظ التحويلات', amount: tw.bal, hint: `${tw.n} محفظة` },
+    ];
+    const liabilities = [
+      { key: 'payable', label: 'حسابات الموردين (ليهم عندك)', amount: supplierAgg.payable, hint: `${supplierAgg.creditors} مورد دائن` },
+      { key: 'clients_credit', label: 'أرصدة دائنة للعملاء', amount: clientAgg.credit },
+      { key: 'loans', label: 'قروض لسه ماتسددتش', amount: loans.outstanding },
+      { key: 'partners_pending', label: 'أرباح شركاء متوزّعة ومادفعتش', amount: partnersPending.total },
+    ];
+
+    const assetSum = assets.reduce((t, x) => t + x.amount, 0);
+    const liabSum = liabilities.reduce((t, x) => t + x.amount, 0);
+    const pos = conn.prepare(`
+      SELECT ROUND(@ta, @dp) AS total_assets, ROUND(@tl, @dp) AS total_liabilities,
+             ROUND(@ta - @tl, @dp) AS net,
+             ROUND(@dev + @acc + @parts, @dp) AS inventory_total,
+             ROUND(@drawer + @box + @cash + @mobile + @bank + @tw, @dp) AS liquid_total`)
+      .get({
+        ta: assetSum, tl: liabSum, dp: dp(),
+        dev: dev.cost, acc: acc.cost, parts: partsInv.cost,
+        drawer: cash.drawer_balance, box: repairBox.bal, cash: byType.cash,
+        mobile: byType.mobile_wallet, bank: byType.bank, tw: tw.bal,
+      });
+    const position = {
+      assets, liabilities,
+      total_assets: pos.total_assets,
+      total_liabilities: pos.total_liabilities,
+      net: pos.net,
+      inventory_total: pos.inventory_total,
+      liquid_total: pos.liquid_total,
+      at: new Date().toISOString(),
+    };
+
+    // التقريب في SQL: `rr()` عندهم `Math.round` في JS
+    const summary = conn.prepare(`
+      SELECT ROUND(@receivable, @dp) AS totalClientsBalance,
+             ROUND(@credit, @dp) AS clientsCreditBalance,
+             ROUND(@cnet, @dp) AS clientsNetBalance,
+             ROUND(@payable, @dp) AS totalSuppliersBalance,
+             ROUND(@snet, @dp) AS suppliersNetBalance,
+             ROUND(@safe, @dp) AS totalSafeBalance,
+             ROUND(@drawer, @dp) AS drawerBalance,
+             ROUND(@cash, @dp) AS cashInShop,
+             ROUND(@pbal, @dp) AS totalPartnersBalance,
+             ROUND(@ppend, @dp) AS partnersPendingDistributions,
+             @ccnt AS clientsCount, @dcnt AS debtorsCount,
+             @scnt AS suppliersCount, @crcnt AS creditorsCount, @pcnt AS partnersCount`)
+      .get({
+        receivable: clientAgg.receivable, credit: clientAgg.credit, cnet: clientAgg.net,
+        payable: supplierAgg.payable, snet: supplierAgg.net,
+        safe: cash.safe_balance, drawer: cash.drawer_balance, cash: cash.total,
+        pbal: partnersData.total_investment - partnersData.total_withdrawals,
+        ppend: partnersPending.total, dp: dp(),
+        ccnt: clientAgg.cnt, dcnt: clientAgg.debtors,
+        scnt: supplierAgg.cnt, crcnt: supplierAgg.creditors, pcnt: partnersData.cnt,
+      });
+
+    return {
+      success: true,
+      position,
+      summary,
+      clients, suppliers, partners,
+      safeWallets: wallets,
+      clientsBreakdown,
+      clientsAging,
+    };
+  }
+
+  // ── partner-calculate-profits — db.js:16855 (POST) ────────────
+  // الشكل: {ok, month, summary:{…}, distributions:[…]}.
+  //
+  // كل الأرباح بشظايا `statsSelect` نفسها (الأجهزة/الإكسسوار/قطع POS)،
+  // والصيانة = إيراد التذاكر المسلَّمة − تكلفة قطعها. الخصومات =
+  // `profitExpenseWhere` (بلا مسحوبات المالك وبلا رأسمالي) + رواتب **برّه**
+  // الخزنة فقط — الرواتب داخل الخزنة محسوبة في المصروفات أصلًا، فجمعها
+  // مرتين هو الخطأ الذي كان يخصم الراتب مرتين.
+  //
+  // ⚠️ كل نسبة/توزيع هنا في SQL: النسبة على مال عملية على مال.
+  function partnerCalculateProfits(body) {
+    const p = body || {};
+    const month = String(p.month || '').trim();
+    const rangeFrom = String(p.from || '').trim();
+    const rangeTo = String(p.to || '').trim();
+
+    if (month) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return { __status: 400, error: 'صيغة الشهر لازم تكون YYYY-MM' };
+      }
+    } else {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rangeFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(rangeTo)) {
+        return { __status: 400, error: 'حدّد month بصيغة YYYY-MM أو from/to بصيغة YYYY-MM-DD' };
+      }
+      if (rangeFrom > rangeTo) return { __status: 400, error: 'بداية الفترة بعد نهايتها' };
+    }
+
+    const startDate = month ? `${month}-01` : rangeFrom;
+    const endDate = month
+      ? conn.prepare("SELECT date(@s, '+1 month', '-1 day') AS d").get({ s: startDate }).d
+      : rangeTo;
+    const range = { start: startDate, end: endDate };
+    const ALL = '1=1';
+
+    const partners = conn.prepare(`
+      SELECT * FROM partners WHERE status = 'active'
+        AND (COALESCE(profit_share_devices, 0) > 0 OR COALESCE(profit_share_accessories, 0) > 0
+          OR COALESCE(profit_share_repair_parts, 0) > 0 OR COALESCE(profit_share_repairs, 0) > 0
+          OR COALESCE(profit_share_transfers, 0) > 0 OR COALESCE(profit_share_other, 0) > 0
+          OR COALESCE(profit_share_all, 0) > 0)
+    `).all();
+    if (!partners.length) return { ok: false, error: 'لا يوجد شركاء نشطين' };
+
+    const devices = conn.prepare(`SELECT ${statsSelect('devices')} FROM sales s
+      LEFT JOIN devices d ON d.id = s.device_id
+      WHERE ${ALL} AND date(s.created_at) BETWEEN @start AND @end`).get(range);
+    const accessories = conn.prepare(`SELECT ${statsSelect('accessories')} FROM accessory_movements am
+      LEFT JOIN accessories a ON a.id = am.accessory_id
+      WHERE ${ALL} AND am.type = 'sale' AND date(am.created_at) BETWEEN @start AND @end`).get(range);
+    const repairParts = conn.prepare(`SELECT ${statsSelect('repair_parts_pos')} FROM repair_parts_pos_sales rps
+      LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+      WHERE ${ALL} AND date(rps.created_at) BETWEEN @start AND @end`).get(range);
+
+    // الصيانة: تذاكر سُلّمت في الفترة — إيرادها ناقص تكلفة قطعها
+    const repairs = conn.prepare(`
+      SELECT COUNT(DISTINCT rt.id) AS count,
+             COALESCE(SUM(rt.total_cost), 0)
+               - COALESCE(SUM((SELECT SUM(rtp.qty * rtp.unit_cost) FROM repair_ticket_parts rtp
+                    WHERE rtp.ticket_id = rt.id AND rtp.status IN ('consumed','deducted','damaged'))), 0) AS profit
+      FROM repair_tickets rt
+      WHERE rt.id IN (SELECT ticket_id FROM repair_events
+                      WHERE event_type = 'status_change' AND to_status = 'delivered'
+                        AND date(created_at) BETWEEN @start AND @end)`).get(range);
+
+    const transfers = conn.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(commission), 0) AS profit FROM money_transfers
+      WHERE ${ALL} AND independent = 1 AND voided_at IS NULL AND date(created_at) BETWEEN @start AND @end`).get(range);
+
+    const other = conn.prepare(`
+      SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS profit FROM safe_transactions
+      WHERE ${ALL} AND deleted_at IS NULL AND type = 'deposit'
+        AND (sub_type = 'revenue' OR affects_profit = 1)
+        AND date(created_at) BETWEEN @start AND @end`).get(range);
+
+    const expenses = conn.prepare(`
+      SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
+      WHERE ${profitExpenseWhere('st')} AND st.deleted_at IS NULL AND ${ALL}
+        AND date(st.created_at) BETWEEN @start AND @end`).get(range);
+
+    const salariesInSafe = conn.prepare(`
+      SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
+      WHERE st.reference_type = 'salary' AND st.deleted_at IS NULL AND ${ALL}
+        AND date(st.created_at) BETWEEN @start AND @end`).get(range);
+
+    const salariesOutsideSafe = conn.prepare(`
+      SELECT COALESCE(SUM(es.net_salary), 0) AS total FROM employee_salaries es
+      WHERE ${ALL} AND es.payment_status = 'paid'
+        AND date(es.payment_date) BETWEEN @start AND @end
+        AND NOT EXISTS (SELECT 1 FROM safe_transactions st
+                        WHERE st.reference_type = 'salary' AND st.reference_id = es.id
+                          AND st.deleted_at IS NULL)`).get(range);
+
+    // ── الإجماليات والصافي لكل فئة — SELECT واحد ─────────────────
+    const devProfit = devices.profit;
+    const accProfit = accessories.profit;
+    const rpProfit = repairParts.profit;
+    const repProfit = repairs.profit;
+    const trProfit = transfers.profit;
+    const othProfit = other.profit;
+    const ded = expenses.total + salariesOutsideSafe.total;
+
+    const totals = conn.prepare(`
+      SELECT ROUND(@dev + @acc + @rp + @rep + @tr + @oth, @dp) AS gross,
+             ROUND(@exp + @sout, @dp) AS deductions,
+             ROUND((@dev + @acc + @rp + @rep + @tr + @oth) - (@exp + @sout), @dp) AS net,
+             ROUND(@sout, @dp) AS salaries_outside,
+             ROUND(@sin, @dp) AS salaries_in`)
+      .get({
+        dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit,
+        exp: expenses.total, sout: salariesOutsideSafe.total, sin: salariesInSafe.total, dp: dp(),
+      });
+
+    // توزيع الخصم بنسبة الربح **الموجب** فقط؛ ولو مفيش فئة موجبة يُقسم بالتساوي
+    const positiveBase = conn.prepare(
+      'SELECT MAX(@dev, 0) + MAX(@acc, 0) + MAX(@rp, 0) + MAX(@rep, 0) + MAX(@tr, 0) + MAX(@oth, 0) AS v'
+    ).get({ dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit }).v;
+
+    const netRow = conn.prepare(`
+      SELECT
+        ROUND(@dev - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@dev, 0) / @pos) ELSE @ded / 6 END, @dp) AS devices,
+        ROUND(@acc - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@acc, 0) / @pos) ELSE @ded / 6 END, @dp) AS accessories,
+        ROUND(@rp - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@rp, 0) / @pos) ELSE @ded / 6 END, @dp) AS repair_parts,
+        ROUND(@rep - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@rep, 0) / @pos) ELSE @ded / 6 END, @dp) AS repairs,
+        ROUND(@tr - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@tr, 0) / @pos) ELSE @ded / 6 END, @dp) AS transfers,
+        ROUND(@oth - CASE WHEN @ded <= 0 THEN 0
+          WHEN @pos > 0 THEN @ded * (MAX(@oth, 0) / @pos) ELSE @ded / 6 END, @dp) AS other`)
+      .get({
+        dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit,
+        ded, pos: positiveBase, dp: dp(),
+      });
+
+    // النسب الفعلية: الفرعي > 0 بيمشي، وإلا نسبة «المحل كله» للفئات الأربع
+    const EFF = (cat) => `(CASE WHEN COALESCE(p.profit_share_${cat}, 0) > 0 THEN p.profit_share_${cat}
+      WHEN ${['devices', 'accessories', 'repair_parts', 'repairs'].includes(cat) ? '1' : '0'} = 1
+        THEN COALESCE(p.profit_share_all, 0) ELSE 0 END)`;
+    // حصة سالبة تُقفل عند صفر: لا توزيع بالسالب يزيد مسحوبات الشريك بالعكس
+    const SHARE = (net, cat) => `(CASE WHEN ${EFF(cat)} > 0 THEN MAX(0, @net_${cat}) * (${EFF(cat)} / 100.0) ELSE 0 END)`;
+
+    const shares = conn.prepare(`
+      SELECT p.id AS partner_id, p.name AS partner_name, p.partnership_type,
+        ${EFF('devices')} AS profit_share_devices,
+        ${EFF('accessories')} AS profit_share_accessories,
+        ${EFF('repair_parts')} AS profit_share_repair_parts,
+        ${EFF('repairs')} AS profit_share_repairs,
+        ${EFF('transfers')} AS profit_share_transfers,
+        ${EFF('other')} AS profit_share_other,
+        COALESCE(p.profit_share_all, 0) AS profit_share_all,
+        ROUND(${SHARE(netRow.devices, 'devices')}, @dp) AS partner_devices_share,
+        ROUND(${SHARE(netRow.accessories, 'accessories')}, @dp) AS partner_accessories_share,
+        ROUND(${SHARE(netRow.repair_parts, 'repair_parts')}, @dp) AS partner_repair_parts_share,
+        ROUND(${SHARE(netRow.repairs, 'repairs')}, @dp) AS partner_repairs_share,
+        ROUND(${SHARE(netRow.transfers, 'transfers')}, @dp) AS partner_transfers_share,
+        ROUND(${SHARE(netRow.other, 'other')}, @dp) AS partner_other_share,
+        ROUND(${SHARE(netRow.devices, 'devices')} + ${SHARE(netRow.accessories, 'accessories')}
+            + ${SHARE(netRow.repair_parts, 'repair_parts')} + ${SHARE(netRow.repairs, 'repairs')}
+            + ${SHARE(netRow.transfers, 'transfers')} + ${SHARE(netRow.other, 'other')}, @dp) AS total_share
+      FROM partners p
+      WHERE p.status = 'active'
+        AND (COALESCE(p.profit_share_devices, 0) > 0 OR COALESCE(p.profit_share_accessories, 0) > 0
+          OR COALESCE(p.profit_share_repair_parts, 0) > 0 OR COALESCE(p.profit_share_repairs, 0) > 0
+          OR COALESCE(p.profit_share_transfers, 0) > 0 OR COALESCE(p.profit_share_other, 0) > 0
+          OR COALESCE(p.profit_share_all, 0) > 0)
+      ORDER BY p.id
+    `).all({
+      net_devices: netRow.devices, net_accessories: netRow.accessories,
+      net_repair_parts: netRow.repair_parts, net_repairs: netRow.repairs,
+      net_transfers: netRow.transfers, net_other: netRow.other, dp: dp(),
+    });
+
+    const distributions = shares.map((s) => Object.assign({}, s, {
+      devices_profit_gross: devProfit,
+      accessories_profit_gross: accProfit,
+      repair_parts_profit_gross: rpProfit,
+      repairs_profit_gross: repProfit,
+      transfers_profit_gross: trProfit,
+      other_profit_gross: othProfit,
+      devices_profit: netRow.devices,
+      accessories_profit: netRow.accessories,
+      repair_parts_profit: netRow.repair_parts,
+      repairs_profit: netRow.repairs,
+      transfers_profit: netRow.transfers,
+      other_profit: netRow.other,
+      other_revenue_count: other.count,
+      repair_parts_sales_count: repairParts.count,
+      repairs_count: repairs.count,
+      transfers_count: transfers.count,
+    }));
+
+    const hasNegativeNet = [netRow.devices, netRow.accessories, netRow.repair_parts,
+      netRow.repairs, netRow.transfers, netRow.other].some((v) => v < 0);
+
+    return {
+      ok: true,
+      month: month || null,
+      summary: {
+        devices_sales_count: devices.count,
+        devices_profit_gross: devProfit,
+        devices_profit: netRow.devices,
+        accessories_sales_count: accessories.count,
+        accessories_profit_gross: accProfit,
+        accessories_profit: netRow.accessories,
+        repair_parts_sales_count: repairParts.count,
+        repair_parts_profit_gross: rpProfit,
+        repair_parts_profit: netRow.repair_parts,
+        repairs_count: repairs.count,
+        repairs_profit_gross: repProfit,
+        repairs_profit: netRow.repairs,
+        other_revenue_count: other.count,
+        other_profit_gross: othProfit,
+        other_profit: netRow.other,
+        transfers_count: transfers.count,
+        transfers_profit_gross: trProfit,
+        transfers_profit: netRow.transfers,
+        total_expenses: expenses.total,
+        total_salaries: totals.salaries_outside,
+        salaries_in_safe: totals.salaries_in,
+        salaries_outside_safe: totals.salaries_outside,
+        total_deductions: totals.deductions,
+        gross_profit: totals.gross,
+        net_profit: totals.net,
+        has_negative_net: hasNegativeNet,
+        period: { from: startDate, to: endDate },
+      },
+      distributions,
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // تقرير الضريبة ولقطة الزكاة — db.js:32371 · :32598
+  //
+  // الأول يقرأ من ثلاثة مصادر بضريبة مسجَّلة، والثاني يجمع النقدية
+  // والمخزون والديون في لقطة واحدة. كلاهما كان «قيد التنفيذ» في الشاشة،
+  // وهما آخر مسارين تناديهما تبويبات التقارير.
+  // ══════════════════════════════════════════════════════════════════
+
+  // ══════════════════════════════════════════════════════════════════
+  // تعديل بند في فاتورة — db.js:9235 · PUT /edit-invoice-item
+  //
+  // آخر مسار تناديه شاشة التقارير (زرّ «تعديل الفاتورة» في تبويب
+  // الفواتير ← `js/invoice-edit.js`). كتابة، لا قراءة: يعدّل السعر والخصم
+  // والمدفوع، ويعكس قيد الدرج القديم ويكتب الجديد، ويسجّل التعديل في
+  // `audit_log`.
+  //
+  // كل مبلغ يُحسب **داخل SQL**: الضريبة (`vatInsideGross` للأجهزة،
+  // `vatOnNet` لغيرها)، والإجمالي، والربح. الكود يمرّر المدخلات ويقرأ
+  // الصفّ بعد الكتابة — لا ضرب ولا طرح على المال هنا (t94).
+  // ══════════════════════════════════════════════════════════════════
+
+  /**
+   * يكتب سطر تدقيق — `logAudit` عندهم.
+   *
+   * `user_id` يبقى NULL دائمًا: العمود مربوط بمفتاح خارجي إلى جدولهم
+   * `users` وهو فاضي عندنا (المستخدمون في `auth_users`). كتابة معرّف
+   * هناك كانت سترمي FOREIGN KEY. فالفاعل يُسجَّل في `details` بالاسم.
+   */
+  function auditWrite(action, details) {
+    conn.prepare('INSERT INTO audit_log (action, details) VALUES (?, ?)')
+      .run(action, JSON.stringify(details));
+  }
+
+  /** الآجل على صفّ = الإجمالي − المدفوع (ولا سالب) — في SQL. */
+  function dueOf(gross, off, paid) {
+    return conn.prepare('SELECT MAX(@g - @o - MAX(@p, 0), 0) AS due').get({ g: gross, o: off, p: paid }).due;
+  }
+
+  /**
+   * فرق الآجل على دفتر المورد — `supplierSaleEditAdjust` (db.js:1838).
+   * قيد فرق واحد فقط؛ قيد البيع الأصلي لا يُلمس.
+   */
+  function supplierEditAdjust(supplierId, oldDue, newDue, invoiceNumber, refId, user) {
+    if (!supplierId) return;
+    const row = conn.prepare(`
+      SELECT ROUND(@new - @old, 2) AS diff,
+             ABS(ROUND(@new - @old, 2)) AS abs_diff,
+             ABS(ROUND(@new - @old, 2)) >= 0.005 AS moves`).get({ new: newDue, old: oldDue });
+    if (!row.moves) return;
+    conn.prepare(`
+      INSERT INTO supplier_transactions (supplier_id, type, amount, reference_type, reference_id, notes, created_by)
+      VALUES (?, ?, ?, 'pos_sale_edit', ?, ?, ?)`)
+      .run(supplierId, row.diff < 0 ? 'sale_return' : 'sale', row.abs_diff, refId,
+        `تعديل فاتورة بيعة للمورد${invoiceNumber ? ' - فاتورة ' + invoiceNumber : ''} (${user})`, user);
+  }
+
+  /**
+   * كلمة مرور مدير نشِط — `checkPassword` عندهم، على جدولنا `auth_users`
+   * (جدولهم `users` فاضي عندنا). الدور يُقرأ من `auth_roles` بالربط.
+   */
+  function adminPasswordOk(password) {
+    const rows = conn.prepare(`
+      SELECT u.password_hash, u.password_salt FROM auth_users u
+      JOIN auth_roles r ON r.id = u.role_id
+      WHERE u.is_active = 1 AND r.name IN ('admin', 'manager')`).all();
+    return rows.some((u) => verifyPassword(password, u.password_hash, u.password_salt));
+  }
+
+  function editInvoiceItem(body, session) {
+    const dp = Number(readSetting('decimal_places') || 2);
+    const num = (v) => Number(v);
+    const saleId = num(body.sale_id);
+    const itemType = String(body.item_type || '').trim();
+    const invoiceNumber = String(body.invoice_number || '').trim();
+    const editReason = String(body.edit_reason || '').trim();
+    const sell = num(body.new_sell_price);
+    const off = num(body.new_discount);
+    const settled = num(body.new_paid_amount);
+    const actor = session && session.username ? session.username : null;
+    const actorId = session && session.userId ? session.userId : null;
+
+    if (!saleId || !itemType || !invoiceNumber) return { __status: 400, error: 'بيانات ناقصة' };
+    if (!editReason) return { __status: 400, error: 'سبب التعديل مطلوب' };
+    if (!['device', 'accessory', 'repair_part'].includes(itemType)) {
+      return { __status: 400, error: 'نوع العنصر غير صحيح' };
+    }
+    const bad = [sell, off, settled].some((v) => !Number.isFinite(v) || v < 0);
+    if (bad) return { __status: 400, error: 'القيم الجديدة غير صحيحة' };
+
+    if (itemType === 'device') {
+      const row = conn.prepare('SELECT * FROM sales WHERE id = ? AND invoice_number = ?').get(saleId, invoiceNumber);
+      if (!row) return { __status: 404, error: 'عملية البيع غير موجودة' };
+      if (row.status === 'returned') return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
+
+      const chk = conn.prepare(`
+        SELECT ROUND(@sell - @off, @dp) AS net,
+               @off > @sell AS off_over,
+               @settled > (@sell - @off) AS settled_over`).get({ sell, off, settled, dp });
+      if (chk.off_over) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز السعر' };
+      if (chk.settled_over) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
+
+      // حدّ الائتمان — يُحسب على الصفوف الأخرى + الآجل الجديد، في SQL.
+      if (row.client_id) {
+        const credit = conn.prepare(`
+          SELECT c.credit_limit AS lim,
+                 COALESCE((SELECT SUM(CASE WHEN s2.status = 'completed'
+                             THEN (s2.sell_price - COALESCE(s2.discount, 0) - COALESCE(s2.paid_now, 0))
+                             ELSE 0 END)
+                           FROM sales s2 WHERE s2.client_id = c.id AND s2.id <> @id), 0)
+                 + (@sell - @off - @settled) AS projected
+          FROM clients c WHERE c.id = @cid`).get({ id: saleId, cid: row.client_id, sell, off, settled });
+        if (credit && credit.lim > 0 && credit.projected > credit.lim) {
+          return { __status: 400, error: `تجاوز حد الائتمان (${credit.lim})` };
+        }
+      }
+
+      const oldEntries = conn.prepare(`
+        SELECT * FROM cash_ledger
+        WHERE ref = 'sale' AND kind = 'in' AND (note LIKE ? OR note LIKE ?)`)
+        .all(`sale#${saleId}%`, `%فاتورة#${saleId}%`);
+
+      withTransaction(conn, () => {
+        conn.prepare(`
+          UPDATE sales
+             SET sell_price = @sell, discount = @off, paid_now = @settled,
+                 vat_amount = ROUND((@sell - @off) - (@sell - @off) / (1 + COALESCE(vat_rate, 0) / 100.0), @dp)
+           WHERE id = @id`).run({ sell, off, settled, dp, id: saleId });
+
+        for (const e of oldEntries) {
+          conn.prepare(`
+            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, category)
+            VALUES ('out', ?, 'sale_edit_reversal', ?, ?, ?, ?, ?, ?, 'sale_edit:device')`)
+            .run(e.amount, `عكس: ${e.note} (تعديل بواسطة ${actor || '—'})`,
+              e.wallet_type || 'cash', e.wallet_id,
+              e.user_id != null ? e.user_id : actorId,
+              e.username != null ? e.username : actor,
+              e.shift_id != null ? e.shift_id : null);
+        }
+
+        if (settled > 0) {
+          const primary = oldEntries[0] || null;
+          const device = conn.prepare('SELECT type, model, storage, color FROM devices WHERE id = ?').get(row.device_id);
+          const label = device ? [device.type, device.model, device.storage, device.color].filter(Boolean).join(' - ') : 'جهاز';
+          conn.prepare(`
+            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id)
+            VALUES ('in', ?, 'sale', ?, ?, ?, ?, ?, ?)`)
+            .run(settled, `بيع ${label} (معدّل بواسطة ${actor || '—'}) - فاتورة#${saleId}`,
+              primary ? (primary.wallet_type || 'cash') : 'cash',
+              primary ? primary.wallet_id : null,
+              primary && primary.user_id != null ? primary.user_id : (row.user_id != null ? row.user_id : actorId),
+              primary && primary.username != null ? primary.username : actor,
+              primary && primary.shift_id != null ? primary.shift_id : null);
+          conn.prepare('UPDATE sales SET payment_methods = ? WHERE id = ?')
+            .run(JSON.stringify([{ method: primary ? (primary.wallet_type || 'cash') : 'cash', amount: settled }]), saleId);
+        } else {
+          conn.prepare('UPDATE sales SET payment_methods = NULL WHERE id = ?').run(saleId);
+        }
+
+        supplierEditAdjust(row.buyer_supplier_id,
+          dueOf(row.sell_price, 0, row.paid_now || 0),
+          dueOf(sell, off, settled), invoiceNumber, saleId, actor);
+      });
+
+      const after = conn.prepare('SELECT sell_price, discount, paid_now, vat_amount FROM sales WHERE id = ?').get(saleId);
+      auditWrite('INVOICE_ITEM_EDITED', {
+        invoice_number: invoiceNumber, sale_id: saleId, item_type: itemType,
+        old_values: { sell_price: row.sell_price, discount: row.discount || 0, paid_now: row.paid_now || 0 },
+        new_values: after, edit_reason: editReason, edited_by: actor,
+      });
+      return {
+        ok: true,
+        sale_id: saleId,
+        item_type: itemType,
+        old_values: { sell_price: row.sell_price, discount: row.discount || 0, paid_now: row.paid_now || 0 },
+        new_values: { sell_price: after.sell_price, discount: after.discount, paid_now: after.paid_now },
+      };
+    }
+
+    // ── الإكسسوار وقطعة الصيانة: نفس القاعدة، والفرق عمود الربح ──
+    const table = itemType === 'accessory' ? 'accessory_movements' : 'repair_parts_pos_sales';
+    const paidColumn = itemType === 'accessory' ? 'paid_amount' : 'paid_amount';
+    const row = conn.prepare(`SELECT * FROM ${table} WHERE id = ? AND invoice_number = ?`).get(saleId, invoiceNumber);
+    if (!row) return { __status: 404, error: 'عملية البيع غير موجودة' };
+    if (row.status === 'returned') return { __status: 409, error: 'لا يمكن تعديل عنصر مرتجع' };
+
+    // net = سعر الوحدة × الكمية − الخصم · total = net + الرسوم + الضريبة
+    const calc = `
+      SELECT ROUND(@sell * ABS(COALESCE(quantity, 1)) - @off, @dp) AS net,
+             ROUND(@off - @sell * ABS(COALESCE(quantity, 1)), @dp) AS over,
+             ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
+                   + COALESCE(extra_fees, 0)
+                   + ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
+                           * COALESCE(vat_rate, 0) / 100.0, @dp), @dp) AS gross
+      FROM ${table} WHERE id = @id`;
+    const chk = conn.prepare(calc).get({ sell, off, dp, id: saleId });
+    if (chk.over > 0) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز إجمالي السعر' };
+    if (settled > chk.gross) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
+
+    const ref = itemType === 'accessory'
+      ? `accessory_sale_${saleId}`
+      : `repair_part_sale_${row.movement_id}`;
+    const oldEntries = conn.prepare("SELECT * FROM cash_ledger WHERE ref = ? AND kind = 'in'").all(ref);
+    const category = itemType === 'accessory' ? 'sale_edit:accessory' : 'sale_edit:repair_part';
+    const label = itemType === 'accessory'
+      ? (conn.prepare('SELECT name FROM accessories WHERE id = ?').get(row.accessory_id) || {}).name || 'إكسسوار'
+      : (conn.prepare('SELECT name FROM repair_parts WHERE id = ?').get(row.part_id) || {}).name || 'قطعة';
+
+    const oldValues = itemType === 'accessory'
+      ? { unit_price: row.unit_price, total_price: row.total_price, discount: row.discount || 0, paid_amount: row.paid_amount || 0 }
+      : { unit_price: row.unit_price, total_price: row.total_price, discount: row.discount || 0, paid_amount: row.paid_amount || 0, profit: row.profit || 0 };
+
+    withTransaction(conn, () => {
+      const profitSet = itemType === 'repair_part'
+        ? `, profit = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off) + COALESCE(extra_fees, 0)
+                            - COALESCE(cost_price, 0) * ABS(COALESCE(quantity, 1)), @dp)`
+        : '';
+      conn.prepare(`
+        UPDATE ${table}
+           SET unit_price = @sell,
+               discount = @off,
+               ${paidColumn} = @settled,
+               vat_amount = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
+                                  * COALESCE(vat_rate, 0) / 100.0, @dp),
+               total_price = ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
+                                   + COALESCE(extra_fees, 0)
+                                   + ROUND((@sell * ABS(COALESCE(quantity, 1)) - @off)
+                                           * COALESCE(vat_rate, 0) / 100.0, @dp), @dp)
+               ${profitSet}
+         WHERE id = @id`).run({ sell, off, settled, dp, id: saleId });
+
+      for (const e of oldEntries) {
+        conn.prepare(`
+          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id, category)
+          VALUES ('out', ?, 'sale_edit_reversal', ?, ?, ?, ?, ?, ?, ?)`)
+          .run(e.amount, `عكس: ${e.note} (تعديل بواسطة ${actor || '—'})`,
+            e.wallet_type || 'cash', e.wallet_id,
+            e.user_id != null ? e.user_id : actorId,
+            e.username != null ? e.username : actor,
+            e.shift_id != null ? e.shift_id : null, category);
+      }
+
+      if (settled > 0) {
+        const primary = oldEntries[0] || null;
+        conn.prepare(`
+          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username, shift_id)
+          VALUES ('in', ?, ?, ?, ?, ?, ?, ?, ?)`)
+          .run(settled, ref, `بيع ${label} (معدّل بواسطة ${actor || '—'})`,
+            primary ? (primary.wallet_type || 'cash') : 'cash',
+            primary ? primary.wallet_id : null,
+            primary && primary.user_id != null ? primary.user_id : (row.user_id != null ? row.user_id : actorId),
+            primary && primary.username != null ? primary.username : actor,
+            primary && primary.shift_id != null ? primary.shift_id : null);
+        conn.prepare(`UPDATE ${table} SET payment_methods = ? WHERE id = ?`)
+          .run(JSON.stringify([{ method: primary ? (primary.wallet_type || 'cash') : 'cash', amount: settled }]), saleId);
+      } else {
+        conn.prepare(`UPDATE ${table} SET payment_methods = NULL WHERE id = ?`).run(saleId);
+      }
+
+      supplierEditAdjust(row.buyer_supplier_id,
+        dueOf(row.total_price, 0, row.paid_amount || 0),
+        dueOf(chk.gross, 0, settled), invoiceNumber, saleId, actor);
+    });
+
+    const after = conn.prepare(`SELECT unit_price, total_price, discount, paid_amount FROM ${table} WHERE id = ?`).get(saleId);
+    auditWrite('INVOICE_ITEM_EDITED', {
+      invoice_number: invoiceNumber, sale_id: saleId, item_type: itemType,
+      old_values: oldValues, new_values: after, edit_reason: editReason, edited_by: actor,
+    });
+    return {
+      ok: true,
+      sale_id: saleId,
+      item_type: itemType,
+      old_values: oldValues,
+      new_values: { unit_price: after.unit_price, total_price: after.total_price, discount: after.discount, paid_amount: after.paid_amount },
+    };
+  }
+
+  /**
+   * `vatConfig` — db.js:477 · الإعدادات بمفتاحيها، والنسبة الافتراضية ١٤.
+   */
+  function vatConfig() {
+    const enabled = readSetting('vatEnabled');
+    const rate = Number(readSetting('vatRate'));
+    return { enabled: enabled === 'true' || enabled === true, rate: (Number.isFinite(rate) && rate > 0) ? rate : 14 };
+  }
+
+  /**
+   * GET /vat-report — db.js:32371.
+   *
+   * نسبة الصفّ الذي **لم يُرجع** (`net`) تُضرب في المبلغ داخل SQL، لا في
+   * JS: `taxable` و`vat` مبالغ، وضربها في نسبة هنا كان كسرًا لقاعدة t94.
+   * فالصفّ يخرج جاهزًا بثلاثة أعمدة محسوبة، والجمع بعدها `SUM`.
+   */
+  function vatReport(url) {
+    const from = url.searchParams.get('from') || null;
+    const to = url.searchParams.get('to') || null;
+    const dp = Number(readSetting('decimal_places') || 2);
+    const range = (col) => (from ? ` AND date(${col}) >= date(@from)` : '') + (to ? ` AND date(${col}) <= date(@to)` : '');
+    const args = {};
+    if (from) args.from = from;
+    if (to) args.to = to;
+
+    // `EXPR.x.net` يشير إلى الأسماء الداخلية (`s` · `am` · `rps`)، فالحساب
+    // يجري داخل الاستعلام الفرعي ويخرج عمودًا واحدًا هو `ta.net`.
+    const part = `
+      ROUND(1 - ta.net, ${dp}) AS returned_ratio,
+      ROUND(COALESCE(ta.taxable_gross, 0) * ta.net, ${dp}) AS taxable,
+      ROUND(COALESCE(ta.vat_gross, 0) * ta.net, ${dp}) AS vat,
+      ROUND(COALESCE(ta.vat_gross, 0) * (1 - ta.net), ${dp}) AS vat_returned`;
+
+    const union = `
+      SELECT ta.id, ta.invoice_number, ta.created_at, ta.kind, ta.status, ta.item, ta.customer,
+             ${part}
+      FROM (SELECT s.id, s.invoice_number, s.created_at, 'device' AS kind, s.status,
+                   (d.type || ' ' || COALESCE(d.model, '')) AS item,
+                   COALESCE(c.name, NULLIF(TRIM(COALESCE(s.customer_name, '')), '')) AS customer,
+                   (COALESCE(s.sell_price, 0) - COALESCE(s.discount, 0) - COALESCE(s.vat_amount, 0)) AS taxable_gross,
+                   COALESCE(s.vat_amount, 0) AS vat_gross,
+                   ${EXPR.devices.net} AS net
+            FROM sales s
+            LEFT JOIN devices d ON d.id = s.device_id
+            LEFT JOIN clients c ON c.id = s.client_id
+            WHERE COALESCE(s.vat_amount, 0) > 0 AND ${scope('s', url)}${range('s.created_at')}) ta
+      UNION ALL
+      SELECT ta.id, ta.invoice_number, ta.created_at, ta.kind, ta.status, ta.item, ta.customer,
+             ${part}
+      FROM (SELECT am.id, am.invoice_number, am.created_at, 'accessory' AS kind, am.status,
+                   (a.name || ' × ' || ABS(COALESCE(am.quantity, 0))) AS item,
+                   COALESCE(c.name, NULLIF(TRIM(COALESCE(am.client_name, '')), '')) AS customer,
+                   (ABS(COALESCE(am.total_price, 0)) - COALESCE(am.extra_fees, 0) - COALESCE(am.vat_amount, 0)) AS taxable_gross,
+                   COALESCE(am.vat_amount, 0) AS vat_gross,
+                   ${EXPR.accessories.net} AS net
+            FROM accessory_movements am
+            LEFT JOIN accessories a ON a.id = am.accessory_id
+            LEFT JOIN clients c ON c.id = am.client_id
+            WHERE am.type = 'sale' AND COALESCE(am.vat_amount, 0) > 0 AND ${scope('am', url)}${range('am.created_at')}) ta
+      UNION ALL
+      SELECT ta.id, ta.invoice_number, ta.created_at, ta.kind, ta.status, ta.item, ta.customer,
+             ${part}
+      FROM (SELECT rps.id, rps.invoice_number, rps.created_at, 'repair_part' AS kind, rps.status,
+                   (rp.name || ' × ' || ABS(COALESCE(rps.quantity, 0))) AS item,
+                   COALESCE(c.name, NULLIF(TRIM(COALESCE(rps.client_name, '')), '')) AS customer,
+                   (COALESCE(rps.total_price, 0) - COALESCE(rps.extra_fees, 0) - COALESCE(rps.vat_amount, 0)) AS taxable_gross,
+                   COALESCE(rps.vat_amount, 0) AS vat_gross,
+                   ${EXPR.repair_parts_pos.net} AS net
+            FROM repair_parts_pos_sales rps
+            LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+            LEFT JOIN clients c ON c.id = rps.client_id
+            WHERE COALESCE(rps.vat_amount, 0) > 0 AND ${scope('rps', url)}${range('rps.created_at')}) ta`;
+
+    // مفتاح الفاتورة: رقمها، أو `kind-id` حين لا رقم — نفس قاعدة عدّهم.
+    const invKey = `COALESCE(NULLIF(invoice_number, ''), kind || '-' || id)`;
+    const liveInvoice = `CASE WHEN returned_ratio < 1 THEN ${invKey} END`;
+
+    const totals = conn.prepare(`
+      SELECT COUNT(*) AS rows,
+             COUNT(DISTINCT ${liveInvoice}) AS invoices,
+             COALESCE(SUM(taxable), 0) AS taxable,
+             COALESCE(SUM(vat), 0) AS vat,
+             COALESCE(SUM(vat_returned), 0) AS vat_returned
+      FROM (${union}) u`).get(args);
+
+    const byKind = {};
+    for (const r of conn.prepare(`
+      SELECT kind, COUNT(*) AS rows,
+             COALESCE(SUM(taxable), 0) AS taxable,
+             COALESCE(SUM(vat), 0) AS vat,
+             COALESCE(SUM(vat_returned), 0) AS vat_returned
+      FROM (${union}) u GROUP BY kind`).all(args)) {
+      byKind[r.kind] = { rows: r.rows, taxable: r.taxable, vat: r.vat, vat_returned: r.vat_returned };
+    }
+
+    const byDay = conn.prepare(`
+      SELECT SUBSTR(created_at, 1, 10) AS day,
+             COUNT(DISTINCT ${liveInvoice}) AS invoices,
+             COALESCE(SUM(taxable), 0) AS taxable,
+             COALESCE(SUM(vat), 0) AS vat
+      FROM (${union}) u GROUP BY day ORDER BY day`).all(args);
+
+    const invoices = conn.prepare(`
+      SELECT id, invoice_number, created_at, kind, status, item, customer,
+             taxable, vat, vat_returned, returned_ratio
+      FROM (${union}) u ORDER BY created_at DESC LIMIT 1000`).all(args);
+
+    const cfg = vatConfig();
+    return {
+      from,
+      to,
+      enabled: cfg.enabled,
+      rate: cfg.rate,
+      totals: {
+        invoices: totals.invoices,
+        rows: totals.rows,
+        taxable: totals.taxable,
+        vat: totals.vat,
+        vat_returned: totals.vat_returned,
+      },
+      by_kind: byKind,
+      by_day: byDay,
+      invoices,
+    };
+  }
+
+  /**
+   * GET /zakat-business-snapshot — db.js:32598.
+   *
+   * لقطة الأصول المتداولة: النقدية (خزنة + درج + محافظ التحويل)، وقيمة
+   * المخزون بسعر الجملة ثم البيع ثم التكلفة، والديون المدينة والدائنة.
+   * كل مجموع في SQL. الأرشيف (عميل/مورد `is_active = 0` أو محذوف) خارج
+   * الحساب — نفس شرطهم، وإلا كبر وعاء الزكاة بدينٍ شطبه المحل.
+   */
+  function zakatBusinessSnapshot(url) {
+    const CB = clientBalanceSQL('c');
+    const SB = supplierBalanceSQL('s');
+    const LIVE_C = `c.is_active = 1 AND c.deleted_at IS NULL`;
+    const LIVE_S = `s.is_active = 1 AND s.deleted_at IS NULL`;
+
+    const cash = cashInShopView(url);
+    const wallets = safeWalletBalances(url);
+
+    const transferRows = conn.prepare(`
+      SELECT name, balance AS value
+      FROM transfer_wallets
+      WHERE ${scope('', url)} AND is_active = 1 AND balance > 0
+      ORDER BY balance DESC, name`).all();
+    const transferWallets = conn.prepare(`
+      SELECT COALESCE(SUM(balance), 0) AS total
+      FROM transfer_wallets
+      WHERE ${scope('', url)} AND is_active = 1 AND balance > 0`).get().total;
+
+    const receivables = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN bal > 0 THEN bal ELSE 0 END), 0) AS total
+      FROM (SELECT ${CB} AS bal FROM clients c WHERE ${LIVE_C} AND ${scope('c', url)})`).get().total;
+
+    const payables = conn.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN bal > 0 THEN bal ELSE 0 END), 0) AS total
+      FROM (SELECT ${SB} AS bal FROM suppliers s WHERE ${LIVE_S} AND ${scope('s', url)})`).get().total;
+
+    const receivableRows = conn.prepare(`
+      SELECT name, bal AS value FROM (
+        SELECT c.name, ${CB} AS bal FROM clients c WHERE ${LIVE_C} AND ${scope('c', url)}
+      ) WHERE bal > 0 ORDER BY bal DESC, name`).all();
+    const payableRows = conn.prepare(`
+      SELECT name, bal AS value FROM (
+        SELECT s.name, ${SB} AS bal FROM suppliers s WHERE ${LIVE_S} AND ${scope('s', url)}
+      ) WHERE bal > 0 ORDER BY bal DESC, name`).all();
+
+    // التقييم: الجملة، ثم البيع، ثم التكلفة. الأصول الثابتة ليست للبيع.
+    const devicesValue = conn.prepare(`
+      SELECT COALESCE(SUM(
+        MAX(COALESCE(d.quantity, 1), 0) *
+        COALESCE(NULLIF(d.wholesale_price, 0), NULLIF(d.expected_price, 0), d.purchase_cost, 0)
+      ), 0) AS total
+      FROM devices d LEFT JOIN warehouses w ON w.id = d.warehouse_id
+      WHERE ${scope('d', url)} AND d.status IN ('in_stock', 'available', 'متاح', 'reserved')
+        AND COALESCE(w.type, '') <> 'fixed_assets'`).get().total;
+
+    const accessoriesValue = conn.prepare(`
+      SELECT COALESCE(SUM(
+        MAX(COALESCE(a.quantity, 0), 0) *
+        COALESCE(NULLIF(a.wholesale_price, 0), NULLIF(a.sale_price, 0), NULLIF(a.sell_price, 0), a.purchase_price, 0)
+      ), 0) AS total
+      FROM accessories a LEFT JOIN warehouses w ON w.id = a.warehouse_id
+      WHERE ${scope('a', url)} AND a.is_active = 1 AND COALESCE(a.quantity, 0) > 0
+        AND COALESCE(w.type, '') <> 'fixed_assets'`).get().total;
+
+    const repairPartsValue = conn.prepare(`
+      SELECT COALESCE(SUM(
+        MAX(COALESCE(rp.qty, 0), 0) *
+        COALESCE(NULLIF(rp.wholesale_price, 0), NULLIF(rp.sell_price, 0), rp.unit_cost, 0)
+      ), 0) AS total
+      FROM repair_parts rp LEFT JOIN warehouses w ON w.id = rp.warehouse_id
+      WHERE ${scope('rp', url)} AND COALESCE(rp.qty, 0) > 0
+        AND COALESCE(w.type, '') <> 'fixed_assets'`).get().total;
+
+    const customStockValue = conn.prepare(`
+      SELECT COALESCE(SUM(
+        MAX(COALESCE(wi.quantity, 0), 0) *
+        COALESCE(NULLIF(wi.wholesale_price, 0), NULLIF(wi.sell_price, 0), wi.purchase_price, 0)
+      ), 0) AS total
+      FROM warehouse_items wi JOIN warehouses w ON w.id = wi.warehouse_id
+      WHERE ${scope('w', url)} AND wi.is_active = 1 AND COALESCE(wi.quantity, 0) > 0
+        AND COALESCE(w.type, '') <> 'fixed_assets'`).get().total;
+
+    // الإجماليات في SQL — جمع أربعة مبالغ في JS كان كسرًا لقاعدة t94.
+    const inventory = conn.prepare(`
+      SELECT (? + ? + ? + ?) AS total`).get(devicesValue, accessoriesValue, repairPartsValue, customStockValue).total;
+    const cashTotal = conn.prepare('SELECT (? + ?) AS total').get(cash.total, transferWallets).total;
+
+    return {
+      success: true,
+      asOf: new Date().toISOString(),
+      cash: cashTotal,
+      cashBreakdown: {
+        safeBalance: cash.safe_balance,
+        drawerBalance: cash.drawer_balance,
+        transferWallets,
+        safeWallets: wallets.map((w) => ({ name: w.name, value: w.balance })),
+        transferWalletRows: transferRows,
+      },
+      inventory,
+      inventoryBreakdown: {
+        devices: devicesValue,
+        accessories: accessoriesValue,
+        repairParts: repairPartsValue,
+        customStock: customStockValue,
+      },
+      receivables,
+      payables,
+      receivableRows,
+      payableRows,
+    };
+  }
+
+  /**
+   * السلف القائمة — db.js:18537.
+   *
+   * السلفة صفّ `deposit` بالنوع الفرعي `loan_received`، وسدادها `withdrawal`
+   * بالنوع الفرعي `loan_payment` ومرجع `loan`. القائمة تُرجع **غير المسدَّد
+   * وحده** (`outstanding > 0.005`) — سلفة سُدِّدت ليست دَينًا، وعرضها في شاشة
+   * «السلف القائمة» يجعل صاحب المحل يظنّها قائمة.
+   *
+   * الفلترة بعد الحساب لا في SQL: `SUM` على جدول فرعي مع `HAVING` تعطي نفس
+   * النتيجة، لكن الأصل يحسب `outstanding` في JavaScript ثم يفلتر — والنصّ هنا
+   * يتبع الأصل حرفًا حتى لا يختلف التقريب.
+   */
+  function loansOutstanding() {
+    // كل إيداع sub_type='loan_received' = قرض. المتبقّي = المبلغ − مجموع السدادات
+    // المربوطة بيه. الحساب والترشيح داخل SQL (قاعدة t94: لا حساب مال في JS)،
+    // و«paid» يبقى في الشكل لأن الأصل يعيده.
+    return conn.prepare(`
+      SELECT lr.id, lr.amount, lr.description, lr.created_at, lr.wallet_type, lr.wallet_id,
+        COALESCE((
+          SELECT SUM(lp.amount) FROM safe_transactions lp
+          WHERE lp.deleted_at IS NULL AND lp.type = 'withdrawal' AND lp.sub_type = 'loan_payment'
+            AND lp.reference_type = 'loan' AND lp.reference_id = lr.id
+        ), 0) AS paid,
+        (lr.amount - COALESCE((
+          SELECT SUM(lp.amount) FROM safe_transactions lp
+          WHERE lp.deleted_at IS NULL AND lp.type = 'withdrawal' AND lp.sub_type = 'loan_payment'
+            AND lp.reference_type = 'loan' AND lp.reference_id = lr.id
+        ), 0)) AS outstanding
+      FROM safe_transactions lr
+      WHERE lr.deleted_at IS NULL AND lr.type = 'deposit' AND lr.sub_type = 'loan_received'
+        AND (lr.amount - COALESCE((
+          SELECT SUM(lp.amount) FROM safe_transactions lp
+          WHERE lp.deleted_at IS NULL AND lp.type = 'withdrawal' AND lp.sub_type = 'loan_payment'
+            AND lp.reference_type = 'loan' AND lp.reference_id = lr.id
+        ), 0)) > 0.005
+      ORDER BY lr.created_at ASC
+    `).all();
+  }
+
+  return {
+    currentBranch,
+    isHq,
+    scope,
+    skuKey,
+    useBranch,
+    readSetting,
+    clientBalanceSQL,
+    settings,
+    branches,
+    branchScopes,
+    paymentWallets,
+    accessories,
+    repairParts,
+    sales,
+    accessoryMovements,
+    warehouses,
+    deviceBrands,
+    inventoryStats,
+    inventoryReport,
+    safeBalance,
+    safeTransactions,
+    dashboardTimeseries,
+    dashboardKpis,
+    // المرحلة 14
+    repairPartsPosSales,
+    repairs,
+    purchases,
+    shiftClosings,
+    dashboardAlerts,
+    drawerWalletsBalance,
+    loyaltySummary,
+    moneyTransfers,
+    mySalesTarget,
+    reminders,
+    repairPartsPurchases,
+    heldSettings,
+    heldInvoices,
+    heldInvoiceDetail,
+    shortageSummary,
+    shortages,
+    oldReturnsStatus,
+    currentBranchInfo,
+    topClients,
+    repairsKpis,
+    // المرحلة 15 — S1: شاشة التقارير
+    safeBalanceFull,
+    cashBalance,
+    salesReturnFees,
+    moneyTransfersSummary,
+    dashboardExtraProfits,
+    suppliers,
+    supplierTransactions,
+    productSearch,
+    damagedItems,
+    warehouseItems,
+    accessoryPurchases,
+    purchaseReturns,
+    repairPartsPurchaseReturns,
+    purchaseInvoices,
+    purchaseInvoice,
+    partners,
+    partnerDistributions,
+    salesGeneralStats,
+    loansOutstanding,
+    profitStatement,
+    exportCsv,
+    repairPartsSales,
+    repairsDamagedParts,
+    accessoryHistory,
+    deviceHistory,
+    repairPartHistory,
+    invoiceByNumber,
+    cashInShopView,
+    generalAccountsSummary,
+    partnerCalculateProfits,
+    vatReport,
+    zakatBusinessSnapshot,
+    editInvoiceItem,
+    adminPasswordOk,
+  };
+}
+
+// `supplierBalanceSQL` مُصدَّرة لأن `src/backend/suppliers.js` يحتاج **نفس
+// النصّ** عند إعادة اشتقاق الرصيد بعد الاستيراد. نسخة ثانية هناك تعني رقمين
+// لنفس المورد — وهي العلّة نفسها التي أُصلحت في رصيد العميل.
+module.exports = { createViews, skuKey, coerce, supplierBalanceSQL };

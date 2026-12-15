@@ -1,0 +1,34 @@
+{
+  "name": "temo-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Temo web: Arabic landing page, merchant panel, operator panel and the licensing API the desktop app calls.",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "migrate": "node src/migrate.js",
+    "cron": "node cron.js",
+    "keys": "node scripts/gen-keys.js",
+    "operator:create": "node scripts/create-operator.js",
+    "preflight": "node scripts/preflight.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "session:api": "node scripts/session-api.js",
+    "session:operator": "node scripts/session-operator.js",
+    "session:merchant": "node scripts/session-merchant.js",
+    "shot": "node scripts/screenshot.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "screenshots": "node scripts/screenshot.js && node scripts/screenshots-panels.js",
+    "keys:manifest": "node scripts/key-manifest.js"
+  },
+  "dependencies": {
+    "ejs": "3.1.10",
+    "express": "4.21.2",
+    "mysql2": "3.11.5"
+  },
+  "devDependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

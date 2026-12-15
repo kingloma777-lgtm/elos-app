@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مخزن الأصول الثابتة - ELOS Accounting</title>
+
+  <!-- Theme Flash Prevention -->
+  <script>
+    (function(){
+      var t = localStorage.getItem('elos-theme') || localStorage.getItem('elos_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+
+  <!-- Session Injection - MUST BE FIRST -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+
+  <!-- Design System Tokens -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <link rel="stylesheet" href="styles/design-system.css">
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- 🔘 Unified warehouse button system (match POS/repairs) -->
+  <link rel="stylesheet" href="styles/warehouse-unified.css">
+  <!-- 📊 شريط المؤشرات — نفس اللي في باقي صفحات المخازن -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <!-- 🏭 القالب الموحّد للمخازن (يتحمّل بعد الكل عشان يكسب) -->
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <!-- ⌨️ Enter في المودالات ينقل للخانة اللي بعدها بدل ما يحفظ -->
+  <script src="js/form-flow.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Tajawal', 'Cairo', system-ui, sans-serif;
+      background: var(--bg-primary, #0f0f1e);
+      color: var(--ink, #fff);
+    }
+    .fa-wrap { padding: 20px; max-width: 1200px; margin: 0 auto; }
+
+    .fa-header {
+      display: flex; align-items: center; gap: 16px;
+      flex-wrap: wrap; margin-bottom: 20px;
+    }
+    .fa-title {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 22px; font-weight: 800; margin: 0;
+    }
+    .fa-spacer { flex: 1; }
+    .fa-stat {
+      background: var(--bg-secondary, #1a1a2e);
+      border: 1px solid var(--line, #2a2a3e);
+      border-radius: 12px; padding: 10px 18px; text-align: center;
+    }
+    .fa-stat-label { font-size: 12px; color: var(--ink-muted, #9aa); }
+    .fa-stat-value { font-size: 18px; font-weight: 800; color: var(--accent, #8b5cf6); }
+
+    .fa-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: none; border-radius: 10px; padding: 10px 18px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      font-family: inherit; transition: filter .15s;
+    }
+    .fa-btn:hover { filter: brightness(1.1); }
+    .fa-btn-primary { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; }
+    .fa-btn-secondary { background: var(--bg-tertiary, #25253a); color: var(--ink, #fff); }
+    .fa-btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .fa-btn-ghost { background: transparent; color: var(--ink-muted, #9aa); padding: 6px 10px; }
+    .fa-btn-ghost:hover { color: var(--ink, #fff); }
+
+    .fa-table-card {
+      background: var(--bg-secondary, #1a1a2e);
+      border: 1px solid var(--line, #2a2a3e);
+      border-radius: 14px; overflow: hidden;
+    }
+    table.fa-table { width: 100%; border-collapse: collapse; }
+    .fa-table th, .fa-table td {
+      padding: 12px 14px; text-align: right;
+      border-bottom: 1px solid var(--line, #2a2a3e);
+      font-size: 14px;
+    }
+    .fa-table th { color: var(--ink-muted, #9aa); font-weight: 700; font-size: 13px; }
+    .fa-table tbody tr:hover { background: rgba(139,92,246,.06); }
+    .fa-table tbody tr:last-child td { border-bottom: none; }
+    .fa-num { font-variant-numeric: tabular-nums; }
+    .fa-tag {
+      display: inline-block; padding: 2px 10px; border-radius: 20px;
+      background: var(--bg-tertiary, #25253a); font-size: 12px;
+    }
+    .fa-empty { text-align: center; padding: 50px 20px; color: var(--ink-muted, #9aa); }
+    .fa-empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+    /* Modal */
+    .fa-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6);
+      display: none; align-items: center; justify-content: center;
+      z-index: 1000; padding: 20px;
+    }
+    .fa-overlay.open { display: flex; }
+    .fa-modal {
+      background: var(--bg-secondary, #1a1a2e);
+      border: 1px solid var(--line, #2a2a3e);
+      border-radius: 16px; width: 100%; max-width: 520px;
+      max-height: 90vh; overflow-y: auto;
+    }
+    .fa-modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 22px; border-bottom: 1px solid var(--line, #2a2a3e);
+    }
+    .fa-modal-head h2 { margin: 0; font-size: 18px; }
+    .fa-modal-close {
+      background: none; border: none; color: var(--ink-muted, #9aa);
+      font-size: 26px; cursor: pointer; line-height: 1;
+    }
+    .fa-modal-body { padding: 22px; }
+    .fa-modal-foot {
+      display: flex; gap: 10px; justify-content: flex-start;
+      padding: 16px 22px; border-top: 1px solid var(--line, #2a2a3e);
+    }
+    .fa-field { margin-bottom: 16px; }
+    .fa-field label { display: block; font-size: 13px; margin-bottom: 6px; color: var(--ink-muted, #9aa); }
+    .fa-field input, .fa-field select, .fa-field textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--line, #2a2a3e);
+      background: var(--bg-primary, #0f0f1e); color: var(--ink, #fff);
+      font-family: inherit; font-size: 14px;
+    }
+    .fa-field input:focus, .fa-field select:focus, .fa-field textarea:focus {
+      outline: none; border-color: var(--accent, #8b5cf6);
+    }
+    .fa-row { display: flex; gap: 14px; }
+    .fa-row > .fa-field { flex: 1; }
+    .fa-hint { font-size: 12px; color: var(--ink-muted, #9aa); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <!-- ═══════════════════════════════════════════════════════════
+       المحتوى — من غير <header> (شريط التطبيق هو الهيدر)
+       ═══════════════════════════════════════════════════════════ -->
+  <div class="wh-wrap">
+    <div class="wh-head">
+      <div>
+        <h1 class="wh-title" style="--wh-accent: #0ea5e9;">
+          <span class="wh-ico"><i data-lucide="landmark"></i></span>
+          <span id="faWhName">الأصول الثابتة</span>
+          <span class="wh-kind">أصول رأس المال</span>
+        </h1>
+        <div class="wh-sub">
+          أثاث وعدة الشغل والأجهزة الثابتة — قيمتها بالتكلفة بتدخل رأس المال ومابتتهلكش.
+        </div>
+      </div>
+
+      <div class="wh-head-actions">
+        <button class="btn btn-primary" id="faAddBtn">
+          <i data-lucide="plus"></i><span>إضافة أصل</span>
+        </button>
+
+        <div class="wh-menu" id="faToolsMenu">
+          <button class="wh-row-btn" onclick="toggleFaTools(event)" title="أدوات" aria-label="أدوات">
+            <i data-lucide="more-horizontal"></i>
+          </button>
+          <div class="wh-menu-list">
+            <button class="wh-menu-item" id="faExportBtn">
+              <i data-lucide="download"></i><span>تصدير Excel</span>
+            </button>
+            <button class="wh-menu-item" id="faImportBtn">
+              <i data-lucide="upload"></i><span>استيراد Excel</span>
+            </button>
+          </div>
+        </div>
+        <input type="file" id="faImportFile" accept=".csv,.xlsx,.xls" style="display:none;">
+      </div>
+    </div>
+
+    <!-- شريط المؤشرات — الأصول مالهاش «سعر بيع متوقع» فالشريط أقصر -->
+    <div class="kpi-strip">
+      <span class="kpi-chip">
+        <i data-lucide="wallet"></i>
+        <span>إجمالي القيمة (بالتكلفة)</span>
+        <strong id="faTotalValue">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip">
+        <i data-lucide="layers"></i>
+        <span>عدد الأصول</span>
+        <strong id="faCount">—</strong>
+      </span>
+    </div>
+
+    <div class="wh-toolbar">
+      <div class="wh-search">
+        <span class="wh-search-ico"><i data-lucide="search"></i></span>
+        <input type="text" id="faSearch" placeholder="بحث بالاسم أو الفئة..." autocomplete="off">
+      </div>
+      <select id="faFilterCategory" title="الفئة">
+        <option value="">كل الفئات</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" id="faResetFilters" title="مسح الفلاتر">
+        <i data-lucide="rotate-ccw"></i>
+      </button>
+      <span class="wh-count">النتائج: <strong id="faResCount">—</strong></span>
+    </div>
+
+    <div class="wh-table-wrap">
+      <table class="wh-table" id="faTable">
+        <thead>
+          <tr>
+            <th>الاسم</th>
+            <th>الفئة</th>
+            <th>القيمة / وحدة</th>
+            <th>الكمية</th>
+            <th>الإجمالي</th>
+            <th>ملاحظات</th>
+            <th class="wh-col-actions" style="width:110px;">إجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="faBody">
+          <tr><td colspan="7" style="text-align:center;padding:30px;">جاري التحميل…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="wh-empty" id="faEmpty" style="display:none;">
+      <div class="wh-empty-ico"><i data-lucide="landmark"></i></div>
+      <div class="wh-empty-title">لسه مافيش أصول متسجّلة</div>
+      <div class="wh-empty-hint">
+        سجّل هنا الأثاث وعدة الشغل والأجهزة الثابتة. الأصل ممكن يتسجّل كمساهمة
+        رأس مال (من غير حركة كاش) أو مشترى من الخزينة (بيتخصم من المحفظة).
+      </div>
+      <button class="btn btn-primary" onclick="document.getElementById('faAddBtn').click()">
+        <i data-lucide="plus"></i><span>سجّل أول أصل</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div class="fa-overlay" id="faModal">
+    <!-- data-form-flow: كلاسات المودال هنا fa-* فمش ضمن سيليكتور form-flow.js —
+         من غير العلامة دي Enter بتاع السكانر كان بيفضل من غير سلوك التنقل -->
+    <div class="fa-modal" data-form-flow>
+      <div class="fa-modal-head">
+        <h2 id="faModalTitle">إضافة أصل ثابت</h2>
+        <button class="fa-modal-close" data-close>×</button>
+      </div>
+      <div class="fa-modal-body">
+        <input type="hidden" id="faEditId">
+        <div class="fa-field">
+          <label for="faName">اسم الأصل *</label>
+          <input type="text" id="faName" placeholder="مثال: ميكروسكوب، مكبس، أثاث المحل" required>
+        </div>
+        <div class="fa-field">
+          <label for="faCategory">الفئة</label>
+          <input type="text" id="faCategory" list="faCategoryList" placeholder="عدة شغل / أثاث / أجهزة قياس…">
+          <datalist id="faCategoryList"></datalist>
+        </div>
+        <div class="fa-row">
+          <div class="fa-field">
+            <label for="faValue">القيمة (للوحدة) *</label>
+            <input type="number" id="faValue" step="0.01" min="0" value="0" required>
+          </div>
+          <div class="fa-field">
+            <label for="faQuantity">الكمية</label>
+            <input type="number" id="faQuantity" min="1" value="1" required>
+          </div>
+        </div>
+        <div class="fa-field" id="faAcquisitionField">
+          <label for="faAcquisition">نوع الاقتناء *</label>
+          <select id="faAcquisition">
+            <option value="capital">مساهمة رأس مال (بدون حركة خزنة)</option>
+            <option value="purchase">مشترى من الخزينة (سحب من المحفظة)</option>
+          </select>
+        </div>
+        <div class="fa-field" id="faWalletField" style="display:none;">
+          <label for="faWallet">المحفظة (مصدر الدفع)</label>
+          <select id="faWallet"></select>
+          <div class="fa-hint" id="faWalletHint"></div>
+        </div>
+        <div class="fa-field">
+          <label for="faNotes">ملاحظات</label>
+          <textarea id="faNotes" rows="2" placeholder="ملاحظات إضافية…"></textarea>
+        </div>
+      </div>
+      <div class="fa-modal-foot">
+        <button class="fa-btn fa-btn-primary" id="faSave">حفظ</button>
+        <button class="fa-btn fa-btn-secondary" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Modal -->
+  <div class="fa-overlay" id="faDeleteModal">
+    <div class="fa-modal" style="max-width:420px;">
+      <div class="fa-modal-head">
+        <h2>حذف أصل</h2>
+        <button class="fa-modal-close" data-close>×</button>
+      </div>
+      <div class="fa-modal-body">
+        <p>هل تريد حذف <strong id="faDeleteName"></strong>؟ لا يمكن التراجع.</p>
+      </div>
+      <div class="fa-modal-foot">
+        <button class="fa-btn fa-btn-danger" id="faConfirmDelete">حذف</button>
+        <button class="fa-btn fa-btn-secondary" data-close>إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: elosDp(), maximumFractionDigits: elosDp() });
+    const esc = (t) => { if (t == null) return ''; const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; };
+    const toast = (msg, type = 'info') => { if (window.showToast) window.showToast(msg, type); else console.log('[ASSETS]', type, msg); };
+    const $ = (id) => document.getElementById(id);
+
+    let warehouseId = null;
+    let assets = [];
+    let wallets = [];
+    // الإجمالي بييجي من الـstats مع كل تحميل — بنحتفظ بيه عشان الفلترة
+    // تعيد الرسم من غير ما تضيّعه (الفلترة بتغيّر المعروض مش الإجمالي)
+    let lastTotalValue = 0;
+    let deleteTargetId = null;
+
+    // ── Warehouse detection (URL param من الـ SPA router) ──
+    // الصفحة بتتفتح من كارت الهب (ومعاها warehouse_id) أو من النافبار
+    // مباشرة (من غير أي param) — فلازم تلاقي مخزن الأصول لوحدها، وإلا
+    // كانت هتقول «لم يتم تحديد المخزن» وهو موجود.
+    async function detectWarehouse() {
+      const params = new URLSearchParams(window.location.search);
+      const wid = parseInt(params.get('warehouse_id') || params.get('id') || '0', 10);
+      const wname = params.get('warehouse_name');
+      if (wid > 0) warehouseId = wid;
+      if (wname) $('faWhName').textContent = decodeURIComponent(wname);
+      if (warehouseId) return;
+
+      try {
+        const res = await fetch('elos-db://warehouses');
+        if (!res.ok) return;
+        const list = (await res.json()).warehouses || [];
+        const wh = list.find(w => w.type === 'fixed_assets');
+        if (wh) {
+          warehouseId = wh.id;
+          if (wh.name) $('faWhName').textContent = wh.name;
+        }
+      } catch (e) {
+        console.error('[ASSETS] تعذّر تحديد مخزن الأصول:', e);
+      }
+    }
+
+    async function loadWallets() {
+      try {
+        const res = await fetch('elos-db://payment-wallets?active_only=true');
+        if (res.ok) {
+          const data = await res.json();
+          wallets = Array.isArray(data) ? data : (data.wallets || []);
+        }
+      } catch (e) { console.error('[ASSETS] wallets', e); }
+
+      const typeLabels = { cash: 'كاش', mobile_wallet: 'محفظة إلكترونية', bank: 'بنك' };
+      const sel = $('faWallet');
+      sel.innerHTML = wallets.map(w =>
+        `<option value="${w.id}" data-type="${w.type}">${esc(w.name)} (${typeLabels[w.type] || w.type})</option>`
+      ).join('') || '<option value="">لا توجد محافظ</option>';
+    }
+
+    async function loadAssets() {
+      if (!warehouseId) {
+        $('faBody').innerHTML = '<tr><td colspan="7" class="fa-empty">⚠️ لم يتم تحديد المخزن</td></tr>';
+        return;
+      }
+      try {
+        // ملاحظة: نتجنّب تمرير ?limit= لأن أول معالِج لـ GET /accessories في db.js
+        // بيلتقط limit ويرجّع مصفوفة مبسّطة (quantity>0، بيتجاهل warehouse_id).
+        // ✅ لازم نمرّر warehouse_id: المعالِج الأول بيستبعد أصناف المخازن نوع
+        //    fixed_assets من كل الكويريات، ومخرجه الوحيد إن المخزن المطلوب نفسه
+        //    نوعه fixed_assets — فبدون warehouse_id الأصول بترجع محذوفة والجدول يفضل فاضي.
+        //    نجيب الكل (لأن الـ handler بيتجاهل warehouse_id في الـ SQL) ونفلتر client-side.
+        const res = await fetch(`elos-db://accessories?warehouse_id=${warehouseId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error((data && data.error) || 'فشل تحميل الأصول');
+        const rows = Array.isArray(data) ? data : (data.accessories || []);
+        assets = rows
+          .filter(a => a.is_active !== 0)
+          .filter(a => Number(a.warehouse_id) === Number(warehouseId));
+        const totalValue = assets.reduce((s, a) => s + (Number(a.quantity) || 0) * (Number(a.purchase_price) || 0), 0);
+        render(totalValue);
+        refreshCategories();
+      } catch (e) {
+        console.error('[ASSETS] load', e);
+        $('faBody').innerHTML = `<tr><td colspan="7" class="fa-empty">خطأ في تحميل البيانات: ${esc(e.message || '')}</td></tr>`;
+      }
+    }
+
+    // الفلترة client-side — عدد الأصول محدود فمش محتاج رحلة للسيرفر
+    function visibleAssets() {
+      const term = ($('faSearch')?.value || '').toLowerCase().trim();
+      const cat = $('faFilterCategory')?.value || '';
+      return assets.filter(a => {
+        if (cat && (a.category || '') !== cat) return false;
+        if (!term) return true;
+        return [a.name, a.category, a.notes]
+          .map(v => (v || '').toLowerCase()).join(' ').includes(term);
+      });
+    }
+
+    function render(totalValue) {
+      if (totalValue != null) lastTotalValue = totalValue;
+      const list = visibleAssets();
+      $('faCount').textContent = assets.length;
+      // العملة لاحقة منفصلة في .kpi-cur — من غير كده بتتعرض مرتين
+      $('faTotalValue').textContent = window.fmtMoney(lastTotalValue, { currency: false });
+      $('faResCount').textContent = list.length;
+
+      const table = $('faTable');
+      const empty = $('faEmpty');
+
+      if (!assets.length) {
+        table.style.display = 'none';
+        empty.style.display = 'flex';
+        try { window.lucide?.createIcons?.(); } catch (e) {}
+        return;
+      }
+
+      table.style.display = '';
+      empty.style.display = 'none';
+
+      if (!list.length) {
+        $('faBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:26px;color:var(--text-secondary);">مفيش أصول مطابقة للبحث</td></tr>';
+        return;
+      }
+
+      $('faBody').innerHTML = list.map(a => {
+        const qty = Number(a.quantity) || 0;
+        const val = Number(a.purchase_price) || 0;
+        return `<tr>
+          <td><strong>${esc(a.name)}</strong></td>
+          <td>${a.category ? `<span class="wh-badge wh-badge--info">${esc(a.category)}</span>` : '<span style="color:var(--text-secondary)">—</span>'}</td>
+          <td class="num">${window.fmtMoney(val, { abbrev: false })}</td>
+          <td class="num">${qty}</td>
+          <td class="num"><strong>${window.fmtMoney(qty * val, { abbrev: false })}</strong></td>
+          <td>${a.notes ? esc(a.notes) : '<span style="color:var(--text-secondary)">—</span>'}</td>
+          <td class="wh-col-actions">
+            <span class="wh-row-actions">
+              <button class="wh-row-btn" data-edit="${a.id}" title="تعديل"><i data-lucide="pencil"></i></button>
+              <button class="wh-row-btn wh-row-btn--danger" data-del="${a.id}" title="حذف"><i data-lucide="trash-2"></i></button>
+            </span>
+          </td>
+        </tr>`;
+      }).join('');
+
+      try { window.lucide?.createIcons?.(); } catch (e) { /* الأيقونة مش سبب لكسر الجدول */ }
+    }
+
+    // ── قائمة «أدوات» ──
+    function closeFaTools() {
+      document.getElementById('faToolsMenu')?.classList.remove('is-open');
+    }
+    window.closeFaTools = closeFaTools;
+    window.toggleFaTools = function (event) {
+      event.stopPropagation();
+      document.getElementById('faToolsMenu')?.classList.toggle('is-open');
+    };
+    document.addEventListener('click', closeFaTools);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFaTools(); });
+
+    function refreshCategories() {
+      const cats = [...new Set(assets.map(a => a.category).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'ar'));
+      $('faCategoryList').innerHTML = cats.map(c => `<option value="${esc(c)}">`).join('');
+
+      // فلتر الفئة في شريط الأدوات — بيتولّد من الداتا زي باقي الصفحات
+      const sel = $('faFilterCategory');
+      if (sel) {
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">كل الفئات</option>' +
+          cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (cats.includes(cur)) sel.value = cur;
+      }
+    }
+
+    // ── Modal handling ──
+    function openModal(editAsset) {
+      $('faEditId').value = editAsset ? editAsset.id : '';
+      $('faModalTitle').textContent = editAsset ? 'تعديل أصل' : 'إضافة أصل ثابت';
+      $('faName').value = editAsset ? (editAsset.name || '') : '';
+      $('faCategory').value = editAsset ? (editAsset.category || '') : '';
+      $('faValue').value = editAsset ? (Number(editAsset.purchase_price) || 0) : 0;
+      $('faQuantity').value = editAsset ? (Number(editAsset.quantity) || 1) : 1;
+      $('faNotes').value = editAsset ? (editAsset.notes || '') : '';
+      // الاقتناء/المحفظة للإضافة فقط (التعديل ما يحرّكش الخزينة)
+      $('faAcquisitionField').style.display = editAsset ? 'none' : 'block';
+      $('faAcquisition').value = 'capital';
+      $('faWalletField').style.display = 'none';
+      $('faModal').classList.add('open');
+      setTimeout(() => $('faName').focus(), 50);
+    }
+    function closeModals() {
+      $('faModal').classList.remove('open');
+      $('faDeleteModal').classList.remove('open');
+    }
+
+    function onAcquisitionChange() {
+      const isPurchase = $('faAcquisition').value === 'purchase';
+      $('faWalletField').style.display = isPurchase ? 'block' : 'none';
+      updateWalletHint();
+    }
+    function updateWalletHint() {
+      const qty = parseInt($('faQuantity').value, 10) || 0;
+      const val = parseFloat($('faValue').value) || 0;
+      $('faWalletHint').textContent = `سيُسحب ${fmt(qty * val)} ج.م من المحفظة المختارة`;
+    }
+
+    async function save() {
+      const name = $('faName').value.trim();
+      if (!name) { toast('اسم الأصل مطلوب', 'warning'); return; }
+      const value = parseFloat($('faValue').value) || 0;
+      const quantity = Math.max(1, parseInt($('faQuantity').value, 10) || 1);
+      const category = $('faCategory').value.trim();
+      const notes = $('faNotes').value.trim();
+      const editId = $('faEditId').value;
+
+      $('faSave').disabled = true;
+      try {
+        if (editId) {
+          // تعديل عبر راوت الإكسسوارات (لا يمسّ الخزينة)
+          const res = await fetch(`elos-db://accessories/${editId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, category, purchase_price: value, quantity, notes })
+          });
+          const r = await res.json();
+          if (!res.ok || r.success === false) throw new Error(r.error || 'فشل التعديل');
+          toast('تم تعديل الأصل', 'success');
+        } else {
+          const acquisition = $('faAcquisition').value;
+          const payload = { warehouse_id: warehouseId, name, category, value, quantity, notes, acquisition };
+          if (acquisition === 'purchase') {
+            const opt = $('faWallet').selectedOptions[0];
+            if (!opt || !opt.value) { toast('اختر المحفظة', 'warning'); $('faSave').disabled = false; return; }
+            payload.wallet_id = parseInt(opt.value, 10);
+            payload.wallet_type = opt.dataset.type;
+          }
+          const res = await fetch('elos-db://assets-add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const r = await res.json();
+          if (!res.ok || r.success === false) throw new Error(r.error || 'فشل الإضافة');
+          toast('تمت إضافة الأصل', 'success');
+          if (window.SoundFX) window.SoundFX.play('add');
+        }
+        closeModals();
+        await loadAssets();
+      } catch (e) {
+        toast(e.message || 'حدث خطأ', 'error');
+      } finally {
+        $('faSave').disabled = false;
+      }
+    }
+
+    async function confirmDelete() {
+      if (!deleteTargetId) return;
+      try {
+        const res = await fetch(`elos-db://accessories/${deleteTargetId}`, { method: 'DELETE' });
+        const r = await res.json();
+        if (!res.ok || r.success === false) throw new Error(r.error || 'فشل الحذف');
+        toast('تم حذف الأصل', 'success');
+        if (window.SoundFX) window.SoundFX.play('delete');
+        deleteTargetId = null;
+        closeModals();
+        await loadAssets();
+      } catch (e) {
+        toast(e.message || 'حدث خطأ', 'error');
+      }
+    }
+
+    // ── Export / Import (CSV) ──
+    function exportCSV() {
+      if (!assets.length) { toast('لا توجد أصول للتصدير', 'warning'); return; }
+      const headers = ['اسم الأصل', 'الفئة', 'القيمة', 'الكمية', 'ملاحظات'];
+      const BOM = '﻿';
+      let csv = BOM + headers.join(',') + '\n';
+      assets.forEach(a => {
+        const cells = [a.name || '', a.category || '', Number(a.purchase_price) || 0, Number(a.quantity) || 0, a.notes || ''];
+        csv += cells.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const wname = ($('faWhName').textContent || 'fixed_assets').trim();
+      link.download = `${wname}_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast(`تم تصدير ${assets.length} أصل`, 'success');
+    }
+
+    function parseCSV(text) {
+      return text.split(/\r?\n/).map(line => {
+        const out = []; let cur = ''; let q = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') q = !q;
+          else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur.trim());
+        return out;
+      });
+    }
+
+    async function importCSV(file) {
+      try {
+        const text = await file.text();
+        const rows = parseCSV(text).filter(r => r.some(c => c && c.trim()));
+        if (rows.length < 2) { toast('الملف فارغ أو بدون بيانات', 'error'); return; }
+        // أول صف = رؤوس الأعمدة (اسم الأصل، الفئة، القيمة، الكمية، ملاحظات)
+        const dataRows = rows.slice(1);
+        let ok = 0, fail = 0;
+        for (const r of dataRows) {
+          const name = (r[0] || '').trim();
+          if (!name) { continue; }
+          try {
+            const res = await fetch('elos-db://assets-add', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                warehouse_id: warehouseId,
+                name,
+                category: (r[1] || '').trim(),
+                value: parseFloat(r[2]) || 0,
+                quantity: parseInt(r[3], 10) || 1,
+                notes: (r[4] || '').trim(),
+                acquisition: 'capital'   // الاستيراد = مساهمة رأس مال (بدون حركة خزنة)
+              })
+            });
+            const j = await res.json();
+            if (!res.ok || j.success === false) throw new Error(j.error || 'فشل');
+            ok++;
+          } catch (e) { fail++; }
+        }
+        toast(`تم استيراد ${ok} أصل${fail ? ` (${fail} فشل)` : ''}`, ok ? 'success' : 'error');
+        await loadAssets();
+      } catch (e) {
+        toast('فشل الاستيراد: ' + (e.message || ''), 'error');
+      }
+    }
+
+    // ── Events ──
+    // الأزرار دي بقت جوه قائمة «أدوات» — بنقفلها بعد الضغط
+    $('faExportBtn').addEventListener('click', () => { closeFaTools(); exportCSV(); });
+    $('faImportBtn').addEventListener('click', () => { closeFaTools(); $('faImportFile').click(); });
+    $('faImportFile').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (f) importCSV(f);
+      e.target.value = '';
+    });
+    $('faAddBtn').addEventListener('click', () => openModal(null));
+    $('faSave').addEventListener('click', save);
+    $('faAcquisition').addEventListener('change', onAcquisitionChange);
+    $('faValue').addEventListener('input', updateWalletHint);
+    $('faQuantity').addEventListener('input', updateWalletHint);
+    $('faConfirmDelete').addEventListener('click', confirmDelete);
+
+    // زرار «رجوع» اتشال — شريط التطبيق فيه واحد أصلاً وكان بيتكرر
+
+    // فلاتر شريط الأدوات
+    $('faSearch')?.addEventListener('input', () => render(lastTotalValue));
+    $('faFilterCategory')?.addEventListener('change', () => render(lastTotalValue));
+    $('faResetFilters')?.addEventListener('click', () => {
+      $('faSearch').value = '';
+      $('faFilterCategory').value = '';
+      render(lastTotalValue);
+    });
+
+    document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+    document.querySelectorAll('.fa-overlay').forEach(ov => ov.addEventListener('click', (e) => {
+      if (e.target === ov) closeModals();
+    }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+    $('faBody').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit]');
+      const delBtn = e.target.closest('[data-del]');
+      if (editBtn) {
+        const a = assets.find(x => x.id === parseInt(editBtn.dataset.edit, 10));
+        if (a) openModal(a);
+      } else if (delBtn) {
+        const a = assets.find(x => x.id === parseInt(delBtn.dataset.del, 10));
+        if (a) { deleteTargetId = a.id; $('faDeleteName').textContent = a.name || 'الأصل'; $('faDeleteModal').classList.add('open'); }
+      }
+    });
+
+    // ── Init ──
+    // ⚠️ detectWarehouse بقت async (بتدوّر على المخزن لو مفيش param)،
+    //    فلازم loadAssets تستنّاها وإلا هتشتغل وwarehouseId لسه فاضي.
+    (async () => {
+      await detectWarehouse();
+      loadWallets();
+      await loadAssets();
+      try { window.lucide?.createIcons?.(); } catch (e) {}
+    })();
+  })();
+  </script>
+</body>
+</html>
+

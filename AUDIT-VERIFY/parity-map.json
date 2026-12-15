@@ -1,0 +1,3550 @@
+{
+  "generatedAt": "2026-12-15T09:24:56.759Z",
+  "source": {
+    "routeReconciliation": "D:\\temo\\elos-app\\docs\\route-reconciliation.md",
+    "harnessEvidenceDir": "D:\\temo\\AUDIT\\evidence\\scenarios",
+    "note": "MATCHED requires a clean comparative harness run generated within the last 6 hours. No claim is inferred from a route name or a unit test."
+  },
+  "freshEvidenceFiles": [
+    {
+      "name": "expenses.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:26.059Z",
+      "routesExercised": 0
+    },
+    {
+      "name": "held-invoices.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:28.111Z",
+      "routesExercised": 24
+    },
+    {
+      "name": "held-purchases.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:30.497Z",
+      "routesExercised": 28
+    },
+    {
+      "name": "installments.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:32.488Z",
+      "routesExercised": 0
+    },
+    {
+      "name": "misc-ops.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:35.178Z",
+      "routesExercised": 24
+    },
+    {
+      "name": "pos-checkout.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:37.236Z",
+      "routesExercised": 1
+    },
+    {
+      "name": "purchases-feed.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:39.370Z",
+      "routesExercised": 2
+    },
+    {
+      "name": "purchases-writes.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:42.661Z",
+      "routesExercised": 0
+    },
+    {
+      "name": "repair-part-sale.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:28.201Z",
+      "routesExercised": 1
+    },
+    {
+      "name": "sales-ledger.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:52.234Z",
+      "routesExercised": 2
+    },
+    {
+      "name": "sales-ops.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:20:56.950Z",
+      "routesExercised": 27
+    },
+    {
+      "name": "shift-close.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:21:02.084Z",
+      "routesExercised": 1
+    },
+    {
+      "name": "transfers.json",
+      "clean": true,
+      "generatedAt": "2026-12-15T09:21:06.632Z",
+      "routesExercised": 19
+    }
+  ],
+  "counts": {
+    "UNVERIFIED": 264,
+    "MATCHED": 86,
+    "BLOCKED": 23,
+    "NOT_APPLICABLE": 9
+  },
+  "routes": [
+    {
+      "route": "license/addons",
+      "method": "GET",
+      "calls": 12,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "settings",
+      "method": "GET",
+      "calls": 8,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients",
+      "method": "GET",
+      "calls": 7,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "repair-part-sale-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\repair-part-sale.json",
+          "generatedAt": "2026-12-15T09:20:28.201Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "sales",
+      "method": "GET",
+      "calls": 7,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "held-purchases-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-purchases.json",
+          "generatedAt": "2026-12-15T09:20:30.497Z"
+        },
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        },
+        {
+          "harness": "shift-close-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\shift-close.json",
+          "generatedAt": "2026-12-15T09:21:02.084Z"
+        }
+      ]
+    },
+    {
+      "route": "wa-status",
+      "method": "GET",
+      "calls": 7,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessory-movements",
+      "method": "GET",
+      "calls": 5,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "api/sync/check",
+      "method": "POST",
+      "calls": 5,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices",
+      "method": "GET",
+      "calls": 4,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        }
+      ]
+    },
+    {
+      "route": "repair-parts-pos-sales",
+      "method": "GET",
+      "calls": 4,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "shift-closings",
+      "method": "GET",
+      "calls": 4,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessories",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "branch-scopes",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches/current",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "device-brands",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "warehouses",
+      "method": "GET",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "auth/verify",
+      "method": "POST",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "users/update-login",
+      "method": "PUT",
+      "calls": 3,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "dashboard-kpis",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "dashboard-timeseries",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "drawer-wallets-balance",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-settings",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        }
+      ]
+    },
+    {
+      "route": "inventory-stats",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "my-sales-target",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "purchases",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-purchases-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-purchases.json",
+          "generatedAt": "2026-12-15T09:20:30.497Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "repairs",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "update-status",
+      "method": "GET",
+      "calls": 2,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/current-config",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "audit-log",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/incoming-count",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "محجوب (503)",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients/top",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "current-user-role",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "dashboard-alerts",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "health",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "loyalty-summary",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "main-safe-balance",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "money-transfers",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "reminders",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-purchases",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/kpis",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transactions",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "sessions",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "shortages/summary",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "users",
+      "method": "GET",
+      "calls": 1,
+      "bootStatus": "موصول",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "api/network/configure",
+      "firstFile": "network-discovery.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/connected-clients",
+      "firstFile": "settings.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/discover",
+      "firstFile": "js/license-screen.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/local-ips",
+      "firstFile": "network-discovery.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/pairing-pin",
+      "firstFile": "settings.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/pairing-pin/regenerate",
+      "firstFile": "settings.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "api/network/test-connection",
+      "firstFile": "network-discovery.js",
+      "reason": "blocked on an external service — network",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branch-sync/now",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branch-sync/status",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branches/join",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync (branch pairing)",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branches/join-by-code",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync (branch pairing)",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branches/join-code",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync (branch pairing)",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "branches/join-preview",
+      "firstFile": "pages/branches.html",
+      "reason": "blocked on an external service — cloud sync (branch pairing)",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "cloud-backup/status",
+      "firstFile": "settings-2.js",
+      "reason": "blocked on an external service — cloud backup",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "cloud-backup/upload-now",
+      "firstFile": "settings-2.js",
+      "reason": "blocked on an external service — cloud backup",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "license/transfer",
+      "firstFile": "transfer.html",
+      "reason": "blocked on an external service — licensing",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "license/transfer-info",
+      "firstFile": "transfer.html",
+      "reason": "blocked on an external service — licensing",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "maintenance",
+      "firstFile": "reports-people.js",
+      "reason": "not a route — not a route — probe for an endpoint their own server does not implement",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "repair",
+      "firstFile": "reports-people.js",
+      "reason": "not a route — not a route — fragment of repair_tickets (their probe list, no handler)",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "repairTickets",
+      "firstFile": "reports-people.js",
+      "reason": "not a route — not a route — probe for an endpoint their own server does not implement",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/cancel",
+      "firstFile": "js/license-screen.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/claim",
+      "firstFile": "js/license-screen.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/cloud-list",
+      "firstFile": "settings-2.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/download",
+      "firstFile": "js/license-screen.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/reset-confirm",
+      "firstFile": "js/license-screen.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "restore/reset-request",
+      "firstFile": "js/license-screen.js",
+      "reason": "not a route — file restore path",
+      "registered": false,
+      "status": "NOT_APPLICABLE",
+      "evidence": []
+    },
+    {
+      "route": "sync/cloud-accuracy",
+      "firstFile": "settings-2.js",
+      "reason": "blocked on an external service — cloud sync",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "update-device",
+      "firstFile": "archive.html",
+      "reason": "blocked on an external service — updater",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "wa-campaign-action",
+      "firstFile": "pages/debts.html",
+      "reason": "blocked on an external service — whatsapp",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "wa-campaign-add",
+      "firstFile": "pages/marketing.html",
+      "reason": "blocked on an external service — whatsapp",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "wa-campaigns",
+      "firstFile": "pages/marketing.html",
+      "reason": "blocked on an external service — whatsapp",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "wa-enqueue",
+      "firstFile": "pos.js",
+      "reason": "blocked on an external service — whatsapp",
+      "registered": false,
+      "status": "BLOCKED",
+      "evidence": []
+    },
+    {
+      "route": "accessories-bulk-import",
+      "firstFile": "warehouse-accessories.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessories/average-prices",
+      "firstFile": "warehouse-accessories.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessory-history",
+      "firstFile": "reports-inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessory-purchases",
+      "firstFile": "reports-purchases.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "accessory-sale",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "account-adjustment-add",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "account-adjustment-delete",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "archive-device",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "assets-add",
+      "firstFile": "warehouse-assets.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "auth/logout",
+      "firstFile": "spa/app.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "auth/verify-admin",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "backup-history",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "bank-accounts",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "bank-accounts/sync-wallets",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "blacklist",
+      "firstFile": "blacklist.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/:p/cancel",
+      "firstFile": "js/branch-search.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/:p/decline",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/create",
+      "firstFile": "js/branch-search.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/incoming",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-requests/outgoing",
+      "firstFile": "js/branch-search.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-scope",
+      "firstFile": "spa/app.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-search",
+      "firstFile": "js/branch-search.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-transfers/:p/receive",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-transfers/in-transit",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-transfers/incoming",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-transfers/send",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branch-transfers/send-sku",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches-delete",
+      "firstFile": "pages/branches.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches-update",
+      "firstFile": "pages/branches.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches/join-token",
+      "firstFile": "pages/branches.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "branches/set-device",
+      "firstFile": "pages/branches.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "branches/set-sync-token",
+      "firstFile": "pages/branches.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "buy-device-from-customer",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "cash-balance",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "cash-in-shop",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "cash-ledger",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "check-imei",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "check-wallet-balance",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "clear-all-data",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "client-recent",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "client-statement",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients-add",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients-bulk-import",
+      "firstFile": "clients.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients-delete",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients-payment",
+      "firstFile": "clients.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "clients-payout",
+      "firstFile": "clients.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "create-backup",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "damaged-items",
+      "firstFile": "damaged-items.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "dashboard-extra-profits",
+      "firstFile": "reports-finance.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "debtors",
+      "firstFile": "pages/debts.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "debtors/remind",
+      "firstFile": "pages/debts.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "delete-device",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "delete-sale",
+      "firstFile": "sales.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "device",
+      "firstFile": "archive.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "purchases-feed-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-feed.json",
+          "generatedAt": "2026-12-15T09:20:39.370Z"
+        },
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "device-history",
+      "firstFile": "inventory.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "devices",
+      "firstFile": "barcode-generator.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "held-purchases-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-purchases.json",
+          "generatedAt": "2026-12-15T09:20:30.497Z"
+        },
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        },
+        {
+          "harness": "shift-close-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\shift-close.json",
+          "generatedAt": "2026-12-15T09:21:02.084Z"
+        }
+      ]
+    },
+    {
+      "route": "devices/average-prices",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "drawer-employee-advance",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "edit-invoice-item",
+      "firstFile": "js/invoice-edit.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advance-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advance-approve",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advance-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advance-pay",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advance-reject",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-advances",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-attendance",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-attendance-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-attendance-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-availability",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-bonus-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-bonus-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-bonuses",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-clock",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-day-summary",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-deduction-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-deduction-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-deductions",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salaries",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-deduction-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-deduction-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-deductions",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-salary-pay",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-sales-summary",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-statement",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-update",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-vacation-add",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-vacation-approve",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-vacation-delete",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-vacation-reject",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employee-vacations",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employees",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        },
+        {
+          "harness": "held-purchases-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-purchases.json",
+          "generatedAt": "2026-12-15T09:20:30.497Z"
+        },
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "repair-part-sale-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\repair-part-sale.json",
+          "generatedAt": "2026-12-15T09:20:28.201Z"
+        }
+      ]
+    },
+    {
+      "route": "employees-basic",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "employees-stats",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "expense-categories",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "expense-category-add",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "expense-category-toggle",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "expense-recurring",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "expenses-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\expenses.json",
+          "generatedAt": "2026-12-15T09:20:26.059Z"
+        }
+      ]
+    },
+    {
+      "route": "expense-recurring-generate",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "expenses-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\expenses.json",
+          "generatedAt": "2026-12-15T09:20:26.059Z"
+        }
+      ]
+    },
+    {
+      "route": "expense-recurring-update",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "expenses-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\expenses.json",
+          "generatedAt": "2026-12-15T09:20:26.059Z"
+        }
+      ]
+    },
+    {
+      "route": "expenses-list",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "expenses-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\expenses.json",
+          "generatedAt": "2026-12-15T09:20:26.059Z"
+        }
+      ]
+    },
+    {
+      "route": "expenses-summary",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "expenses-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\expenses.json",
+          "generatedAt": "2026-12-15T09:20:26.059Z"
+        }
+      ]
+    },
+    {
+      "route": "export-csv",
+      "firstFile": "reports-sales.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "general-accounts-summary",
+      "firstFile": "general-accounts.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "global-device-search",
+      "firstFile": "inventory.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "held-invoices/:p",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/cancel",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/claim",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/convert",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/extend",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/lines",
+      "firstFile": "pos-held-core.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/lines/:p",
+      "firstFile": "pos-held-core.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/reprice",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/takeover",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/:p/unclaim",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-invoices/legacy-import",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        }
+      ]
+    },
+    {
+      "route": "held-invoices/mark-paid-manually",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "held-invoices-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\held-invoices.json",
+          "generatedAt": "2026-12-15T09:20:28.111Z"
+        }
+      ]
+    },
+    {
+      "route": "held-purchases/:p/cancel",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-purchases/:p/context",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "held-purchases/:p/pay",
+      "firstFile": "pos-held.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-breakdown",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-create",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "installments-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\installments.json",
+          "generatedAt": "2026-12-15T09:20:32.488Z"
+        }
+      ]
+    },
+    {
+      "route": "installment-delete",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-due",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-pay",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-plans",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "installments-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\installments.json",
+          "generatedAt": "2026-12-15T09:20:32.488Z"
+        }
+      ]
+    },
+    {
+      "route": "installment-settle",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "installment-stats",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "installments-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\installments.json",
+          "generatedAt": "2026-12-15T09:20:32.488Z"
+        }
+      ]
+    },
+    {
+      "route": "installment-update",
+      "firstFile": "installments.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-add",
+      "firstFile": "inventory.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-bulk-add",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-cost-changes",
+      "firstFile": "general-accounts.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-group-units",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-groups",
+      "firstFile": "pages/branch-transfers.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-locations",
+      "firstFile": "js/item-location.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-min-stock",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "inventory-skus-of",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "invoice",
+      "firstFile": "accessory-sales.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-feed-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-feed.json",
+          "generatedAt": "2026-12-15T09:20:39.370Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        },
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "invoice-by-code",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "invoice-counters",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "invoice-number/purchase",
+      "firstFile": "item-purchases.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "invoice-number/sale",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "invoice-seller",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "invoices",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "item-ledger",
+      "firstFile": "js/item-ledger.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "item-purchases-stats",
+      "firstFile": "item-purchases.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "license/activate",
+      "firstFile": "js/license-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "license/machine-id",
+      "firstFile": "js/license-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "license/start-trial",
+      "firstFile": "js/license-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "license/status",
+      "firstFile": "js/license-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "license/trial-status",
+      "firstFile": "js/license-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "loans-outstanding",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "loyalty-adjust",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "loyalty-redeem",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "loyalty-transactions",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "marketing-audience",
+      "firstFile": "pages/marketing.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "money-transfers-summary",
+      "firstFile": "reports-daily.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-calculate-profits",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-confirm-distribution",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-distribution-cancel",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-distribution-pay",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-distributions",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-draw-pay",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-draws-due",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-monthly-draw-set",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-statement",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-transaction-add",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partner-transactions",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partners",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partners-add",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partners-delete",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "partners-update",
+      "firstFile": "pages/partners.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "payment-wallets",
+      "firstFile": "clients.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "pos-checkout",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        }
+      ]
+    },
+    {
+      "route": "product-search",
+      "firstFile": "reports-inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "profit-statement",
+      "firstFile": "general-accounts.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "purchase-add",
+      "firstFile": "purchases.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-attachments",
+      "firstFile": "js/purchase-photos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-edit",
+      "firstFile": "purchases.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-invoices",
+      "firstFile": "item-purchases.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "purchase-orders",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-orders-delete",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-orders-mark-sent",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-orders-save",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-return",
+      "firstFile": "purchases.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-writes-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-writes.json",
+          "generatedAt": "2026-12-15T09:20:42.661Z"
+        }
+      ]
+    },
+    {
+      "route": "purchase-returns",
+      "firstFile": "purchases.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "purchases-feed",
+      "firstFile": "purchases-general.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-feed-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-feed.json",
+          "generatedAt": "2026-12-15T09:20:39.370Z"
+        }
+      ]
+    },
+    {
+      "route": "purchases-feed-details",
+      "firstFile": "purchases-general.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "purchases-feed-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\purchases-feed.json",
+          "generatedAt": "2026-12-15T09:20:39.370Z"
+        }
+      ]
+    },
+    {
+      "route": "qr",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "quick-add",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "reminders-add",
+      "firstFile": "pages/reminders.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "reminders-complete",
+      "firstFile": "pages/reminders.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "reminders-delete",
+      "firstFile": "pages/reminders.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "reminders-update",
+      "firstFile": "pages/reminders.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "repair-day-closings",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-part-history",
+      "firstFile": "repair-parts.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-part-sale",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "repair-part-sale-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\repair-part-sale.json",
+          "generatedAt": "2026-12-15T09:20:28.201Z"
+        }
+      ]
+    },
+    {
+      "route": "repair-parts-bulk-import",
+      "firstFile": "repair-parts.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-movements",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-purchase-return",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-purchase-returns",
+      "firstFile": "reports-purchases.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-sales",
+      "firstFile": "repair-parts-sales.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts-sales-feed",
+      "firstFile": "repair-parts-sales.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-parts/average-prices",
+      "firstFile": "repair-parts.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repair-track/enable",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "repairs-batch",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs-customer-suggest",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs-warranty-check",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/attachments",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/by-barcode",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/client-batch-payment",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/close-day",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/damaged-parts",
+      "firstFile": "reports-daily.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/day-report",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/invoices",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/open-day",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/pay-tech-commission",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/pending-commissions",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-cash",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-details",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-expense",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-fund",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-supplier-payment",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/shift-suppliers",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "repairs/stats",
+      "firstFile": "repairs.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "reports-pricing-margin",
+      "firstFile": "pricing-margin-report.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "return-invoice",
+      "firstFile": "js/inline-return.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "return-lookup",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "return-sale",
+      "firstFile": "js/inline-return.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-balance",
+      "firstFile": "clients.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-month-close",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-month-closings",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-month-reopen",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-reconciliation",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-report",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-to-drawer-transfer",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transaction-add",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transaction-delete",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transaction-edit",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transaction-templates",
+      "firstFile": "expenses.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transactions-bulk-delete",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "safe-transfer-add",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "sales-commissions",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "sales-general-feed",
+      "firstFile": "sales-general.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "sales-general-stats",
+      "firstFile": "reports-daily.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "sales-return-fees",
+      "firstFile": "reports-finance.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "sell",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "session-terminate",
+      "firstFile": "users-manager.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "session/keepalive",
+      "firstFile": "api.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "settings/first-setup",
+      "firstFile": "js/first-setup-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "shift-close",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "shift-close-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\shift-close.json",
+          "generatedAt": "2026-12-15T09:21:02.084Z"
+        }
+      ]
+    },
+    {
+      "route": "shop-email/snooze",
+      "firstFile": "pages/home.html",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "shortages",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "shortages/catalog-search",
+      "firstFile": "pages/shortages.html",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/commit-counted",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/complete",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/count",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/items",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/items/:p",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/status",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "stocktakes/:p/zero-uncounted",
+      "firstFile": "stocktake.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "supplier-payments",
+      "firstFile": "suppliers.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "supplier-sales-report",
+      "firstFile": "suppliers.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "supplier-transactions",
+      "firstFile": "reports-core.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "suppliers",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "pos-checkout-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\pos-checkout.json",
+          "generatedAt": "2026-12-15T09:20:37.236Z"
+        },
+        {
+          "harness": "repair-part-sale-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\repair-part-sale.json",
+          "generatedAt": "2026-12-15T09:20:28.201Z"
+        },
+        {
+          "harness": "sales-ledger-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ledger.json",
+          "generatedAt": "2026-12-15T09:20:52.234Z"
+        }
+      ]
+    },
+    {
+      "route": "suppliers-add",
+      "firstFile": "js/supplier-picker.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "suppliers-bulk-import",
+      "firstFile": "suppliers.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "suppliers-delete",
+      "firstFile": "suppliers.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "suppliers-payment",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "suppliers-update",
+      "firstFile": "suppliers.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "system-info",
+      "firstFile": "settings.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "technician-commissions",
+      "firstFile": "employees.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "sales-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\sales-ops.json",
+          "generatedAt": "2026-12-15T09:20:56.950Z"
+        }
+      ]
+    },
+    {
+      "route": "trade-in-device",
+      "firstFile": "pos.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-breakdown",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-create",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-delete",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-to-cash-drawer",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "transfer-wallet",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-wallet-adjust",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-wallet-delete",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfer-wallets",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-close-shift",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-closing",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-closing-preview",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-closings",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-daily-report",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-deferred-debtors",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-deferred-repay",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-deferred-repay-void",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "transfers-list",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "users/active",
+      "firstFile": "js/login-screen.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "misc-ops-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\misc-ops.json",
+          "generatedAt": "2026-12-15T09:20:35.178Z"
+        }
+      ]
+    },
+    {
+      "route": "users/setup-admin",
+      "firstFile": "js/first-setup-screen.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "vat-report",
+      "firstFile": "vat-report.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "wallet-sms-list",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "wallet-sms-resolve",
+      "firstFile": "transfers.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "wallet-transactions",
+      "firstFile": "safe.js",
+      "registered": true,
+      "status": "MATCHED",
+      "evidence": [
+        {
+          "harness": "transfers-parity.js",
+          "file": "D:\\temo\\AUDIT\\evidence\\scenarios\\transfers.json",
+          "generatedAt": "2026-12-15T09:21:06.632Z"
+        }
+      ]
+    },
+    {
+      "route": "warehouse-items",
+      "firstFile": "reports-inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "warehouse-transfers/bulk",
+      "firstFile": "inventory.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    },
+    {
+      "route": "zakat-business-snapshot",
+      "firstFile": "tax-estimator.js",
+      "registered": true,
+      "status": "UNVERIFIED",
+      "evidence": []
+    }
+  ]
+}

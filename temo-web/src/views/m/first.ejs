@@ -1,0 +1,29 @@
+<%- include('../partials/head', { title: 'أول دخول' }) %>
+<main class="auth">
+  <div class="auth-card">
+    <a class="brand" href="/"><img class="brand-icon" src="/brand/icon" alt="" width="30" height="30" /><span>تيمو</span></a>
+    <h1 class="mt-1">أول دخول</h1>
+    <p class="sub">
+      بنبعتلك كود على واتساب من الدعم. الكود صالح ٢٤ ساعة ولمرة واحدة، وبعد كده
+      بتحدد كلمة سر بتاعتك.
+    </p>
+
+    <% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+    <form method="post" action="/m/first">
+      <div class="field">
+        <label for="whatsapp">رقم الواتساب</label>
+        <input id="whatsapp" name="whatsapp" inputmode="tel" required value="<%= whatsapp %>" placeholder="01012345678" />
+      </div>
+      <div class="field mt-1">
+        <label for="code">الكود</label>
+        <input id="code" name="code" required maxlength="8" placeholder="8A3F21C9" />
+        <span class="hint">٨ حروف أو أرقام، من غير شرطات.</span>
+      </div>
+      <button class="btn btn-block" type="submit">تأكيد الكود</button>
+    </form>
+
+    <p class="note-line"><small>معندكش كود؟ كلّم الدعم على واتساب · <a href="/">الصفحة الرئيسية</a></small></p>
+  </div>
+</main>
+<%- include('../partials/foot') %>

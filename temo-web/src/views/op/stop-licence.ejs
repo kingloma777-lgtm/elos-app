@@ -1,0 +1,53 @@
+<%- include('../partials/panel-head', {
+  title: 'إيقاف ترخيص',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1><%= mode === 'revoke' ? 'إلغاء ترخيص' : 'إيقاف ترخيص' %></h1>
+    <div class="sub"><%= licence.shop_name %> · <%= licence.branch_name %> · مفتاح <span class="mono"><%= licence.licence_key %></span></div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/op/accounts/<%= licence.account_id %>">رجوع</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="alert alert-warn">
+  <%= mode === 'revoke'
+      ? 'الإلغاء نهائي: الجهاز هيسأل السيرفر ويوصله رد موقّع بالرفض، وبعد كده مش هيقدر يبيع.'
+      : 'الإيقاف مؤقت وقابل للإرجاع. الجهاز هيسأل السيرفر ويوصله رد موقّع بالإيقاف.' %>
+  <div><small>
+    الجهاز اللي مش قادر يوصل للسيرفر بيكمل بيع عادي — الإيقاف بيسري لما السيرفر يرد، مش لما يغيب.
+  </small></div>
+</div>
+
+<form class="section-card" method="post" action="/op/licences/<%= licence.id %>/stop">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <input type="hidden" name="mode" value="<%= mode %>" />
+
+  <div class="field">
+    <label for="reason">السبب (مطلوب، بيتسجل في سجل الحساب)</label>
+    <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500"
+      placeholder="مثال: رفض يدفع التجديد بعد ٣ تنبيهات"><%= reason %></textarea>
+  </div>
+
+  <label class="check-row mt-1">
+    <input type="checkbox" name="confirm" value="yes" />
+    <span>أيوه، عايز <%= mode === 'revoke' ? 'ألغي' : 'أوقف' %> الترخيص ده.</span>
+  </label>
+
+  <div class="actions mt-12">
+    <button class="btn btn-danger" type="submit">
+      <%= mode === 'revoke' ? 'تأكيد الإلغاء' : 'تأكيد الإيقاف' %>
+    </button>
+    <a class="btn btn-ghost" href="/op/accounts/<%= licence.account_id %>">إلغاء</a>
+    <% if (mode === 'suspend') { %>
+    <a class="btn btn-ghost" href="/op/licences/<%= licence.id %>/stop?mode=revoke">بدل كده: إلغاء نهائي</a>
+    <% } %>
+  </div>
+</form>
+
+<%- include('../partials/panel-foot') %>

@@ -1,0 +1,487 @@
+{
+  "source": "spa/app.js",
+  "extractedFrom": "router.registerAll({...})",
+  "count": 41,
+  "routes": [
+    {
+      "key": "home",
+      "title": "الرئيسية",
+      "icon": "🏠",
+      "pageFile": "home.html",
+      "iframe": null,
+      "preload": true,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "pos",
+      "title": "نقطة البيع",
+      "icon": "🛒",
+      "pageFile": null,
+      "iframe": "./pos.html",
+      "preload": false,
+      "keepAlive": true,
+      "permissions": [
+        "sales"
+      ]
+    },
+    {
+      "key": "inventory",
+      "title": "مخزون الأجهزة",
+      "icon": "📱",
+      "pageFile": null,
+      "iframe": "./inventory.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "accessories",
+      "title": "الإكسسوارات",
+      "icon": "🎧",
+      "pageFile": null,
+      "iframe": "./warehouse-accessories.html?warehouse_id=2",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "accessories"
+      ]
+    },
+    {
+      "key": "storage-accessories",
+      "title": "مخزن الإكسسوارات التخزيني",
+      "icon": "🎧",
+      "pageFile": null,
+      "iframe": "./warehouse-accessories.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "accessories"
+      ]
+    },
+    {
+      "key": "storage-assets",
+      "title": "مخزن الأصول الثابتة",
+      "icon": "🏛️",
+      "pageFile": null,
+      "iframe": "./warehouse-assets.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "accessories"
+      ]
+    },
+    {
+      "key": "warehouses",
+      "title": "المخازن",
+      "icon": "🏭",
+      "pageFile": null,
+      "iframe": "./warehouses.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "warehouses"
+      ]
+    },
+    {
+      "key": "repair-parts",
+      "title": "مخزن قطع الغيار",
+      "icon": "🔧",
+      "pageFile": null,
+      "iframe": "./repair-parts.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "damaged-items",
+      "title": "تقرير الهالك",
+      "icon": "🗑️",
+      "pageFile": null,
+      "iframe": "./damaged-items.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "sales",
+      "title": "المبيعات",
+      "icon": "📈",
+      "pageFile": null,
+      "iframe": "./sales.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "sales"
+      ]
+    },
+    {
+      "key": "purchases",
+      "title": "المشتريات",
+      "icon": "📥",
+      "pageFile": null,
+      "iframe": "./purchases.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "purchases"
+      ]
+    },
+    {
+      "key": "clients",
+      "title": "العملاء",
+      "icon": "👥",
+      "pageFile": null,
+      "iframe": "./clients.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "suppliers",
+      "title": "الموردين",
+      "icon": "🚚",
+      "pageFile": null,
+      "iframe": "./suppliers.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "suppliers"
+      ]
+    },
+    {
+      "key": "safe",
+      "title": "الخزينة",
+      "icon": "🏦",
+      "pageFile": null,
+      "iframe": "./safe.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "cash_ledger"
+      ]
+    },
+    {
+      "key": "expenses",
+      "title": "المصروفات",
+      "icon": "🧾",
+      "pageFile": null,
+      "iframe": "./expenses.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "cash_ledger"
+      ]
+    },
+    {
+      "key": "general-accounts",
+      "title": "الحسابات العامة",
+      "icon": "📊",
+      "pageFile": null,
+      "iframe": "./general-accounts.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "employees",
+      "title": "الموظفين",
+      "icon": "👨‍💼",
+      "pageFile": null,
+      "iframe": "./employees.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "employees"
+      ]
+    },
+    {
+      "key": "users",
+      "title": "المستخدمين",
+      "icon": "🔐",
+      "pageFile": null,
+      "iframe": "./users.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "users"
+      ]
+    },
+    {
+      "key": "reports",
+      "title": "التقارير",
+      "icon": "📊",
+      "pageFile": null,
+      "iframe": "./reports.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "reports"
+      ]
+    },
+    {
+      "key": "settings",
+      "title": "الإعدادات",
+      "icon": "⚙️",
+      "pageFile": null,
+      "iframe": "./settings.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "settings"
+      ]
+    },
+    {
+      "key": "blacklist",
+      "title": "البلاك ليست",
+      "icon": "🚫",
+      "pageFile": "blacklist.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "storage-devices",
+      "title": "مخزن الأجهزة التخزيني",
+      "icon": "📱",
+      "pageFile": null,
+      "iframe": "./inventory.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "purchases-general",
+      "title": "المشتريات العامة",
+      "icon": "📊",
+      "pageFile": null,
+      "iframe": "./purchases-general.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "purchases"
+      ]
+    },
+    {
+      "key": "accessory-purchases",
+      "title": "مشتريات الإكسسوارات",
+      "icon": "🎧",
+      "pageFile": null,
+      "iframe": "./item-purchases.html?type=accessories",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "purchases"
+      ]
+    },
+    {
+      "key": "repair-parts-purchases",
+      "title": "مشتريات قطع الغيار",
+      "icon": "🔧",
+      "pageFile": null,
+      "iframe": "./item-purchases.html?type=repair_parts",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "purchases"
+      ]
+    },
+    {
+      "key": "sales-general",
+      "title": "المبيعات العامة",
+      "icon": "📊",
+      "pageFile": null,
+      "iframe": "./sales-general.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "sales"
+      ]
+    },
+    {
+      "key": "accessory-sales",
+      "title": "مبيعات الإكسسوارات",
+      "icon": "🎧",
+      "pageFile": null,
+      "iframe": "./accessory-sales.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "sales"
+      ]
+    },
+    {
+      "key": "repair-parts-sales",
+      "title": "مبيعات قطع الغيار",
+      "icon": "🔧",
+      "pageFile": null,
+      "iframe": "./repair-parts-sales.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "repairs"
+      ]
+    },
+    {
+      "key": "reminders",
+      "title": "التذكيرات",
+      "icon": "⏰",
+      "pageFile": "reminders.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "partners",
+      "title": "الشركاء",
+      "icon": "🤝",
+      "pageFile": "partners.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "partners"
+      ]
+    },
+    {
+      "key": "branches",
+      "title": "الفروع",
+      "icon": "🏢",
+      "pageFile": "branches.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "settings"
+      ]
+    },
+    {
+      "key": "branch-transfers",
+      "title": "تحويلات الفروع",
+      "icon": "📦",
+      "pageFile": "branch-transfers.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "archive",
+      "title": "الأرشيف",
+      "icon": "🗄️",
+      "pageFile": null,
+      "iframe": "./archive.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "help",
+      "title": "دليل المستخدم",
+      "icon": "📖",
+      "pageFile": null,
+      "iframe": "./help.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": []
+    },
+    {
+      "key": "repairs",
+      "title": "الصيانة",
+      "icon": "🔧",
+      "pageFile": null,
+      "iframe": "./repairs.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "repairs"
+      ]
+    },
+    {
+      "key": "transfers",
+      "title": "التحويلات",
+      "icon": "🔄",
+      "pageFile": null,
+      "iframe": "./transfers.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "transfers"
+      ]
+    },
+    {
+      "key": "installments",
+      "title": "الأقساط",
+      "icon": "📋",
+      "pageFile": null,
+      "iframe": "./installments.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "sales"
+      ]
+    },
+    {
+      "key": "stocktake",
+      "title": "الجرد",
+      "icon": "📋",
+      "pageFile": null,
+      "iframe": "./stocktake.html",
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    },
+    {
+      "key": "marketing",
+      "title": "حملات واتساب",
+      "icon": "📣",
+      "pageFile": "marketing.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "marketing"
+      ]
+    },
+    {
+      "key": "debts",
+      "title": "المديونيات",
+      "icon": "💸",
+      "pageFile": "debts.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "clients"
+      ]
+    },
+    {
+      "key": "shortages",
+      "title": "النواقص وطلبات التوريد",
+      "icon": "📦",
+      "pageFile": "shortages.html",
+      "iframe": null,
+      "preload": false,
+      "keepAlive": false,
+      "permissions": [
+        "inventory"
+      ]
+    }
+  ]
+}

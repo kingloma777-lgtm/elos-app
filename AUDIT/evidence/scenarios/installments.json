@@ -1,0 +1,3360 @@
+{
+  "generatedAt": "2026-12-15T09:20:32.488Z",
+  "differingSections": [],
+  "differingResponses": [],
+  "sections": {
+    "plans": {
+      "ref": [
+        {
+          "sale_id": null,
+          "sale_type": "device",
+          "client_id": 1,
+          "total_amount": 900,
+          "down_payment": 100,
+          "remaining_amount": 800,
+          "installments_count": 4,
+          "installment_amount": 200,
+          "frequency": "monthly",
+          "start_date": "2026-01-15",
+          "status": "completed",
+          "notes": "",
+          "invoice_number": "PLAN-1",
+          "interest_method": "flat",
+          "annual_rate": 0,
+          "interest_amount": 0,
+          "admin_fees": 0,
+          "principal_amount": 0,
+          "device_name": null,
+          "client_national_id": null,
+          "guarantor_name": null,
+          "guarantor_phone": null,
+          "guarantor_national_id": null,
+          "documents": null,
+          "late_fee_per_day": 3,
+          "settled_early": 1,
+          "idempotency_key": null,
+          "branch_id": 1
+        },
+        {
+          "sale_id": 1,
+          "sale_type": "device",
+          "client_id": 1,
+          "total_amount": 12000,
+          "down_payment": 2000,
+          "remaining_amount": 11200,
+          "installments_count": 10,
+          "installment_amount": 1120,
+          "frequency": "monthly",
+          "start_date": "2026-03-01",
+          "status": "active",
+          "notes": "عقد معدل",
+          "invoice_number": "INST-P-1",
+          "interest_method": "flat",
+          "annual_rate": 12,
+          "interest_amount": 1200,
+          "admin_fees": 100,
+          "principal_amount": 12000,
+          "device_name": "موبايل - A55 - 128 - أسود",
+          "client_national_id": "29001011234567",
+          "guarantor_name": "ضامن معدل",
+          "guarantor_phone": "01111111111",
+          "guarantor_national_id": null,
+          "documents": null,
+          "late_fee_per_day": 5,
+          "settled_early": 0,
+          "idempotency_key": "IDEM-P-1",
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "sale_id": null,
+          "sale_type": "device",
+          "client_id": 1,
+          "total_amount": 900,
+          "down_payment": 100,
+          "remaining_amount": 800,
+          "installments_count": 4,
+          "installment_amount": 200,
+          "frequency": "monthly",
+          "start_date": "2026-01-15",
+          "status": "completed",
+          "notes": "",
+          "invoice_number": "PLAN-1",
+          "interest_method": "flat",
+          "annual_rate": 0,
+          "interest_amount": 0,
+          "admin_fees": 0,
+          "principal_amount": 0,
+          "device_name": null,
+          "client_national_id": null,
+          "guarantor_name": null,
+          "guarantor_phone": null,
+          "guarantor_national_id": null,
+          "documents": null,
+          "late_fee_per_day": 3,
+          "settled_early": 1,
+          "idempotency_key": null,
+          "branch_id": 1
+        },
+        {
+          "sale_id": 1,
+          "sale_type": "device",
+          "client_id": 1,
+          "total_amount": 12000,
+          "down_payment": 2000,
+          "remaining_amount": 11200,
+          "installments_count": 10,
+          "installment_amount": 1120,
+          "frequency": "monthly",
+          "start_date": "2026-03-01",
+          "status": "active",
+          "notes": "عقد معدل",
+          "invoice_number": "INST-P-1",
+          "interest_method": "flat",
+          "annual_rate": 12,
+          "interest_amount": 1200,
+          "admin_fees": 100,
+          "principal_amount": 12000,
+          "device_name": "موبايل - A55 - 128 - أسود",
+          "client_national_id": "29001011234567",
+          "guarantor_name": "ضامن معدل",
+          "guarantor_phone": "01111111111",
+          "guarantor_national_id": null,
+          "documents": null,
+          "late_fee_per_day": 5,
+          "settled_early": 0,
+          "idempotency_key": "IDEM-P-1",
+          "branch_id": 1
+        }
+      ]
+    },
+    "payments": {
+      "ref": [
+        {
+          "plan_id": 1,
+          "installment_number": 1,
+          "due_date": "2026-01-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 1002,
+          "days_late": 334,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 2,
+          "due_date": "2026-12-05",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 30,
+          "days_late": 10,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 3,
+          "due_date": "2026-03-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": " [تسوية مبكرة]",
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 4,
+          "due_date": "2026-04-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": " [تسوية مبكرة]",
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 1,
+          "due_date": "2026-03-01",
+          "amount": 1120,
+          "paid_amount": 1120,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 1445,
+          "days_late": 289,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 2,
+          "due_date": "2026-04-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 3,
+          "due_date": "2026-05-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 4,
+          "due_date": "2026-06-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 5,
+          "due_date": "2026-07-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 6,
+          "due_date": "2026-08-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 7,
+          "due_date": "2026-09-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 8,
+          "due_date": "2026-10-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 9,
+          "due_date": "2026-11-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 10,
+          "due_date": "2026-12-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "plan_id": 1,
+          "installment_number": 1,
+          "due_date": "2026-01-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 1002,
+          "days_late": 334,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 2,
+          "due_date": "2026-12-05",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 30,
+          "days_late": 10,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 3,
+          "due_date": "2026-03-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": " [تسوية مبكرة]",
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "installment_number": 4,
+          "due_date": "2026-04-15",
+          "amount": 200,
+          "paid_amount": 200,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": " [تسوية مبكرة]",
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 1,
+          "due_date": "2026-03-01",
+          "amount": 1120,
+          "paid_amount": 1120,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "status": "paid",
+          "notes": null,
+          "late_fee": 1445,
+          "days_late": 289,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 2,
+          "due_date": "2026-04-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 3,
+          "due_date": "2026-05-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 4,
+          "due_date": "2026-06-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 5,
+          "due_date": "2026-07-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 6,
+          "due_date": "2026-08-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 7,
+          "due_date": "2026-09-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 8,
+          "due_date": "2026-10-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 9,
+          "due_date": "2026-11-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "installment_number": 10,
+          "due_date": "2026-12-01",
+          "amount": 1120,
+          "paid_amount": 0,
+          "payment_method": null,
+          "wallet_type": null,
+          "wallet_id": null,
+          "status": "pending",
+          "notes": null,
+          "late_fee": 0,
+          "days_late": 0,
+          "branch_id": 1
+        }
+      ]
+    },
+    "collections": {
+      "ref": [
+        {
+          "plan_id": 1,
+          "payment_id": 1,
+          "amount": 150,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 1,
+          "amount": 50,
+          "late_fee": 1002,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 2,
+          "amount": 200,
+          "late_fee": 30,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 3,
+          "amount": 50,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "زيادة من تحصيل القسط 2",
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "payment_id": 17,
+          "amount": 1120,
+          "late_fee": 1445,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 3,
+          "amount": 150,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "تسوية مبكرة",
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 4,
+          "amount": 200,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "تسوية مبكرة",
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "plan_id": 1,
+          "payment_id": 1,
+          "amount": 150,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 1,
+          "amount": 50,
+          "late_fee": 1002,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 2,
+          "amount": 200,
+          "late_fee": 30,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 3,
+          "amount": 50,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "زيادة من تحصيل القسط 2",
+          "branch_id": 1
+        },
+        {
+          "plan_id": 2,
+          "payment_id": 17,
+          "amount": 1120,
+          "late_fee": 1445,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": null,
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 3,
+          "amount": 150,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "تسوية مبكرة",
+          "branch_id": 1
+        },
+        {
+          "plan_id": 1,
+          "payment_id": 4,
+          "amount": 200,
+          "late_fee": 0,
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "user_id": 1,
+          "username": "admin",
+          "notes": "تسوية مبكرة",
+          "branch_id": 1
+        }
+      ]
+    },
+    "reminders": {
+      "ref": [
+        {
+          "title": "قسط 1/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-01-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 2/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-02-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 3/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-03-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 4/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-04-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 1/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-03-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 2/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-04-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 3/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-05-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 4/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-06-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 5/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-07-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 6/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-08-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 7/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-09-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 8/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-10-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 9/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-11-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 10/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-12-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        }
+      ],
+      "new": [
+        {
+          "title": "قسط 1/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-01-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 2/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-02-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 3/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-03-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 4/4 - عميل تكافؤ",
+          "description": "قسط 200 ج.م - موبايل #PLAN-1",
+          "reminder_date": "2026-04-15",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 1/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-03-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "completed",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 2/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-04-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 3/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-05-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 4/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-06-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 5/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-07-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 6/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-08-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 7/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-09-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 8/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-10-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 9/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-11-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        },
+        {
+          "title": "قسط 10/10 - عميل تكافؤ",
+          "description": "قسط 1,120 ج.م - موبايل - A55 - 128 - أسود #INST-P-1",
+          "reminder_date": "2026-12-01",
+          "reminder_time": "09:00",
+          "category": "payment",
+          "priority": "high",
+          "status": "pending",
+          "related_type": "client",
+          "related_id": 1
+        }
+      ]
+    },
+    "sales": {
+      "ref": [
+        {
+          "device_id": 1,
+          "sell_price": 12000,
+          "discount": 0,
+          "extra_fees": 1300,
+          "customer_name": "عميل تكافؤ",
+          "customer_phone": "01000000000",
+          "client_id": 1,
+          "paid_now": 3220,
+          "payment_method": "installment",
+          "invoice_number": "INST-P-1",
+          "username": "admin",
+          "cost_at_sale": 9000,
+          "status": "completed",
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "device_id": 1,
+          "sell_price": 12000,
+          "discount": 0,
+          "extra_fees": 1300,
+          "customer_name": "عميل تكافؤ",
+          "customer_phone": "01000000000",
+          "client_id": 1,
+          "paid_now": 3220,
+          "payment_method": "installment",
+          "invoice_number": "INST-P-1",
+          "username": "admin",
+          "cost_at_sale": 9000,
+          "status": "completed",
+          "branch_id": 1
+        }
+      ]
+    },
+    "devices": {
+      "ref": [
+        {
+          "id": 1,
+          "status": "sold"
+        },
+        {
+          "id": 2,
+          "status": "in_stock"
+        },
+        {
+          "id": 3,
+          "status": "in_stock"
+        }
+      ],
+      "new": [
+        {
+          "id": 1,
+          "status": "sold"
+        },
+        {
+          "id": 2,
+          "status": "in_stock"
+        },
+        {
+          "id": 3,
+          "status": "in_stock"
+        }
+      ]
+    },
+    "ledger": {
+      "ref": [
+        {
+          "kind": "in",
+          "amount": 280,
+          "ref": "installment_1",
+          "note": "سداد قسط 2/4 - عميل تكافؤ - فاتورة PLAN-1 (غرامة تأخير 30 ج.م) + زيادة 50 اتخصمت من قسط 3",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "username": "admin",
+          "branch_id": 1
+        },
+        {
+          "kind": "in",
+          "amount": 2100,
+          "ref": "sale",
+          "note": "مقدم تقسيط + مصاريف إدارية موبايل - A55 - 128 - أسود - فاتورة#1",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "username": "admin",
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "kind": "in",
+          "amount": 280,
+          "ref": "installment_1",
+          "note": "سداد قسط 2/4 - عميل تكافؤ - فاتورة PLAN-1 (غرامة تأخير 30 ج.م) + زيادة 50 اتخصمت من قسط 3",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "username": "admin",
+          "branch_id": 1
+        },
+        {
+          "kind": "in",
+          "amount": 2100,
+          "ref": "sale",
+          "note": "مقدم تقسيط + مصاريف إدارية موبايل - A55 - 128 - أسود - فاتورة#1",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "username": "admin",
+          "branch_id": 1
+        }
+      ]
+    },
+    "safe": {
+      "ref": [
+        {
+          "type": "deposit",
+          "amount": 150,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/4 - عميل تكافؤ - فاتورة PLAN-1 (دفعة جزئية — متبقّي 50)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 1052,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/4 - عميل تكافؤ - فاتورة PLAN-1 (غرامة تأخير 1002 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 2565,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/10 - عميل تكافؤ - فاتورة INST-P-1 (غرامة تأخير 1445 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 2,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 350,
+          "category": "تحصيل أقساط",
+          "description": "تسوية مبكرة - عميل تكافؤ - فاتورة PLAN-1 (خصم فائدة 0 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        }
+      ],
+      "new": [
+        {
+          "type": "deposit",
+          "amount": 150,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/4 - عميل تكافؤ - فاتورة PLAN-1 (دفعة جزئية — متبقّي 50)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 1052,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/4 - عميل تكافؤ - فاتورة PLAN-1 (غرامة تأخير 1002 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 2565,
+          "category": "تحصيل أقساط",
+          "description": "سداد قسط 1/10 - عميل تكافؤ - فاتورة INST-P-1 (غرامة تأخير 1445 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 2,
+          "created_by": "admin",
+          "branch_id": 1
+        },
+        {
+          "type": "deposit",
+          "amount": 350,
+          "category": "تحصيل أقساط",
+          "description": "تسوية مبكرة - عميل تكافؤ - فاتورة PLAN-1 (خصم فائدة 0 ج.م)",
+          "payment_method": "cash",
+          "wallet_type": "cash",
+          "wallet_id": null,
+          "reference_type": "installment",
+          "reference_id": 1,
+          "created_by": "admin",
+          "branch_id": 1
+        }
+      ]
+    },
+    "commissions": {
+      "ref": [
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-P-1",
+          "sale_type": "device",
+          "sale_id": 1,
+          "profit_base": 3000,
+          "commission_pct": 10,
+          "commission_amount": 300,
+          "entry_type": "commission",
+          "original_commission_id": null,
+          "status": "pending",
+          "note": null
+        },
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-DEL",
+          "sale_type": "device",
+          "sale_id": 2,
+          "profit_base": 5000,
+          "commission_pct": 10,
+          "commission_amount": 500,
+          "entry_type": "commission",
+          "original_commission_id": null,
+          "status": "pending",
+          "note": null
+        },
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-DEL",
+          "sale_type": "device",
+          "sale_id": 2,
+          "profit_base": -5000,
+          "commission_pct": 10,
+          "commission_amount": -500,
+          "entry_type": "reversal",
+          "original_commission_id": 2,
+          "status": "pending",
+          "note": "عكس عمولة - حذف عقد تقسيط #3"
+        }
+      ],
+      "new": [
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-P-1",
+          "sale_type": "device",
+          "sale_id": 1,
+          "profit_base": 3000,
+          "commission_pct": 10,
+          "commission_amount": 300,
+          "entry_type": "commission",
+          "original_commission_id": null,
+          "status": "pending",
+          "note": null
+        },
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-DEL",
+          "sale_type": "device",
+          "sale_id": 2,
+          "profit_base": 5000,
+          "commission_pct": 10,
+          "commission_amount": 500,
+          "entry_type": "commission",
+          "original_commission_id": null,
+          "status": "pending",
+          "note": null
+        },
+        {
+          "employee_id": 1,
+          "employee_name": "بائع تكافؤ",
+          "invoice_number": "INST-DEL",
+          "sale_type": "device",
+          "sale_id": 2,
+          "profit_base": -5000,
+          "commission_pct": 10,
+          "commission_amount": -500,
+          "entry_type": "reversal",
+          "original_commission_id": 2,
+          "status": "pending",
+          "note": "عكس عمولة - حذف عقد تقسيط #3"
+        }
+      ]
+    },
+    "tombstones": {
+      "ref": [
+        {
+          "table_name": "sync_cash_ledger",
+          "local_id": 3
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 5
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 6
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 7
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 8
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 9
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 10
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 11
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 12
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 13
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 14
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 15
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 16
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 27
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 28
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 29
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 30
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 31
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 32
+        },
+        {
+          "table_name": "sync_installment_plans",
+          "local_id": 3
+        },
+        {
+          "table_name": "sync_sales",
+          "local_id": 2
+        }
+      ],
+      "new": [
+        {
+          "table_name": "sync_cash_ledger",
+          "local_id": 3
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 5
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 6
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 7
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 8
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 9
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 10
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 11
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 12
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 13
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 14
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 15
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 16
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 27
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 28
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 29
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 30
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 31
+        },
+        {
+          "table_name": "sync_installment_payments",
+          "local_id": 32
+        },
+        {
+          "table_name": "sync_installment_plans",
+          "local_id": 3
+        },
+        {
+          "table_name": "sync_sales",
+          "local_id": 2
+        }
+      ]
+    }
+  },
+  "responses": {
+    "plan1": {
+      "ref": {
+        "status": 200,
+        "json": {
+          "ok": true,
+          "id": 1,
+          "message": "تم إنشاء خطة تقسيط (4 شهر)"
+        }
+      },
+      "new": {
+        "status": 200,
+        "json": {
+          "ok": true,
+          "id": 1,
+          "message": "تم إنشاء خطة تقسيط (4 شهر)"
+        }
+      }
+    },
+    "list": {
+      "ref": {
+        "status": 200,
+        "len": 1
+      },
+      "new": {
+        "status": 200,
+        "len": 1
+      }
+    },
+    "listPaged": {
+      "ref": {
+        "ok": true,
+        "plans": [
+          {
+            "id": 1,
+            "sale_id": null,
+            "sale_type": "device",
+            "client_id": 1,
+            "total_amount": 900,
+            "down_payment": 100,
+            "remaining_amount": 800,
+            "installments_count": 4,
+            "installment_amount": 200,
+            "frequency": "monthly",
+            "start_date": "2026-01-15",
+            "status": "active",
+            "notes": "",
+            "invoice_number": "PLAN-1",
+            "created_at": "2026-12-15 11:20:32",
+            "interest_method": "flat",
+            "annual_rate": 0,
+            "interest_amount": 0,
+            "admin_fees": 0,
+            "principal_amount": 0,
+            "device_name": null,
+            "client_national_id": null,
+            "guarantor_name": null,
+            "guarantor_phone": null,
+            "guarantor_national_id": null,
+            "documents": null,
+            "late_fee_per_day": 0,
+            "settled_early": 0,
+            "settled_at": null,
+            "idempotency_key": null,
+            "branch_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "overdue_count": 4,
+            "overdue_amount": 800,
+            "paid_count": 0,
+            "paid_amount": 0,
+            "next_due_date": "2026-01-15"
+          }
+        ],
+        "total": 1,
+        "offset": 0,
+        "limit": 2,
+        "has_more": false
+      },
+      "new": {
+        "ok": true,
+        "plans": [
+          {
+            "id": 1,
+            "sale_id": null,
+            "sale_type": "device",
+            "client_id": 1,
+            "total_amount": 900,
+            "down_payment": 100,
+            "remaining_amount": 800,
+            "installments_count": 4,
+            "installment_amount": 200,
+            "frequency": "monthly",
+            "start_date": "2026-01-15",
+            "status": "active",
+            "notes": "",
+            "invoice_number": "PLAN-1",
+            "created_at": "2026-12-15 11:20:32",
+            "interest_method": "flat",
+            "annual_rate": 0,
+            "interest_amount": 0,
+            "admin_fees": 0,
+            "principal_amount": 0,
+            "device_name": null,
+            "client_national_id": null,
+            "guarantor_name": null,
+            "guarantor_phone": null,
+            "guarantor_national_id": null,
+            "documents": null,
+            "late_fee_per_day": 0,
+            "settled_early": 0,
+            "settled_at": null,
+            "idempotency_key": null,
+            "branch_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "overdue_count": 4,
+            "overdue_amount": 800,
+            "paid_count": 0,
+            "paid_amount": 0,
+            "next_due_date": "2026-01-15"
+          }
+        ],
+        "total": 1,
+        "offset": 0,
+        "limit": 2,
+        "has_more": false
+      }
+    },
+    "detail": {
+      "ref": {
+        "status": 200,
+        "paid_count": 0,
+        "paid_total": 0,
+        "payments": 4
+      },
+      "new": {
+        "status": 200,
+        "paid_count": 0,
+        "paid_total": 0,
+        "payments": 4
+      }
+    },
+    "payPartial": {
+      "ref": {
+        "ok": true,
+        "message": "تم تحصيل دفعة جزئية — متبقّي 50 على القسط 1",
+        "partial": true,
+        "collected": 150,
+        "collected_on_installment": 150,
+        "carry_extra": 0,
+        "carried": [],
+        "remaining_on_installment": 50,
+        "late_fee": 0,
+        "days_late": 334,
+        "total_collected": 150
+      },
+      "new": {
+        "ok": true,
+        "message": "تم تحصيل دفعة جزئية — متبقّي 50 على القسط 1",
+        "partial": true,
+        "collected": 150,
+        "collected_on_installment": 150,
+        "carry_extra": 0,
+        "carried": [],
+        "remaining_on_installment": 50,
+        "late_fee": 0,
+        "days_late": 334,
+        "total_collected": 150
+      }
+    },
+    "payFull": {
+      "ref": {
+        "ok": true,
+        "message": "تم سداد القسط 1 بالكامل",
+        "partial": false,
+        "collected": 50,
+        "collected_on_installment": 50,
+        "carry_extra": 0,
+        "carried": [],
+        "remaining_on_installment": 0,
+        "late_fee": 1002,
+        "days_late": 334,
+        "total_collected": 1052
+      },
+      "new": {
+        "ok": true,
+        "message": "تم سداد القسط 1 بالكامل",
+        "partial": false,
+        "collected": 50,
+        "collected_on_installment": 50,
+        "carry_extra": 0,
+        "carried": [],
+        "remaining_on_installment": 0,
+        "late_fee": 1002,
+        "days_late": 334,
+        "total_collected": 1052
+      }
+    },
+    "payCarry": {
+      "ref": {
+        "ok": true,
+        "message": "تم سداد القسط 2 بالكامل + 50 اتخصمت من القسط 3",
+        "partial": false,
+        "collected": 250,
+        "collected_on_installment": 200,
+        "carry_extra": 50,
+        "carried": [
+          {
+            "installment_number": 3,
+            "applied": 50,
+            "completed": false
+          }
+        ],
+        "remaining_on_installment": 0,
+        "late_fee": 30,
+        "days_late": 10,
+        "total_collected": 280
+      },
+      "new": {
+        "ok": true,
+        "message": "تم سداد القسط 2 بالكامل + 50 اتخصمت من القسط 3",
+        "partial": false,
+        "collected": 250,
+        "collected_on_installment": 200,
+        "carry_extra": 50,
+        "carried": [
+          {
+            "installment_number": 3,
+            "applied": 50,
+            "completed": false
+          }
+        ],
+        "remaining_on_installment": 0,
+        "late_fee": 30,
+        "days_late": 10,
+        "total_collected": 280
+      }
+    },
+    "createContract": {
+      "ref": {
+        "ok": true,
+        "id": 2,
+        "sale_id": 1,
+        "invoice_number": "INST-P-1",
+        "principal": 12000,
+        "financed": 10000,
+        "interest": 1200,
+        "admin_fees": 100,
+        "payable": 11200,
+        "monthly": 933.33,
+        "months": 12,
+        "grand_total": 13300,
+        "message": "تم إنشاء عقد تقسيط (12 شهر) للعميل عميل تكافؤ"
+      },
+      "new": {
+        "ok": true,
+        "id": 2,
+        "sale_id": 1,
+        "invoice_number": "INST-P-1",
+        "principal": 12000,
+        "financed": 10000,
+        "interest": 1200,
+        "admin_fees": 100,
+        "payable": 11200,
+        "monthly": 933.33,
+        "months": 12,
+        "grand_total": 13300,
+        "message": "تم إنشاء عقد تقسيط (12 شهر) للعميل عميل تكافؤ"
+      }
+    },
+    "duplicate": {
+      "ref": {
+        "ok": true,
+        "id": 2,
+        "duplicate": true
+      },
+      "new": {
+        "ok": true,
+        "id": 2,
+        "duplicate": true
+      }
+    },
+    "updateReschedule": {
+      "ref": {
+        "ok": true,
+        "rescheduled": true,
+        "message": "تم تعديل العقد وإعادة توزيع الأقساط (10 شهر × 1120)"
+      },
+      "new": {
+        "ok": true,
+        "rescheduled": true,
+        "message": "تم تعديل العقد وإعادة توزيع الأقساط (10 شهر × 1120)"
+      }
+    },
+    "updateRefused": {
+      "ref": {
+        "status": 400,
+        "error": "العقد عليه تحصيلات — الجدول (التاريخ/الشهور/القسط) مش بيتعدل بعد أول تحصيل. ينفع تعدّل بيانات العقد بس."
+      },
+      "new": {
+        "status": 400,
+        "error": "العقد عليه تحصيلات — الجدول (التاريخ/الشهور/القسط) مش بيتعدل بعد أول تحصيل. ينفع تعدّل بيانات العقد بس."
+      }
+    },
+    "settle": {
+      "ref": {
+        "ok": true,
+        "message": "تمت التسوية المبكرة (تحصيل 350 ج.م، خصم فائدة 0 ج.م)",
+        "settlement_cash": 350,
+        "rebate": 0,
+        "unpaid_count": 2
+      },
+      "new": {
+        "ok": true,
+        "message": "تمت التسوية المبكرة (تحصيل 350 ج.م، خصم فائدة 0 ج.م)",
+        "settlement_cash": 350,
+        "rebate": 0,
+        "unpaid_count": 2
+      }
+    },
+    "deletePlan": {
+      "ref": {
+        "ok": true,
+        "message": "تم مسح العقد ورجّعنا الجهاز للمخزن وعكسنا 3000 من الدرج"
+      },
+      "new": {
+        "ok": true,
+        "message": "تم مسح العقد ورجّعنا الجهاز للمخزن وعكسنا 3000 من الدرج"
+      }
+    },
+    "deleteRefused": {
+      "ref": {
+        "status": 400,
+        "error": "العقد عليه تحصيلات مسجّلة في الخزنة — مش بيتمسح. لو العميل هيقفل حسابه استخدم «تسوية مبكرة»."
+      },
+      "new": {
+        "status": 400,
+        "error": "العقد عليه تحصيلات مسجّلة في الخزنة — مش بيتمسح. لو العميل هيقفل حسابه استخدم «تسوية مبكرة»."
+      }
+    },
+    "stats": {
+      "ref": {
+        "ok": true,
+        "due_today": 0,
+        "due_today_count": 0,
+        "overdue": 10080,
+        "overdue_count": 9,
+        "collected_month": 4397,
+        "collected_month_count": 7,
+        "active_contracts": 1,
+        "interest_profit": 1200,
+        "outstanding": 10080,
+        "outstanding_count": 9
+      },
+      "new": {
+        "ok": true,
+        "due_today": 0,
+        "due_today_count": 0,
+        "overdue": 10080,
+        "overdue_count": 9,
+        "collected_month": 4397,
+        "collected_month_count": 7,
+        "active_contracts": 1,
+        "interest_profit": 1200,
+        "outstanding": 10080,
+        "outstanding_count": 9
+      }
+    },
+    "due": {
+      "ref": {
+        "ok": true,
+        "scope": "all",
+        "from": null,
+        "to": null,
+        "count": 9,
+        "total": 16200,
+        "rows": [
+          {
+            "payment_id": 18,
+            "plan_id": 2,
+            "installment_number": 2,
+            "due_date": "2026-04-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 258,
+            "paid_count": 1,
+            "late_fee": 1290,
+            "total_due": 2410
+          },
+          {
+            "payment_id": 19,
+            "plan_id": 2,
+            "installment_number": 3,
+            "due_date": "2026-05-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 228,
+            "paid_count": 1,
+            "late_fee": 1140,
+            "total_due": 2260
+          },
+          {
+            "payment_id": 20,
+            "plan_id": 2,
+            "installment_number": 4,
+            "due_date": "2026-06-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 197,
+            "paid_count": 1,
+            "late_fee": 985,
+            "total_due": 2105
+          },
+          {
+            "payment_id": 21,
+            "plan_id": 2,
+            "installment_number": 5,
+            "due_date": "2026-07-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 167,
+            "paid_count": 1,
+            "late_fee": 835,
+            "total_due": 1955
+          },
+          {
+            "payment_id": 22,
+            "plan_id": 2,
+            "installment_number": 6,
+            "due_date": "2026-08-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 136,
+            "paid_count": 1,
+            "late_fee": 680,
+            "total_due": 1800
+          },
+          {
+            "payment_id": 23,
+            "plan_id": 2,
+            "installment_number": 7,
+            "due_date": "2026-09-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 105,
+            "paid_count": 1,
+            "late_fee": 525,
+            "total_due": 1645
+          },
+          {
+            "payment_id": 24,
+            "plan_id": 2,
+            "installment_number": 8,
+            "due_date": "2026-10-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 75,
+            "paid_count": 1,
+            "late_fee": 375,
+            "total_due": 1495
+          },
+          {
+            "payment_id": 25,
+            "plan_id": 2,
+            "installment_number": 9,
+            "due_date": "2026-11-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 44,
+            "paid_count": 1,
+            "late_fee": 220,
+            "total_due": 1340
+          },
+          {
+            "payment_id": 26,
+            "plan_id": 2,
+            "installment_number": 10,
+            "due_date": "2026-12-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 14,
+            "paid_count": 1,
+            "late_fee": 70,
+            "total_due": 1190
+          }
+        ]
+      },
+      "new": {
+        "ok": true,
+        "scope": "all",
+        "from": null,
+        "to": null,
+        "count": 9,
+        "total": 16200,
+        "rows": [
+          {
+            "payment_id": 18,
+            "plan_id": 2,
+            "installment_number": 2,
+            "due_date": "2026-04-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 258,
+            "paid_count": 1,
+            "late_fee": 1290,
+            "total_due": 2410
+          },
+          {
+            "payment_id": 19,
+            "plan_id": 2,
+            "installment_number": 3,
+            "due_date": "2026-05-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 228,
+            "paid_count": 1,
+            "late_fee": 1140,
+            "total_due": 2260
+          },
+          {
+            "payment_id": 20,
+            "plan_id": 2,
+            "installment_number": 4,
+            "due_date": "2026-06-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 197,
+            "paid_count": 1,
+            "late_fee": 985,
+            "total_due": 2105
+          },
+          {
+            "payment_id": 21,
+            "plan_id": 2,
+            "installment_number": 5,
+            "due_date": "2026-07-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 167,
+            "paid_count": 1,
+            "late_fee": 835,
+            "total_due": 1955
+          },
+          {
+            "payment_id": 22,
+            "plan_id": 2,
+            "installment_number": 6,
+            "due_date": "2026-08-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 136,
+            "paid_count": 1,
+            "late_fee": 680,
+            "total_due": 1800
+          },
+          {
+            "payment_id": 23,
+            "plan_id": 2,
+            "installment_number": 7,
+            "due_date": "2026-09-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 105,
+            "paid_count": 1,
+            "late_fee": 525,
+            "total_due": 1645
+          },
+          {
+            "payment_id": 24,
+            "plan_id": 2,
+            "installment_number": 8,
+            "due_date": "2026-10-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 75,
+            "paid_count": 1,
+            "late_fee": 375,
+            "total_due": 1495
+          },
+          {
+            "payment_id": 25,
+            "plan_id": 2,
+            "installment_number": 9,
+            "due_date": "2026-11-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 44,
+            "paid_count": 1,
+            "late_fee": 220,
+            "total_due": 1340
+          },
+          {
+            "payment_id": 26,
+            "plan_id": 2,
+            "installment_number": 10,
+            "due_date": "2026-12-01",
+            "amount": 1120,
+            "full_amount": 1120,
+            "paid_amount": 0,
+            "installments_count": 10,
+            "late_fee_per_day": 5,
+            "device_name": "موبايل - A55 - 128 - أسود",
+            "invoice_number": "INST-P-1",
+            "client_id": 1,
+            "client_name": "عميل تكافؤ",
+            "client_phone": "01000000000",
+            "days_late": 14,
+            "paid_count": 1,
+            "late_fee": 70,
+            "total_due": 1190
+          }
+        ]
+      }
+    },
+    "breakdown": {
+      "ref": {
+        "due_today": {
+          "ok": true,
+          "kind": "due_today",
+          "label": "أقساط مستحقة النهاردة",
+          "count": 0,
+          "rows": []
+        },
+        "overdue": {
+          "ok": true,
+          "kind": "overdue",
+          "label": "أقساط فات موعدها",
+          "count": 9,
+          "rows": [
+            {
+              "payment_id": 18,
+              "plan_id": 2,
+              "installment_number": 2,
+              "due_date": "2026-04-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 258
+            },
+            {
+              "payment_id": 19,
+              "plan_id": 2,
+              "installment_number": 3,
+              "due_date": "2026-05-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 228
+            },
+            {
+              "payment_id": 20,
+              "plan_id": 2,
+              "installment_number": 4,
+              "due_date": "2026-06-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 197
+            },
+            {
+              "payment_id": 21,
+              "plan_id": 2,
+              "installment_number": 5,
+              "due_date": "2026-07-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 167
+            },
+            {
+              "payment_id": 22,
+              "plan_id": 2,
+              "installment_number": 6,
+              "due_date": "2026-08-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 136
+            },
+            {
+              "payment_id": 23,
+              "plan_id": 2,
+              "installment_number": 7,
+              "due_date": "2026-09-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 105
+            },
+            {
+              "payment_id": 24,
+              "plan_id": 2,
+              "installment_number": 8,
+              "due_date": "2026-10-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 75
+            },
+            {
+              "payment_id": 25,
+              "plan_id": 2,
+              "installment_number": 9,
+              "due_date": "2026-11-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 44
+            },
+            {
+              "payment_id": 26,
+              "plan_id": 2,
+              "installment_number": 10,
+              "due_date": "2026-12-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 14
+            }
+          ]
+        },
+        "outstanding": {
+          "ok": true,
+          "kind": "outstanding",
+          "label": "كل الأقساط اللي لسه ماتحصّلتش",
+          "count": 9,
+          "rows": [
+            {
+              "payment_id": 18,
+              "plan_id": 2,
+              "installment_number": 2,
+              "due_date": "2026-04-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 258
+            },
+            {
+              "payment_id": 19,
+              "plan_id": 2,
+              "installment_number": 3,
+              "due_date": "2026-05-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 228
+            },
+            {
+              "payment_id": 20,
+              "plan_id": 2,
+              "installment_number": 4,
+              "due_date": "2026-06-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 197
+            },
+            {
+              "payment_id": 21,
+              "plan_id": 2,
+              "installment_number": 5,
+              "due_date": "2026-07-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 167
+            },
+            {
+              "payment_id": 22,
+              "plan_id": 2,
+              "installment_number": 6,
+              "due_date": "2026-08-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 136
+            },
+            {
+              "payment_id": 23,
+              "plan_id": 2,
+              "installment_number": 7,
+              "due_date": "2026-09-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 105
+            },
+            {
+              "payment_id": 24,
+              "plan_id": 2,
+              "installment_number": 8,
+              "due_date": "2026-10-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 75
+            },
+            {
+              "payment_id": 25,
+              "plan_id": 2,
+              "installment_number": 9,
+              "due_date": "2026-11-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 44
+            },
+            {
+              "payment_id": 26,
+              "plan_id": 2,
+              "installment_number": 10,
+              "due_date": "2026-12-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 14
+            }
+          ]
+        },
+        "collected": {
+          "ok": true,
+          "kind": "collected",
+          "label": "تحصيلات الشهر",
+          "count": 7,
+          "rows": [
+            {
+              "id": 7,
+              "payment_id": 4,
+              "plan_id": 1,
+              "amount": 200,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 4,
+              "due_date": "2026-04-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 6,
+              "payment_id": 3,
+              "plan_id": 1,
+              "amount": 150,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 3,
+              "due_date": "2026-03-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 5,
+              "payment_id": 17,
+              "plan_id": 2,
+              "amount": 1120,
+              "late_fee": 1445,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-03-01",
+              "full_amount": 1120,
+              "status": "paid",
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 4,
+              "payment_id": 3,
+              "plan_id": 1,
+              "amount": 50,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 3,
+              "due_date": "2026-03-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 3,
+              "payment_id": 2,
+              "plan_id": 1,
+              "amount": 200,
+              "late_fee": 30,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 2,
+              "due_date": "2026-12-05",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 2,
+              "payment_id": 1,
+              "plan_id": 1,
+              "amount": 50,
+              "late_fee": 1002,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-01-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 1,
+              "payment_id": 1,
+              "plan_id": 1,
+              "amount": 150,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-01-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            }
+          ]
+        },
+        "interest": {
+          "ok": true,
+          "kind": "interest",
+          "label": "الفايدة لكل عقد",
+          "count": 2,
+          "rows": [
+            {
+              "plan_id": 1,
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "annual_rate": 0,
+              "interest_amount": 0,
+              "admin_fees": 0,
+              "principal_amount": 0,
+              "down_payment": 100,
+              "remaining_amount": 800,
+              "installments_count": 4,
+              "status": "completed",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 4
+            },
+            {
+              "plan_id": 2,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "annual_rate": 12,
+              "interest_amount": 1200,
+              "admin_fees": 100,
+              "principal_amount": 12000,
+              "down_payment": 2000,
+              "remaining_amount": 11200,
+              "installments_count": 10,
+              "status": "active",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 1
+            }
+          ]
+        },
+        "active": {
+          "ok": true,
+          "kind": "active",
+          "label": "العقود النشطة",
+          "count": 1,
+          "rows": [
+            {
+              "plan_id": 2,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "annual_rate": 12,
+              "interest_amount": 1200,
+              "admin_fees": 100,
+              "principal_amount": 12000,
+              "down_payment": 2000,
+              "remaining_amount": 11200,
+              "installments_count": 10,
+              "status": "active",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 1
+            }
+          ]
+        }
+      },
+      "new": {
+        "due_today": {
+          "ok": true,
+          "kind": "due_today",
+          "label": "أقساط مستحقة النهاردة",
+          "count": 0,
+          "rows": []
+        },
+        "overdue": {
+          "ok": true,
+          "kind": "overdue",
+          "label": "أقساط فات موعدها",
+          "count": 9,
+          "rows": [
+            {
+              "payment_id": 18,
+              "plan_id": 2,
+              "installment_number": 2,
+              "due_date": "2026-04-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 258
+            },
+            {
+              "payment_id": 19,
+              "plan_id": 2,
+              "installment_number": 3,
+              "due_date": "2026-05-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 228
+            },
+            {
+              "payment_id": 20,
+              "plan_id": 2,
+              "installment_number": 4,
+              "due_date": "2026-06-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 197
+            },
+            {
+              "payment_id": 21,
+              "plan_id": 2,
+              "installment_number": 5,
+              "due_date": "2026-07-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 167
+            },
+            {
+              "payment_id": 22,
+              "plan_id": 2,
+              "installment_number": 6,
+              "due_date": "2026-08-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 136
+            },
+            {
+              "payment_id": 23,
+              "plan_id": 2,
+              "installment_number": 7,
+              "due_date": "2026-09-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 105
+            },
+            {
+              "payment_id": 24,
+              "plan_id": 2,
+              "installment_number": 8,
+              "due_date": "2026-10-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 75
+            },
+            {
+              "payment_id": 25,
+              "plan_id": 2,
+              "installment_number": 9,
+              "due_date": "2026-11-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 44
+            },
+            {
+              "payment_id": 26,
+              "plan_id": 2,
+              "installment_number": 10,
+              "due_date": "2026-12-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 14
+            }
+          ]
+        },
+        "outstanding": {
+          "ok": true,
+          "kind": "outstanding",
+          "label": "كل الأقساط اللي لسه ماتحصّلتش",
+          "count": 9,
+          "rows": [
+            {
+              "payment_id": 18,
+              "plan_id": 2,
+              "installment_number": 2,
+              "due_date": "2026-04-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 258
+            },
+            {
+              "payment_id": 19,
+              "plan_id": 2,
+              "installment_number": 3,
+              "due_date": "2026-05-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 228
+            },
+            {
+              "payment_id": 20,
+              "plan_id": 2,
+              "installment_number": 4,
+              "due_date": "2026-06-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 197
+            },
+            {
+              "payment_id": 21,
+              "plan_id": 2,
+              "installment_number": 5,
+              "due_date": "2026-07-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 167
+            },
+            {
+              "payment_id": 22,
+              "plan_id": 2,
+              "installment_number": 6,
+              "due_date": "2026-08-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 136
+            },
+            {
+              "payment_id": 23,
+              "plan_id": 2,
+              "installment_number": 7,
+              "due_date": "2026-09-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 105
+            },
+            {
+              "payment_id": 24,
+              "plan_id": 2,
+              "installment_number": 8,
+              "due_date": "2026-10-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 75
+            },
+            {
+              "payment_id": 25,
+              "plan_id": 2,
+              "installment_number": 9,
+              "due_date": "2026-11-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 44
+            },
+            {
+              "payment_id": 26,
+              "plan_id": 2,
+              "installment_number": 10,
+              "due_date": "2026-12-01",
+              "amount": 1120,
+              "full_amount": 1120,
+              "paid_amount": 0,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "late_fee_per_day": 5,
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "days_late": 14
+            }
+          ]
+        },
+        "collected": {
+          "ok": true,
+          "kind": "collected",
+          "label": "تحصيلات الشهر",
+          "count": 7,
+          "rows": [
+            {
+              "id": 7,
+              "payment_id": 4,
+              "plan_id": 1,
+              "amount": 200,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 4,
+              "due_date": "2026-04-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 6,
+              "payment_id": 3,
+              "plan_id": 1,
+              "amount": 150,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 3,
+              "due_date": "2026-03-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 5,
+              "payment_id": 17,
+              "plan_id": 2,
+              "amount": 1120,
+              "late_fee": 1445,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-03-01",
+              "full_amount": 1120,
+              "status": "paid",
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 4,
+              "payment_id": 3,
+              "plan_id": 1,
+              "amount": 50,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 3,
+              "due_date": "2026-03-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 3,
+              "payment_id": 2,
+              "plan_id": 1,
+              "amount": 200,
+              "late_fee": 30,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 2,
+              "due_date": "2026-12-05",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 2,
+              "payment_id": 1,
+              "plan_id": 1,
+              "amount": 50,
+              "late_fee": 1002,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-01-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            },
+            {
+              "id": 1,
+              "payment_id": 1,
+              "plan_id": 1,
+              "amount": 150,
+              "late_fee": 0,
+              "paid_date": "2026-12-15 11:20:32",
+              "payment_method": "cash",
+              "username": "admin",
+              "installment_number": 1,
+              "due_date": "2026-01-15",
+              "full_amount": 200,
+              "status": "paid",
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000"
+            }
+          ]
+        },
+        "interest": {
+          "ok": true,
+          "kind": "interest",
+          "label": "الفايدة لكل عقد",
+          "count": 2,
+          "rows": [
+            {
+              "plan_id": 1,
+              "device_name": null,
+              "invoice_number": "PLAN-1",
+              "annual_rate": 0,
+              "interest_amount": 0,
+              "admin_fees": 0,
+              "principal_amount": 0,
+              "down_payment": 100,
+              "remaining_amount": 800,
+              "installments_count": 4,
+              "status": "completed",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 4
+            },
+            {
+              "plan_id": 2,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "annual_rate": 12,
+              "interest_amount": 1200,
+              "admin_fees": 100,
+              "principal_amount": 12000,
+              "down_payment": 2000,
+              "remaining_amount": 11200,
+              "installments_count": 10,
+              "status": "active",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 1
+            }
+          ]
+        },
+        "active": {
+          "ok": true,
+          "kind": "active",
+          "label": "العقود النشطة",
+          "count": 1,
+          "rows": [
+            {
+              "plan_id": 2,
+              "device_name": "موبايل - A55 - 128 - أسود",
+              "invoice_number": "INST-P-1",
+              "annual_rate": 12,
+              "interest_amount": 1200,
+              "admin_fees": 100,
+              "principal_amount": 12000,
+              "down_payment": 2000,
+              "remaining_amount": 11200,
+              "installments_count": 10,
+              "status": "active",
+              "created_at": "2026-12-15 11:20:32",
+              "client_name": "عميل تكافؤ",
+              "client_phone": "01000000000",
+              "paid_count": 1
+            }
+          ]
+        }
+      }
+    },
+    "log": [
+      {
+        "label": "create-plan",
+        "route": "installment-plans",
+        "refStatus": 200,
+        "newStatus": 200,
+        "refOk": true,
+        "newOk": true
+      },
+      {
+        "label": "pay-partial",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "pay-full",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "pay-carry",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "create-contract",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "create-contract-dup",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "update-reschedule",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "pay-contract-1",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "update-after-collection-refused",
+        "refStatus": 400,
+        "newStatus": 400
+      },
+      {
+        "label": "settle",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "delete-plan",
+        "refStatus": 200,
+        "newStatus": 200
+      },
+      {
+        "label": "delete-with-collections-refused",
+        "refStatus": 400,
+        "newStatus": 400
+      }
+    ]
+  }
+}

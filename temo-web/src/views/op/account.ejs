@@ -1,0 +1,329 @@
+<%- include('../partials/panel-head', {
+  title: account.shop_name,
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1><%= account.shop_name %></h1>
+    <div class="sub">
+      حساب #<%= account.id %> · <%= account.owner_name %> ·
+      <a href="<%= helpers.waLink(account.whatsapp, 'أهلًا، بخصوص حساب ' + account.shop_name) %>" rel="noopener"><%= account.whatsapp %></a>
+      <%= account.governorate ? ' · ' + account.governorate : '' %>
+    </div>
+  </div>
+  <div class="actions">
+    <span class="badge badge-<%= account.derived_status %>"><%= helpers.stateLabelAr(account.derived_status) %></span>
+    <span class="badge badge-<%= account.plan === 'lifetime' ? 'lifetime' : 'unlicensed' %>">
+      <%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %>
+    </span>
+    <a class="btn btn-sm btn-ghost" href="/op">رجوع</a>
+  </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<% if (locals.issuedKey) { %>
+<div class="alert alert-ok">
+  <strong>مفتاح الترخيص:</strong> <span class="mono"><%= issuedKey %></span>
+  <div><small>ابعته للتاجر على واتساب. المفتاح ده مش بيظهر تاني في أي إشعار.</small></div>
+</div>
+<% } %>
+
+<% if (locals.issuedCode) { %>
+<div class="alert alert-warn">
+  <strong>كود دخول للتاجر:</strong> <span class="mono"><%= issuedCode %></span>
+  <div><small>
+    صالح ٢٤ ساعة ولمرة واحدة. التاجر بيدخل بـ <span class="mono">/m/first</span> بالرقم
+    <%= account.whatsapp %> والكود ده، وبعدها بيحدد كلمة سر بنفسه.
+  </small></div>
+</div>
+<% } %>
+
+<div class="stats">
+  <div class="stat"><div class="k">الفروع</div><div class="v"><%= account.branch_count %></div></div>
+  <div class="stat"><div class="k">فروع بتشتغل</div><div class="v"><%= account.selling_branches %></div></div>
+  <div class="stat">
+    <div class="k">الانتهاء المشتق</div>
+    <div class="v">
+      <% if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else if (account.expiry) { %><%= helpers.dateOnly(account.expiry) %><% } else { %>—<% } %>
+    </div>
+  </div>
+  <div class="stat"><div class="k">دفعات</div><div class="v"><%= payments.length %></div></div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <section class="section-card">
+      <h2>
+        <span>الفروع والتراخيص</span>
+        <form class="inline-form" method="post" action="/op/accounts/<%= account.id %>/branches">
+          <input type="hidden" name="_csrf" value="<%= csrf %>" />
+          <input name="name" placeholder="اسم الفرع" required maxlength="160" />
+          <button class="btn btn-sm btn-ghost" type="submit">إضافة فرع</button>
+        </form>
+      </h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الفرع</th>
+              <th>الحالة</th>
+              <th>الخطة</th>
+              <th>الانتهاء</th>
+              <th>الجهاز</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% branches.forEach(function (b) { %>
+            <tr>
+              <td>
+                <strong><%= b.name %></strong>
+                <% if (b.is_hq) { %><span class="badge badge-unlicensed">رئيسي</span><% } %>
+                <% if (b.licence_key) { %>
+                <div class="muted mono" title="<%= b.licence_key %>">…<%= b.licence_key.slice(-9) %></div>
+                <% } %>
+              </td>
+              <td><span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span></td>
+              <td><%= b.plan ? (prices.plans[b.plan] ? prices.plans[b.plan].label_ar : b.plan) : '—' %></td>
+              <td class="actions-cell">
+                <% if (!b.licence) { %>—<% } else if (!b.expires_at) { %>مدى الحياة<% } else { %><%= helpers.dateOnly(b.expires_at) %><% } %>
+              </td>
+              <td>
+                <% if (b.device_fingerprint) { %>
+                  <span class="mono"><%= b.device_fingerprint.slice(0, 12) %>…</span>
+                  <div class="muted"><%= helpers.dateOnly(b.activated_at) %></div>
+                <% } else { %>
+                  <span class="text-soft">مش مفعّل</span>
+                <% } %>
+              </td>
+              <td class="actions-cell">
+                <% if (!b.licence) { %>
+                <form class="inline-form" method="post" action="/op/branches/<%= b.id %>/licence">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                  <select name="plan">
+                    <option value="trial">تجربة</option>
+                    <option value="annual" selected>سنوي</option>
+                    <option value="lifetime">مدى الحياة</option>
+                  </select>
+                  <button class="btn btn-sm" type="submit">إصدار</button>
+                </form>
+                <% } else { %>
+                <div class="actions">
+                  <form class="inline-form" method="post" action="/op/licences/<%= b.licence.id %>/extend">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                    <select name="days">
+                      <option value="30">+٣٠ يوم</option>
+                      <option value="90">+٩٠ يوم</option>
+                      <option value="180">+١٨٠ يوم</option>
+                      <option value="365" selected>+سنة</option>
+                    </select>
+                    <button class="btn btn-sm" type="submit">تمديد</button>
+                  </form>
+                  <% if (b.state === 'suspended' || b.state === 'revoked') { %>
+                  <form method="post" action="/op/licences/<%= b.licence.id %>/reactivate">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                    <button class="btn btn-sm btn-ghost" type="submit">إرجاع</button>
+                  </form>
+                  <% } else { %>
+                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/stop?mode=suspend">إيقاف</a>
+                  <% } %>
+                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/rekey">إعادة ربط</a>
+                </div>
+                <% } %>
+              </td>
+            </tr>
+            <% }); %>
+            <% if (!branches.length) { %>
+            <tr><td colspan="6" class="text-soft">مفيش فروع.</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2><span>الدفعات</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th class="num">المبلغ</th>
+              <th>الطريقة</th>
+              <th>المرجع</th>
+              <th>الاستلام</th>
+              <th>سجّلها</th>
+              <th>الحالة</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% payments.forEach(function (p) { %>
+            <tr>
+              <td class="mono"><%= p.id %></td>
+              <td class="num"><%= helpers.money(p.amount_egp) %></td>
+              <td class="nowrap"><%= prices.payment_methods[p.method] ? prices.payment_methods[p.method].label_ar : p.method %></td>
+              <td class="mono"><%= p.reference %></td>
+              <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
+              <td class="mono"><%= p.recorded_by %></td>
+              <td><span class="badge badge-<%= p.state %>"><%= { pending: 'قيد المراجعة', confirmed: 'مؤكدة', refunded: 'مستردة' }[p.state] %></span></td>
+              <td>
+                <div class="actions">
+                  <% if (p.state === 'pending') { %>
+                  <form method="post" action="/op/payments/<%= p.id %>/confirm">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                    <button class="btn btn-sm" type="submit">تأكيد</button>
+                  </form>
+                  <% } %>
+                  <% if (p.state !== 'refunded') { %>
+                  <a class="btn btn-sm btn-ghost" href="/op/payments/<%= p.id %>/refund">استرداد</a>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+            <% }); %>
+            <% if (!payments.length) { %>
+            <tr><td colspan="8" class="text-soft">مفيش دفعات.</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2><span>سجل التغييرات</span><small><%= trail.length %> حركة</small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>الوقت</th><th>الحركة</th><th>المنفّذ</th><th>السبب</th></tr>
+          </thead>
+          <tbody>
+            <% trail.forEach(function (row) { %>
+            <tr>
+              <td class="mono"><%= helpers.dateTime(row.at) %></td>
+              <td>
+                <span class="mono"><%= row.action %></span>
+                <span class="audit-detail mono"><%= row.detail ? JSON.stringify(row.detail) : '' %></span>
+              </td>
+              <td><%= row.actor_type %> #<%= row.actor_id || '—' %></td>
+              <td><%= row.reason || '—' %></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>ملخص</span></h2>
+      <dl class="kv">
+        <dt>المحل</dt><dd><%= account.shop_name %></dd>
+        <dt>المالك</dt><dd><%= account.owner_name %></dd>
+        <dt>الواتساب</dt><dd class="mono"><%= account.whatsapp %></dd>
+        <dt>الخطة</dt><dd><%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %></dd>
+        <dt>الحالة المشتقة</dt><dd><%= helpers.stateLabelAr(account.derived_status) %></dd>
+        <dt>أقرب انتهاء</dt><dd><%= account.next_expiry ? helpers.dateOnly(account.next_expiry) : '—' %></dd>
+        <dt>منتهية</dt><dd><%= account.lapsed_branches %></dd>
+        <dt>موقوفة</dt><dd><%= account.blocked_branches %></dd>
+        <dt>كلمة سر التاجر</dt><dd><%= hasPassword ? 'محددة' : 'لسه' %></dd>
+        <dt>تاريخ الإنشاء</dt><dd><%= helpers.dateOnly(account.created_at) %></dd>
+      </dl>
+    </section>
+
+    <section class="section-card">
+      <h2><span>إجراءات الحساب</span></h2>
+
+      <form method="post" action="/op/accounts/<%= account.id %>/payments">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <div class="field">
+          <label for="amount_egp">تسجيل دفعة يدوية</label>
+          <input id="amount_egp" name="amount_egp" type="number" min="1" step="1" placeholder="المبلغ بالجنيه" required />
+        </div>
+        <div class="field mt-1">
+          <label for="method">الطريقة</label>
+          <select id="method" name="method">
+            <% Object.entries(prices.payment_methods).forEach(function ([k, m]) { %>
+            <option value="<%= k %>"><%= m.label_ar %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="field mt-1">
+          <label for="reference">رقم العملية</label>
+          <input id="reference" name="reference" required maxlength="120" placeholder="مثال: 88213340" />
+        </div>
+        <div class="field mt-1">
+          <label for="state">الحالة</label>
+          <select id="state" name="state">
+            <option value="confirmed">مؤكدة</option>
+            <option value="pending">قيد المراجعة</option>
+          </select>
+        </div>
+        <button class="btn btn-sm mt-1" type="submit">تسجيل</button>
+      </form>
+
+      <hr />
+
+      <form method="post" action="/op/accounts/<%= account.id %>/convert">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <div class="field">
+          <label for="plan">تحويل التجربة إلى</label>
+          <select id="plan" name="plan">
+            <option value="annual">سنوي</option>
+            <option value="lifetime">مدى الحياة</option>
+          </select>
+        </div>
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">تحويل</button>
+      </form>
+
+      <hr />
+
+      <form method="post" action="/op/accounts/<%= account.id %>/code">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <p class="mb-0"><small>إصدار كود دخول للتاجر (٢٤ ساعة، مرة واحدة).</small></p>
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">إصدار كود</button>
+      </form>
+
+      <% if (codes.length) { %>
+      <p class="note-line">
+        <small>
+          آخر الأكواد:
+          <% codes.forEach(function (c) { %>
+            <span class="mono"><%= helpers.dateTime(c.created_at) %></span>
+            <%= c.used_at ? 'مستخدم' : 'مفتوح' %> ·
+          <% }); %>
+        </small>
+      </p>
+      <% } %>
+    </section>
+
+    <% if (addons.length) { %>
+    <section class="section-card">
+      <h2><span>الإضافات</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>النوع</th><th class="num">مقاعد</th><th>الانتهاء</th><th>الحالة</th></tr></thead>
+          <tbody>
+            <% addons.forEach(function (a) { %>
+            <tr>
+              <td><%= prices.addons[a.kind] ? prices.addons[a.kind].label_ar : a.kind %></td>
+              <td class="num"><%= a.seats %></td>
+              <td><%= a.expires_at ? helpers.dateOnly(a.expires_at) : '—' %></td>
+              <td><span class="badge badge-<%= a.status === 'active' ? 'active' : 'expired' %>"><%= a.status %></span></td>
+            </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <% } %>
+  </div>
+</div>
+
+<%- include('../partials/panel-foot') %>

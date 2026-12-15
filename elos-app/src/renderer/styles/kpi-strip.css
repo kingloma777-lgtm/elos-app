@@ -1,0 +1,126 @@
+/* ═══════════════════════════════════════════════════════════
+   KPI STRIP — شريط المؤشرات (ملف مستقل)
+   ───────────────────────────────────────────────────────────
+   اتفصل من components.css عشان صفحات المخازن تقدر تاخده لوحده.
+   السبب: components.css بيعرّف .modal كصندوق الحوار نفسه، وصفحات
+   المخازن بتستخدم .modal كطبقة تغطية بملء الشاشة — فتحميله كامل
+   كان بيكسر كل المودالات فيها (وكمان .select و.modal-body...).
+   الصفحات اللي بتحمّل components.css بتحمّل الملف ده بعده مباشرة،
+   فترتيب الكاسكيد زي ما كان بالظبط.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════
+   KPI STRIP — شريط المؤشرات: سطر واحد رفيع بدل كروت .kpi-card
+   ───────────────────────────────────────────────────────────
+   نفس المعلومة بارتفاع ~36px بدل ~120px، عشان المحتوى الأساسي
+   (الجدول / جريد المنتجات) ياخد المساحة. المصدر الموحّد للنمط —
+   كان متكرر حرفياً في repairs.html و pos.html.
+
+   الاستخدام:
+     <div class="kpi-strip">
+       <span class="kpi-chip kpi-chip--ready">
+         <i data-lucide="check-circle"></i>
+         <span>جاهز للتسليم</span>
+         <strong id="…">0</strong>
+         <span class="kpi-cur">ج.م</span>   ← اختياري
+       </span>
+       <span class="kpi-sep"></span>
+       …
+     </div>
+
+   ⚠️ نقطة البيع محتفظة بنسختها المحلية عن قصد: بتـoverride
+      --muted/--ink/--line بـ!important في pos-overrides.css، فتوحيد
+      ألوانها هنا كان هيغيّر شكلها.
+   ═══════════════════════════════════════════════════════════ */
+.kpi-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  min-height: 36px;
+  padding: 5px 14px;
+  margin-bottom: 12px;
+  background: var(--bg-secondary, var(--card));
+  border: 1px solid var(--border, var(--line));
+  border-radius: 10px;
+}
+
+.kpi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary, var(--muted));
+}
+
+.kpi-chip svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+.kpi-chip strong {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary, var(--ink));
+  line-height: 1;
+}
+
+/* لاحقة العملة جنب الرقم */
+.kpi-cur { font-size: 10px; opacity: 0.75; }
+
+/* ألوان دلالية للشرايح — أضف كلاس جديد هنا بدل style inline */
+.kpi-chip--open strong        { color: var(--warning); }
+.kpi-chip--ready strong       { color: var(--success); }
+.kpi-chip--collections strong { color: var(--ds-brand); }
+.kpi-chip--revenue strong     { color: var(--ds-brand); }
+.kpi-chip--parts strong       { color: var(--danger); }
+.kpi-chip--profit strong      { color: var(--success); }
+
+.kpi-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border, var(--line));
+  flex: 0 0 auto;
+}
+
+/* مجموعة مؤشرات بتتعرض/تتخفي من الـJS حسب دور المستخدم */
+.kpi-admin-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ── زر إخفاء/إظهار الإحصائيات ──────────────────────────────
+   بيطوي الشريط لزر العين بس (الأرقام تختفي عن أي حد واقف قدام
+   الشاشة).
+   ⚠️ الـ!important هنا مش رفاهية: font-sizes.css بيفرض على كل
+   button padding و border:none بـ!important — من غير الرد بنفس
+   السلاح الزر بيطلع من غير بوردر والحشو بيعصر الأيقونة لـ2px
+   (صندوق 26px − حشو 24px) فيبقى غير مرئي تماماً. */
+.kpi-toggle {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 30px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  flex: 0 0 auto;
+  background: var(--bg-hover, rgba(148, 163, 184, 0.12)) !important;
+  border: 1px solid var(--border, var(--line)) !important;
+  border-radius: 7px !important;
+  color: var(--text-secondary, var(--muted));
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.kpi-toggle:hover { color: var(--text-primary, var(--ink)); border-color: var(--text-secondary, var(--muted)) !important; }
+.kpi-toggle svg { width: 15px !important; height: 15px !important; max-width: none; }
+
+/* أيقونتان جاهزتان — بنبدّل بينهما بالكلاس بدل إعادة رسم lucide */
+.kpi-toggle .kpi-toggle-show { display: none; }
+.kpi-strip--collapsed .kpi-toggle .kpi-toggle-hide { display: none; }
+.kpi-strip--collapsed .kpi-toggle .kpi-toggle-show { display: inline-flex; }
+
+.kpi-strip--collapsed .kpi-chip,
+.kpi-strip--collapsed .kpi-sep,
+.kpi-strip--collapsed .kpi-admin-group { display: none !important; }
+

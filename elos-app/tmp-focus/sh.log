@@ -1,0 +1,66 @@
+(node:11568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# Subtest: t49 — كل مسار في جدولهم له ملف على القرص، وكل صفحة في pages/ يعلنها مسار
+ok 1 - t49 — كل مسار في جدولهم له ملف على القرص، وكل صفحة في pages/ يعلنها مسار
+  ---
+  duration_ms: 3.864
+  type: 'test'
+  ...
+# Subtest: t50 — كل صلاحية في جدولهم معروفة، والراوتر يفحص القراءة لا الوجود
+ok 2 - t50 — كل صلاحية في جدولهم معروفة، والراوتر يفحص القراءة لا الوجود
+  ---
+  duration_ms: 2.2672
+  type: 'test'
+  ...
+# Subtest: t51 — شريطهم ثابت في app.html: 39 عنصرًا و6 مجموعات، ومساران بلا عنصر
+ok 3 - t51 — شريطهم ثابت في app.html: 39 عنصرًا و6 مجموعات، ومساران بلا عنصر
+  ---
+  duration_ms: 1.7866
+  type: 'test'
+  ...
+# Subtest: t53 — لا http في كودنا خارج src/net/، وخط Google يُعترض إلى القرص
+ok 4 - t53 — لا http في كودنا خارج src/net/، وخط Google يُعترض إلى القرص
+  ---
+  duration_ms: 30.5095
+  type: 'test'
+  ...
+# Subtest: t54 — الجسر ينقل ولا يحسب: لا عملية على المال ولا على المخزون
+ok 5 - t54 — الجسر ينقل ولا يحسب: لا عملية على المال ولا على المخزون
+  ---
+  duration_ms: 15.4127
+  type: 'test'
+  ...
+# Subtest: t55 — كل مستند في الشجرة dir="rtl" وlang="ar"، وصفحات pages/ مقتطفات
+ok 6 - t55 — كل مستند في الشجرة dir="rtl" وlang="ar"، وصفحات pages/ مقتطفات
+  ---
+  duration_ms: 19.2863
+  type: 'test'
+  ...
+# Subtest: t56 — البيع والمرتجع: نفس أرقام المرحلة 5 عبر نفس المعالجات
+ok 7 - t56 — البيع والمرتجع: نفس أرقام المرحلة 5 عبر نفس المعالجات
+  ---
+  duration_ms: 403.866
+  type: 'test'
+  ...
+# Subtest: t58 — جدول المسارات المُستضاف مطابق للـfixture المولَّد من مرجعهم
+ok 8 - t58 — جدول المسارات المُستضاف مطابق للـfixture المولَّد من مرجعهم
+  ---
+  duration_ms: 2.0933
+  type: 'test'
+  ...
+# Subtest: t59 — baseline.ref كما هو، وعدد الاختبارات هو المعلَن
+ok 9 - t59 — baseline.ref كما هو، وعدد الاختبارات هو المعلَن
+  ---
+  duration_ms: 425.2119
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 920.3972

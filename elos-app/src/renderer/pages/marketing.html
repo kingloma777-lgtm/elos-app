@@ -1,0 +1,560 @@
+<!-- marketing.html - SPA Fragment Page: قاعدة العملاء + حملات واتساب -->
+
+<style>
+  :root, [data-theme="dark"] {
+    --bg-primary: #0a0e14;
+    --bg-secondary: #151921;
+    --bg-tertiary: #1a1f29;
+    --card: #151921;
+    --text-primary: #e6e8ee;
+    --text-secondary: #8b93a6;
+    --muted: #6b7280;
+    --border: #1e2530;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --orange: #f97316;
+    --radius: 12px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  [data-theme="light"] {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #f1f5f9;
+    --bg-tertiary: #e2e8f0;
+    --card: #ffffff;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --muted: #94a3b8;
+    --border: #e2e8f0;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --orange: #f97316;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+  .mk-container { width: 100%; padding: 20px 28px; }
+
+  /* بانر حالة واتساب */
+  .mk-wa-banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px; border-radius: var(--radius); margin-bottom: 16px;
+    font-size: 13px; font-weight: 600; border: 1px solid var(--border);
+  }
+  .mk-wa-banner.ok      { background: rgba(16,185,129,.1);  border-color: rgba(16,185,129,.35);  color: var(--success); }
+  .mk-wa-banner.warn    { background: rgba(245,158,11,.1);  border-color: rgba(245,158,11,.35);  color: var(--warning); }
+  .mk-wa-banner.off     { background: rgba(239,68,68,.08);  border-color: rgba(239,68,68,.3);    color: var(--danger); }
+
+  /* تابات */
+  .mk-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .mk-tab {
+    padding: 9px 20px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-secondary); color: var(--text-secondary);
+    font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s;
+  }
+  .mk-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* شريط الأدوات */
+  .mk-toolbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--bg-secondary); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px;
+  }
+  .mk-toolbar input[type="text"], .mk-toolbar select {
+    padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg-primary); color: var(--text-primary); font-size: 13px;
+  }
+  .mk-toolbar input[type="text"] { flex: 1; min-width: 200px; }
+  .mk-count-pill {
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(59,130,246,.12); color: var(--accent); border: 1px solid rgba(59,130,246,.3);
+  }
+
+  .mk-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px;
+    border: none; border-radius: 8px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .mk-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .mk-btn-primary  { background: linear-gradient(135deg, var(--accent), var(--accent-hover)); color: #fff; }
+  .mk-btn-ghost    { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+  .mk-btn-warning  { background: linear-gradient(135deg, var(--warning), #d97706); color: #fff; }
+  .mk-btn-danger   { background: rgba(239,68,68,.12); color: var(--danger); border: 1px solid rgba(239,68,68,.3); }
+  .mk-btn-success  { background: linear-gradient(135deg, var(--success), #059669); color: #fff; }
+  .mk-btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* الجدول */
+  .mk-table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; }
+  .mk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .mk-table th {
+    padding: 11px 10px; text-align: center; color: var(--text-secondary);
+    font-size: 12px; font-weight: 700; border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary); position: sticky; top: 0;
+  }
+  .mk-table td { padding: 10px; text-align: center; border-bottom: 1px solid var(--border); color: var(--text-primary); }
+  .mk-table tbody tr:hover { background: rgba(59,130,246,.05); }
+  .mk-phone { font-family: monospace; direction: ltr; }
+  .mk-badge {
+    display: inline-block; padding: 2px 9px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 700; margin: 1px;
+  }
+  .mk-badge.client    { background: rgba(59,130,246,.14); color: var(--accent); }
+  .mk-badge.sale      { background: rgba(16,185,129,.14); color: var(--success); }
+  .mk-badge.repair    { background: rgba(245,158,11,.14); color: var(--warning); }
+  .mk-badge.accessory { background: rgba(168,85,247,.14); color: var(--purple); }
+  .mk-badge.part      { background: rgba(6,182,212,.14);  color: var(--cyan); }
+
+  .mk-more-row { text-align: center; padding: 14px; }
+  .mk-empty { text-align: center; padding: 50px 20px; color: var(--muted); font-size: 14px; }
+
+  /* بطاقات الحملات */
+  .mk-camp-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; margin-bottom: 12px;
+  }
+  .mk-camp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .mk-camp-title { font-size: 15px; font-weight: 800; color: var(--text-primary); }
+  .mk-chip { padding: 3px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+  .mk-chip.active    { background: rgba(16,185,129,.14); color: var(--success); }
+  .mk-chip.paused    { background: rgba(245,158,11,.14); color: var(--warning); }
+  .mk-chip.completed { background: rgba(59,130,246,.14); color: var(--accent); }
+  .mk-chip.cancelled { background: rgba(239,68,68,.12);  color: var(--danger); }
+  .mk-progress-track { height: 8px; border-radius: 999px; background: var(--bg-tertiary); overflow: hidden; margin: 10px 0 6px; }
+  .mk-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--success), #059669); transition: width .4s; }
+  .mk-camp-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .mk-camp-meta b { color: var(--text-primary); }
+  .mk-camp-msg {
+    margin-top: 8px; padding: 8px 12px; background: var(--bg-tertiary);
+    border-radius: 8px; font-size: 12px; color: var(--text-secondary);
+    white-space: pre-wrap; max-height: 64px; overflow: hidden;
+  }
+
+  /* مودال إنشاء حملة */
+  .mk-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 9000;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .mk-modal {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: 22px;
+  }
+  .mk-modal h3 { margin: 0 0 16px; color: var(--text-primary); font-size: 17px; }
+  .mk-field { margin-bottom: 14px; }
+  .mk-field label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
+  .mk-field input, .mk-field textarea {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg-primary); color: var(--text-primary); font-size: 13px; font-family: inherit;
+  }
+  .mk-field textarea { min-height: 110px; resize: vertical; }
+  .mk-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.6; }
+  .mk-preview {
+    margin-top: 8px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
+    background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25);
+    color: var(--text-primary); white-space: pre-wrap;
+  }
+  .mk-modal-actions { display: flex; gap: 10px; justify-content: flex-start; margin-top: 18px; }
+</style>
+
+<div class="mk-container">
+  <!-- بانر حالة واتساب -->
+  <div id="mkWaBanner" class="mk-wa-banner warn">⏳ جاري فحص حالة واتساب…</div>
+
+  <!-- التابات -->
+  <div class="mk-tabs">
+    <button class="mk-tab active" id="mkTabAudienceBtn" onclick="mk_switchTab('audience')">👥 قاعدة العملاء</button>
+    <button class="mk-tab" id="mkTabCampaignsBtn" onclick="mk_switchTab('campaigns')">📣 الحملات</button>
+  </div>
+
+  <!-- ═══ تاب قاعدة العملاء ═══ -->
+  <div id="mkTabAudience">
+    <div class="mk-toolbar">
+      <input type="text" id="mkSearch" placeholder="🔍 بحث بالاسم أو الرقم…" oninput="mk_applyFilters()">
+      <select id="mkSourceFilter" onchange="mk_applyFilters()">
+        <option value="">كل المصادر</option>
+        <option value="client">عملاء مسجلين</option>
+        <option value="sale">مبيعات أجهزة</option>
+        <option value="repair">صيانة</option>
+        <option value="accessory">إكسسوارات</option>
+        <option value="part">قطع غيار</option>
+      </select>
+      <button class="mk-btn mk-btn-ghost mk-btn-sm" onclick="mk_toggleSelectAll()" id="mkSelectAllBtn">☑️ تحديد الكل (المعروض)</button>
+      <span class="mk-count-pill" id="mkSelCount">المحدد: 0</span>
+      <button class="mk-btn mk-btn-primary" id="mkCreateBtn" onclick="mk_openCreateModal()" disabled>📣 إنشاء حملة من المحدد</button>
+    </div>
+    <div class="mk-table-wrap">
+      <table class="mk-table">
+        <thead>
+          <tr>
+            <th style="width:36px;"><input type="checkbox" id="mkHeadCheck" onclick="mk_toggleSelectAll()"></th>
+            <th>الاسم</th>
+            <th>التليفون</th>
+            <th>المصادر</th>
+            <th>آخر شراء</th>
+            <th>آخر صيانة</th>
+          </tr>
+        </thead>
+        <tbody id="mkAudienceBody"></tbody>
+      </table>
+      <div class="mk-more-row" id="mkMoreRow" style="display:none;">
+        <button class="mk-btn mk-btn-ghost mk-btn-sm" onclick="mk_showMore()">عرض المزيد ⬇️</button>
+      </div>
+      <div class="mk-empty" id="mkAudienceEmpty" style="display:none;">لا يوجد عملاء مطابقين</div>
+    </div>
+  </div>
+
+  <!-- ═══ تاب الحملات ═══ -->
+  <div id="mkTabCampaigns" style="display:none;">
+    <div id="mkCampaignsList"></div>
+    <div class="mk-empty" id="mkCampaignsEmpty" style="display:none;">
+      لا توجد حملات بعد — حدد عملاء من تاب "قاعدة العملاء" واضغط "إنشاء حملة"
+    </div>
+  </div>
+
+  <!-- ═══ مودال إنشاء حملة ═══ -->
+  <div class="mk-modal-overlay" id="mkCreateModal" style="display:none;">
+    <div class="mk-modal">
+      <h3>📣 إنشاء حملة واتساب — <span id="mkModalCount"></span> مستلم</h3>
+      <div class="mk-field">
+        <label>اسم الحملة</label>
+        <input type="text" id="mkCampName" placeholder="مثال: عروض العيد 2026">
+      </div>
+      <div class="mk-field">
+        <label>نص الرسالة <button class="mk-btn mk-btn-ghost mk-btn-sm" style="margin-right:8px;" onclick="mk_insertNameVar()">+ {الاسم}</button></label>
+        <textarea id="mkCampMsg" placeholder="مثال: أهلاً {الاسم} 👋 وصلتنا عروض جديدة…" oninput="mk_updatePreview()"></textarea>
+        <div class="mk-hint">💡 اكتب <b>{الاسم}</b> في أي مكان وهيتبدل باسم كل عميل تلقائياً (لو مفيش اسم: "عميلنا العزيز")</div>
+        <div class="mk-preview" id="mkPreview" style="display:none;"></div>
+      </div>
+      <div class="mk-field">
+        <label>الحد اليومي للرسائل</label>
+        <input type="number" id="mkCampLimit" value="20" min="1" max="500" oninput="mk_updatePacingHint()">
+        <div class="mk-hint" id="mkPacingHint"></div>
+        <div class="mk-hint">⚠️ السقف اليومي العام للواتساب مشترك مع فواتير العملاء — لو حد الحملة أعلى منه، الإرسال هيتباطأ تلقائياً بدون فقدان رسائل.</div>
+      </div>
+      <div class="mk-modal-actions">
+        <button class="mk-btn mk-btn-success" id="mkCampSubmit" onclick="mk_submitCampaign()">✅ إطلاق الحملة</button>
+        <button class="mk-btn mk-btn-ghost" onclick="mk_closeCreateModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.init_marketing = async function() {
+  if (!window.Logger) window.Logger = { log: () => {}, warn: () => {}, error: console.error, debug: () => {}, info: () => {} };
+  if (!window.escapeHtml) window.escapeHtml = (t) => { if (t === null || t === undefined) return ''; const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; };
+  const escapeHtml = window.escapeHtml;
+
+  // ═══ الحالة ═══
+  let audience = [];          // كل العملاء من السيرفر
+  let filtered = [];          // بعد البحث/الفلتر
+  let shown = 100;            // عدد الصفوف المرسومة (عرض المزيد)
+  const selected = new Set(); // phone_e164 المحددين — مستقل عن العرض
+  let sendWindow = { start: 0, end: 24 };
+  let refreshTimer = null;
+
+  const SRC_LABEL = { client: 'عميل مسجل', sale: 'جهاز', repair: 'صيانة', accessory: 'إكسسوار', part: 'قطعة غيار' };
+
+  const mkToast = (msg, type) => {
+    if (window.toast && typeof window.toast.show === 'function') window.toast.show({ type: type || 'info', message: msg });
+    else Logger.log('[MARKETING]', msg);
+  };
+  const fmtDate = (d) => d ? String(d).slice(0, 10) : '—';
+
+  // ═══ حالة واتساب ═══
+  async function loadWaStatus() {
+    const banner = document.getElementById('mkWaBanner');
+    if (!banner) return;
+    try {
+      const res = await fetch('elos-db://wa-status');
+      const st = await res.json();
+      if (!st.enabled || !st.riskAccepted) {
+        banner.className = 'mk-wa-banner off';
+        banner.textContent = '❌ خدمة واتساب غير مفعّلة — فعّلها من الإعدادات عشان الحملات تشتغل';
+      } else if (!st.connected) {
+        banner.className = 'mk-wa-banner warn';
+        banner.textContent = '⚠️ خدمة واتساب مفعّلة لكن غير متصلة — الحملات هتستنى لحد ما الاتصال يرجع';
+      } else {
+        banner.className = 'mk-wa-banner ok';
+        banner.textContent = '✅ واتساب متصل: ' + (st.number || '');
+      }
+    } catch (e) {
+      banner.className = 'mk-wa-banner warn';
+      banner.textContent = '⚠️ تعذّر فحص حالة واتساب';
+    }
+  }
+
+  // ساعات نافذة الإرسال (لتلميح المباعدة) — أخطاؤها غير حرجة
+  async function loadSendWindow() {
+    try {
+      const res = await fetch('elos-db://settings');
+      if (!res.ok) return;
+      const s = await res.json();
+      const st = parseInt(s.whatsappSendWindowStart, 10);
+      const en = parseInt(s.whatsappSendWindowEnd, 10);
+      if (Number.isFinite(st)) sendWindow.start = st;
+      if (Number.isFinite(en)) sendWindow.end = en;
+    } catch (_) {}
+  }
+
+  // ═══ قاعدة العملاء ═══
+  async function loadAudience() {
+    try {
+      const res = await fetch('elos-db://marketing-audience');
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      audience = data.customers || [];
+      mk_applyFilters();
+      if (data.skippedInvalid > 0) Logger.log('[MARKETING] أرقام غير صالحة مستبعدة:', data.skippedInvalid);
+    } catch (e) {
+      Logger.error('[MARKETING] audience load failed:', e);
+      mkToast('فشل تحميل قاعدة العملاء', 'error');
+    }
+  }
+
+  window.mk_applyFilters = function() {
+    const q = (document.getElementById('mkSearch')?.value || '').trim().toLowerCase();
+    const src = document.getElementById('mkSourceFilter')?.value || '';
+    filtered = audience.filter(c => {
+      if (src && !c.sources.includes(src)) return false;
+      if (q && !((c.name || '').toLowerCase().includes(q) || c.phone_e164.includes(q.replace(/\D/g, '') || q))) return false;
+      return true;
+    });
+    shown = 100;
+    renderAudience();
+  };
+
+  function renderAudience() {
+    const body = document.getElementById('mkAudienceBody');
+    const empty = document.getElementById('mkAudienceEmpty');
+    const moreRow = document.getElementById('mkMoreRow');
+    if (!body) return;
+
+    const slice = filtered.slice(0, shown);
+    empty.style.display = slice.length === 0 ? '' : 'none';
+    moreRow.style.display = filtered.length > shown ? '' : 'none';
+
+    body.innerHTML = slice.map(c => `
+      <tr>
+        <td><input type="checkbox" ${selected.has(c.phone_e164) ? 'checked' : ''} onclick="mk_toggleOne('${c.phone_e164}', this.checked)"></td>
+        <td><strong>${escapeHtml(c.name || '—')}</strong>${c.registered ? ' <span class="mk-badge client">مسجل</span>' : ''}</td>
+        <td class="mk-phone">${escapeHtml(c.phone_e164)}</td>
+        <td>${c.sources.map(s => `<span class="mk-badge ${s}">${SRC_LABEL[s] || s}</span>`).join('')}</td>
+        <td>${fmtDate(c.last_sale_at)}</td>
+        <td>${fmtDate(c.last_repair_at)}</td>
+      </tr>
+    `).join('');
+    updateSelCount();
+  }
+
+  window.mk_showMore = function() { shown += 200; renderAudience(); };
+
+  window.mk_toggleOne = function(phone, checked) {
+    if (checked) selected.add(phone); else selected.delete(phone);
+    updateSelCount();
+  };
+
+  window.mk_toggleSelectAll = function() {
+    // لو كل المعروض محدد → إلغاء تحديدهم، غير كده حدّدهم كلهم (المفلتر كله مش المرسوم بس)
+    const allSelected = filtered.length > 0 && filtered.every(c => selected.has(c.phone_e164));
+    filtered.forEach(c => { if (allSelected) selected.delete(c.phone_e164); else selected.add(c.phone_e164); });
+    renderAudience();
+  };
+
+  function updateSelCount() {
+    const pill = document.getElementById('mkSelCount');
+    const btn = document.getElementById('mkCreateBtn');
+    const head = document.getElementById('mkHeadCheck');
+    if (pill) pill.textContent = 'المحدد: ' + selected.size;
+    if (btn) btn.disabled = selected.size === 0;
+    if (head) head.checked = filtered.length > 0 && filtered.every(c => selected.has(c.phone_e164));
+  }
+
+  // ═══ التابات ═══
+  window.mk_switchTab = function(tab) {
+    document.getElementById('mkTabAudience').style.display = tab === 'audience' ? '' : 'none';
+    document.getElementById('mkTabCampaigns').style.display = tab === 'campaigns' ? '' : 'none';
+    document.getElementById('mkTabAudienceBtn').classList.toggle('active', tab === 'audience');
+    document.getElementById('mkTabCampaignsBtn').classList.toggle('active', tab === 'campaigns');
+    if (tab === 'campaigns') loadCampaigns();
+  };
+
+  // ═══ مودال إنشاء الحملة ═══
+  window.mk_openCreateModal = function() {
+    if (selected.size === 0) return;
+    document.getElementById('mkModalCount').textContent = selected.size;
+    document.getElementById('mkCreateModal').style.display = 'flex';
+    mk_updatePacingHint();
+    mk_updatePreview();
+  };
+  window.mk_closeCreateModal = function() {
+    document.getElementById('mkCreateModal').style.display = 'none';
+  };
+  window.mk_insertNameVar = function() {
+    const ta = document.getElementById('mkCampMsg');
+    if (!ta) return;
+    const pos = ta.selectionStart || ta.value.length;
+    ta.value = ta.value.slice(0, pos) + '{الاسم}' + ta.value.slice(pos);
+    ta.focus();
+    mk_updatePreview();
+  };
+  window.mk_updatePreview = function() {
+    const msg = document.getElementById('mkCampMsg')?.value || '';
+    const box = document.getElementById('mkPreview');
+    if (!box) return;
+    if (!msg.trim()) { box.style.display = 'none'; return; }
+    // معاينة بأول عميل محدد ليه اسم
+    let sample = 'عميلنا العزيز';
+    for (const p of selected) {
+      const c = audience.find(x => x.phone_e164 === p);
+      if (c && (c.name || '').trim()) { sample = c.name.trim(); break; }
+    }
+    box.style.display = '';
+    box.textContent = '📱 معاينة: ' + msg.split('{الاسم}').join(sample);
+  };
+  window.mk_updatePacingHint = function() {
+    const limit = Math.max(1, parseInt(document.getElementById('mkCampLimit')?.value, 10) || 20);
+    const hint = document.getElementById('mkPacingHint');
+    if (!hint) return;
+    const hours = (sendWindow.start === sendWindow.end) ? 24 : (((sendWindow.end - sendWindow.start) + 24) % 24 || 24);
+    const minutes = Math.round((hours * 60) / limit);
+    const days = Math.ceil(selected.size / limit);
+    hint.textContent = `⏱️ بمعدل رسالة كل ~${minutes} دقيقة خلال ساعات الإرسال — الحملة هتخلص في ~${days} يوم`;
+  };
+
+  window.mk_submitCampaign = async function() {
+    const name = (document.getElementById('mkCampName')?.value || '').trim();
+    const msg = (document.getElementById('mkCampMsg')?.value || '').trim();
+    const limit = parseInt(document.getElementById('mkCampLimit')?.value, 10) || 20;
+    if (!name) { mkToast('اكتب اسم الحملة', 'warning'); return; }
+    if (!msg) { mkToast('اكتب نص الرسالة', 'warning'); return; }
+
+    const recipients = [];
+    for (const p of selected) {
+      const c = audience.find(x => x.phone_e164 === p);
+      if (c) recipients.push({ phone_e164: c.phone_e164, name: c.name, sources: c.sources, last_sale_at: c.last_sale_at, last_repair_at: c.last_repair_at });
+    }
+
+    const btn = document.getElementById('mkCampSubmit');
+    btn.disabled = true;
+    try {
+      const res = await fetch('elos-db://wa-campaign-add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, message_template: msg, daily_limit: limit, recipients })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'فشل إنشاء الحملة');
+      mkToast(`✅ الحملة "${name}" اتطلقت لـ ${data.total_recipients} عميل`, 'success');
+      selected.clear();
+      document.getElementById('mkCampName').value = '';
+      document.getElementById('mkCampMsg').value = '';
+      mk_closeCreateModal();
+      renderAudience();
+      mk_switchTab('campaigns');
+    } catch (e) {
+      mkToast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  // ═══ الحملات ═══
+  async function loadCampaigns() {
+    try {
+      const res = await fetch('elos-db://wa-campaigns');
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      renderCampaigns(data.campaigns || []);
+    } catch (e) {
+      Logger.error('[MARKETING] campaigns load failed:', e);
+    }
+  }
+
+  function renderCampaigns(campaigns) {
+    const list = document.getElementById('mkCampaignsList');
+    const empty = document.getElementById('mkCampaignsEmpty');
+    if (!list) return;
+    empty.style.display = campaigns.length === 0 ? '' : 'none';
+
+    const STATUS_LABEL = { active: '🟢 نشطة', paused: '⏸️ موقوفة مؤقتاً', completed: '✅ مكتملة', cancelled: '🚫 ملغية' };
+    list.innerHTML = campaigns.map(c => {
+      const total = c.total_recipients || 0;
+      const pct = total > 0 ? Math.round((c.cnt_sent / total) * 100) : 0;
+      const actions = c.status === 'active'
+        ? `<button class="mk-btn mk-btn-warning mk-btn-sm" onclick="mk_campaignAction(${c.id}, 'pause')">⏸️ إيقاف مؤقت</button>
+           <button class="mk-btn mk-btn-danger mk-btn-sm" onclick="mk_campaignAction(${c.id}, 'cancel')">🚫 إلغاء</button>`
+        : c.status === 'paused'
+        ? `<button class="mk-btn mk-btn-success mk-btn-sm" onclick="mk_campaignAction(${c.id}, 'resume')">▶️ استئناف</button>
+           <button class="mk-btn mk-btn-danger mk-btn-sm" onclick="mk_campaignAction(${c.id}, 'cancel')">🚫 إلغاء</button>`
+        : '';
+      return `
+      <div class="mk-camp-card">
+        <div class="mk-camp-head">
+          <div>
+            <span class="mk-camp-title">${escapeHtml(c.name)}</span>
+            ${c.kind === 'debt_reminder' ? '<span class="mk-chip paused" style="background:rgba(59,130,246,.14);color:var(--accent);">💸 تذكير مديونية</span>' : ''}
+            <span class="mk-chip ${c.status}">${STATUS_LABEL[c.status] || c.status}</span>
+          </div>
+          <div style="display:flex;gap:8px;">${actions}</div>
+        </div>
+        <div class="mk-progress-track"><div class="mk-progress-fill" style="width:${pct}%"></div></div>
+        <div class="mk-camp-meta">
+          <span>✅ اتبعت: <b>${c.cnt_sent}</b> من <b>${total}</b> (${pct}%)</span>
+          <span>⏳ في الانتظار: <b>${c.cnt_pending + c.cnt_queued}</b></span>
+          ${c.cnt_failed > 0 ? `<span style="color:var(--danger);">❌ فشل: <b>${c.cnt_failed}</b></span>` : ''}
+          ${c.cnt_cancelled > 0 ? `<span>🚫 ملغي: <b>${c.cnt_cancelled}</b></span>` : ''}
+          <span>📊 الحد اليومي: <b>${c.daily_limit}</b></span>
+          <span>📅 ${fmtDate(c.created_at)}</span>
+        </div>
+        <div class="mk-camp-msg">${escapeHtml(c.message_template)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  window.mk_campaignAction = async function(id, action) {
+    if (action === 'cancel') {
+      const ok = window.showConfirm
+        ? await window.showConfirm('إلغاء الحملة نهائياً؟ المستلمين اللي لسه ماوصلتهمش الرسالة مش هتوصلهم.', 'إلغاء الحملة', 'رجوع', 'warning')
+        : confirm('إلغاء الحملة نهائياً؟');
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch('elos-db://wa-campaign-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'فشل تنفيذ الإجراء');
+      loadCampaigns();
+    } catch (e) {
+      mkToast(e.message, 'error');
+    }
+  };
+
+  // ═══ تشغيل ═══
+  await Promise.all([loadWaStatus(), loadSendWindow(), loadAudience()]);
+  // تحديث دوري للحملات وحالة الواتساب (يتوقف عند مغادرة الصفحة عبر cleanup)
+  refreshTimer = setInterval(() => {
+    loadWaStatus();
+    if (document.getElementById('mkTabCampaigns')?.style.display !== 'none') loadCampaigns();
+  }, 10000);
+  window._mkRefreshTimer = refreshTimer;
+
+  Logger.log('[MARKETING] ✅ Page initialized —', audience.length, 'customers');
+};
+
+window.cleanup_marketing = function() {
+  if (window._mkRefreshTimer) { clearInterval(window._mkRefreshTimer); window._mkRefreshTimer = null; }
+};
+</script>
+

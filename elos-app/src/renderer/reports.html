@@ -1,0 +1,3632 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>التقارير والتحليلات • ELOS ERP System</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+  </script>
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <script src="libs/chart.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════
+       Color variables are now in tokens.css and tokens-alias.css
+       Only layout-specific styles here
+       ═══════════════════════════════════════ */
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--ds-bg); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: var(--ds-brand); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--ds-brand-hover); }
+    * { scrollbar-width: thin; scrollbar-color: var(--ds-brand) var(--ds-bg); }
+
+    body { 
+      margin: 0; 
+      background: var(--bg-primary); 
+      color: var(--text-primary); 
+      font-family: system-ui, "Cairo", sans-serif;
+      min-height: 100vh;
+      padding-bottom: 50px;
+    }
+
+    /* ═══════════════════════════════════════
+       📱 HEADER
+       ═══════════════════════════════════════ */
+    /* Date Filter */
+    .date-filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .date-group { display: flex; align-items: center; gap: 6px; }
+    .date-label { font-size: 11px; color: var(--text-secondary); }
+    .date-input {
+      padding: 8px 12px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+    .date-input:focus { outline: none; border-color: var(--accent); }
+
+    .btn-filter {
+      padding: 8px 16px;
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-filter:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(59,130,246,0.4); }
+
+    /* ═══════════════════════════════════════
+       📊 CONTAINER
+       ═══════════════════════════════════════ */
+    .container { max-width: 1800px; margin: 0 auto; padding: 20px 24px; }
+
+    /* ═══════════════════════════════════════
+       📑 TABS - Scrollable
+       ═══════════════════════════════════════ */
+    .reports-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .reports-sidebar { position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 14px; }
+    .reports-search { width: 100%; min-height: 38px; padding: 8px 12px; margin-bottom: 12px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 9px; }
+    .reports-search:focus { outline: none; border-color: var(--accent); }
+    .reports-nav-group + .reports-nav-group { margin-top: 12px; }
+    .reports-nav-title { margin: 0 8px 5px; color: var(--text-secondary); font-size: 11px; font-weight: 800; }
+    .reports-nav-item { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 7px 9px; color: var(--text-secondary); background: transparent; border: 0; border-radius: 8px; font: inherit; font-size: 13px; text-align: right; cursor: pointer; }
+    /* ⚠️ البحث بيخفي بالسمة `hidden`، و`display: flex` اللي فوق بيدهس على
+       قاعدة المتصفح `[hidden] { display: none }` — فالعنصر بياخد السمة
+       وبيفضل ظاهر. من غير السطر ده البحث بيخفي المجموعات بس مش العناصر. */
+    .reports-nav-item[hidden], .reports-nav-group[hidden] { display: none !important; }
+    .reports-nav-item:hover { color: var(--text-primary); background: var(--bg-tertiary); }
+    .reports-nav-item.active { color: white !important; background: #1d4ed8 !important; background-image: none !important; }
+    .reports-nav-icon { width: 20px; text-align: center; flex: 0 0 20px; }
+    .reports-content { min-width: 0; }
+    .reports-search-empty { display: none; padding: 14px 8px; color: var(--text-secondary); font-size: 12px; text-align: center; }
+    @media (max-width: 900px) { .reports-shell { grid-template-columns: 1fr; } .reports-sidebar { position: static; max-height: none; } .reports-nav-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; } .reports-nav-group + .reports-nav-group { margin-top: 0; } }
+
+    /* ═══════════════════════════════════════
+       📦 PANELS
+       ═══════════════════════════════════════ */
+    .panel { display: none; animation: fadeIn 0.3s ease; }
+    .panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       📈 CHARTS
+       ═══════════════════════════════════════ */
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-bottom: 24px; }
+
+    .chart-card {
+      background: var(--ds-bg-card);
+      border: 1px solid var(--ds-border);
+      border-radius: var(--ds-radius-md);
+      padding: 20px;
+      box-shadow: var(--ds-shadow-sm);
+    }
+    .chart-title { font-size: 14px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .chart-container { height: 280px; position: relative; }
+
+    /* ═══════════════════════════════════════
+       📋 TABLES
+       ═══════════════════════════════════════ */
+    .table-card {
+      background: var(--ds-bg-card);
+      border: 1px solid var(--ds-border);
+      border-radius: var(--ds-radius-md);
+      overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: var(--ds-shadow-sm);
+    }
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+    .table-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .table-actions { display: flex; gap: 8px; }
+
+    .table-container { max-height: 400px; overflow-y: auto; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13px; }
+    th { background: var(--bg-tertiary); font-weight: 700; color: var(--text-secondary); position: sticky; top: 0; z-index: 1; }
+    tr:hover { background: rgba(59,130,246,0.05); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-success { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .badge-danger { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .badge-info { background: rgba(59,130,246,0.15); color: var(--accent); }
+    .badge-purple { background: rgba(168,85,247,0.15); color: var(--purple); }
+
+    .empty-state { text-align: center; padding: 40px; color: var(--text-secondary); }
+    .empty-state-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+
+    /* ═══════════════════════════════════════
+       🔘 BUTTONS
+       ═══════════════════════════════════════ */
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%); color: white; }
+    .btn-success { background: linear-gradient(135deg, var(--success) 0%, #059669 100%); color: white; }
+    .btn-purple { background: linear-gradient(135deg, var(--purple) 0%, #9333ea 100%); color: white; }
+    .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-sm { padding: 6px 12px; font-size: 11px; }
+
+    /* ═══════════════════════════════════════
+       📊 SUMMARY BOX
+       ═══════════════════════════════════════ */
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-bottom: 24px; }
+
+    .summary-box {
+      background: var(--ds-bg-card);
+      border: 1px solid var(--ds-border);
+      border-radius: var(--ds-radius-md);
+      padding: 20px;
+      box-shadow: var(--ds-shadow-sm);
+    }
+    .summary-title { font-size: 14px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .summary-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .summary-row:last-child { border-bottom: none; font-weight: 700; font-size: 15px; }
+    .summary-label { color: var(--text-secondary); font-size: 13px; }
+    .summary-value { font-weight: 600; font-size: 14px; }
+    .summary-value.positive { color: var(--success); }
+    .summary-value.negative { color: var(--danger); }
+
+    /* ═══════════════════════════════════════
+       🔍 FILTERS
+       ═══════════════════════════════════════ */
+    .filters-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 16px;
+      background: var(--ds-bg-card);
+      border: 1px solid var(--ds-border);
+      border-radius: var(--ds-radius-md);
+      box-shadow: var(--ds-shadow-sm);
+    }
+    .filter-group { display: flex; align-items: center; gap: 8px; }
+    .filter-group label { font-size: 12px; color: var(--text-secondary); }
+    .filter-group select, .filter-group input {
+      padding: 8px 12px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-size: 12px;
+    }
+
+    /* ═══════════════════════════════════════
+       🏷️ SECTION TITLE
+       ═══════════════════════════════════════ */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .section-title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+
+    /* ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ */
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 24px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      font-size: 10px;
+      color: var(--muted);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+    }
+
+    /* ═══════════════════════════════════════
+       📱 RESPONSIVE
+       ═══════════════════════════════════════ */
+    @media (max-width: 768px) {
+      .container { padding: 16px; }
+      .date-filters { display: none; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .reports-page { max-width: none; padding: 14px 20px 28px; }
+    html[data-theme="dark"] .reports-page { --text-secondary: #d1d5db; --muted: #cbd5e1; --danger: #fb7185; --success: #4ade80; --warning: #fbbf24; }
+    html[data-theme="light"] .reports-page { --text-secondary: #475569; --muted: #475569; --danger: #b91c1c; --success: #047857; --warning: #92400e; }
+    html[data-theme="dark"] .reports-page .stat-label,
+    html[data-theme="dark"] .reports-page .stat-desc,
+    html[data-theme="dark"] .reports-page [style*="var(--text-muted)"],
+    html[data-theme="dark"] .reports-page [style*="#64748b"] { color: #d1d5db !important; }
+    html[data-theme="light"] .reports-page .stat-label,
+    html[data-theme="light"] .reports-page .stat-desc,
+    html[data-theme="light"] .reports-page [style*="var(--text-muted)"],
+    html[data-theme="light"] .reports-page [style*="#64748b"] { color: #334155 !important; }
+    html[data-theme="dark"] .reports-page .badge-danger { color: #fecaca !important; }
+    html[data-theme="light"] .reports-page .badge-danger { color: #991b1b !important; }
+    html[data-theme="dark"] .reports-page .badge-info { color: #bae6fd !important; }
+    html[data-theme="light"] .reports-page .badge-info { color: #075985 !important; }
+    html[data-theme="dark"] .reports-page .badge-success { color: #bbf7d0 !important; }
+    html[data-theme="light"] .reports-page .badge-success { color: #166534 !important; }
+    html[data-theme="dark"] .reports-page .badge-warning { color: #fde68a !important; }
+    html[data-theme="light"] .reports-page .badge-warning { color: #854d0e !important; }
+    html[data-theme="dark"] .reports-page #mtReportTableCount { color: #c4b5fd !important; }
+    html[data-theme="light"] .reports-page #mtReportTableCount,
+    html[data-theme="light"] .reports-page [style*="color:#a78bfa"] { color: #6b21a8 !important; }
+    html[data-theme="dark"] .reports-page [style*="color:#10b981"] { color: #4ade80 !important; }
+    html[data-theme="light"] .reports-page [style*="color:#10b981"] { color: #047857 !important; }
+    .reports-page .btn-primary,
+    .reports-page .btn-filter { background: #1d4ed8 !important; background-image: none !important; color: #fff !important; }
+    .reports-page .btn-success { background: #047857 !important; background-image: none !important; color: #fff !important; }
+    .reports-page .btn-purple { background: #7e22ce !important; background-image: none !important; color: #fff !important; }
+    .reports-page .btn-secondary { color: var(--text-primary) !important; }
+    .reports-page .wh-head { margin-bottom: 10px; }
+    .reports-page .kpi-strip {
+      box-sizing: border-box;
+      height: 36px;
+      min-height: 36px;
+      flex-wrap: nowrap !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+      gap: 10px;
+      padding: 4px 10px;
+      margin-bottom: 10px;
+    }
+    .reports-page .kpi-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      overflow: visible;
+      white-space: nowrap;
+    }
+    .reports-page .kpi-chip::before { display: none !important; }
+    .reports-page .kpi-chip:hover { transform: none; box-shadow: none; }
+    .reports-page .kpi-chip .stat-header { display: inline-flex; align-items: center; margin: 0; }
+    .reports-page .kpi-chip .stat-icon { display: inline-flex; align-items: center; font-size: 0; }
+    .reports-page .kpi-chip .stat-icon svg { width: 15px; height: 15px; }
+    .reports-page .kpi-chip .stat-trend { padding: 1px 4px; font-size: 10px; }
+    .reports-page .kpi-chip .stat-label { margin: 0; font-size: 11px; }
+    .reports-page .kpi-chip .stat-value { margin: 0; font-size: 14px !important; line-height: 1; }
+    .reports-page .kpi-chip .stat-desc { font-size: 10px; }
+    .reports-page .tax-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: stretch;
+      width: 100%;
+      direction: rtl;
+    }
+    .reports-page .tax-kpi-grid .kpi-chip {
+      display: block !important;
+      min-width: 0;
+      min-height: 118px;
+      padding: 16px !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 12px;
+      background: var(--ds-bg-card, var(--bg-tertiary)) !important;
+      overflow: hidden;
+      white-space: normal;
+    }
+    .reports-page .tax-kpi-grid .stat-label,
+    .reports-page .tax-kpi-grid .stat-value,
+    .reports-page .tax-kpi-grid .stat-desc {
+      display: block !important;
+      width: 100%;
+      white-space: normal !important;
+      overflow-wrap: anywhere;
+      text-align: right;
+    }
+    .reports-page .tax-kpi-grid .stat-label { margin-bottom: 10px !important; font-size: 12px !important; }
+    .reports-page .tax-kpi-grid .stat-value { margin-bottom: 8px !important; font-size: 20px !important; line-height: 1.35 !important; }
+    .reports-page .tax-kpi-grid .stat-desc { font-size: 11px !important; line-height: 1.6; }
+    .reports-page #taxEstimatePanel,
+    .reports-page #taxEstimatePanel .summary-box,
+    .reports-page #taxEstimatePanel .filter-bar { min-width: 0; }
+    @media (max-width: 1250px) {
+      .reports-page .tax-kpi-grid { grid-template-columns: repeat(2, minmax(200px, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .reports-page .tax-kpi-grid { grid-template-columns: 1fr; }
+    }
+    .reports-page .zakat-business-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .reports-page .zakat-business-grid .summary-box { padding: 13px 14px; }
+    .reports-page .zakat-business-result {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .reports-page .tax-drill-value {
+      cursor: pointer;
+      border-radius: 7px;
+      transition: background .15s ease, box-shadow .15s ease;
+    }
+    .reports-page .tax-drill-value:hover,
+    .reports-page .tax-drill-value:focus-visible {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+      outline: none;
+    }
+    .reports-page .tax-drill-value::after {
+      content: '  ◀ تفاصيل';
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    @media (max-width: 1100px) {
+      .reports-page .zakat-business-grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
+      .reports-page .zakat-business-result { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 650px) {
+      .reports-page .zakat-business-grid { grid-template-columns: 1fr; }
+    }
+    .reports-page .wh-table th,
+    .reports-page .wh-table td { padding: 8px 9px; }
+    .reports-page .wh-table tbody td { white-space: nowrap; }
+    .reports-page .wh-table tbody tr { height: auto; }
+    .reports-page .section-header.wh-toolbar { justify-content: space-between; margin-bottom: 8px; padding: 0; background: transparent; border: 0; }
+    .reports-page .reports-nav-icon { width: 16px; height: 16px; flex: 0 0 16px; }
+    .reports-page .btn-filter svg,
+    .reports-page .section-title svg,
+    .reports-page .table-title svg { width: 16px; height: 16px; }
+    /* Print Styles */
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      * { color-adjust: exact; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body { background: white !important; color: #000 !important; font-size: 11px; padding: 0; margin: 0; }
+
+      /* Hide navigation & controls */
+      footer, .reports-sidebar, .btn, nav,
+      .filter-bar { display: none !important; }
+
+      /* Only show the active panel */
+      .panel { display: none !important; }
+      .panel.active { display: block !important; }
+
+      /* Cards & tables for print */
+      .card, .kpi-chip, .chart-card, .table-card {
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        background: #fff !important;
+        break-inside: avoid;
+        margin-bottom: 8px;
+      }
+      table { border-collapse: collapse; width: 100%; font-size: 10px; }
+      th, td { border: 1px solid #ccc !important; padding: 4px 6px; text-align: right; color: #000 !important; }
+      th { background: #f0f0f0 !important; font-weight: 700; }
+      .empty-state { color: #666 !important; }
+
+      /* Fix CSS variable colors for print */
+      .kpi-value, .stat-value, h1, h2, h3, .section-title { color: #000 !important; }
+      .kpi-strip { display: flex; }
+    }
+  </style>
+  <link rel="stylesheet" href="responsive.css">
+</head>
+<body data-page="reports">
+
+  <!-- ═══════════════════════════════════════
+       📊 MAIN CONTENT
+       ═══════════════════════════════════════ -->
+  <main class="container wh-wrap reports-page">
+    <div class="wh-head">
+      <div><h1><i data-lucide="chart-no-axes-combined"></i> التقارير والتحليلات</h1><p>متابعة الأداء والمخزون والحركة المالية من مصدر واحد</p></div>
+    </div>
+    <div class="reports-shell">
+      <aside class="reports-sidebar" aria-label="التنقل بين التقارير">
+        <input id="reportsSearch" class="reports-search" type="search" placeholder="ابحث في التقارير..." autocomplete="off" oninput="filterReportsNavigation(this.value)">
+        <div class="reports-nav-groups">
+          <section class="reports-nav-group"><h2 class="reports-nav-title">يومي وملخص</h2>
+            <button class="reports-nav-item" data-tab="dailyReport" onclick="switchTab('dailyReport')"><i class="reports-nav-icon" data-lucide="calendar-days"></i><span>التقرير اليومي</span></button>
+            <button class="reports-nav-item" data-tab="monthlyReport" onclick="switchTab('monthlyReport')"><i class="reports-nav-icon" data-lucide="calendar-range"></i><span>التقرير الشهري</span></button>
+            <button class="reports-nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')"><i class="reports-nav-icon" data-lucide="layout-dashboard"></i><span>لوحة التحكم</span></button></section>
+          <section class="reports-nav-group"><h2 class="reports-nav-title">المخزون</h2>
+            <button class="reports-nav-item" data-tab="devices" onclick="switchTab('devices')"><i class="reports-nav-icon" data-lucide="smartphone"></i><span>الأجهزة</span></button>
+            <button class="reports-nav-item" data-tab="accessories" onclick="switchTab('accessories')"><i class="reports-nav-icon" data-lucide="headphones"></i><span>الإكسسوارات</span></button>
+            <button class="reports-nav-item" data-tab="repairParts" onclick="switchTab('repairParts')"><i class="reports-nav-icon" data-lucide="nut"></i><span>قطع الغيار</span></button>
+            <button class="reports-nav-item" data-tab="lowStock" onclick="switchTab('lowStock')"><i class="reports-nav-icon" data-lucide="triangle-alert"></i><span>المخزون المنخفض</span></button>
+            <button class="reports-nav-item" data-tab="productHistory" onclick="switchTab('productHistory')"><i class="reports-nav-icon" data-lucide="history"></i><span>تاريخ منتج</span></button></section>
+          <section class="reports-nav-group"><h2 class="reports-nav-title">البيع والشراء</h2>
+            <button class="reports-nav-item" data-tab="sales" onclick="switchTab('sales')"><i class="reports-nav-icon" data-lucide="shopping-cart"></i><span>المبيعات</span></button>
+            <button class="reports-nav-item" data-tab="salesReturns" onclick="switchTab('salesReturns')"><i class="reports-nav-icon" data-lucide="undo-2"></i><span>مرتجعات المبيعات</span></button>
+            <button class="reports-nav-item" data-tab="purchases" onclick="switchTab('purchases')"><i class="reports-nav-icon" data-lucide="package"></i><span>المشتريات</span></button>
+            <button class="reports-nav-item" data-tab="purchaseReturns" onclick="switchTab('purchaseReturns')"><i class="reports-nav-icon" data-lucide="undo-2"></i><span>مرتجعات المشتريات</span></button>
+            <button class="reports-nav-item" data-tab="invoices" onclick="switchTab('invoices')"><i class="reports-nav-icon" data-lucide="receipt-text"></i><span>الفواتير</span></button></section>
+          <!-- الصيانة خط إيراد قايم بذاته زي البيع — مش «ناس». كانت متحطّة
+               تحت «الناس» جنب العملاء والشركاء وده تصنيف غلط. -->
+          <section class="reports-nav-group"><h2 class="reports-nav-title">الصيانة</h2>
+            <button class="reports-nav-item" data-tab="repairs" onclick="switchTab('repairs')"><i class="reports-nav-icon" data-lucide="wrench"></i><span>تقرير الصيانة</span></button></section>
+          <section class="reports-nav-group"><h2 class="reports-nav-title">المالية</h2>
+            <button class="reports-nav-item" data-tab="profits" onclick="switchTab('profits')"><i class="reports-nav-icon" data-lucide="chart-no-axes-combined"></i><span>الأرباح والخسائر</span></button>
+            <button class="reports-nav-item" data-tab="taxEstimate" onclick="switchTab('taxEstimate')"><i class="reports-nav-icon" data-lucide="landmark"></i><span>الضرائب والزكاة</span></button>
+            <button class="reports-nav-item" data-tab="capital" onclick="switchTab('capital')"><i class="reports-nav-icon" data-lucide="gem"></i><span>رأس المال</span></button>
+            <button class="reports-nav-item" data-tab="cashflow" onclick="switchTab('cashflow')"><i class="reports-nav-icon" data-lucide="banknote"></i><span>التدفق النقدي</span></button>
+            <button class="reports-nav-item" data-tab="expenses" onclick="switchTab('expenses')"><i class="reports-nav-icon" data-lucide="receipt-text"></i><span>المصروفات</span></button>
+            <button class="reports-nav-item" data-tab="moneyTransfers" onclick="switchTab('moneyTransfers')"><i class="reports-nav-icon" data-lucide="arrow-right-left"></i><span>التحويلات</span></button></section>
+          <section class="reports-nav-group"><h2 class="reports-nav-title">الناس</h2>
+            <button class="reports-nav-item" data-tab="clients" onclick="switchTab('clients')"><i class="reports-nav-icon" data-lucide="users"></i><span>العملاء</span></button>
+            <button class="reports-nav-item" data-tab="partners" onclick="switchTab('partners')"><i class="reports-nav-icon" data-lucide="handshake"></i><span>الشركاء</span></button></section>
+        </div>
+        <div id="reportsSearchEmpty" class="reports-search-empty">لا توجد تقارير مطابقة</div>
+      </aside>
+      <main class="reports-content">
+    <div class="date-filters wh-toolbar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px">
+      <!-- 🗓️ الفلتر العام (من/إلى + تحديث) — بيتخفى في التبويبات اللي ليها فلتر فترة
+           خاص بها (switchTab في reports-core.js) عشان مايبقاش فيه فلترين لنفس الحاجة -->
+      <span id="globalDateFilters" style="display:contents">
+      <div class="date-group">
+        <span class="date-label">من:</span>
+        <input type="date" id="dateFrom" class="date-input">
+      </div>
+      <div class="date-group">
+        <span class="date-label">إلى:</span>
+        <input type="date" id="dateTo" class="date-input">
+      </div>
+      <button class="btn-filter" onclick="loadAllReports()"><i data-lucide="refresh-cw"></i> تحديث</button>
+      </span>
+      <button class="btn-filter" onclick="window.location.href='./pricing-margin-report.html'" title="تقرير هامش الجملة مقابل القطاعي" style="background:linear-gradient(135deg,#f59e0b,#3b82f6);color:#fff;border:none;"><i data-lucide="tags"></i> هامش جملة/قطاعي</button>
+    </div>
+
+    <div id="productHistoryPanel" class="panel">
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:20px; padding:16px 20px; background:linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary)); border:1px solid var(--border); border-radius:14px; flex-wrap:wrap;">
+        <span style="font-size:28px;">📜</span>
+        <div style="display:flex; flex-direction:column; gap:2px;">
+          <span style="font-size:18px; font-weight:800; color:var(--text-primary);">تاريخ منتج</span>
+          <span style="font-size:12px; color:var(--text-secondary);">رحلة الجهاز أو الإكسسوار كاملة: دخل السيستم امتى، اتباع امتى، رجع امتى</span>
+        </div>
+        <div style="flex:1;"></div>
+        <input type="text" id="productHistorySearch" class="date-input" placeholder="🔍 ابحث بالـ IMEI أو الباركود أو الاسم/الموديل..."
+          style="padding:10px 16px; font-size:14px; border-radius:10px; min-width:320px; background:var(--bg-primary); border:2px solid var(--accent);"
+          oninput="searchProductHistory()">
+      </div>
+
+      <!-- نتائج البحث -->
+      <div id="productSearchResults" style="margin-bottom:20px;"></div>
+
+      <!-- التاريخ/الرحلة -->
+      <div id="productHistoryTimeline"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📅 DAILY REPORT PANEL - تقرير يومي
+         ═══════════════════════════════════════ -->
+    <div id="dailyReportPanel" class="panel">
+      <!-- Date Picker Header -->
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:24px; padding:16px 20px; background:linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary)); border:1px solid var(--border); border-radius:14px; flex-wrap:wrap;">
+        <span style="font-size:28px;">📅</span>
+        <div style="display:flex; flex-direction:column; gap:2px;">
+          <span style="font-size:18px; font-weight:800; color:var(--text-primary);">تقرير يومي</span>
+          <span style="font-size:12px; color:var(--text-secondary);">اختر يوم لعرض جميع التقارير</span>
+        </div>
+        <div style="flex:1;"></div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="shiftDailyDate(-1)" style="padding:8px 12px; font-size:16px; border-radius:8px;" title="اليوم السابق">→</button>
+          <input type="date" id="dailyReportDate" class="date-input" style="padding:10px 16px; font-size:15px; font-weight:700; border-radius:10px; min-width:180px; text-align:center; background:var(--bg-primary); border:2px solid var(--accent);">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="shiftDailyDate(1)" style="padding:8px 12px; font-size:16px; border-radius:8px;" title="اليوم التالي">←</button>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="loadDailyReport()" style="padding:10px 24px; font-size:14px; font-weight:700; border-radius:10px;">
+          📊 عرض التقرير
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="printDailyReport()" style="padding:10px 16px; font-size:14px; border-radius:10px;">
+          🖨️ طباعة
+        </button>
+        <button type="button" class="btn btn-success" onclick="exportDailyReportPDF()" style="padding:10px 20px; font-size:14px; font-weight:700; border-radius:10px; background:linear-gradient(135deg,#00BCD4,#0097A7); border:none; color:white;">
+          📄 تصدير PDF
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="exportDailyReportExcel()" style="padding:10px 16px; font-size:14px; border-radius:10px;" title="ملف Excel فيه كل التفاصيل: IMEI والمواصفات وأسماء العملاء والموردين وتليفوناتهم">
+          📊 تصدير Excel
+        </button>
+      </div>
+
+      <!-- جسم التقرير (كروت + أقسام): بيتنسخ للتقرير الشهري وقت التحميل (reports-daily.js) من غير ما نكرر الـHTML -->
+      <div id="dailyReportBody">
+      <!-- Day Label -->
+      <div id="dailyReportDayLabel" style="text-align:center; font-size:20px; font-weight:800; color:var(--text-primary); margin-bottom:20px; display:none;">
+        <!-- Will be set by JS -->
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-strip" id="dailyReportStats">
+        <div class="kpi-chip green">
+          <div class="stat-header"><span class="stat-icon">💰</span></div>
+          <div class="stat-label">إجمالي المبيعات</div>
+          <div class="stat-value" id="drTotalSales">0.00 ج.م</div>
+          <div class="stat-desc" id="drSalesCount">0 عملية بيع</div>
+        </div>
+        <div class="kpi-chip cyan">
+          <div class="stat-header"><span class="stat-icon">📈</span></div>
+          <div class="stat-label">صافي الربح</div>
+          <div class="stat-value" id="drTotalProfit" style="color:var(--success);">0.00 ج.م</div>
+          <div class="stat-desc" id="drProfitMargin">هامش 0%</div>
+        </div>
+        <div class="kpi-chip red">
+          <div class="stat-header"><span class="stat-icon">🛒</span></div>
+          <div class="stat-label">إجمالي المشتريات</div>
+          <div class="stat-value" id="drTotalPurchases">0.00 ج.م</div>
+          <div class="stat-desc" id="drPurchasesCount">0 عملية شراء</div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-header"><span class="stat-icon">🔧</span></div>
+          <div class="stat-label">الصيانة (المُسلَّمة)</div>
+          <div class="stat-value" id="drRepairsRevenue">0.00 ج.م</div>
+          <div class="stat-desc" id="drRepairsCount">0 تذكرة مُسلَّمة</div>
+        </div>
+        <div class="kpi-chip orange">
+          <div class="stat-header"><span class="stat-icon">🧾</span></div>
+          <div class="stat-label">المصروفات</div>
+          <div class="stat-value" id="drTotalExpenses" style="color:var(--danger, #ef4444);">0.00 ج.م</div>
+          <div class="stat-desc" id="drExpensesCount">0 مصروف</div>
+        </div>
+        <div class="kpi-chip blue">
+          <div class="stat-header"><span class="stat-icon">💵</span></div>
+          <div class="stat-label">صافي التدفق النقدي</div>
+          <div class="stat-value" id="drNetCashflow">0.00 ج.م</div>
+          <div class="stat-desc" id="drCashflowDesc">داخل - خارج</div>
+        </div>
+        <div class="kpi-chip red">
+          <div class="stat-header"><span class="stat-icon">🗑️</span></div>
+          <div class="stat-label">الهالك</div>
+          <div class="stat-value" id="drDamagedLoss" style="color:var(--danger, #ef4444);">0.00 ج.م</div>
+          <div class="stat-desc" id="drDamagedCount">0 بند</div>
+        </div>
+      </div>
+
+      <!-- Sections Container -->
+      <div id="dailyReportContent" style="display:none;">
+
+        <!-- ═══ Sales Section ═══ -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">💰 المبيعات</h3>
+            <span id="drSalesBadge" style="background:rgba(34,197,94,0.2);color:#22c55e;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>النوع</th>
+                  <th>الصنف</th>
+                  <th>الكمية</th>
+                  <th>سعر البيع</th>
+                  <th>التكلفة</th>
+                  <th>الربح</th>
+                  <th>العميل</th>
+                  <th>الوقت</th>
+                </tr>
+              </thead>
+              <tbody id="drSalesTableBody">
+                <tr><td colspan="9" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ═══ Purchases Section ═══ -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">🛒 المشتريات</h3>
+            <span id="drPurchasesBadge" style="background:rgba(239,68,68,0.2);color:#ef4444;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>النوع</th>
+                  <th>الصنف</th>
+                  <th>الكمية</th>
+                  <th>سعر الشراء</th>
+                  <th>المورد</th>
+                  <th>الوقت</th>
+                </tr>
+              </thead>
+              <tbody id="drPurchasesTableBody">
+                <tr><td colspan="7" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ═══ Repairs Section ═══ -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">🔧 الصيانة — التذاكر المُسلَّمة اليوم</h3>
+            <span id="drRepairsBadge" style="background:rgba(168,85,247,0.2);color:#a855f7;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>رقم التذكرة</th>
+                  <th>العميل</th>
+                  <th>الجهاز</th>
+                  <th>المشكلة</th>
+                  <th>التكلفة</th>
+                  <th>المدفوع</th>
+                  <th>الحالة</th>
+                  <th>الفني</th>
+                </tr>
+              </thead>
+              <tbody id="drRepairsTableBody">
+                <tr><td colspan="9" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ═══ Damaged Section ═══ (سجل الهالك: يدوي + مرتجع تالف + عجز جرد) -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">🗑️ الهالك</h3>
+            <span id="drDamagedBadge" style="background:rgba(239,68,68,0.2);color:#ef4444;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>الوقت</th>
+                  <th>النوع</th>
+                  <th>الصنف</th>
+                  <th>الكمية</th>
+                  <th>تكلفة الوحدة</th>
+                  <th>الخسارة</th>
+                  <th>السبب</th>
+                  <th>المخزن</th>
+                  <th>سجّله</th>
+                </tr>
+              </thead>
+              <tbody id="drDamagedTableBody">
+                <tr><td colspan="10" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ═══ Expenses Section ═══ -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">🧾 المصروفات</h3>
+            <span id="drExpensesBadge" style="background:rgba(249,115,22,0.2);color:#f97316;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>البيان</th>
+                  <th>المبلغ</th>
+                  <th>المحفظة</th>
+                  <th>الوقت</th>
+                </tr>
+              </thead>
+              <tbody id="drExpensesTableBody">
+                <tr><td colspan="5" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ═══ Cashflow Section ═══ -->
+        <div class="table-card" style="margin-top:20px;">
+          <div class="table-header">
+            <h3 class="table-title">💵 حركات الصندوق</h3>
+            <span id="drCashflowBadge" style="background:rgba(59,130,246,0.2);color:#3b82f6;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0</span>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>النوع</th>
+                  <th>البيان</th>
+                  <th>المبلغ</th>
+                  <th>المحفظة</th>
+                  <th>الوقت</th>
+                </tr>
+              </thead>
+              <tbody id="drCashflowTableBody">
+                <tr><td colspan="6" class="empty-state">اختر يوم واضغط "عرض التقرير"</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /dailyReportContent -->
+      </div><!-- /dailyReportBody -->
+    </div><!-- /dailyReportPanel -->
+
+    <!-- ═══════════════════════════════════════
+         🗓️ MONTHLY REPORT PANEL - التقرير الشهري
+         نفس جسم التقرير اليومي (بيتنسخ في #monthlyReportBody من reports-daily.js)
+         ═══════════════════════════════════════ -->
+    <div id="monthlyReportPanel" class="panel">
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:24px; padding:16px 20px; background:linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary)); border:1px solid var(--border); border-radius:14px; flex-wrap:wrap;">
+        <span style="font-size:28px;">🗓️</span>
+        <div style="display:flex; flex-direction:column; gap:2px;">
+          <span style="font-size:18px; font-weight:800; color:var(--text-primary);">التقرير الشهري</span>
+          <span style="font-size:12px; color:var(--text-secondary);">اختر شهر لعرض جميع التقارير</span>
+        </div>
+        <div style="flex:1;"></div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="shiftMonthlyDate(-1)" style="padding:8px 12px; font-size:16px; border-radius:8px;" title="الشهر السابق">→</button>
+          <input type="month" id="monthlyReportMonth" class="date-input" style="padding:10px 16px; font-size:15px; font-weight:700; border-radius:10px; min-width:180px; text-align:center; background:var(--bg-primary); border:2px solid var(--accent);" onchange="loadMonthlyReport()">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="shiftMonthlyDate(1)" style="padding:8px 12px; font-size:16px; border-radius:8px;" title="الشهر التالي">←</button>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="loadMonthlyReport()" style="padding:10px 24px; font-size:14px; font-weight:700; border-radius:10px;">
+          📊 عرض التقرير
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="printMonthlyReport()" style="padding:10px 16px; font-size:14px; border-radius:10px;">
+          🖨️ طباعة
+        </button>
+        <button type="button" class="btn btn-success" onclick="exportMonthlyReportPDF()" style="padding:10px 20px; font-size:14px; font-weight:700; border-radius:10px; background:linear-gradient(135deg,#00BCD4,#0097A7); border:none; color:white;">
+          📄 تصدير PDF
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="exportMonthlyReportExcel()" style="padding:10px 16px; font-size:14px; border-radius:10px;" title="ملف Excel فيه كل التفاصيل: IMEI والمواصفات وأسماء العملاء والموردين وتليفوناتهم">
+          📊 تصدير Excel
+        </button>
+      </div>
+      <div id="monthlyReportBody"></div>
+    </div><!-- /monthlyReportPanel -->
+
+    <!-- ═══════════════════════════════════════
+         📊 DASHBOARD PANEL
+         ═══════════════════════════════════════ -->
+    <div id="dashboardPanel" class="panel">
+      <!-- 🔗 شارة تطابق الخزينة (تظهر تلقائياً) -->
+      <div id="reconBadge"></div>
+
+      <!-- Main Stats -->
+      <div class="kpi-strip" id="mainStats">
+        <!-- Will be populated by JS -->
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 اتجاه المبيعات والأرباح</h3>
+          <div class="chart-container"><canvas id="salesTrendChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع الإيرادات</h3>
+          <div class="chart-container"><canvas id="revenueDistChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Summary Boxes -->
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💰 ملخص المبيعات</h4>
+          <div class="summary-row"><span class="summary-label">إجمالي المبيعات</span><span class="summary-value" id="dashTotalSales">0</span></div>
+          <div class="summary-row"><span class="summary-label">مبيعات الأجهزة</span><span class="summary-value" id="dashDeviceSales">0</span></div>
+          <div class="summary-row"><span class="summary-label">مبيعات الإكسسوارات</span><span class="summary-value" id="dashAccessorySales">0</span></div>
+          <div class="summary-row"><span class="summary-label">صافي الربح</span><span class="summary-value positive" id="dashNetProfit">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📦 ملخص المخزون</h4>
+          <div class="summary-row"><span class="summary-label">أجهزة متاحة</span><span class="summary-value" id="dashDevicesStock">0</span></div>
+          <div class="summary-row"><span class="summary-label">إكسسوارات متاحة</span><span class="summary-value" id="dashAccessoriesStock">0</span></div>
+          <div class="summary-row"><span class="summary-label">قيمة المخزون</span><span class="summary-value" id="dashStockValue">0</span></div>
+          <div class="summary-row"><span class="summary-label">منتجات منخفضة</span><span class="summary-value negative" id="dashLowStock">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🤝 ملخص الشركاء</h4>
+          <div class="summary-row"><span class="summary-label">عدد الشركاء</span><span class="summary-value" id="dashPartnersCount">0</span></div>
+          <div class="summary-row"><span class="summary-label">إجمالي رأس المال</span><span class="summary-value" id="dashPartnersCapital">0</span></div>
+          <div class="summary-row"><span class="summary-label">أرباح الشهر</span><span class="summary-value" id="dashPartnersProfit">0</span></div>
+          <div class="summary-row"><span class="summary-label">توزيعات معلقة</span><span class="summary-value" id="dashPendingDist">0</span></div>
+        </div>
+      </div>
+
+      <!-- Top Items Tables -->
+      <div class="charts-grid">
+        <div class="table-card">
+          <div class="table-header">
+            <h3 class="table-title">🏆 أفضل المنتجات مبيعاً</h3>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead><tr><th>#</th><th>المنتج</th><th>النوع</th><th>الكمية</th><th>الإيرادات</th></tr></thead>
+              <tbody id="topProductsBody"><tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-header">
+            <h3 class="table-title">⭐ أفضل العملاء</h3>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead><tr><th>#</th><th>العميل</th><th>المعاملات</th><th>الإجمالي</th></tr></thead>
+              <tbody id="topClientsBody"><tr><td colspan="4" class="empty-state">جاري التحميل...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📱 DEVICES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="devicesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">📱 تقارير الأجهزة</h2>
+      </div>
+
+      <div class="kpi-strip" id="devicesStats"></div>
+
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="deviceStatusFilter" onchange="filterDevicesReport()">
+            <option value="">الكل</option>
+            <option value="in_stock">متاح</option>
+            <option value="sold">مباع</option>
+            <option value="maintenance">صيانة</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الماركة:</label>
+          <select id="deviceBrandFilter" onchange="filterDevicesReport()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>البحث:</label>
+          <input type="text" id="deviceSearch" placeholder="IMEI أو الموديل..." oninput="filterDevicesReport()">
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع الأجهزة حسب الحالة</h3>
+          <div class="chart-container"><canvas id="devicesStatusChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📱 توزيع الأجهزة حسب الماركة</h3>
+          <div class="chart-container"><canvas id="devicesBrandChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل الأجهزة</h3>
+          <span id="devicesCount" class="badge badge-info">0 جهاز</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الجهاز</th>
+                <th>IMEI</th>
+                <th>المخزن</th>
+                <th>الحالة</th>
+                <th>سعر الشراء</th>
+                <th>سعر البيع</th>
+                <th>الربح</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="devicesTableBody"><tr><td colspan="9" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;">
+          <button id="devicesPrevPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeDevicesReportPage(-1)">السابق</button>
+          <span id="devicesTableCap" style="font-size:12px;color:var(--text-secondary);">معروض 0 من إجمالي 0</span>
+          <button id="devicesNextPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeDevicesReportPage(1)">التالي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🎧 ACCESSORIES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="accessoriesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🎧 تقارير الإكسسوارات</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportAccessoriesReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('accessories')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="kpi-strip" id="accessoriesStats"></div>
+
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>التصنيف:</label>
+          <select id="accessoryCategoryFilter" onchange="filterAccessoriesReport()">
+            <option value="">الكل</option>
+            <option value="case">جرابات</option>
+            <option value="charger">شواحن</option>
+            <option value="headphone">سماعات</option>
+            <option value="cable">كابلات</option>
+            <option value="screen">واقي شاشة</option>
+            <option value="other">أخرى</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>المخزون:</label>
+          <select id="accessoryStockFilter" onchange="filterAccessoriesReport()">
+            <option value="">الكل</option>
+            <option value="low">منخفض</option>
+            <option value="out">نفذ</option>
+            <option value="available">متوفر</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>البحث:</label>
+          <input type="text" id="accessorySearch" placeholder="اسم المنتج..." oninput="filterAccessoriesReport()">
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع الإكسسوارات حسب التصنيف</h3>
+          <div class="chart-container"><canvas id="accessoriesCategoryChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">💰 مبيعات الإكسسوارات</h3>
+          <div class="chart-container"><canvas id="accessoriesSalesChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل الإكسسوارات</h3>
+          <span id="accessoriesCount" class="badge badge-info">0 منتج</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المنتج</th>
+                <th>التصنيف</th>
+                <th>المخزن</th>
+                <th>الكمية</th>
+                <th>سعر الشراء</th>
+                <th>سعر البيع</th>
+                <th>المبيعات</th>
+                <th>الربح</th>
+              </tr>
+            </thead>
+            <tbody id="accessoriesTableBody"><tr><td colspan="9" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;">
+          <button id="accessoriesPrevPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeAccessoriesReportPage(-1)">السابق</button>
+          <span id="accessoriesTableCap" style="font-size:12px;color:var(--text-secondary);">معروض 0 من إجمالي 0</span>
+          <button id="accessoriesNextPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeAccessoriesReportPage(1)">التالي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🔩 REPAIR PARTS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="repairPartsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🔩 تقارير قطع الغيار</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportRepairPartsReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('repairParts')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="kpi-strip" id="repairPartsStats"></div>
+
+      <div class="filters-bar">
+        <div class="filter-group">
+          <label>التصنيف:</label>
+          <select id="repairPartCategoryFilter" onchange="filterRepairPartsReport()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>المخزون:</label>
+          <select id="repairPartStockFilter" onchange="filterRepairPartsReport()">
+            <option value="">الكل</option>
+            <option value="low">منخفض</option>
+            <option value="out">نفذ</option>
+            <option value="available">متوفر</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>البحث:</label>
+          <input type="text" id="repairPartSearch" placeholder="اسم القطعة..." oninput="filterRepairPartsReport()">
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع قطع الغيار حسب التصنيف</h3>
+          <div class="chart-container"><canvas id="repairPartsCategoryChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">💰 مبيعات قطع الغيار</h3>
+          <div class="chart-container"><canvas id="repairPartsSalesChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل قطع الغيار</h3>
+          <span id="repairPartsCount" class="badge badge-info">0 قطعة</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>القطعة</th>
+                <th>التصنيف</th>
+                <th>المخزن</th>
+                <th>الكمية</th>
+                <th>سعر التكلفة</th>
+                <th>سعر البيع</th>
+                <th>المبيعات</th>
+                <th>الربح</th>
+              </tr>
+            </thead>
+            <tbody id="repairPartsTableBody"><tr><td colspan="9" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💰 SALES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="salesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💰 تقارير المبيعات</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportSalesReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('sales')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- فلتر الفترة: يتحكم في الفترة المعروضة (افتراضي: آخر شهر) -->
+      <div class="filter-bar sales-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="salesPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applySalesPeriodFilter(); loadSalesReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group sales-custom-dates" id="salesCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="salesDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadSalesReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="salesDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadSalesReport()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadSalesReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <div class="kpi-strip" id="salesStats"></div>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💰 ملخص المبيعات</h4>
+          <div class="summary-row"><span class="summary-label">إجمالي المبيعات</span><span class="summary-value" id="salesTotalRevenue">0</span></div>
+          <div class="summary-row"><span class="summary-label">تكلفة البضاعة</span><span class="summary-value" id="salesCOGS">0</span></div>
+          <div class="summary-row"><span class="summary-label">إجمالي الربح</span><span class="summary-value positive" id="salesGrossProfit">0</span></div>
+          <div class="summary-row"><span class="summary-label">هامش الربح</span><span class="summary-value" id="salesProfitMargin">0%</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📊 إحصائيات</h4>
+          <div class="summary-row"><span class="summary-label">عدد الفواتير</span><span class="summary-value" id="salesInvoicesCount">0</span></div>
+          <div class="summary-row"><span class="summary-label">متوسط الفاتورة</span><span class="summary-value" id="salesAvgInvoice">0</span></div>
+          <div class="summary-row"><span class="summary-label">أجهزة مباعة</span><span class="summary-value" id="salesDevicesSold">0</span></div>
+          <div class="summary-row"><span class="summary-label">إكسسوارات مباعة</span><span class="summary-value" id="salesAccessoriesSold">0</span></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 المبيعات اليومية</h3>
+          <div class="chart-container"><canvas id="dailySalesChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📊 المبيعات حسب النوع</h3>
+          <div class="chart-container"><canvas id="salesByTypeChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل المبيعات</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th>النوع</th>
+                <th>المنتج</th>
+                <th>الرام</th>
+                <th>الكمية</th>
+                <th>الإجمالي</th>
+                <th>الربح</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody"><tr><td colspan="10" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🔧 REPAIRS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="repairsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🔧 تقارير إدارة الصيانة</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportRepairsReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('repairs')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="repairsPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('repairs'); loadRepairsReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="repairsCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="repairsDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadRepairsReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="repairsDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadRepairsReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">حالة التذكرة</label>
+          <select id="repairsStatusFilter" class="filter-input" onchange="loadRepairsReport()">
+            <option value="">الكل</option>
+            <option value="open">مفتوحة</option>
+            <option value="delivered">تم التسليم</option>
+            <option value="financially_closed">مقفولة ماليًا</option>
+            <option value="adjustment">تذكرة تعديل</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadRepairsReport()" style="padding:8px 16px;">تطبيق</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearRepairsFilters()">🗑️ مسح الفلاتر</button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-strip" id="repairsStats">
+        <div class="kpi-chip">
+          <div class="stat-header"><span class="stat-icon">🎫</span></div>
+          <div class="stat-label">عدد تذاكر الصيانة</div>
+          <div class="stat-value" id="repairsTotalTickets">0</div>
+        </div>
+        <div class="kpi-chip green">
+          <div class="stat-header"><span class="stat-icon">💰</span></div>
+          <div class="stat-label">إجمالي الإيراد</div>
+          <div class="stat-value" id="repairsTotalRevenue">0 ج.م</div>
+        </div>
+        <div class="kpi-chip cyan">
+          <div class="stat-header"><span class="stat-icon">💵</span></div>
+          <div class="stat-label">إجمالي التحصيلات</div>
+          <div class="stat-value" id="repairsTotalCollections">0 ج.م</div>
+        </div>
+        <!-- 💹 صافي ربح الصيانة في الفترة — نفس تعريف تقرير الأرباح (repairs/kpis):
+             التحصيلات − تكلفة القطع − مصروفات وعمولات شفت الصيانة -->
+        <div class="kpi-chip green" id="repairsNetProfitChip">
+          <div class="stat-header"><span class="stat-icon">💹</span></div>
+          <div class="stat-label">صافي ربح الصيانة</div>
+          <div class="stat-value" id="repairsNetProfit">0 ج.م</div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-header"><span class="stat-icon">📊</span></div>
+          <div class="stat-label">متوسط قيمة التذكرة</div>
+          <div class="stat-value" id="repairsAvgTicket">0 ج.م</div>
+        </div>
+        <div class="kpi-chip orange">
+          <div class="stat-header"><span class="stat-icon">🔓</span></div>
+          <div class="stat-label">التذاكر المفتوحة</div>
+          <div class="stat-value" id="repairsOpenTickets">0</div>
+        </div>
+        <div class="kpi-chip warning">
+          <div class="stat-header"><span class="stat-icon">🔒</span></div>
+          <div class="stat-label">المقفولة ماليًا</div>
+          <div class="stat-value" id="repairsClosedTickets">0</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع الحالات</h3>
+          <div class="chart-container"><canvas id="repairsStatusChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📈 اتجاه الإيراد اليومي</h3>
+          <div class="chart-container"><canvas id="repairsRevenueChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- تذاكر حسب الفني -->
+      <div class="table-card" style="margin-bottom: 20px;">
+        <h3 class="table-title">👤 تذاكر حسب الفني</h3>
+        <div class="table-container wh-table-wrap" style="max-height: 280px; overflow-y: auto;">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الفني</th>
+                <th>عدد التذاكر</th>
+                <th>إجمالي الإيراد</th>
+              </tr>
+            </thead>
+            <tbody id="repairsByTechnicianBody">
+              <tr><td colspan="3" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل تذاكر الصيانة</h3>
+          <span id="repairsTableCount" style="font-size:12px; color:var(--text-secondary);">0 تذكرة</span>
+        </div>
+        <div class="table-container wh-table-wrap" style="max-height: 500px; overflow-y: auto;">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th style="width:50px;">#</th>
+                <th>رقم التذكرة</th>
+                <th>العميل</th>
+                <th>الجهاز / الموديل</th>
+                <th>الحالة</th>
+                <th>الإجمالي</th>
+                <!-- 💰 تقسيم الإجمالي: أجرة الصيانة + قطع الغيار (بسعر البيع
+                     اللي اتحمّل على العميل، مش تكلفة الشراء) -->
+                <th title="إجمالي التذكرة ناقص قيمة قطع الغيار">أجرة الصيانة</th>
+                <th title="قيمة قطع الغيار المحمّلة على العميل">قطع الغيار</th>
+                <th>المدفوع</th>
+                <th>المتبقي</th>
+                <th>طريقة الدفع</th>
+                <th>مقفولة ماليًا</th>
+                <th>تاريخ الإنشاء</th>
+                <th class="wh-col-actions" style="width:64px;">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="repairsTableBody">
+              <tr><td colspan="14" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         ↩️ SALES RETURNS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="salesReturnsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">↩️ تقارير مرتجعات المبيعات</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportSalesReturnsReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('salesReturns')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="salesReturnsPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('salesReturns'); loadSalesReturnsReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="salesReturnsCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="salesReturnsDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadSalesReturnsReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="salesReturnsDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadSalesReturnsReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">نوع المرتجع</label>
+          <select id="salesReturnsType" class="filter-input" onchange="loadSalesReturnsReport()">
+            <option value="">الكل</option>
+            <option value="device">أجهزة</option>
+            <option value="accessory">إكسسوارات</option>
+            <option value="repair_part">قطع غيار</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadSalesReturnsReport()" style="padding:8px 16px;">تطبيق</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearSalesReturnsFilters()">🗑️ مسح الفلاتر</button>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="kpi-strip">
+        <div class="kpi-chip danger">
+          <div class="stat-icon">↩️</div>
+          <div class="stat-info">
+            <div class="stat-value" id="salesReturnsTotal">0</div>
+            <div class="stat-label">إجمالي المرتجعات</div>
+          </div>
+        </div>
+        <div class="kpi-chip warning">
+          <div class="stat-icon">📦</div>
+          <div class="stat-info">
+            <div class="stat-value" id="salesReturnsCount">0</div>
+            <div class="stat-label">عدد العمليات</div>
+          </div>
+        </div>
+        <div class="kpi-chip info">
+          <div class="stat-icon">📱</div>
+          <div class="stat-info">
+            <div class="stat-value" id="salesReturnsDevices">0</div>
+            <div class="stat-label">أجهزة مرتجعة</div>
+          </div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-icon">🎧</div>
+          <div class="stat-info">
+            <div class="stat-value" id="salesReturnsAccessories">0</div>
+            <div class="stat-label">إكسسوارات مرتجعة</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Boxes -->
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💰 ملخص مالي</h4>
+          <div class="summary-row"><span class="summary-label">إجمالي المبالغ المستردة</span><span class="summary-value negative" id="salesReturnsTotalRefund">0</span></div>
+          <div class="summary-row"><span class="summary-label">متوسط قيمة المرتجع</span><span class="summary-value" id="salesReturnsAvgRefund">0</span></div>
+          <div class="summary-row"><span class="summary-label">أعلى مرتجع</span><span class="summary-value" id="salesReturnsMaxRefund">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📊 أسباب الإرجاع</h4>
+          <div id="salesReturnsReasons">
+            <div class="summary-row"><span class="summary-label">جاري التحميل...</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 المرتجعات اليومية</h3>
+          <div class="chart-container"><canvas id="dailySalesReturnsChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📊 المرتجعات حسب السبب</h3>
+          <div class="chart-container"><canvas id="salesReturnsByReasonChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل المرتجعات</h3>
+          <span id="salesReturnsTableCount" class="badge badge-warning">0 عملية</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>رقم الفاتورة</th>
+                <th>العميل</th>
+                <th>النوع</th>
+                <th>المنتج</th>
+                <th>السبب</th>
+                <th>المبلغ المسترد</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="salesReturnsTableBody"><tr><td colspan="9" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Table -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📅 ملخص شهري للمرتجعات</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>عدد المرتجعات</th>
+                <th>أجهزة</th>
+                <th>إكسسوارات</th>
+                <th>إجمالي المستردات</th>
+                <th>النسبة من المبيعات</th>
+              </tr>
+            </thead>
+            <tbody id="salesReturnsMonthlyBody"><tr><td colspan="6" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🛒 PURCHASES PANEL
+         ═══════════════════════════════════════ -->
+    <div id="purchasesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🛒 تقارير المشتريات</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportPurchasesReport()">📥 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="purchasesPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('purchases'); loadPurchasesReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="purchasesCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="purchasesDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadPurchasesReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="purchasesDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadPurchasesReport()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadPurchasesReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+      <div class="kpi-strip" id="purchasesStats"></div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 المشتريات الشهرية</h3>
+          <div class="chart-container"><canvas id="monthlyPurchasesChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">🏪 المشتريات حسب المورد</h3>
+          <div class="chart-container"><canvas id="purchasesBySupplierChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- توريدات الإكسسوارات (فواتير + توريد سريع) -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">🧾 توريدات الإكسسوارات</h3>
+          <span id="purchaseInvoicesCount" class="badge badge-purple">0 عملية</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>رقم الفاتورة</th>
+                <th>التاريخ</th>
+                <th>المورد</th>
+                <th>عدد الأصناف</th>
+                <th>الإجمالي</th>
+                <th>المدفوع</th>
+                <th>المتبقي</th>
+                <th>الحالة</th>
+                <th class="wh-col-actions" style="width:64px;">التفاصيل</th>
+              </tr>
+            </thead>
+            <tbody id="purchaseInvoicesBody"><tr><td colspan="10" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- مشتريات الأجهزة -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📱 مشتريات الأجهزة</h3>
+          <span id="devicePurchasesCount" class="badge badge-info">0 جهاز</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>المورد</th>
+                <th>الجهاز</th>
+                <th>IMEI</th>
+                <th>التكلفة</th>
+                <th>طريقة الدفع</th>
+              </tr>
+            </thead>
+            <tbody id="devicePurchasesBody"><tr><td colspan="7" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ✅ مشتريات قطع الغيار -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">🔧 مشتريات قطع الغيار</h3>
+          <span id="repairPartsPurchasesCount" class="badge badge-danger">0 عملية</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>اسم القطعة</th>
+                <th>التصنيف</th>
+                <th>الكمية</th>
+                <th>سعر الوحدة</th>
+                <th>الإجمالي</th>
+                <th>المورد</th>
+              </tr>
+            </thead>
+            <tbody id="repairPartsPurchasesBody"><tr><td colspan="8" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- مودال تفاصيل فاتورة التوريد -->
+    <div id="purchaseInvoiceModal" class="modal" style="display:none;">
+      <div class="modal-content" style="max-width: 700px;">
+        <div class="modal-header">
+          <h3 id="purchaseInvoiceModalTitle">تفاصيل فاتورة التوريد</h3>
+          <button class="close-btn" onclick="closePurchaseInvoiceModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="purchaseInvoiceInfo" style="margin-bottom: 15px; padding: 15px; background: var(--bg-tertiary); border-radius: 8px;"></div>
+          <table class="wh-table" style="width: 100%;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الصنف</th>
+                <th>الكمية</th>
+                <th>سعر الوحدة</th>
+                <th>الإجمالي</th>
+              </tr>
+            </thead>
+            <tbody id="purchaseInvoiceItemsBody"></tbody>
+            <tfoot>
+              <tr style="font-weight: bold; background: var(--bg-tertiary);">
+                <td colspan="4" style="text-align: left;">الإجمالي الكلي:</td>
+                <td id="purchaseInvoiceTotal">0.00 ج.م</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         ↩️ PURCHASE RETURNS PANEL - مرتجعات المشتريات
+         ═══════════════════════════════════════ -->
+    <div id="purchaseReturnsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">↩️ تقارير مرتجعات المشتريات</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportPurchaseReturnsReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('purchaseReturns')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="purchaseReturnsPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('purchaseReturns'); loadPurchaseReturnsReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="purchaseReturnsCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="purchaseReturnsDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadPurchaseReturnsReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="purchaseReturnsDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadPurchaseReturnsReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">نوع المرتجع</label>
+          <select id="purchaseReturnsType" class="filter-input" onchange="loadPurchaseReturnsReport()">
+            <option value="">الكل</option>
+            <option value="device">أجهزة</option>
+            <option value="accessory">إكسسوارات</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">المورد</label>
+          <select id="purchaseReturnsSupplier" class="filter-input" onchange="loadPurchaseReturnsReport()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadPurchaseReturnsReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="kpi-strip">
+        <div class="kpi-chip danger">
+          <div class="stat-icon">↩️</div>
+          <div class="stat-info">
+            <div class="stat-value" id="purchaseReturnsTotal">0</div>
+            <div class="stat-label">إجمالي المرتجعات</div>
+          </div>
+        </div>
+        <div class="kpi-chip warning">
+          <div class="stat-icon">📦</div>
+          <div class="stat-info">
+            <div class="stat-value" id="purchaseReturnsCount">0</div>
+            <div class="stat-label">عدد العمليات</div>
+          </div>
+        </div>
+        <div class="kpi-chip info">
+          <div class="stat-icon">📱</div>
+          <div class="stat-info">
+            <div class="stat-value" id="purchaseReturnsDevices">0</div>
+            <div class="stat-label">أجهزة مرتجعة</div>
+          </div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-icon">🎧</div>
+          <div class="stat-info">
+            <div class="stat-value" id="purchaseReturnsAccessories">0</div>
+            <div class="stat-label">إكسسوارات مرتجعة</div>
+          </div>
+        </div>
+        <div class="kpi-chip red">
+          <div class="stat-icon">🔧</div>
+          <div class="stat-info">
+            <div class="stat-value" id="purchaseReturnsRepairParts">0</div>
+            <div class="stat-label">قطع صيانة مرتجعة</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary Boxes -->
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💰 ملخص مالي</h4>
+          <div class="summary-row"><span class="summary-label">إجمالي المبالغ المستردة</span><span class="summary-value positive" id="purchaseReturnsTotalRefund">0</span></div>
+          <div class="summary-row"><span class="summary-label">متوسط قيمة المرتجع</span><span class="summary-value" id="purchaseReturnsAvgRefund">0</span></div>
+          <div class="summary-row"><span class="summary-label">أعلى مرتجع</span><span class="summary-value" id="purchaseReturnsMaxRefund">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📊 أسباب الإرجاع</h4>
+          <div id="purchaseReturnsReasons">
+            <div class="summary-row"><span class="summary-label">جاري التحميل...</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 المرتجعات اليومية</h3>
+          <div class="chart-container"><canvas id="dailyPurchaseReturnsChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📊 المرتجعات حسب السبب</h3>
+          <div class="chart-container"><canvas id="purchaseReturnsByReasonChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل المرتجعات</h3>
+          <span id="purchaseReturnsTableCount" class="badge badge-warning">0 عملية</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>المورد</th>
+                <th>النوع</th>
+                <th>المنتج</th>
+                <th>السبب</th>
+                <th>المبلغ المسترد</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="purchaseReturnsTableBody"><tr><td colspan="8" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Table -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📅 ملخص شهري للمرتجعات</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>عدد المرتجعات</th>
+                <th>أجهزة</th>
+                <th>إكسسوارات</th>
+                <th>قطع صيانة</th>
+                <th>إجمالي المستردات</th>
+              </tr>
+            </thead>
+            <tbody id="purchaseReturnsMonthlyBody"><tr><td colspan="6" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🧾 INVOICES PANEL - فواتير نقطة البيع
+         ═══════════════════════════════════════ -->
+    <div id="invoicesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🧾 فواتير نقطة البيع</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportInvoicesReport()">📥 تصدير Excel</button>
+          <button class="btn btn-primary btn-sm" onclick="printInvoicesReport()">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- إحصائيات الفواتير -->
+      <div class="kpi-strip" id="invoicesStats">
+        <div class="kpi-chip">
+          <div class="stat-icon" style="background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);">🧾</div>
+          <div class="stat-info">
+            <div class="stat-value" id="invoicesTotalCount">0</div>
+            <div class="stat-label">إجمالي الفواتير</div>
+          </div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-icon" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">💰</div>
+          <div class="stat-info">
+            <div class="stat-value" id="invoicesTotalAmount">0</div>
+            <div class="stat-label">إجمالي المبيعات</div>
+          </div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-icon" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">↩️</div>
+          <div class="stat-info">
+            <div class="stat-value" id="invoicesReturnsCount">0</div>
+            <div class="stat-label">فواتير المرتجعات</div>
+          </div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-icon" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">💸</div>
+          <div class="stat-info">
+            <div class="stat-value" id="invoicesReturnsAmount">0</div>
+            <div class="stat-label">إجمالي المرتجعات</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="invoicePeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('invoice'); loadInvoicesReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="invoiceCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="invoiceDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadInvoicesReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="invoiceDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadInvoicesReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">نوع الفاتورة</label>
+          <select id="invoiceTypeFilter" class="filter-input" onchange="filterInvoices()">
+            <option value="all">الكل</option>
+            <option value="sale">مبيعات (SAL)</option>
+            <option value="return">مرتجعات (RET)</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">بحث</label>
+          <input type="text" id="invoiceSearchFilter" class="filter-input" placeholder="رقم الفاتورة أو اسم العميل..." style="min-width:160px;" oninput="filterInvoices()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadInvoicesReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <!-- جدول الفواتير -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 قائمة الفواتير</h3>
+          <span id="invoicesTableCount" style="font-size:12px; color:var(--text-secondary);"></span>
+        </div>
+        <div class="table-container wh-table-wrap" style="max-height: 500px; overflow-y: auto;">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th style="width:50px;">#</th>
+                <th>رقم الفاتورة</th>
+                <th>النوع</th>
+                <th>التاريخ</th>
+                <th>العميل</th>
+                <th>البائع</th>
+                <th>العناصر</th>
+                <th>الإجمالي</th>
+                <th title="داخلة في الإجمالي">الضريبة</th>
+                <th>المدفوع</th>
+                <th>الحالة</th>
+                <th class="wh-col-actions" style="width:96px;">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="invoicesTableBody">
+              <tr><td colspan="12" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 12px;">
+          <button id="invoicesPrevPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeInvoicesReportPage(-1)">السابق</button>
+          <span id="invoicesTableCap" style="font-size:12px;color:var(--text-secondary);">معروض 0 من إجمالي 0</span>
+          <button id="invoicesNextPage" class="btn btn-secondary btn-sm" type="button" style="color:#fff !important;background:#1d4ed8 !important;border-color:#1d4ed8 !important;opacity:1 !important" onclick="changeInvoicesReportPage(1)">التالي</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🤝 PARTNERS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="partnersPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🤝 تقارير الشركاء والأرباح</h2>
+        <!-- الفترة من فلتر «من/إلى» العام فوق — كان فيه مُختار شهر منفصل هنا
+             والعملاء اتلخبطوا من فلترين جنب بعض (فلتر واحد لكل الصفحة أوضح) -->
+        <div class="table-actions" style="align-items:center;gap:8px;">
+          <button class="btn btn-purple btn-sm" onclick="calculatePartnersProfit()">🧮 حساب الأرباح</button>
+          <button class="btn btn-success btn-sm" onclick="exportPartnersReport()">📥 تصدير Excel</button>
+        </div>
+      </div>
+
+      <div class="kpi-strip" id="partnersStats"></div>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💰 ملخص أرباح الفترة المختارة</h4>
+          <div class="summary-row"><span class="summary-label">إجمالي الربح (قبل الخصومات)</span><span class="summary-value" id="partnersGrossProfit">0</span></div>
+          <div class="summary-row"><span class="summary-label">الخصومات (مصاريف ورواتب)</span><span class="summary-value" id="partnersDeductions">0</span></div>
+          <div class="summary-row"><span class="summary-label">صافي ربح الفترة</span><span class="summary-value positive" id="partnersNetProfit">0</span></div>
+          <div class="summary-row"><span class="summary-label">أرباح موزعة (مدفوعة)</span><span class="summary-value" id="partnersDistributed">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📊 توزيع الأرباح</h4>
+          <div id="partnersDistribution">
+            <!-- سيتم إضافة توزيع كل شريك -->
+          </div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 نسب الشراكة</h3>
+          <div class="chart-container"><canvas id="partnersShareChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">💰 أرباح الشركاء الشهرية</h3>
+          <div class="chart-container"><canvas id="partnersProfitChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل الشركاء</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الشريك</th>
+                <th>نوع الشراكة</th>
+                <th>رأس المال</th>
+                <th>نسبة الأجهزة</th>
+                <th>نسبة الإكسسوارات</th>
+                <th>نصيب الفترة</th>
+                <th>المسحوب</th>
+                <th>صافي الاستثمار</th>
+              </tr>
+            </thead>
+            <tbody id="partnersTableBody"><tr><td colspan="9" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- سجل التوزيعات -->
+      <div class="table-card" style="margin-top:20px">
+        <div class="table-header">
+          <h3 class="table-title">📜 سجل توزيعات الأرباح</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الشريك</th>
+                <th>الشهر</th>
+                <th>ربح الأجهزة</th>
+                <th>ربح الإكسسوارات</th>
+                <th>النصيب</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="distributionsTableBody"><tr><td colspan="7" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💵 CASHFLOW PANEL
+         ═══════════════════════════════════════ -->
+    <div id="cashflowPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💵 تقارير التدفق النقدي</h2>
+        <div class="table-actions" style="display:flex; align-items:center; gap:12px;">
+          <div class="wallet-filter-wrapper" style="position:relative;">
+            <select id="cashflowWalletFilter" onchange="loadCashflowReport()" style="
+              appearance: none;
+              -webkit-appearance: none;
+              padding: 10px 40px 10px 16px;
+              background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+              border: 1px solid var(--border);
+              border-radius: 10px;
+              color: var(--text-primary);
+              font-size: 14px;
+              font-weight: 500;
+              cursor: pointer;
+              min-width: 180px;
+              transition: all 0.2s ease;
+              box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            ">
+              <option value="all">🏦 جميع المحافظ</option>
+              <option value="cash">💵 كاش سائل</option>
+              <option value="mobile_wallet">📱 محفظة إلكترونية</option>
+              <option value="bank">🏦 حساب بنكي</option>
+            </select>
+            <span style="position:absolute; left:14px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--text-secondary); font-size:12px;">▼</span>
+          </div>
+          <button class="btn btn-success btn-sm" onclick="exportCashflowReport()" style="padding:10px 16px; border-radius:10px; font-weight:500;">📥 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="cashflowPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('cashflow'); loadCashflowReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="cashflowCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="cashflowDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadCashflowReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="cashflowDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadCashflowReport()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadCashflowReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+      <div class="kpi-strip" id="cashflowStats"></div>
+
+      <!-- Wallet Breakdown Cards -->
+      <div class="kpi-strip" id="cashflowWalletCards">
+        <div class="kpi-chip" style="border-right: 4px solid var(--success)">
+          <div class="stat-header"><span class="stat-icon">💵</span></div>
+          <div class="stat-label">كاش سائل</div>
+          <div class="stat-value" id="cfWalletCash">0.00 ج.م</div>
+        </div>
+        <div class="kpi-chip" style="border-right: 4px solid var(--purple)">
+          <div class="stat-header"><span class="stat-icon">📱</span></div>
+          <div class="stat-label">محفظة إلكترونية</div>
+          <div class="stat-value" id="cfWalletMobile">0.00 ج.م</div>
+        </div>
+        <div class="kpi-chip" style="border-right: 4px solid var(--accent)">
+          <div class="stat-header"><span class="stat-icon">🏦</span></div>
+          <div class="stat-label">حساب بنكي</div>
+          <div class="stat-value" id="cfWalletBank">0.00 ج.م</div>
+        </div>
+        <div class="kpi-chip cyan">
+          <div class="stat-header"><span class="stat-icon">💰</span></div>
+          <div class="stat-label">إجمالي المحافظ</div>
+          <div class="stat-value" id="cfWalletTotal">0.00 ج.م</div>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">💵 ملخص التدفق النقدي</h4>
+          <div class="summary-row"><span class="summary-label">التدفقات الداخلة</span><span class="summary-value positive" id="cashInflow">0</span></div>
+          <div class="summary-row"><span class="summary-label">التدفقات الخارجة</span><span class="summary-value negative" id="cashOutflow">0</span></div>
+          <div class="summary-row"><span class="summary-label">صافي التدفق</span><span class="summary-value" id="netCashflow">0</span></div>
+          <div class="summary-row"><span class="summary-label">الرصيد الحالي</span><span class="summary-value" id="currentBalance">0</span></div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🔄 التحويلات بين المحافظ</h4>
+          <div class="summary-row"><span class="summary-label">عدد التحويلات</span><span class="summary-value" id="cfTransferCount">0</span></div>
+          <div class="summary-row"><span class="summary-label">إجمالي التحويلات</span><span class="summary-value" id="cfTransferTotal">0.00 ج.م</span></div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3 class="chart-title">📈 اتجاه التدفق النقدي حسب المحفظة</h3>
+        <div class="chart-container" style="height:350px"><canvas id="cashflowTrendChart"></canvas></div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <h3 class="table-title">📋 حركات الخزينة</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>المحفظة</th>
+                <th>النوع</th>
+                <th>الوصف</th>
+                <th>المبلغ</th>
+                <th>الرصيد</th>
+              </tr>
+            </thead>
+            <tbody id="cashflowTableBody"><tr><td colspan="7" class="empty-state">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         👥 CLIENTS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="clientsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">👥 تقارير العملاء والموردين</h2>
+      </div>
+
+      <div class="kpi-strip" id="clientsStats"></div>
+
+      <div class="charts-grid">
+        <div class="table-card">
+          <div class="table-header">
+            <h3 class="table-title">⭐ أفضل 10 عملاء</h3>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead><tr><th>#</th><th>العميل</th><th>المعاملات</th><th>الإجمالي</th><th>آخر معاملة</th></tr></thead>
+              <tbody id="topClientsTableBody"><tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-header">
+            <h3 class="table-title">🏪 أفضل 10 موردين</h3>
+          </div>
+          <div class="table-container wh-table-wrap">
+            <table class="wh-table">
+              <thead><tr><th>#</th><th>المورد</th><th>التوريدات</th><th>الإجمالي</th><th>آخر توريد</th></tr></thead>
+              <tbody id="topSuppliersTableBody"><tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💎 CAPITAL PANEL - تقرير رأس المال
+         ═══════════════════════════════════════ -->
+    <div id="capitalPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💎 تقرير رأس المال</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportCapitalReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('capital')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- إجمالي رأس المال -->
+      <div class="kpi-strip">
+        <div class="kpi-chip" style="grid-column: span 2;">
+          <div class="stat-header">
+            <span class="stat-icon">💎</span>
+          </div>
+          <div class="stat-label">إجمالي رأس المال</div>
+          <div class="stat-value" id="capitalTotal" style="font-size: 32px; color: var(--accent);">0.00 ج.م</div>
+          <div class="stat-desc">مجموع كل الأصول</div>
+        </div>
+      </div>
+
+      <!-- تفاصيل رأس المال -->
+      <div class="summary-grid" style="margin-top: 20px;">
+        <div class="summary-box">
+          <h4 class="summary-title">📱 مخزون الأجهزة</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد الأجهزة في المخزن</span>
+            <span class="summary-value" id="capitalDevicesCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">تكلفة الأجهزة (سعر الشراء)</span>
+            <span class="summary-value" id="capitalDevicesCost">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🎧 مخزون الإكسسوارات</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد الإكسسوارات في المخزن</span>
+            <span class="summary-value" id="capitalAccessoriesCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">تكلفة الإكسسوارات</span>
+            <span class="summary-value" id="capitalAccessoriesCost">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🔧 مخزن قطع الغيار</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد الأصناف في المخزن</span>
+            <span class="summary-value" id="capitalRepairPartsCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">تكلفة قطع الغيار</span>
+            <span class="summary-value" id="capitalRepairPartsCost">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">📦 المخازن التخزينية</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد المخازن التخزينية</span>
+            <span class="summary-value" id="capitalStorageCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">قيمة البضاعة المخزنة</span>
+            <span class="summary-value" id="capitalStorageValue">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🏛️ الأصول الثابتة</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد الأصول</span>
+            <span class="summary-value" id="capitalFixedAssetsCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">قيمة الأصول (بالتكلفة)</span>
+            <span class="summary-value" id="capitalFixedAssetsValue">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">💵 النقدية</h4>
+          <div class="summary-row">
+            <span class="summary-label">الكاش في درج الكاش</span>
+            <span class="summary-value" id="capitalCashDrawer">0.00 ج.م</span>
+          </div>
+          <!-- ✅ المحافظ الفردية (النظام الجديد) -->
+          <div id="capitalWalletsContainer" style="display: none;"></div>
+          <!-- ✅ المحافظ المجمعة (للتوافق العكسي) -->
+          <div class="summary-row">
+            <span class="summary-label">💵 كاش سائل</span>
+            <span class="summary-value" id="capitalWalletCash">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">📱 محفظة إلكترونية</span>
+            <span class="summary-value" id="capitalWalletMobile">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">🏦 حساب بنكي</span>
+            <span class="summary-value" id="capitalWalletBank">0.00 ج.م</span>
+          </div>
+          <div class="summary-row" style="border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px;">
+            <span class="summary-label"><strong>إجمالي الخزينة</strong></span>
+            <span class="summary-value" id="capitalSafeBalance">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label"><strong>إجمالي النقدية</strong></span>
+            <span class="summary-value positive" id="capitalTotalCash">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">💳 الذمم المدينة (الفلوس اللي لينا)</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد العملاء المدينين</span>
+            <span class="summary-value" id="capitalDebtorsCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">إجمالي المديونيات</span>
+            <span class="summary-value positive" id="capitalReceivables">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🔴 الذمم الدائنة (الفلوس اللي علينا)</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد الموردين الدائنين</span>
+            <span class="summary-value" id="capitalCreditorsCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">إجمالي المستحقات</span>
+            <span class="summary-value negative" id="capitalPayables">0.00 ج.م</span>
+          </div>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🏦 القروض والسلف (ديون علينا)</h4>
+          <div class="summary-row">
+            <span class="summary-label">عدد القروض</span>
+            <span class="summary-value" id="capitalLoansCount">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">إجمالي القروض</span>
+            <span class="summary-value negative" id="capitalLoansTotal">0.00 ج.م</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- رأس المال الصافي -->
+      <div class="kpi-strip" style="margin-top: 20px;">
+        <div class="kpi-chip green" style="grid-column: span 2;">
+          <div class="stat-header">
+            <span class="stat-icon">✅</span>
+          </div>
+          <div class="stat-label">رأس المال الصافي (بعد طرح الالتزامات)</div>
+          <div class="stat-value" id="capitalNetTotal" style="font-size: 28px; color: var(--success);">0.00 ج.م</div>
+          <div class="stat-desc">إجمالي الأصول - إجمالي الالتزامات</div>
+        </div>
+      </div>
+
+      <!-- Chart للتوزيع -->
+      <div class="charts-grid" style="margin-top: 20px;">
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع رأس المال</h3>
+          <div class="chart-container"><canvas id="capitalDistChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📈 تطور رأس المال</h3>
+          <div class="chart-container"><canvas id="capitalTrendChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- جدول تفاصيل الذمم المدينة -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">💳 تفاصيل الذمم المدينة (الفلوس اللي لينا عند العملاء)</h3>
+          <span id="debtorsTableCount" class="badge badge-info">0 عميل</span><span id="debtorsTableCap" style="font-size:12px;color:var(--text-secondary);">معروض 0 من إجمالي 0</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>العميل</th>
+                <th>الهاتف</th>
+                <th>المبلغ المستحق</th>
+                <th>آخر معاملة</th>
+              </tr>
+            </thead>
+            <tbody id="debtorsTableBody">
+              <tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- جدول تفاصيل الذمم الدائنة -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">🔴 تفاصيل الذمم الدائنة (الفلوس اللي علينا للموردين)</h3>
+          <span id="creditorsTableCount" class="badge badge-danger">0 مورد</span><span id="creditorsTableCap" style="font-size:12px;color:var(--text-secondary);">معروض 0 من إجمالي 0</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المورد</th>
+                <th>الهاتف</th>
+                <th>المبلغ المستحق</th>
+                <th>آخر معاملة</th>
+              </tr>
+            </thead>
+            <tbody id="creditorsTableBody">
+              <tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📊 PROFITS PANEL - تقرير الأرباح والخسائر
+         ═══════════════════════════════════════ -->
+    <div id="profitsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">📊 تقرير الأرباح والخسائر</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportProfitsReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('profits')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="profitPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('profit'); loadProfitsReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="profitCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="profitDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadProfitsReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="profitDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadProfitsReport()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadProfitsReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <!-- توضيح للمراجعة والشركاء -->
+      <div class="summary-box" style="margin-bottom: 20px; padding: 16px 20px; background: linear-gradient(135deg, var(--ds-bg-card, #f8fafc) 0%, var(--bg-tertiary) 100%); border: 1px solid var(--border); border-right: 4px solid var(--success);">
+        <h4 style="margin: 0 0 8px 0; font-size: 15px; color: var(--text-primary);">📌 كيف يُحسب صافي الربح؟</h4>
+        <p style="margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
+          <strong>مجمل الربح = إجمالي الإيراد − تكلفة البضاعة المباعة (COGS)</strong><br>
+          <strong>صافي الربح = مجمل الربح − المصروفات التشغيلية − خسائر تلف (قطع غيار + أجهزة)</strong><br>
+          <strong>هامش الربح = صافي الربح ÷ إجمالي الإيراد</strong><br>
+          المرتجعات = دورة رأس مال وليست خسارة (تُعرض للمعلومية أسفل الصفحة).<br>
+          <span style="color: var(--primary); font-weight: 600;">هذا الصافي هو أساس توزيع حصص الشركاء</span> في صفحة <a href="app.html#partners" target="_top" style="color: var(--primary); text-decoration: underline;">الشركاء</a>.
+        </p>
+      </div>
+
+      <!-- ملخص سريع للأرباح -->
+      <div class="kpi-strip">
+        <div class="kpi-chip green">
+          <div class="stat-header">
+            <span class="stat-icon">💰</span>
+            <span class="stat-trend up" id="profitTrend">▲ 0%</span>
+          </div>
+          <div class="stat-label">صافي الربح</div>
+          <div class="stat-value" id="profitsNetProfit" style="color: var(--success);">0.00 ج.م</div>
+          <div class="stat-desc" id="profitsPeriodLabel">بعد خصم المصروفات التشغيلية — أساس حساب الشركاء</div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-header">
+            <span class="stat-icon">📈</span>
+          </div>
+          <div class="stat-label">مجمل الربح</div>
+          <div class="stat-value" id="profitsGrossProfit">0.00 ج.م</div>
+          <div class="stat-desc">الإيراد − تكلفة البضاعة المباعة</div>
+        </div>
+        <div class="kpi-chip red">
+          <div class="stat-header">
+            <span class="stat-icon">📤</span>
+          </div>
+          <div class="stat-label">المصروفات التشغيلية</div>
+          <div class="stat-value" id="profitsOperatingExpenses" style="color: var(--danger);">0.00 ج.م</div>
+          <div class="stat-desc">رواتب + مصروفات تشغيلية</div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-header">
+            <span class="stat-icon">📊</span>
+          </div>
+          <div class="stat-label">هامش الربح</div>
+          <div class="stat-value" id="profitsMargin">0%</div>
+          <div class="stat-desc">نسبة صافي الربح من إجمالي الإيراد</div>
+        </div>
+      </div>
+
+      <!-- 📋 قائمة الدخل (Income Statement) — متسلسلة وتُطابِق رأسياً -->
+      <div class="summary-box" id="incomeStatementBox" style="margin-bottom: 20px; border-right: 4px solid var(--primary, #3b82f6);">
+        <h4 class="summary-title">📋 قائمة الدخل</h4>
+        <p class="summary-subtitle" style="margin: 0 0 12px 0; font-size: 12px; color: var(--text-secondary);">عرض محاسبي متسلسل: الإيراد → تكلفة البضاعة المباعة → مجمل الربح → المصروفات → صافي الربح</p>
+        <div class="summary-row" onclick="openPnlDrill('revenue')" style="cursor:pointer;" title="اضغط لعرض تفاصيل الإيراد">
+          <span class="summary-label">🔍 الإيراد (إجمالي المبيعات والإيرادات)</span>
+          <span class="summary-value" id="profitsTotalRevenue">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" onclick="openPnlDrill('cogs')" style="cursor:pointer;" title="اضغط لعرض تفاصيل التكلفة">
+          <span class="summary-label">🔍 (−) تكلفة البضاعة المباعة (COGS)</span>
+          <span class="summary-value negative" id="profitsTotalCOGS">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" style="border-top: 1px solid var(--border);">
+          <span class="summary-label" style="font-weight: 700;">= مجمل الربح</span>
+          <span class="summary-value positive" id="profitsGrossProfitLine" style="font-weight: 700;">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" onclick="openPnlDrill('expenses')" style="cursor:pointer;" title="اضغط لعرض تفاصيل المصروفات">
+          <span class="summary-label">🔍 (−) المصروفات التشغيلية</span>
+          <span class="summary-value negative" id="profitsOpexLine">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" onclick="openPnlDrill('damaged')" style="cursor:pointer;" title="اضغط لعرض تفاصيل التلف">
+          <span class="summary-label">🔍 (−) خسائر التلف (قطع غيار + أجهزة)</span>
+          <span class="summary-value negative" id="profitsDamagedLine">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" style="border-top: 2px solid var(--border); padding-top: 10px;">
+          <span class="summary-label" style="font-weight: 800; font-size: 15px;">= صافي الربح</span>
+          <span class="summary-value" id="profitsNetProfitLine" style="font-weight: 800; font-size: 15px;">0.00 ج.م</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-label" style="font-size: 12px; color: var(--text-secondary);">هامش صافي الربح (÷ الإيراد)</span>
+          <span class="summary-value" id="profitsMarginLine" style="font-size: 12px;">0%</span>
+        </div>
+        <div class="summary-row" id="profitsCapitalRow" onclick="openPnlDrill('capital')" style="display:none; cursor:pointer; border-top: 1px dashed var(--border); margin-top: 6px; padding-top: 10px;" title="اضغط لعرض التفاصيل">
+          <span class="summary-label" style="font-size: 12px; color: var(--text-secondary);">🔍 🏗️ تكاليف رأسمالية/تأسيسية <span style="color:var(--text-secondary);">(للعلم — خارج ربح التشغيل)</span></span>
+          <span class="summary-value" id="profitsCapitalLine" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+        </div>
+        <div class="summary-row" id="profitsOwnerRow" onclick="openPnlDrill('owner')" style="display:none; cursor:pointer; border-top: 1px dashed var(--border); margin-top: 6px; padding-top: 10px;" title="اضغط لعرض التفاصيل">
+          <span class="summary-label" style="font-size: 12px; color: var(--text-secondary);">🔍 👤 مسحوبات المالك <span style="color:var(--text-secondary);">(للعلم — حقوق ملكية، خارج الربح)</span></span>
+          <span class="summary-value" id="profitsOwnerLine" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+        </div>
+      </div>
+
+      <!-- 🔍 نافذة تفاصيل بند قائمة الدخل (Drill-down) -->
+      <div id="pnlDrillModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center;" onclick="if(event.target===this) closePnlDrill()">
+        <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:14px; max-width:560px; width:92%; max-height:80vh; overflow:auto; padding:20px; box-shadow:0 10px 40px rgba(0,0,0,0.3);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 id="pnlDrillTitle" style="font-size:16px; font-weight:800; color:var(--text-primary);">تفاصيل</h3>
+            <button onclick="closePnlDrill()" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--text-secondary); line-height:1;">×</button>
+          </div>
+          <div id="pnlDrillBody"></div>
+        </div>
+      </div>
+
+      <!-- 📊 مقارنة بالفترة السابقة (تظهر تلقائياً لو توفّرت بيانات) -->
+      <div class="summary-box" id="pnlComparisonBox" style="display:none; margin-bottom: 20px; border-right: 4px solid var(--purple, #a855f7);">
+        <h4 class="summary-title">📊 مقارنة بالفترة السابقة</h4>
+        <p class="summary-subtitle" style="margin: 0 0 12px 0; font-size: 12px; color: var(--text-secondary);">مقارنة بفترة بنفس الطول قبل الفترة الحالية مباشرةً</p>
+        <div class="summary-row" style="font-size: 12px; font-weight: 700; color: var(--text-secondary); border-bottom: 2px solid var(--border);">
+          <span class="summary-label">البند</span>
+          <span style="min-width:120px; text-align:left;">الحالية</span>
+          <span style="min-width:120px; text-align:left;">السابقة</span>
+          <span style="min-width:95px; text-align:left;">التغيّر</span>
+        </div>
+        <div id="pnlComparisonBody"></div>
+      </div>
+
+      <!-- مؤشر الربح/الخسارة -->
+      <div class="summary-box" style="margin-bottom: 20px; text-align: center; padding: 30px;">
+        <div id="profitLossIndicator" style="font-size: 48px; margin-bottom: 10px;">📈</div>
+        <div id="profitLossText" style="font-size: 24px; font-weight: 700; color: var(--success);">أنت رابح!</div>
+        <div id="profitLossAmount" style="font-size: 18px; color: var(--text-secondary);">صافي الربح: 0.00 ج.م</div>
+        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;">يُستخدم هذا المبلغ كأساس لتوزيع أرباح الشركاء</div>
+      </div>
+
+      <!-- تفاصيل الأرباح والمصروفات -->
+      <div class="summary-grid">
+        <!-- صندوق 1: تفاصيل الأرباح حسب الفئة -->
+        <div class="summary-box">
+          <h4 class="summary-title">📈 تفاصيل الأرباح حسب الفئة</h4>
+          <p class="summary-subtitle" style="margin: 0 0 12px 0; font-size: 12px; color: var(--text-secondary);">ربح كل فئة = إيرادات المبيعات − تكلفة البضاعة المباعة</p>
+          <div class="summary-row">
+            <span class="summary-label">📱 ربح الأجهزة</span>
+            <span class="summary-value positive" id="profitsDeviceProfit">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">🎧 ربح الإكسسوارات</span>
+            <span class="summary-value positive" id="profitsAccessoryProfit">0.00 ج.م</span>
+          </div>
+          <div class="summary-row" style="border-top: 1px dashed var(--border); padding-top: 8px; margin-top: 8px;">
+            <span class="summary-label">🔩 ربح قطع الغيار (POS)</span>
+            <span class="summary-value positive" id="profitsRepairPartsProfit">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">🔧 ربح الصيانة</span>
+            <span class="summary-value positive" id="profitsRepairsProfit">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">💵 إيرادات خارجية</span>
+            <span class="summary-value positive" id="profitsExternalRevenue">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">💱 عمولات التحويل</span>
+            <span class="summary-value positive" id="profitsTransferCommissions">0.00 ج.م</span>
+          </div>
+          <div class="summary-row" style="border-top: 2px solid var(--border); padding-top: 10px;">
+            <span class="summary-label" style="font-weight: 700;">مجمل الربح</span>
+            <span class="summary-value positive" id="profitsGrossProfitTotal" style="font-weight: 700;">0.00 ج.م</span>
+          </div>
+        </div>
+        <!-- صندوق 2: المصروفات التشغيلية -->
+        <div class="summary-box">
+          <h4 class="summary-title">📤 المصروفات التشغيلية</h4>
+          <p class="summary-subtitle" style="margin: 0 0 12px 0; font-size: 12px; color: var(--text-secondary);">المصروفات الحقيقية التي تُخصم من الربح (رواتب + مصروفات تشغيل)</p>
+          <div class="summary-row">
+            <span class="summary-label">مصروفات تشغيلية ورواتب</span>
+            <span class="summary-value negative" id="profitsExpenses">0.00 ج.م</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">🔧 خسائر تلف (قطع غيار + أجهزة)</span>
+            <span class="summary-value negative" id="profitsDamagedPartsLoss">0.00 ج.م</span>
+          </div>
+          <div class="summary-row" style="border-top: 2px solid var(--border); padding-top: 10px;">
+            <span class="summary-label" style="font-weight: 700;">إجمالي المصروفات والخسائر</span>
+            <span class="summary-value negative" id="profitsTotalExpenses" style="font-weight: 700;">0.00 ج.م</span>
+          </div>
+          <!-- معلومات تفصيلية (دورة رأس المال - لا تؤثر على صافي الربح) -->
+          <div style="margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--border);">
+            <h4 class="summary-title" style="font-size: 13px; color: var(--text-secondary);">📋 معلومات تفصيلية (دورة رأس المال)</h4>
+            <p style="margin: 4px 0 12px 0; font-size: 11px; color: var(--text-secondary);">هذه الأرقام للمعلومية فقط ولا تُخصم من الربح — تكلفة البضاعة محسوبة ضمن ربح كل فئة</p>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">مبيعات الأجهزة</span>
+              <span class="summary-value" id="profitsDeviceRevenue" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">تكلفة الأجهزة المباعة</span>
+              <span class="summary-value" id="profitsDeviceCost" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">مبيعات الإكسسوارات</span>
+              <span class="summary-value" id="profitsAccessoryRevenue" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">تكلفة الإكسسوارات</span>
+              <span class="summary-value" id="profitsAccessoryCost" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">مبيعات قطع الغيار (POS)</span>
+              <span class="summary-value" id="profitsRepairPartsRevenue" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">تكلفة قطع الغيار (POS)</span>
+              <span class="summary-value" id="profitsRepairPartsCost" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">إيرادات الصيانة</span>
+              <span class="summary-value" id="profitsRepairsRevenue" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">تكلفة قطع غيار الصيانة</span>
+              <span class="summary-value" id="profitsRepairsPartsCost" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label" style="font-size: 12px;">المرتجعات</span>
+              <span class="summary-value" id="profitsReturns" style="font-size: 12px; color: var(--text-secondary);">0.00 ج.م</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- رسوم بيانية -->
+      <div class="charts-grid" style="margin-top: 20px;">
+        <div class="chart-card">
+          <h3 class="chart-title">📈 اتجاه الأرباح اليومية</h3>
+          <div class="chart-container"><canvas id="dailyProfitChart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">📊 توزيع مصادر الربح</h3>
+          <div class="chart-container"><canvas id="profitSourcesChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- جدول تفصيلي للمعاملات -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📋 تفاصيل المعاملات المربحة</h3>
+          <span id="profitTransactionsCount" class="badge badge-success">0 معاملة</span>
+        </div>
+        <p style="margin: 0 16px 12px; font-size: 12px; color: var(--text-secondary);">معاملات البيع التي حققت ربحاً: أجهزة، إكسسوارات، قطع غيار (نقطة بيع)، <strong>وإجمالي إيرادات الصيانة</strong> في الفترة. الربح = سعر البيع − التكلفة</p>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>النوع</th>
+                <th>المنتج</th>
+                <th>الكمية</th>
+                <th>سعر البيع</th>
+                <th>التكلفة</th>
+                <th>الربح</th>
+              </tr>
+            </thead>
+            <tbody id="profitTransactionsBody">
+              <tr><td colspan="8" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ملخص شهري -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📅 ملخص الأرباح الشهرية</h3>
+        </div>
+        <p style="margin: 0 16px 12px; font-size: 12px; color: var(--text-secondary);">مقارنة الإيرادات والتكاليف وصافي الربح لكل شهر — للمراجعة والتحليل</p>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>الإيرادات</th>
+                <th>التكاليف</th>
+                <th>صافي الربح</th>
+                <th>هامش الربح</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyProfitBody">
+              <tr><td colspan="6" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🏛️ TAX & ZAKAT ESTIMATE - تقدير استرشادي فقط
+         ═══════════════════════════════════════ -->
+    <div id="taxEstimatePanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <div>
+          <h2 class="section-title"><i data-lucide="landmark"></i> تقدير الضرائب والزكاة</h2>
+          <p style="margin:6px 0 0; color:var(--text-secondary); font-size:13px;">حسبة أولية من المبيعات والأرباح المسجلة داخل ELOS فقط</p>
+        </div>
+      </div>
+
+      <!-- 🧾 ضريبة القيمة المضافة — vat-report.js · GET /vat-report -->
+      <div class="summary-box" style="margin-bottom:22px; padding:16px 18px; border-right:4px solid #6366f1;">
+        <div class="wh-toolbar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <div>
+            <strong style="display:block; font-size:15px;">🧾 ضريبة القيمة المضافة — المستحق للمصلحة</strong>
+            <span style="color:var(--text-secondary); font-size:12.5px;">الفواتير الضريبية المسجّلة في الشهر: الخاضع للضريبة، الضريبة المحصّلة، والمرتجع منها</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setVatReportMonth(-1)">الشهر السابق</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setVatReportMonth(0)">الشهر الحالي</button>
+            <input type="month" id="vatReportMonth" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadVatReport()">
+          </div>
+        </div>
+        <div id="vatReportNote" class="summary-box" style="display:none; margin-bottom:12px; padding:10px 14px; font-size:13px; border-right:3px solid var(--warning);"></div>
+        <div id="vatReportStatus" style="display:none; padding:8px 0; color:var(--text-secondary); font-size:13px;"></div>
+        <div class="tax-kpi-grid" style="margin-bottom:14px;">
+          <div class="kpi-chip">
+            <div class="stat-label">فواتير ضريبية</div>
+            <div class="stat-value" id="vatKpiInvoices">—</div>
+            <div class="stat-desc">عدد الفواتير اللي عليها ضريبة (بدون المرتجع الكامل)</div>
+          </div>
+          <div class="kpi-chip">
+            <div class="stat-label">الإجمالي الخاضع للضريبة</div>
+            <div class="stat-value" id="vatKpiTaxable">—</div>
+            <div class="stat-desc">المبيعات قبل الضريبة بعد الخصم</div>
+          </div>
+          <div class="kpi-chip">
+            <div class="stat-label">ضريبة مرتجعات</div>
+            <div class="stat-value" id="vatKpiReturned" style="color:var(--danger)">—</div>
+            <div class="stat-desc">اتخصمت من المستحق</div>
+          </div>
+          <div class="kpi-chip" style="border-color:#6366f1;">
+            <div class="stat-label">الضريبة المستحقة (<span id="vatKpiRate">—</span>)</div>
+            <div class="stat-value" id="vatKpiDue" style="color:#6366f1">—</div>
+            <div class="stat-desc">المحصّل من العملاء بعد خصم المرتجعات — ده اللي بيتورّد للمصلحة</div>
+          </div>
+        </div>
+        <div id="vatReportBody"></div>
+        <div style="margin-top:10px; color:var(--text-secondary); font-size:12px; line-height:1.7;">
+          الرقم استرشادي على المبيعات المسجّلة في البرنامج. ضريبة المشتريات (المدخلات) اللي بتتخصم في الإقرار مش داخلة هنا — المحاسب بيضيفها من فواتير الموردين.
+        </div>
+      </div>
+
+      <div class="summary-box" style="margin-bottom:18px; padding:14px 18px; border-right:4px solid var(--warning);">
+        <strong style="display:block; margin-bottom:5px;">تنبيه مهم</strong>
+        <span style="color:var(--text-secondary); font-size:13px; line-height:1.7;">الرقم استرشادي وليس إقرارًا رسميًا. أي مبيعات أو مصروفات غير مسجلة في البرنامج ستغيّر النتيجة، وقد توجد تعديلات يحددها المحاسب.</span>
+      </div>
+
+      <div class="filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin-bottom:18px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:12px;">
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">الدولة</label>
+          <select id="taxEstimateCountry" class="filter-input" style="min-width:185px;" onchange="updateTaxEstimateMode(); loadTaxEstimateReport();">
+            <option value="egypt">🇪🇬 مصر — ضريبة الدخل المبسطة</option>
+            <option value="saudi">🇸🇦 السعودية — تقدير الزكاة</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">السنة</label>
+          <select id="taxEstimateYear" class="filter-input" style="min-width:130px;" onchange="loadTaxEstimateReport()"></select>
+        </div>
+        <div class="filter-group">
+          <label id="taxManualRateLabel" style="font-size:12px; color:var(--text-secondary);">نسبة يدوية % (اختياري)</label>
+          <input id="taxManualRate" class="filter-input" type="number" min="0" max="100" step="0.01" placeholder="تلقائي" style="width:135px;" onchange="loadTaxEstimateReport()">
+        </div>
+        <div class="filter-group" id="taxAdjustmentGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">تعديل الوعاء (+ أو −)</label>
+          <input id="taxBaseAdjustment" class="filter-input" type="number" step="0.01" value="0" style="width:150px;" onchange="loadTaxEstimateReport()">
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadTaxEstimateReport()" style="padding:9px 18px;">احسب الآن</button>
+      </div>
+
+      <div id="taxEstimateStatus" class="summary-box" style="margin-bottom:18px; padding:13px 16px; display:none;"></div>
+
+      <div class="tax-kpi-grid" style="margin-bottom:18px;">
+        <div class="kpi-chip">
+          <div class="stat-label" id="taxSourceLabel">حجم الأعمال المسجل</div>
+          <div class="stat-value tax-drill-value" id="taxSourceValue" role="button" tabindex="0" onclick="openTaxDrill('source')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaxDrill('source')}">—</div>
+          <div class="stat-desc" id="taxSourceDesc">من أول السنة حتى نهاية الفترة</div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-label">صافي الربح المسجل</div>
+          <div class="stat-value tax-drill-value" id="taxNetProfitValue" role="button" tabindex="0" onclick="openTaxDrill('netProfit')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaxDrill('netProfit')}">—</div>
+          <div class="stat-desc">بعد التكلفة والمصروفات والتلف</div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-label" id="taxRateLabel">النسبة المستخدمة</div>
+          <div class="stat-value tax-drill-value" id="taxRateValue" role="button" tabindex="0" onclick="openTaxDrill('rate')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaxDrill('rate')}">—</div>
+          <div class="stat-desc" id="taxRateDesc">—</div>
+        </div>
+        <div class="kpi-chip" style="border-color:var(--accent);">
+          <div class="stat-label" id="taxRecordedLabel">التقدير على المسجل</div>
+          <div class="stat-value tax-drill-value" id="taxRecordedValue" role="button" tabindex="0" onclick="openTaxDrill('recorded')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTaxDrill('recorded')}" style="color:var(--accent);">—</div>
+          <div class="stat-desc">حسب البيانات الموجودة حاليًا</div>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">📅 تقدير نهاية السنة</h4>
+          <div class="summary-row"><span class="summary-label" id="taxProjectedBaseLabel">حجم الأعمال المتوقع</span><span class="summary-value tax-drill-value" id="taxProjectedBaseValue" role="button" tabindex="0" onclick="openTaxDrill('projectedBase')">—</span></div>
+          <div class="summary-row"><span class="summary-label">المبلغ المتوقع</span><span class="summary-value tax-drill-value" id="taxProjectedValue" role="button" tabindex="0" onclick="openTaxDrill('projected')" style="font-size:20px; color:var(--success);">—</span></div>
+          <p id="taxProjectionNote" style="margin:10px 0 0; color:var(--text-secondary); font-size:12px; line-height:1.7;">—</p>
+        </div>
+        <div class="summary-box">
+          <h4 class="summary-title">🧮 طريقة الحساب</h4>
+          <div id="taxFormulaText" style="white-space:pre-line; color:var(--text-secondary); font-size:13px; line-height:1.9;">—</div>
+        </div>
+      </div>
+
+      <div id="zakatBusinessSection" class="summary-box" style="margin-top:18px; padding:18px; border-right:4px solid var(--success);">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:12px; margin-bottom:15px;">
+          <div>
+            <h3 style="margin:0 0 6px; font-size:18px;">☪️ زكاة مال المشروع</h3>
+            <p style="margin:0; color:var(--text-secondary); font-size:12px; line-height:1.7;">حساب مستقل عن الضريبة، مبني على الأرصدة الحالية يوم الحساب وليس على السنة المختارة بالأعلى.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="loadBusinessZakatSnapshot(true)" style="padding:8px 15px;">تحديث بيانات الزكاة</button>
+        </div>
+
+        <div class="zakat-business-grid" style="margin-bottom:14px;">
+          <div class="summary-box"><div class="summary-label">النقدية والمحافظ</div><div id="zakatCashValue" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatCash')">—</div></div>
+          <div class="summary-box"><div class="summary-label">مخزون البيع</div><div id="zakatInventoryValue" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatInventory')">—</div></div>
+          <div class="summary-box"><div class="summary-label">ديون العملاء</div><div id="zakatReceivablesValue" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatReceivables')">—</div></div>
+          <div class="summary-box"><div class="summary-label">ديون الموردين</div><div id="zakatPayablesValue" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatPayables')" style="color:var(--danger);">—</div></div>
+        </div>
+
+        <div class="filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end; padding:13px 14px; margin-bottom:0; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--border); border-radius:12px;">
+          <div class="filter-group">
+            <label style="font-size:12px; color:var(--text-secondary);">سعر جرام الذهب عيار 21</label>
+            <input id="zakatGoldPrice" class="filter-input" type="number" min="0" step="1" placeholder="أدخله بالجنيه" style="width:165px;" oninput="recalculateBusinessZakat()">
+          </div>
+          <div class="filter-group">
+            <label style="font-size:12px; color:var(--text-secondary);">نوع الحول</label>
+            <select id="zakatHaulType" class="filter-input" style="min-width:170px;" onchange="recalculateBusinessZakat()">
+              <option value="hijri">هجري — 2.5%</option>
+              <option value="gregorian">ميلادي — 2.577%</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label style="font-size:12px; color:var(--text-secondary);">ديون عملاء غير مرجوّة</label>
+            <input id="zakatDoubtfulReceivables" class="filter-input" type="number" min="0" step="1" value="0" style="width:155px;" oninput="recalculateBusinessZakat()">
+          </div>
+          <div class="filter-group">
+            <label style="font-size:12px; color:var(--text-secondary);">أموال زكوية أخرى</label>
+            <input id="zakatOtherAssets" class="filter-input" type="number" min="0" step="1" value="0" style="width:145px;" oninput="recalculateBusinessZakat()">
+          </div>
+          <div class="filter-group">
+            <label style="font-size:12px; color:var(--text-secondary);">التزامات حالّة أخرى</label>
+            <input id="zakatOtherLiabilities" class="filter-input" type="number" min="0" step="1" value="0" style="width:145px;" oninput="recalculateBusinessZakat()">
+          </div>
+        </div>
+
+        <div class="zakat-business-result">
+          <div class="summary-box"><div class="summary-label">وعاء الزكاة الصافي</div><div id="zakatBusinessBase" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatBase')">—</div></div>
+          <div class="summary-box"><div class="summary-label">النصاب — قيمة 85 جرام ذهب</div><div id="zakatBusinessNisab" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatNisab')">أدخل سعر الذهب</div></div>
+          <div class="summary-box" style="border-color:var(--success);"><div class="summary-label">الزكاة التقديرية</div><div id="zakatBusinessAmount" class="summary-value tax-drill-value" role="button" tabindex="0" onclick="openTaxDrill('zakatAmount')" style="font-size:22px; color:var(--success);">—</div></div>
+        </div>
+        <div id="zakatBusinessStatus" style="margin-top:12px; padding:11px 13px; border-radius:9px; background:var(--bg-tertiary); color:var(--text-secondary); font-size:12px; line-height:1.7;">جاري تجهيز بيانات المشروع…</div>
+        <p style="margin:12px 0 0; color:var(--text-secondary); font-size:11px; line-height:1.7;">الحسبة مبنية على ضوابط زكاة عروض التجارة المنشورة من دار الإفتاء المصرية. لا تدخل الأصول الثابتة مثل المحل والأثاث والمعدات والسيارات، وراجع الديون والالتزامات غير المسجلة قبل الاعتماد.</p>
+      </div>
+
+      <div id="taxDrillModal" style="display:none; position:fixed; inset:0; z-index:10050; background:rgba(0,0,0,.58); align-items:center; justify-content:center; padding:18px;" onclick="if(event.target===this) closeTaxDrill()">
+        <div style="width:min(680px, 96vw); max-height:84vh; overflow:hidden; display:flex; flex-direction:column; background:var(--bg-secondary); border:1px solid var(--border); border-radius:15px; box-shadow:0 18px 55px rgba(0,0,0,.35);">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:16px 18px; border-bottom:1px solid var(--border);">
+            <h3 id="taxDrillTitle" style="margin:0; font-size:17px;">تفاصيل الرقم</h3>
+            <button type="button" onclick="closeTaxDrill()" aria-label="إغلاق" style="border:0; background:none; color:var(--text-secondary); font-size:25px; cursor:pointer;">×</button>
+          </div>
+          <div id="taxDrillBody" style="padding:16px 18px; overflow:auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🧾 EXPENSES PANEL - تقرير المصروفات
+         ═══════════════════════════════════════ -->
+    <div id="expensesPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🧾 تقرير المصروفات التفصيلي</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportExpensesReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('expenses')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="expensePeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('expense'); loadExpensesReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="expenseCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="expenseDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadExpensesReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="expenseDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadExpensesReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">التصنيف</label>
+          <select id="expenseCategoryFilter" class="filter-input" onchange="loadExpensesReport()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadExpensesReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <!-- ملخص المصروفات -->
+      <div class="kpi-strip">
+        <div class="kpi-chip red">
+          <div class="stat-header">
+            <span class="stat-icon">🧾</span>
+          </div>
+          <div class="stat-label">إجمالي المصروفات</div>
+          <div class="stat-value" id="expensesTotalAmount" style="color: var(--danger);">0.00 ج.م</div>
+          <div class="stat-desc" id="expensesPeriodLabel">هذا الشهر</div>
+        </div>
+        <div class="kpi-chip orange">
+          <div class="stat-header">
+            <span class="stat-icon">📊</span>
+          </div>
+          <div class="stat-label">عدد المعاملات</div>
+          <div class="stat-value" id="expensesCount">0</div>
+          <div class="stat-desc">معاملة مصروف</div>
+        </div>
+        <div class="kpi-chip purple">
+          <div class="stat-header">
+            <span class="stat-icon">📈</span>
+          </div>
+          <div class="stat-label">متوسط المصروف</div>
+          <div class="stat-value" id="expensesAverage">0.00 ج.م</div>
+          <div class="stat-desc">لكل معاملة</div>
+        </div>
+        <div class="kpi-chip">
+          <div class="stat-header">
+            <span class="stat-icon">🏷️</span>
+          </div>
+          <div class="stat-label">أعلى تصنيف</div>
+          <div class="stat-value" id="expensesTopCategory" style="font-size: 16px;">-</div>
+          <div class="stat-desc" id="expensesTopCategoryAmount">0.00 ج.م</div>
+        </div>
+      </div>
+
+      <!-- تصنيفات المصروفات -->
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">🏷️ المصروفات حسب التصنيف</h4>
+          <div id="expensesCategoryBreakdown">
+            <div class="empty-state" style="padding: 20px;">جاري التحميل...</div>
+          </div>
+        </div>
+        <div class="chart-card" style="flex: 1;">
+          <h3 class="chart-title">📊 توزيع المصروفات</h3>
+          <div class="chart-container"><canvas id="expensesCategoryChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- رسم بياني للاتجاه -->
+      <div class="chart-card" style="margin-top: 20px;">
+        <h3 class="chart-title">📈 اتجاه المصروفات اليومية</h3>
+        <div class="chart-container" style="height: 300px;"><canvas id="expensesTrendChart"></canvas></div>
+      </div>
+
+      <!-- جدول تفصيلي للمصروفات -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📋 سجل المصروفات التفصيلي</h3>
+          <span id="expensesTableCount" class="badge badge-danger">0 مصروف</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>الوقت</th>
+                <th>النوع</th>
+                <th>الوصف</th>
+                <th>المحفظة</th>
+                <th>المبلغ</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTableBody">
+              <tr><td colspan="7" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ملخص شهري -->
+      <div class="table-card" style="margin-top: 20px;">
+        <div class="table-header">
+          <h3 class="table-title">📅 ملخص المصروفات الشهرية</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>عدد المعاملات</th>
+                <th>إجمالي المصروفات</th>
+                <th>المتوسط اليومي</th>
+                <th>أعلى مصروف</th>
+              </tr>
+            </thead>
+            <tbody id="expensesMonthlyBody">
+              <tr><td colspan="5" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         💱 MONEY TRANSFERS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="moneyTransfersPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">💱 تقرير تحويلات الأموال التفصيلي</h2>
+        <div class="table-actions">
+          <button class="btn btn-success btn-sm" onclick="exportMoneyTransfersReport()">📥 تصدير Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="printReport('moneyTransfers')">🖨️ طباعة</button>
+        </div>
+      </div>
+
+      <!-- Period Filter Bar -->
+      <div class="filter-bar report-period-filter-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-bottom:20px; padding:14px 16px; background:var(--ds-bg-card, var(--bg-tertiary)); border:1px solid var(--ds-border, var(--border)); border-radius:var(--ds-radius-md, 12px);">
+        <div class="filter-group">
+          <label style="font-size:13px; color:var(--text-secondary); font-weight:600;">الفترة</label>
+          <select id="moneyTransfersPeriodFilter" class="filter-input" style="min-width:140px;" onchange="applyReportPeriodFilter('moneyTransfers'); loadMoneyTransfersReport();">
+            <option value="last_day">آخر يوم</option>
+            <option value="last_7">آخر 7 أيام</option>
+            <option value="last_month" selected>آخر 30 يوم</option>
+            <option value="this_month">هذا الشهر</option>
+            <option value="last_3_months">آخر 3 أشهر</option>
+            <option value="last_year">آخر سنة</option>
+            <option value="custom">مخصص (من - إلى)</option>
+          </select>
+        </div>
+        <div class="filter-group" id="moneyTransfersCustomDatesGroup" style="display:none;">
+          <label style="font-size:12px; color:var(--text-secondary);">من</label>
+          <input type="date" id="moneyTransfersDateFrom" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadMoneyTransfersReport()">
+          <label style="font-size:12px; color:var(--text-secondary);">إلى</label>
+          <input type="date" id="moneyTransfersDateTo" class="filter-input" style="padding:8px 12px; border-radius:8px;" onchange="loadMoneyTransfersReport()">
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">النوع</label>
+          <select id="mtReportTypeFilter" class="filter-input" onchange="loadMoneyTransfersReport()">
+            <option value="">الكل</option>
+            <option value="vodafone_cash">فودافون كاش</option>
+            <option value="etisalat_cash">اتصالات كاش</option>
+            <option value="orange_cash">اورنج كاش</option>
+            <option value="we_pay">وي باي</option>
+            <option value="instapay">انستاباي</option>
+            <option value="other">أخرى</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label style="font-size:12px; color:var(--text-secondary);">الاتجاه</label>
+          <select id="mtReportDirFilter" class="filter-input" onchange="loadMoneyTransfersReport()">
+            <option value="">الكل</option>
+            <option value="deposit">إيداع</option>
+            <option value="withdraw">سحب</option>
+            <option value="deferred">آجل</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="loadMoneyTransfersReport()" style="padding:8px 16px;">تطبيق</button>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="kpi-strip">
+        <div class="kpi-chip purple">
+          <div class="stat-header"><span class="stat-icon">💱</span></div>
+          <div class="stat-label">عدد التحويلات</div>
+          <div class="stat-value" id="mtReportCount">0</div>
+          <div class="stat-desc" id="mtReportPeriodLabel">هذا الشهر</div>
+        </div>
+        <div class="kpi-chip cyan">
+          <div class="stat-header"><span class="stat-icon">💰</span></div>
+          <div class="stat-label">إجمالي المبالغ المحولة</div>
+          <div class="stat-value" id="mtReportTotalAmount" style="color:var(--accent);">0.00 ج.م</div>
+          <div class="stat-desc">مجموع كل التحويلات</div>
+        </div>
+        <div class="kpi-chip green">
+          <div class="stat-header"><span class="stat-icon">📈</span></div>
+          <div class="stat-label">إجمالي العمولات (الربح)</div>
+          <div class="stat-value" id="mtReportTotalCommission" style="color:var(--success);">0.00 ج.م</div>
+          <div class="stat-desc">صافي أرباح التحويلات</div>
+        </div>
+        <div class="kpi-chip orange">
+          <div class="stat-header"><span class="stat-icon">📊</span></div>
+          <div class="stat-label">متوسط العمولة</div>
+          <div class="stat-value" id="mtReportAvgCommission">0.00 ج.م</div>
+          <div class="stat-desc">لكل تحويل</div>
+        </div>
+      </div>
+
+      <!-- Type Breakdown + Chart -->
+      <div class="summary-grid">
+        <div class="summary-box">
+          <h4 class="summary-title">📱 التحويلات حسب النوع</h4>
+          <div id="mtReportTypeBreakdown">
+            <div class="empty-state" style="padding:20px;">جاري التحميل...</div>
+          </div>
+        </div>
+        <div class="chart-card" style="flex:1;">
+          <h3 class="chart-title">📊 توزيع التحويلات حسب النوع</h3>
+          <div class="chart-container"><canvas id="mtReportTypeChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Direction Breakdown + Chart -->
+      <div class="summary-grid" style="margin-top:20px;">
+        <div class="summary-box">
+          <h4 class="summary-title">📥📤 التحويلات حسب الاتجاه</h4>
+          <div id="mtReportDirBreakdown">
+            <div class="empty-state" style="padding:20px;">جاري التحميل...</div>
+          </div>
+        </div>
+        <div class="chart-card" style="flex:1;">
+          <h3 class="chart-title">📊 توزيع حسب الاتجاه</h3>
+          <div class="chart-container"><canvas id="mtReportDirChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Commission Trend Chart -->
+      <div class="chart-card" style="margin-top:20px;">
+        <h3 class="chart-title">📈 اتجاه العمولات اليومية</h3>
+        <div class="chart-container" style="height:300px;"><canvas id="mtReportTrendChart"></canvas></div>
+      </div>
+
+      <!-- Detail Table -->
+      <div class="table-card" style="margin-top:20px;">
+        <div class="table-header">
+          <h3 class="table-title">📋 سجل التحويلات التفصيلي</h3>
+          <span id="mtReportTableCount" style="background:rgba(168,85,247,0.2);color:#a855f7;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;">0 تحويل</span>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>التاريخ</th>
+                <th>الوقت</th>
+                <th>النوع</th>
+                <th>الاتجاه</th>
+                <th>المبلغ</th>
+                <th>العمولة</th>
+                <th>العميل</th>
+                <th>الهاتف</th>
+                <th>من محفظة</th>
+                <th>إلى محفظة</th>
+                <th>المستخدم</th>
+                <th>ملاحظات</th>
+              </tr>
+            </thead>
+            <tbody id="mtReportTableBody">
+              <tr><td colspan="13" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Table -->
+      <div class="table-card" style="margin-top:20px;">
+        <div class="table-header">
+          <h3 class="table-title">📅 ملخص التحويلات الشهرية</h3>
+        </div>
+        <div class="table-container wh-table-wrap">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>الشهر</th>
+                <th>عدد التحويلات</th>
+                <th>إجمالي المبالغ</th>
+                <th>إجمالي العمولات</th>
+                <th>متوسط العمولة</th>
+                <th>أعلى تحويل</th>
+              </tr>
+            </thead>
+            <tbody id="mtReportMonthlyBody">
+              <tr><td colspan="6" class="empty-state">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📦 LOW STOCK PANEL - المخزون المنخفض
+         ═══════════════════════════════════════ -->
+    <div id="lowStockPanel" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <h2 style="font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px;">
+          <span>📦</span> المخزون المنخفض والنواقص
+        </h2>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-primary" onclick="loadLowStockReport()" style="padding:10px 20px;border-radius:10px;font-size:14px;font-weight:700;background:linear-gradient(135deg,#00BCD4,#0097A7);border:none;color:white;cursor:pointer;">
+            🔄 تحديث
+          </button>
+          <button class="btn btn-success" onclick="exportLowStockPDF()" style="padding:10px 20px;border-radius:10px;font-size:14px;font-weight:700;background:linear-gradient(135deg,#10b981,#059669);border:none;color:white;cursor:pointer;">
+            📄 تصدير PDF
+          </button>
+          <button class="btn btn-secondary" onclick="printLowStock()" style="padding:10px 16px;border-radius:10px;font-size:14px;background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-secondary);cursor:pointer;">
+            🖨️ طباعة
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="kpi-strip" id="lowStockStats" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px;">
+        <div class="kpi-chip red" style="text-align:center;padding:20px;">
+          <div class="stat-value" id="lsOutOfStock" style="font-size:28px;font-weight:900;color:var(--danger);">0</div>
+          <div class="stat-label" style="font-size:13px;">🚫 نفد من المخزون</div>
+        </div>
+        <div class="kpi-chip orange" style="text-align:center;padding:20px;">
+          <div class="stat-value" id="lsLowStock" style="font-size:28px;font-weight:900;color:var(--warning);">0</div>
+          <div class="stat-label" style="font-size:13px;">⚠️ مخزون منخفض</div>
+        </div>
+        <div class="kpi-chip green" style="text-align:center;padding:20px;">
+          <div class="stat-value" id="lsTotalValue" style="font-size:28px;font-weight:900;color:var(--success);">0</div>
+          <div class="stat-label" style="font-size:13px;">💰 قيمة النواقص المقدرة</div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-container wh-table-wrap" style="border:1px solid var(--border);border-radius:12px;overflow:hidden;">
+        <table class="wh-table" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="padding:14px 16px;text-align:right;background:var(--bg-tertiary);font-size:13px;font-weight:700;">الصنف</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">الباركود</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">التصنيف</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">الكمية الحالية</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">الحد الأدنى</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">النقص</th>
+              <th style="padding:14px 16px;text-align:center;background:var(--bg-tertiary);font-size:13px;font-weight:700;">الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="lowStockTableBody">
+            <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-secondary);">اضغط "تحديث" لعرض البيانات</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    </main>
+    </div>
+
+  </main>
+
+  <!-- ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ -->
+  <footer>
+    <span>ELOS Accounting System V4 © 2026</span>
+    <span>التقارير v3.0 • نظام ERP المتكامل</span>
+  </footer>
+
+  <script src="libs/html2pdf.min.js"></script>
+  <script src="./receipt-builder.js"></script>
+  <!-- 📊 تصدير التقرير اليومي Excel — SheetJS نفسها بتتحمّل عند الضغط (reports-daily.js) -->
+  <script src="js/stock-excel.js"></script>
+  <script src="js/daily-report-excel.js"></script>
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <script src="js/wh-row-menu.js"></script>
+  <script src="./reports-core.js"></script>
+  <script src="./reports-daily.js"></script>
+  <script src="./reports-inventory.js"></script>
+  <script src="./reports-sales.js"></script>
+  <script src="./reports-purchases.js"></script>
+  <script src="./reports-finance.js"></script>
+  <script src="./tax-estimator.js"></script>
+  <script src="./vat-report.js"></script>
+  <script src="./reports-people.js"></script>
+  <!-- Invoice Edit Module (admin only) -->
+  <script src="./js/invoice-edit.js" defer></script>
+
+
+
+  <!-- 🔧 تعديل تكلفة تذكرة الصيانة (الإجمالي + الخصم)
+       الدفعات **مش** هنا: تغيير المدفوع = تحصيل أو استرداد، وليه مساره
+       في صفحة الصيانة عشان يكتب قيده في الدفتر ويطلّع الفلوس من محفظة. -->
+  <div id="repairCostModal" class="modal" style="display:none;">
+    <div class="modal-overlay" onclick="closeRepairCostModal()"></div>
+    <div class="modal-container" style="max-width:430px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🔧 تعديل تكلفة التذكرة</h3>
+        <button class="modal-close" onclick="closeRepairCostModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="repairCostTicketInfo" style="padding:10px 12px;margin-bottom:12px;border-radius:10px;background:var(--bg-secondary);font-size:13px;line-height:1.9"></div>
+        <div id="repairCostClosedNote" style="display:none;margin-bottom:14px;padding:10px 12px;border:1px solid rgba(245,158,11,.5);border-radius:10px;background:rgba(245,158,11,.10);font-size:12px;line-height:1.85"></div>
+
+        <div style="margin-bottom:12px">
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">الإجمالي قبل الخصم (ج.م)</label>
+          <input type="number" id="repairCostTotal" min="0" step="0.01" class="filter-input" style="width:100%">
+        </div>
+
+        <div style="display:flex;gap:10px;margin-bottom:12px">
+          <div style="flex:1">
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">نوع الخصم</label>
+            <select id="repairCostDiscountType" class="filter-input" style="width:100%" onchange="updateRepairCostPreview()">
+              <option value="">بدون خصم</option>
+              <option value="fixed">مبلغ ثابت</option>
+              <option value="percentage">نسبة %</option>
+            </select>
+          </div>
+          <div style="flex:1">
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">قيمة الخصم</label>
+            <input type="number" id="repairCostDiscountValue" min="0" step="0.01" value="0" class="filter-input" style="width:100%" oninput="updateRepairCostPreview()">
+          </div>
+        </div>
+
+        <div id="repairCostPreview" style="padding:10px 12px;border-radius:10px;background:var(--bg-secondary);font-size:13px;font-weight:800"></div>
+        <div id="repairCostWarn" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid rgba(239,68,68,.45);border-radius:10px;background:rgba(239,68,68,.08);font-size:12px;line-height:1.8;color:var(--danger)"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeRepairCostModal()">إلغاء</button>
+        <button class="btn btn-primary" id="repairCostSaveBtn" onclick="saveRepairCost()">حفظ التعديل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🧾 تذكرة تعديل — المسار الآمن للتصحيح بعد تقفيل اليوم
+       اللقطة المجمّدة بتاعة اليوم المقفول مابتتلمسش؛ الفرق بيتسجّل
+       كتذكرة جديدة بتاريخ النهاردة ومربوطة بالأصلية (R-…-تN). -->
+  <div id="adjustmentModal" class="modal" style="display:none;">
+    <div class="modal-overlay" onclick="closeAdjustmentModal()"></div>
+    <div class="modal-container" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🧾 تذكرة تعديل</h3>
+        <button class="modal-close" onclick="closeAdjustmentModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="adjustmentTicketInfo" style="padding:10px 12px;margin-bottom:12px;border-radius:10px;background:var(--bg-secondary);font-size:13px;line-height:1.9"></div>
+        <div style="padding:10px 12px;margin-bottom:14px;border:1px solid rgba(59,130,246,.4);border-radius:10px;background:rgba(59,130,246,.08);font-size:12px;line-height:1.85">
+          التذكرة الجديدة هتتسجّل <b>بتاريخ النهاردة</b> وهتشيل <b>الفرق بس</b> —
+          سعرها بيتضاف <u>فوق</u> التذكرة الأصلية مش بيستبدله. كده أرقام اليوم
+          المقفول تفضل زي ما هي، والفرق يظهر في يومه.
+        </div>
+        <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px">سبب التعديل (٢٠ حرف على الأقل)</label>
+        <textarea id="adjustmentReason" rows="3" class="filter-input" style="width:100%;resize:vertical"
+                  placeholder="مثال: العميل رجع وطلب تغيير قطعة إضافية بعد استلام الجهاز"
+                  oninput="updateAdjustmentReasonCount()"></textarea>
+        <div id="adjustmentReasonCount" style="margin-top:4px;font-size:11px;color:var(--text-secondary)"></div>
+        <div id="adjustmentErr" style="display:none;margin-top:10px;padding:9px 11px;border-radius:9px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.4);color:var(--danger);font-size:12px"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeAdjustmentModal()">إلغاء</button>
+        <button class="btn btn-primary" id="adjustmentSaveBtn" onclick="createRepairAdjustment()">إنشاء التذكرة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invoice Details Modal -->
+  <div id="invoiceDetailsModal" class="modal" style="display:none;">
+    <div class="modal-overlay" onclick="closeInvoiceModal()"></div>
+    <div class="modal-container" style="max-width:500px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🧾 تفاصيل الفاتورة</h3>
+        <button class="modal-close" onclick="closeInvoiceModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="invoiceDetailsContent">
+        <!-- سيتم ملؤها بـ JavaScript -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeInvoiceModal()">إغلاق</button>
+        <button class="btn btn-primary" onclick="printCurrentInvoice()">🖨️ طباعة الفاتورة</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    /* Modal Base Styles */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+    }
+    .modal-container {
+      position: relative;
+      z-index: 1;
+      width: 90%;
+      max-width: 500px;
+      animation: modalSlideIn 0.3s ease;
+    }
+    @keyframes modalSlideIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      border-radius: 16px 16px 0 0;
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0;
+    }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .modal-close:hover { color: var(--danger); }
+    .modal-body {
+      padding: 20px;
+      background: var(--bg-secondary);
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 15px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      border-radius: 0 0 16px 16px;
+    }
+
+    /* Invoice Details Modal Styles */
+    #invoiceDetailsModal .modal-container {
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      max-height: 90vh;
+      overflow: hidden;
+    }
+    #invoiceDetailsModal .modal-body {
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 20px;
+    }
+    .invoice-detail-card {
+      background: var(--bg-tertiary);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 15px;
+    }
+    .invoice-detail-header {
+      text-align: center;
+      padding-bottom: 15px;
+      border-bottom: 2px dashed var(--border);
+      margin-bottom: 15px;
+    }
+    .invoice-number-big {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary);
+      font-family: monospace;
+    }
+    .invoice-type-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .invoice-type-badge.sale { background: var(--success); color: white; }
+    .invoice-type-badge.return { background: var(--danger); color: white; }
+    .invoice-info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .invoice-info-row:last-child { border-bottom: none; }
+    .invoice-info-label {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+    .invoice-info-value {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .invoice-items-section {
+      margin-top: 15px;
+    }
+    .invoice-items-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--text-primary);
+    }
+    .invoice-item {
+      background: var(--bg-primary);
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .invoice-item-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 5px;
+    }
+    .invoice-item-details {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .invoice-total-section {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white;
+      padding: 15px;
+      border-radius: 12px;
+      text-align: center;
+      margin-top: 15px;
+    }
+    .invoice-total-label {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+    .invoice-total-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin-top: 5px;
+    }
+  </style>
+</body>
+</html>
+

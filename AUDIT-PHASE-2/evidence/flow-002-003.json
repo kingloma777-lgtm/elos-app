@@ -1,0 +1,128 @@
+{
+  "accessory": {
+    "fields": [
+      "qSearch",
+      "fCategory",
+      "fCondition",
+      "fQuantity",
+      "selectAll",
+      "rowsPerPage",
+      "addName",
+      "addCategory",
+      null,
+      null,
+      "addPurchasePrice",
+      "addSalePrice",
+      "addWholesalePrice",
+      "addQuantity",
+      "addMinStock",
+      "addCondition",
+      "addSupplier",
+      "addLocation",
+      "addNotes"
+    ],
+    "calls": [
+      {
+        "url": "elos-db://inventory-locations?kind=accessories",
+        "method": "GET",
+        "status": 501,
+        "body": "{\"error\":\"المسار غير منفّذ: inventory-locations\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"inventory-locations\"}"
+      },
+      {
+        "url": "elos-db://accessories",
+        "method": "GET",
+        "status": 200,
+        "body": "[]"
+      },
+      {
+        "url": "elos-db://accessories?action=getAllCodes",
+        "method": "GET",
+        "status": 200,
+        "body": "[]"
+      },
+      {
+        "url": "elos-db://accessories",
+        "method": "POST",
+        "status": 501,
+        "body": "{\"error\":\"المسار غير منفّذ: accessories\",\"code\":\"NOT_IMPLEMENTED\",\"route\":\"accessories\"}"
+      }
+    ]
+  },
+  "client": {
+    "fields": [
+      "searchBox",
+      "clientsSelectAll",
+      "clientName",
+      "clientPhone",
+      "clientBalance",
+      "clientCategory",
+      "clientCreditLimit",
+      "clientType",
+      "clientAddress",
+      "clientNotes",
+      "paymentClientName",
+      "paymentCurrentBalance",
+      "paymentAmount",
+      "paymentWalletType",
+      "clientPaymentWalletBalance",
+      "paymentNotes",
+      "payoutClientName",
+      "payoutCurrentBalance",
+      "payoutAmount",
+      "payoutWalletType",
+      "payoutWalletBalance",
+      "payoutNotes",
+      "statementDateFrom",
+      "statementDateTo",
+      null,
+      null,
+      "manualEntryAmount",
+      "manualEntryDescription",
+      "cashEntryAmount",
+      "cashEntryWallet",
+      "cashEntryNotes"
+    ],
+    "calls": [
+      {
+        "url": "http://127.0.0.1:48572/api/sync/check",
+        "method": "POST",
+        "status": 503,
+        "body": "{\"error\":\"خدمة المزامنة السحابية غير موجودة محليًا\",\"code\":\"EXTERNAL_SERVICE\",\"service\":\"sync\"}"
+      },
+      {
+        "url": "http://127.0.0.1:48572/api/sync/check",
+        "method": "POST",
+        "status": 503,
+        "body": "{\"error\":\"خدمة المزامنة السحابية غير موجودة محليًا\",\"code\":\"EXTERNAL_SERVICE\",\"service\":\"sync\"}"
+      },
+      {
+        "url": "elos-db://clients-add",
+        "method": "POST",
+        "status": 200,
+        "body": "{\"ok\":true,\"id\":1}"
+      },
+      {
+        "url": "elos-db://clients?page=1&pageSize=50&filter=all&sort=id&dir=desc",
+        "method": "GET",
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"أحمد علي\",\"phone\":\"01001234567\",\"address\":\"القاهرة\",\"balance\":0,\"category\":\"regular\",\"client_type\":\"sales\",\"visit_count\":0,\"created_at\":\"2026-12-13 00:13:23\",\"last_visit\":\"2026-12-13 00:13:23\",\"is_active\":1,\"invoice_count\":"
+      },
+      {
+        "url": "elos-db://clients?stats=true",
+        "method": "GET",
+        "status": 200,
+        "body": "[{\"id\":1,\"name\":\"أحمد علي\",\"phone\":\"01001234567\",\"address\":\"القاهرة\",\"balance\":0,\"category\":\"regular\",\"client_type\":\"sales\",\"visit_count\":0,\"created_at\":\"2026-12-13 00:13:23\",\"last_visit\":\"2026-12-13 00:13:23\",\"is_active\":1,\"invoice_count\":"
+      }
+    ]
+  },
+  "db": {
+    "accessories": [],
+    "clients": [
+      {
+        "id": 1,
+        "name": "أحمد علي",
+        "phone": "01001234567"
+      }
+    ]
+  }
+}

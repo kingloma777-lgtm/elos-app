@@ -1,0 +1,36 @@
+(node:9588) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+TAP version 13
+# Subtest: t75 — المسارات الثمانية المنفَّذة تصل إلى شريحتنا وتعيد شكلهم، وغيرها 501 صريح
+ok 1 - t75 — المسارات الثمانية المنفَّذة تصل إلى شريحتنا وتعيد شكلهم، وغيرها 501 صريح
+  ---
+  duration_ms: 532.1644
+  type: 'test'
+  ...
+# Subtest: t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي أو 127.0.0.1 يُعاد توجيهه
+ok 2 - t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي أو 127.0.0.1 يُعاد توجيهه
+  ---
+  duration_ms: 253.1215
+  type: 'test'
+  ...
+# Subtest: t72 — التطبيق يُقلع على app.html: الشريط 39، الرئيسية نشطة، 1440×900
+ok 3 - t72 — التطبيق يُقلع على app.html: الشريط 39، الرئيسية نشطة، 1440×900
+  ---
+  duration_ms: 33126.7064
+  type: 'test'
+  ...
+# Subtest: t73 — لقطتا 1440×900 موجودتان، وصفحتاهما مطابقتان لبصمتهما
+ok 4 - t73 — لقطتا 1440×900 موجودتان، وصفحتاهما مطابقتان لبصمتهما
+  ---
+  duration_ms: 3.811
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 33924.6148

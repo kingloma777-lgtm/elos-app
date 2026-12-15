@@ -1,0 +1,452 @@
+{
+  "note": "كل نداء على جسر الـpreload أو على مسار elos-db خلال الإقلاع، مرتّبًا تنازليًا",
+  "generatedAt": "2026-12-11T13:33:50.900Z",
+  "totalCalls": 206,
+  "distinct": 73,
+  "stubbed": 4,
+  "implemented": 64,
+  "blocked": 5,
+  "stubbedRoutes": 0,
+  "blockedRoutes": 5,
+  "blockedHosts": [],
+  "calls": [
+    {
+      "global": "elos-db",
+      "method": "GET accessory-movements",
+      "kind": "implemented",
+      "calls": 15
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repair-parts-pos-sales",
+      "kind": "implemented",
+      "calls": 10
+    },
+    {
+      "global": "elos-db",
+      "method": "GET safe-transactions",
+      "kind": "implemented",
+      "calls": 10
+    },
+    {
+      "global": "elos-db",
+      "method": "GET inventory",
+      "kind": "implemented",
+      "calls": 9
+    },
+    {
+      "global": "elos-db",
+      "method": "GET accessories",
+      "kind": "implemented",
+      "calls": 8
+    },
+    {
+      "global": "elos-db",
+      "method": "GET purchases",
+      "kind": "implemented",
+      "calls": 7
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repair-parts",
+      "kind": "implemented",
+      "calls": 7
+    },
+    {
+      "global": "elos-db",
+      "method": "GET safe-balance",
+      "kind": "implemented",
+      "calls": 7
+    },
+    {
+      "global": "elos-db",
+      "method": "GET sales",
+      "kind": "implemented",
+      "calls": 7
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repair-parts-purchases",
+      "kind": "implemented",
+      "calls": 6
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repairs",
+      "kind": "implemented",
+      "calls": 6
+    },
+    {
+      "global": "elos-db",
+      "method": "GET inventory-stats",
+      "kind": "implemented",
+      "calls": 5
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repair-parts-sales",
+      "kind": "implemented",
+      "calls": 5
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repairs/kpis",
+      "kind": "implemented",
+      "calls": 5
+    },
+    {
+      "global": "elos-db",
+      "method": "GET dashboard-kpis",
+      "kind": "implemented",
+      "calls": 4
+    },
+    {
+      "global": "elos-db",
+      "method": "GET held-invoices",
+      "kind": "implemented",
+      "calls": 4
+    },
+    {
+      "global": "elos-db",
+      "method": "GET license/addons",
+      "kind": "blocked",
+      "calls": 4
+    },
+    {
+      "global": "elos-db",
+      "method": "GET settings",
+      "kind": "implemented",
+      "calls": 4
+    },
+    {
+      "global": "elos-db",
+      "method": "GET warehouses",
+      "kind": "implemented",
+      "calls": 4
+    },
+    {
+      "global": "elos-db",
+      "method": "GET cash-balance",
+      "kind": "implemented",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET clients",
+      "kind": "implemented",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET money-transfers-summary",
+      "kind": "implemented",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET profit-statement",
+      "kind": "implemented",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET supplier-transactions",
+      "kind": "implemented",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET wa-status",
+      "kind": "blocked",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "POST api/sync/check",
+      "kind": "blocked",
+      "calls": 3
+    },
+    {
+      "global": "elos-db",
+      "method": "GET branch-requests/incoming-count",
+      "kind": "blocked",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET branch-scopes",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET damaged-items",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET dashboard-timeseries",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET general-accounts-summary",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET health",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET money-transfers",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repairs/damaged-parts",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET sales-general-stats",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET shift-closings",
+      "kind": "implemented",
+      "calls": 2
+    },
+    {
+      "global": "elos-db",
+      "method": "GET update-status",
+      "kind": "blocked",
+      "calls": 2
+    },
+    {
+      "global": "authBridge",
+      "method": "checkAppUpdate",
+      "kind": "stub",
+      "calls": 1
+    },
+    {
+      "global": "authBridge",
+      "method": "deviceCheckin",
+      "kind": "stub",
+      "calls": 1
+    },
+    {
+      "global": "authBridge",
+      "method": "onLoginError",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "authBridge",
+      "method": "onLoginSuccess",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "authBridge",
+      "method": "sendLoginAttempt",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET accessory-purchases",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET branches",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET branches/current",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET clients/top",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET current-user-role",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET dashboard-alerts",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET dashboard-extra-profits",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET device-brands",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET device-history/7",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET drawer-wallets-balance",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET held-settings",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET main-safe-balance",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET my-sales-target",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET partner-distributions",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET partners",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET payment-wallets",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET product-search",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET purchase-invoices",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET purchase-returns",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET reminders",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET repair-parts-purchase-returns",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET sales-return-fees",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET shortages/summary",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET suppliers",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET vat-report",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "GET zakat-business-snapshot",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "POST auth/verify",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "POST partner-calculate-profits",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "elos-db",
+      "method": "PUT users/update-login",
+      "kind": "implemented",
+      "calls": 1
+    },
+    {
+      "global": "printBridge",
+      "method": "getPrinters",
+      "kind": "stub",
+      "calls": 1
+    },
+    {
+      "global": "printBridge",
+      "method": "onPrintError",
+      "kind": "stub",
+      "calls": 1
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+<%
+  // One page, two names, and the name follows the state. While the payment is
+  // only declared it is a *renewal request* — nothing has been received, so
+  // calling it a receipt would be a lie the merchant could wave at support.
+  // Only a confirmed payment is a receipt.
+  const isReceipt = payment.state === 'confirmed';
+  const isRefunded = payment.state === 'refunded';
+  const heading = isReceipt ? 'إيصال دفع' : isRefunded ? 'دفعة مستردة' : 'طلب تجديد';
+  const docLabel = isReceipt ? 'إيصال' : isRefunded ? 'دفعة' : 'طلب';
+%>
+<%- include('../partials/panel-head', {
+  title: heading,
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: [
+    { href: '/m', label: 'الرئيسية' },
+    { href: '/m/history', label: 'الدفعات' },
+    { href: '/m/downloads', label: 'التحميل' }
+  ]
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1><%= heading %></h1>
+    <div class="sub"><%= docLabel %> #<%= payment.id %> · <%= helpers.dateTime(payment.received_at) %></div>
+  </div>
+  <div class="actions">
+    <% if (isReceipt) { %>
+    <button class="btn btn-sm btn-ghost" type="button" data-print>طباعة</button>
+    <% } %>
+    <a class="btn btn-sm btn-ghost" href="/m/history">سجل الدفعات</a>
+  </div>
+</div>
+
+<% if (!isReceipt && !isRefunded) { %>
+<div class="alert alert-warn">
+  <strong>ده طلب تجديد.</strong>
+  إحنا سجلنا اللي كتبته، بس لسه ما اتأكدش إن الفلوس وصلت — فمفيش مستند دفع لسه.
+  المستند بيتعمل بعد ما الدعم يأكد الدفعة.
+</div>
+<% } %>
+
+<div class="section-card">
+  <dl class="kv">
+    <dt>المحل</dt><dd><%= account.shop_name %></dd>
+    <dt>الفرع</dt><dd><%= payment.branch_name || payment.note || '—' %></dd>
+    <dt>المبلغ</dt><dd><%= helpers.money(payment.amount_egp) %> <%= currency %></dd>
+    <dt>طريقة الدفع</dt><dd><%= method ? method.label_ar : payment.method %></dd>
+    <dt>رقم العملية</dt><dd class="mono"><%= payment.reference %></dd>
+    <dt>التاريخ</dt><dd><%= helpers.dateTime(payment.received_at) %></dd>
+    <dt>الحالة</dt>
+    <dd>
+      <span class="badge badge-<%= payment.state %>">
+        <%= { pending: 'طلب قيد المراجعة', confirmed: 'مؤكدة', refunded: 'مستردة' }[payment.state] %>
+      </span>
+    </dd>
+  </dl>
+</div>
+
+<% if (payment.state === 'pending') { %>
+<div class="alert alert-warn mt-1">
+  الطلب اتسجل وبان عند الدعم، والترخيص بيتمدد بعد التأكد من الدفعة. لو مر يوم شغل
+  ومحصلش تمديد، كلّمنا على واتساب واذكر رقم الطلب ده.
+  <% if (support) { %><div><a href="<%= support %>" rel="noopener">فتح واتساب الدعم</a></div><% } %>
+</div>
+<% } else if (payment.state === 'confirmed') { %>
+<div class="alert alert-ok mt-1">الدفعة مؤكدة. الترخيص اتمدد.</div>
+<% } else { %>
+<div class="alert alert-info mt-1">الدفعة دي اترجعت.</div>
+<% } %>
+
+<%- include('../partials/panel-foot') %>

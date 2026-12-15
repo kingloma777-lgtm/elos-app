@@ -1,0 +1,107 @@
+'use strict';
+// The Express app. No listen() here: tests require this file directly, and the
+// Passenger entry point (app.js at the repo root) owns the socket.
+const path = require('node:path');
+const express = require('express');
+const config = require('./config');
+const domain = require('./domain');
+const assets = require('./assets');
+
+const app = express();
+
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+
+// كل قالب يقدر يكتب `<%= assetUrl('app.css') %>` فيأخذ رابطًا ببصمة الملف.
+app.locals.assetUrl = assets.url;
+
+// قائمة اللوحة الجانبية من مكان واحد، فأي صفحة جديدة تظهر في كل الصفحات.
+const nav = require('./nav');
+app.locals.navOp = nav.op;
+app.locals.navMerchant = nav.merchant;
+app.set('etag', true);
+
+app.use(express.urlencoded({ extended: false, limit: '64kb' }));
+app.use(express.json({ limit: '64kb' }));
+
+app.use('/assets', express.static(path.join(__dirname, 'public'), { maxAge: '7d' }));
+// صور اللوحة قد تكون خارج `public` (الاختبارات توجّهها لمجلد مؤقت)، فتُخدم من
+// مكانها الحقيقي. في الإنتاج المساران يشيران لنفس المجلد ولا ضرر.
+app.use('/assets/uploads', express.static(require('./uploads').DIR, { maxAge: '7d' }));
+
+// Security headers. The site ships no third-party script and no inline script,
+// so the policy can stay tight.
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy':
+      "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  });
+  next();
+});
+
+// View helpers. Everything a template needs is injected once, so no template
+// has to compute money or dates itself.
+app.use((req, res, next) => {
+  res.locals.helpers = {
+    money: domain.money,
+    dateOnly: domain.dateOnly,
+    dateTime: domain.dateTime,
+    stateLabelAr: domain.stateLabelAr,
+    waLink: domain.waLink,
+  };
+  res.locals.config = config;
+  res.locals.prices = config.prices;
+  res.locals.currentPath = req.path;
+  res.locals.csrf = res.locals.csrf || '';
+  res.locals.operator = res.locals.operator || null;
+  res.locals.account = res.locals.account || null;
+  next();
+});
+
+app.use('/', require('./routes/public'));
+app.use('/api', require('./routes/api'));
+app.use('/op', require('./routes/operator'));
+app.use('/m', require('./routes/merchant'));
+
+// 404. For /api paths the answer is JSON, because a desktop app cannot read an
+// HTML page; everywhere else it is the same small Arabic page.
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) {
+    return res.status(404).json({
+      kind: 'error',
+      code: 'NOT_FOUND',
+      message_ar: 'المسار ده مش موجود.',
+      retryable: false,
+    });
+  }
+  res.status(404).render('message', {
+    page: 'error',
+    title: 'الصفحة مش موجودة',
+    body: 'الرابط اللي فتحته مش موجود. ارجع للصفحة الرئيسية.',
+  });
+});
+
+// Errors: never leak a stack trace to the browser, always log it.
+app.use((err, req, res, next) => {
+  console.error('[error]', req.method, req.originalUrl, err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({
+      kind: 'error',
+      code: 'INTERNAL',
+      message_ar: 'حصل خطأ عند السيرفر.',
+      retryable: true,
+    });
+  }
+  res.status(500).render('message', {
+    page: 'error',
+    title: 'حصل خطأ',
+    body: 'في مشكلة مؤقتة عندنا. جرّب تحدّث الصفحة بعد شوية.',
+  });
+});
+
+module.exports = app;

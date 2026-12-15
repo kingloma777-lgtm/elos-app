@@ -1,0 +1,78 @@
+<%- include('../partials/panel-head', {
+  title: 'الحسابات',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>الحسابات</h1>
+    <div class="sub"><%= counts.total %> حساب · <%= counts.suspended || 0 %> موقوف</div>
+  </div>
+  <a class="btn" href="/op/accounts/new">حساب جديد</a>
+</div>
+
+<div class="toolbar">
+  <form method="get" action="/op">
+    <input type="search" name="q" value="<%= search %>" placeholder="اسم المحل أو الواتساب أو المالك" />
+    <select name="status">
+      <option value="">كل الحالات</option>
+      <option value="active" <%= status === 'active' ? 'selected' : '' %>>نشط</option>
+      <option value="suspended" <%= status === 'suspended' ? 'selected' : '' %>>موقوف</option>
+      <option value="closed" <%= status === 'closed' ? 'selected' : '' %>>مقفول</option>
+    </select>
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (search || status) { %><a class="btn btn-sm btn-ghost" href="/op">مسح</a><% } %>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>المحل</th>
+        <th>الواتساب</th>
+        <th>الخطة</th>
+        <th>الحالة</th>
+        <th>الانتهاء</th>
+        <th class="num">فروع</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (!accounts.length) { %>
+      <tr><td colspan="8" class="text-soft">مفيش نتايج.</td></tr>
+      <% } %>
+      <% accounts.forEach(function (a) { %>
+      <tr>
+        <td class="mono"><%= a.id %></td>
+        <td>
+          <a href="/op/accounts/<%= a.id %>"><%= a.shop_name %></a>
+          <div class="muted"><%= a.owner_name %><%= a.governorate ? ' · ' + a.governorate : '' %></div>
+        </td>
+        <td class="mono"><%= a.whatsapp %></td>
+        <td><%= prices.plans[a.plan] ? prices.plans[a.plan].label_ar : a.plan %></td>
+        <td><span class="badge badge-<%= a.derived_status %>"><%= helpers.stateLabelAr(a.derived_status) %></span></td>
+        <td>
+          <% if (a.expiry_kind === 'lifetime') { %>
+            <span class="badge badge-lifetime">مدى الحياة</span>
+          <% } else if (a.expiry) { %>
+            <%= helpers.dateOnly(a.expiry) %>
+          <% } else { %>
+            <span class="text-soft">—</span>
+          <% } %>
+        </td>
+        <td class="num">
+          <%= a.branch_count %>
+          <% if (a.blocked_branches) { %><div class="muted"><%= a.blocked_branches %> موقوف</div><% } %>
+        </td>
+        <td><a class="btn btn-sm btn-ghost" href="/op/accounts/<%= a.id %>">فتح</a></td>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/panel-foot') %>

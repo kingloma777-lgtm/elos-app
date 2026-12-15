@@ -1,0 +1,13 @@
+# SHA-256 baseline, generated 2026-12-13T00:43+02:00 (read-only capture)
+# Format: <sha256>  <path>
+
+D315805CBEA41E1B1F5D4D5707762588475CB54B0AD0E684979CB37C8FC5EE58  C:\Users\eslam\Downloads\ELOS-Accounting-V4-4.2.0-Setup.exe
+F87987B2A0519030DDBBD31EAAA04D04CE6443D16A6ABD984EF2905E33118403  C:\Program Files\ELOS\ELOS Accounting\ELOS Accounting.exe
+74A8D2D8D245A23D6DF162954F7929FC54D6EFA6070A10FB974554D54A2C72F9  C:\Program Files\ELOS\ELOS Accounting\resources\app.asar
+438adf5a7485a5f9139c902a135371149e6721b86901e5eac5241faa15b7b9b4  D:\ELOS_Data\elos.db
+
+# Reference counts
+# install file count: 76
+# install total bytes: 359752164
+# live db bytes: 2527232
+# live db mtime: 2026-12-13 00:33:02

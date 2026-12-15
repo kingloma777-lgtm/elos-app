@@ -1,0 +1,35 @@
+<%- include('partials/head', { title: 'وصلنا طلبك' }) %>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/"><img class="brand-icon" src="/brand/icon" alt="" width="30" height="30" /><span>تيمو</span></a>
+  </div>
+</header>
+
+<main class="section">
+  <div class="wrap-narrow">
+    <span class="eyebrow">تم التسجيل</span>
+    <h1>وصلنا طلبك يا <%= lead.shop_name %></h1>
+    <p class="text-soft">
+      الطلب متسجل عندنا على الرقم <%= lead.whatsapp %>. الخطوة اللي بعدها إنك تكلّمنا على
+      واتساب عشان نبعتلك مفتاح التجربة.
+    </p>
+
+    <div class="card mt-1">
+      <h3>كلّمنا على واتساب</h3>
+      <p class="text-soft">
+        الزرار بيفتح واتساب برسالة فيها اسم محلك ورقمك جاهزة — مش محتاج تكتب حاجة.
+      </p>
+      <a class="btn" href="<%= waHref %>" rel="noopener">افتح واتساب</a>
+      <p class="note-line">
+        <small>
+          لو الواتساب مش متاح على الجهاز ده، الطلب محفوظ عندنا بالفعل وهنكلمك على نفس الرقم.
+        </small>
+      </p>
+    </div>
+
+    <p class="mt-12"><a href="/">ارجع للصفحة الرئيسية</a></p>
+  </div>
+</main>
+
+<%- include('partials/foot') %>

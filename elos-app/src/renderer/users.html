@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إدارة المستخدمين • ELOS System</title>
+  <script>(function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();</script>
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- modal audit: 3/3 already have modal-body; userModal footer is inside its form. -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+
+  <style>
+    :root {
+      --bg-primary: #0a0e14;
+      --bg-secondary: #151921;
+      --bg-tertiary: #1a1f29;
+      --card: #151921;
+      --text-primary: #e6e8ee;
+      --text-secondary: #8b93a6;
+      --muted: #6b7280;
+      --border: #1e2530;
+      --line: #1e2530;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --pink: #ec4899;
+      --orange: #f97316;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-primary); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, var(--accent) 0%, #1d4ed8 100%); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #60a5fa 0%, var(--accent) 100%); }
+    * { scrollbar-width: thin; scrollbar-color: var(--accent) var(--bg-primary); }
+
+    body { 
+      margin: 0; 
+      background: var(--bg-primary); 
+      color: var(--text-primary); 
+      font-family: system-ui, "Cairo", sans-serif; 
+      min-height: 100vh;
+      padding-bottom: 50px;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* ═══════════════════════════════════════
+       📊 CONTAINER
+       ═══════════════════════════════════════ */
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+
+    /* ═══════════════════════════════════════
+       📑 TABS
+       ═══════════════════════════════════════ */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .tab {
+      padding: 10px 18px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab:hover { border-color: rgba(59,130,246,0.4); color: var(--accent); }
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: white;
+      border-color: var(--accent);
+    }
+
+    /* ═══════════════════════════════════════
+       📦 PANELS
+       ═══════════════════════════════════════ */
+    .panel { display: none; animation: fadeIn 0.3s ease; }
+    .panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       🎯 SECTION HEADER
+       ═══════════════════════════════════════ */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* ═══════════════════════════════════════
+       🔘 BUTTONS
+       ═══════════════════════════════════════ */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+      color: white;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(59,130,246,0.4); }
+
+    .btn-success {
+      background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+      color: white;
+    }
+    .btn-success:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(16,185,129,0.4); }
+
+
+    .btn-warning {
+      background: linear-gradient(135deg, var(--warning) 0%, #d97706 100%);
+      color: white;
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+      color: white;
+    }
+
+    .btn-secondary {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    /* ═══════════════════════════════════════
+       📋 TABLE
+       ═══════════════════════════════════════ */
+    .table-wrapper {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 800px;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    th {
+      background: var(--bg-tertiary);
+      font-weight: 700;
+      color: var(--text-secondary);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    tr:hover { background: rgba(59,130,246,0.05); }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-secondary);
+    }
+    .empty-state-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+
+    /* ═══════════════════════════════════════
+       🏷️ STATUS BADGES
+       ═══════════════════════════════════════ */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-active { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-inactive { background: rgba(239,68,68,0.15); color: var(--danger); }
+    .badge-admin { background: rgba(168,85,247,0.15); color: var(--purple); }
+    .badge-cashier { background: rgba(59,130,246,0.15); color: var(--accent); }
+    .badge-viewer { background: rgba(107,114,128,0.15); color: var(--muted); }
+    .badge-online { background: rgba(16,185,129,0.15); color: var(--success); }
+    .badge-offline { background: rgba(107,114,128,0.15); color: var(--muted); }
+
+    /* ═══════════════════════════════════════
+       📅 FILTERS
+       ═══════════════════════════════════════ */
+    .filters {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-group label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .filter-group select,
+    .filter-group input {
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    /* ═══════════════════════════════════════
+       🪟 MODAL
+       ═══════════════════════════════════════ */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.active { display: flex; }
+
+    .modal-content {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 550px;
+      max-height: 90vh;
+      overflow: hidden;
+      animation: modalIn 0.3s ease;
+    }
+
+    .modal-content.large { max-width: 800px; }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(-20px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: rgba(239,68,68,0.1);
+      color: var(--danger);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .close-btn:hover { background: var(--danger); color: white; }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      max-height: calc(90vh - 140px);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+
+    /* ═══════════════════════════════════════
+       📝 FORMS
+       ═══════════════════════════════════════ */
+    .form-group { margin-bottom: 16px; }
+
+    .form-label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .form-label.required::after {
+      content: ' *';
+      color: var(--danger);
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+
+    .form-input:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .form-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* ═══════════════════════════════════════
+       📊 ACTIVITY LOG
+       ═══════════════════════════════════════ */
+    .activity-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .activity-item:last-child { border-bottom: none; }
+
+    .activity-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .activity-icon.login { background: rgba(16,185,129,0.15); }
+    .activity-icon.logout { background: rgba(239,68,68,0.15); }
+    .activity-icon.action { background: rgba(59,130,246,0.15); }
+    .activity-icon.error { background: rgba(249,115,22,0.15); }
+
+    .activity-content { flex: 1; }
+    .activity-text { font-size: 13px; margin-bottom: 4px; }
+    .activity-time { font-size: 11px; color: var(--text-secondary); }
+
+    /* ═══════════════════════════════════════
+       👤 USER AVATAR
+       ═══════════════════════════════════════ */
+    .user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: white;
+    }
+
+    .user-avatar.admin { background: linear-gradient(135deg, var(--purple) 0%, #7c3aed 100%); }
+    .user-avatar.cashier { background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%); }
+    .user-avatar.viewer { background: linear-gradient(135deg, var(--muted) 0%, #4b5563 100%); }
+
+    /* ═══════════════════════════════════════
+       🔔 TOAST
+       ═══════════════════════════════════════ */
+    .toast {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 24px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      z-index: 2000;
+      animation: toastIn 0.3s ease;
+    }
+
+    .toast.success { background: var(--success); color: white; }
+    .toast.error { background: var(--danger); color: white; }
+    .toast.warning { background: var(--warning); color: white; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ */
+    footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 24px;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      font-size: 10px;
+      color: var(--muted);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+    }
+
+    /* القالب الموحد */
+    .users-page { max-width: none; padding: 16px 24px 28px; }
+    .users-page .wh-head { margin-bottom: 10px; }
+    .users-page .kpi-strip { height: 36px; min-height: 36px; margin-bottom: 10px; overflow-x: auto; }
+    .users-page .kpi-chip { flex: 0 0 auto; }
+    .users-page .tabs.wh-toolbar {
+      justify-content: flex-start;
+      gap: 6px;
+      margin: 0 0 10px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      overflow-x: auto;
+    }
+    .users-page .tabs.wh-toolbar .tab {
+      min-height: 32px;
+      padding: 6px 12px;
+      border-radius: 999px !important;
+      white-space: nowrap;
+    }
+    .users-page .section-header.wh-toolbar {
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 0;
+      background: transparent;
+      border: 0;
+    }
+    .users-page .filters.wh-toolbar {
+      justify-content: flex-start;
+      align-items: flex-end;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+    }
+    .users-page .wh-table th,
+    .users-page .wh-table td { padding: 8px 10px; }
+    .users-page .wh-table tbody tr { height: auto; }
+    .users-page .wh-table th:last-child,
+    .users-page .wh-table td.actions-cell { width: 112px; min-width: 112px; max-width: 112px; }
+    .users-page .wh-row-actions { justify-content: center; }
+    .users-page .wh-table-wrap { max-width: 100%; }
+    .users-page .activity-icon svg,
+    .users-page [data-lucide] { width: 15px; height: 15px; }
+    .users-page .section-title,
+    .users-page .tab,
+    .users-page .btn { align-items: center; gap: 6px; }
+    body[data-page="users"] .btn-secondary { background: #1f2937 !important; color: #f8fafc !important; border-color: #475569 !important; }
+    :root[data-theme="light"] body[data-page="users"] .btn-secondary { background: #f8fafc !important; color: #334155 !important; border-color: #cbd5e1 !important; }
+    body[data-page="users"] .btn-primary {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+      color: #fff !important;
+    }
+    body[data-page="users"] .btn-danger {
+      background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%) !important;
+      color: #fff !important;
+    }
+    body[data-page="users"] .btn-warning {
+      background: linear-gradient(135deg, #92400e 0%, #78350f 100%) !important;
+      color: #fff !important;
+    }
+    :root[data-theme="light"] .users-page .tab.active { color: #1e3a8a !important; }
+    /* ═══════════════════════════════════════
+       📱 RESPONSIVE
+       ═══════════════════════════════════════ */
+    @media (max-width: 768px) {
+      .container { padding: 16px; }
+      .form-row { grid-template-columns: 1fr; }
+      .tabs { overflow-x: auto; flex-wrap: nowrap; }
+      .tab { white-space: nowrap; }
+    }
+  </style>
+  <link rel="stylesheet" href="responsive.css">
+</head>
+<body data-page="users">
+<main class="container wh-wrap users-page">
+    <div class="wh-head">
+      <div>
+        <h1><i data-lucide="users"></i> إدارة المستخدمين</h1>
+        <p>الحسابات والصلاحيات والجلسات الفعلية</p>
+      </div>
+      <button class="btn btn-primary" onclick="openUserModal()"><i data-lucide="user-plus"></i> إضافة مستخدم</button>
+    </div>
+
+    <div class="kpi-strip" id="usersKpi">
+      <span class="kpi-chip kpi-chip--count"><i data-lucide="users"></i><span>إجمالي المستخدمين</span><strong id="statTotal">0</strong></span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--collections"><i data-lucide="circle-check"></i><span>نشط</span><strong id="statActive">0</strong></span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--sales"><i data-lucide="shield-check"></i><span>المدراء</span><strong id="statAdmins">0</strong></span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--purchases"><i data-lucide="badge-dollar-sign"></i><span>الكاشير</span><strong id="statCashiers">0</strong></span>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip kpi-chip--profit"><i data-lucide="radio"></i><span>متصل الآن</span><strong id="statOnline">0</strong></span>
+    </div>
+    <!-- Tabs -->
+    <div class="tabs wh-toolbar">
+      <div class="tab active" data-tab="users" onclick="switchTab('users')">
+        👥 المستخدمين
+      </div>
+      <div class="tab" data-tab="permissions" onclick="switchTab('permissions')">
+        🔐 الصلاحيات
+      </div>
+      <div class="tab" data-tab="activity" onclick="switchTab('activity')">
+        📋 سجل النشاط
+      </div>
+      <div class="tab" data-tab="sessions" onclick="switchTab('sessions')">
+        🖥️ الجلسات النشطة
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         👥 USERS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="usersPanel" class="panel active">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">👥 قائمة المستخدمين</h2>
+        <div class="section-actions">
+          <button class="btn btn-secondary" onclick="exportUsers()">
+            📥 تصدير
+          </button>
+          <button class="btn btn-primary" onclick="openUserModal()">
+            ➕ إضافة مستخدم
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>البحث:</label>
+          <input type="text" id="searchUser" placeholder="اسم المستخدم..." oninput="filterUsers()">
+        </div>
+        <div class="filter-group">
+          <label>الصلاحية:</label>
+          <select id="filterRole" onchange="filterUsers()">
+            <option value="">الكل</option>
+            <option value="admin">مدير</option>
+            <option value="cashier">كاشير</option>
+            <option value="viewer">مشاهد</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>الحالة:</label>
+          <select id="filterStatus" onchange="filterUsers()">
+            <option value="">الكل</option>
+            <option value="active">نشط</option>
+            <option value="inactive">معطل</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper wh-table-wrap">
+        <div class="table-scroll">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المستخدم</th>
+                <th>اسم المستخدم</th>
+                <th>الصلاحية</th>
+                <th class="user-branch-col">الفرع</th>
+                <th>الموظف المرتبط</th>
+                <th>الحالة</th>
+                <th>آخر دخول</th>
+                <th>تاريخ الإنشاء</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody">
+              <tr>
+                <td colspan="9" class="empty-state">
+                  <div class="empty-state-icon">👥</div>
+                  <div>جاري التحميل...</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🔐 PERMISSIONS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="permissionsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🔐 صلاحيات المستخدمين</h2>
+        <p style="font-size:12px;color:var(--text-secondary);margin-top:4px">اضغط على "تعديل" لتخصيص صلاحيات كل مستخدم</p>
+      </div>
+
+      <!-- جدول صلاحيات المستخدمين -->
+      <div class="table-wrapper wh-table-wrap">
+        <table class="wh-table">
+          <thead>
+            <tr>
+              <th>المستخدم</th>
+              <th>الدور</th>
+              <th>الصفحات</th>
+              <th>القدرات</th>
+              <th style="width:80px">نوع</th>
+              <th style="width:80px">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="permissionsTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- معلومات القوالب الافتراضية -->
+      <div style="margin-top:20px">
+        <h3 style="font-size:14px;margin-bottom:12px;color:var(--text-secondary)">القوالب الافتراضية للأدوار</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
+          <div class="table-wrapper wh-table-wrap" style="padding:16px">
+            <h4 style="margin-bottom:10px"><span class="badge badge-admin">👑 مدير</span></h4>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.8">
+              <p>✅ صلاحيات كاملة - لا يمكن تقييدها</p>
+            </div>
+          </div>
+          <div class="table-wrapper wh-table-wrap" style="padding:16px">
+            <h4 style="margin-bottom:10px"><span class="badge badge-cashier">💼 كاشير</span></h4>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.8">
+              <p>القالب: نقطة البيع، العملاء، المخزون، الصيانة</p>
+              <p>يمكن تخصيصه لكل مستخدم</p>
+            </div>
+          </div>
+          <div class="table-wrapper wh-table-wrap" style="padding:16px">
+            <h4 style="margin-bottom:10px"><span class="badge badge-viewer">👁️ مشاهد</span></h4>
+            <div style="font-size:12px;color:var(--text-secondary);line-height:1.8">
+              <p>القالب: المخزون، التقارير (قراءة فقط)</p>
+              <p>يمكن تخصيصه لكل مستخدم</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📋 ACTIVITY PANEL
+         ═══════════════════════════════════════ -->
+    <div id="activityPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">📋 سجل النشاط</h2>
+        <div class="section-actions">
+          <button class="btn btn-secondary" onclick="loadActivity()">
+            🔄 تحديث
+          </button>
+        </div>
+      </div>
+
+      <div class="filters wh-toolbar">
+        <div class="filter-group">
+          <label>المستخدم:</label>
+          <select id="filterActivityUser" onchange="filterActivity()">
+            <option value="">الكل</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>النوع:</label>
+          <select id="filterActivityType" onchange="filterActivity()">
+            <option value="">الكل</option>
+            <option value="login">تسجيل دخول</option>
+            <option value="logout">تسجيل خروج</option>
+            <option value="create">إنشاء</option>
+            <option value="update">تعديل</option>
+            <option value="delete">حذف</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>من:</label>
+          <input type="date" id="filterActivityFrom" onchange="filterActivity()">
+        </div>
+        <div class="filter-group">
+          <label>إلى:</label>
+          <input type="date" id="filterActivityTo" onchange="filterActivity()">
+        </div>
+      </div>
+
+      <!-- السقف معلَن: الفلترة على السيرفر والمعروض مبتور، فالمستخدم لازم يعرف -->
+      <div id="activityCap" style="font-size:12px;opacity:.65;margin:6px 2px"></div>
+
+      <div class="table-wrapper wh-table-wrap">
+        <div class="table-scroll" id="activityList" style="max-height:600px">
+          <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <div>جاري التحميل...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         🖥️ SESSIONS PANEL
+         ═══════════════════════════════════════ -->
+    <div id="sessionsPanel" class="panel">
+      <div class="section-header wh-toolbar">
+        <h2 class="section-title">🖥️ الجلسات النشطة</h2>
+        <div class="section-actions">
+          <button class="btn btn-danger" onclick="terminateAllSessions()">
+            ⛔ إنهاء جميع الجلسات
+          </button>
+          <button class="btn btn-secondary" onclick="loadSessions()">
+            🔄 تحديث
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrapper wh-table-wrap">
+        <div class="table-scroll">
+          <table class="wh-table">
+            <thead>
+              <tr>
+                <th>المستخدم</th>
+                <th>الصلاحية</th>
+                <th>آخر نشاط</th>
+                <th>وقت الجلسة</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="sessionsBody">
+              <tr>
+                <td colspan="6" class="empty-state">
+                  <div class="empty-state-icon">🖥️</div>
+                  <div>لا توجد جلسات نشطة</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════════════════════════════════
+       🦶 FOOTER
+       ═══════════════════════════════════════ -->
+  <footer>
+    <span>Developed by ElOs | 4Accounting System © 2025</span>
+    <span>المستخدمين v2.1 • نظام إدارة الصلاحيات</span>
+  </footer>
+
+  <!-- ═══════════════════════════════════════
+       🪟 USER MODAL
+       ═══════════════════════════════════════ -->
+  <div id="userModal" class="modal">
+    <div class="modal-content" style="max-width:700px">
+      <div class="modal-header">
+        <h3 class="modal-title">👤 <span id="userModalTitle">إضافة مستخدم جديد</span></h3>
+        <button class="close-btn" onclick="closeUserModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="userForm" onsubmit="handleUserSubmit(event)">
+          <input type="hidden" id="userId">
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label required">اسم المستخدم</label>
+              <input type="text" id="username" class="form-input" required placeholder="مثال: ahmed">
+              <div class="form-hint">يستخدم لتسجيل الدخول</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الاسم المعروض</label>
+              <input type="text" id="displayName" class="form-input" placeholder="مثال: أحمد محمد">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" id="passwordLabel">كلمة المرور</label>
+            <div style="display:flex;gap:10px">
+              <input type="password" id="password" class="form-input" placeholder="أدخل كلمة المرور">
+              <button type="button" class="btn btn-secondary" onclick="generatePassword()" style="white-space:nowrap">
+                🎲 توليد
+              </button>
+            </div>
+            <div class="form-hint" id="passwordHint">6 أحرف على الأقل</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label required">الصلاحية</label>
+            <select id="role" class="form-select">
+              <option value="admin">👑 مدير (Admin) - صلاحيات كاملة</option>
+              <option value="cashier" selected>💼 كاشير (Cashier) - قراءة وكتابة</option>
+              <option value="viewer">👁️ مشاهد (Viewer) - قراءة فقط</option>
+            </select>
+          </div>
+
+          <!-- 🏢 فرع العمل — بيظهر بس لو المحل عنده فروع (Migration 151).
+               الحساب بيتنسخ لكل الفروع عشان الدخول يشتغل أوفلاين، والحقل ده
+               هو اللي بيحدد يدخل منين. -->
+          <div class="form-group" id="workBranchGroup" style="display:none">
+            <label class="form-label">فرع العمل <span style="color:var(--text-secondary);font-weight:400;font-size:11px">(بيدخل من أجهزة الفرع ده بس)</span></label>
+            <select id="workBranch" class="form-select">
+              <option value="0">🏢 كل الفروع</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">الحالة</label>
+            <select id="userStatus" class="form-select">
+              <option value="1">✅ نشط</option>
+              <option value="0">❌ معطل</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">الموظف المرتبط <span style="color:var(--text-secondary);font-weight:400;font-size:11px">(المبيعات والعمولات والتارجت بتتسجل عليه)</span></label>
+            <select id="linkedEmployee" class="form-select">
+              <option value="">— غير مرتبط —</option>
+            </select>
+          </div>
+
+          <!-- ═══════════════════════════════════════
+               🔐 محرر الصلاحيات المخصصة
+               ═══════════════════════════════════════ -->
+          <div id="permissionsSection" style="display:none; margin-top:16px; border-top:1px solid var(--border); padding-top:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h4 style="margin:0;font-size:14px;color:var(--text-primary)">🔐 تخصيص الصلاحيات</h4>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="resetToRoleDefaults()" title="إعادة للقالب الافتراضي">↻ إعادة للافتراضي</button>
+            </div>
+
+            <!-- الصفحة الرئيسية -->
+            <div class="form-group" style="margin-bottom:12px">
+              <label class="form-label" style="font-size:12px">الصفحة الرئيسية</label>
+              <select id="permHomePage" class="form-select" style="font-size:13px"></select>
+            </div>
+
+            <!-- الصفحات المتاحة -->
+            <div style="margin-bottom:12px">
+              <label class="form-label" style="font-size:12px;margin-bottom:8px;display:block">الصفحات المتاحة</label>
+              <div id="permPages" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>
+            </div>
+
+            <!-- صلاحيات الموارد — كانت مخفية خالص، فالمدير ماكانش يقدر يدي «تعديل»
+                 لمورد زي التحويلات (تفعيل الصفحة كان بيدي قراءة بس) — 2026-09-21 -->
+            <details id="permResourcesBox" style="margin-bottom:12px">
+              <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text-secondary);padding:4px 0">⚙️ متقدم: صلاحيات الموارد (قراءة / تعديل / حذف)</summary>
+              <div style="font-size:11px;color:var(--text-muted,var(--text-secondary));margin:4px 0 8px">تفعيل صفحة تشغيلية بيفعّل القراءة والتعديل لموردها تلقائياً — عدّل من هنا لو عايز قراءة بس أو حذف.</div>
+              <div style="max-height:250px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">
+                <table class="wh-table" style="width:100%;border-collapse:collapse;font-size:12px">
+                  <thead>
+                    <tr>
+                      <th>المورد</th>
+                      <th>قراءة</th>
+                      <th>كتابة</th>
+                      <th>حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody id="permResources"></tbody>
+                </table>
+              </div>
+            </details>
+
+            <!-- صلاحيات خاصة -->
+            <div>
+              <label class="form-label" style="font-size:12px;margin-bottom:8px;display:block">صلاحيات خاصة</label>
+              <div id="permCapabilities" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"></div>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" onclick="closeUserModal()">إلغاء</button>
+            <button type="submit" class="btn btn-primary" data-save><i data-lucide="save"></i> حفظ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 DELETE MODAL
+       ═══════════════════════════════════════ -->
+  <div id="deleteModal" class="modal">
+    <div class="modal-content" style="max-width:400px">
+      <div class="modal-header">
+        <h3 class="modal-title">🗑️ تأكيد الحذف</h3>
+        <button class="close-btn" onclick="closeDeleteModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="text-align:center">
+        <div style="font-size:48px;margin-bottom:16px">⚠️</div>
+        <p style="margin-bottom:8px">هل أنت متأكد من حذف هذا المستخدم؟</p>
+        <p style="font-size:12px;color:var(--danger)">لا يمكن التراجع عن هذا الإجراء</p>
+        <input type="hidden" id="deleteUserId">
+      </div>
+      <div class="modal-footer" style="justify-content:center">
+        <button class="btn btn-secondary" onclick="closeDeleteModal()">إلغاء</button>
+        <button class="btn btn-danger" onclick="confirmDelete()"><i data-lucide="trash-2"></i> نعم، احذف</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       🪟 RESET PASSWORD MODAL
+       ═══════════════════════════════════════ -->
+  <div id="resetPasswordModal" class="modal">
+    <div class="modal-content" style="max-width:450px">
+      <div class="modal-header">
+        <h3 class="modal-title">🔑 إعادة تعيين كلمة المرور</h3>
+        <button class="close-btn" onclick="closeResetModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:16px;color:var(--text-secondary)">أدخل كلمة المرور الجديدة للمستخدم</p>
+
+        <div class="form-group">
+          <label class="form-label">كلمة المرور الجديدة <span style="color:var(--danger)">*</span></label>
+          <div style="position:relative">
+            <input type="password" id="newPasswordInput" class="form-input" placeholder="أدخل كلمة المرور الجديدة" minlength="6" required>
+            <button type="button" onclick="toggleResetPasswordVisibility()" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-secondary);cursor:pointer;padding:4px;">
+              <svg id="resetEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+          <div style="font-size:11px;color:var(--text-secondary);margin-top:4px">6 أحرف على الأقل</div>
+        </div>
+
+        <div class="form-group" style="margin-top:12px">
+          <label class="form-label">تأكيد كلمة المرور <span style="color:var(--danger)">*</span></label>
+          <input type="password" id="confirmPasswordInput" class="form-input" placeholder="أعد إدخال كلمة المرور" minlength="6" required>
+        </div>
+
+        <input type="hidden" id="resetUserId">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeResetModal()">إلغاء</button>
+        <button class="btn btn-warning" id="resetPasswordBtn" data-save onclick="confirmResetPassword()"><i data-lucide="key-round"></i> حفظ كلمة المرور</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <script src="js/form-flow.js"></script>
+  <script src="js/wh-row-menu.js"></script>
+  <script src="users-manager.js"></script>
+
+  <!-- Company Logo Script -->
+  <script>
+    // ═════════════════════════════════════
+    // 🔄 Fetch Interceptor - Convert elos-db:// to http:// + CLIENT MODE
+    // ═════════════════════════════════════
+    (function() {
+      // 🔗 DYNAMIC CLIENT MODE DETECTION (يتم قراءتها في كل request)
+      function getBaseURL() {
+        const isClientMode = localStorage.getItem('elos_mode') === 'client';
+        const serverIP = localStorage.getItem('elos_server_ip');
+        const serverPort = localStorage.getItem('elos_server_port') || '48572';
+
+        if (isClientMode && serverIP) {
+          return `http://${serverIP}:${serverPort}`;
+        }
+        return 'http://127.0.0.1:48572';
+      }
+
+      function isClientModeActive() {
+        return localStorage.getItem('elos_mode') === 'client' && localStorage.getItem('elos_server_ip');
+      }
+
+      const originalFetch = window.fetch;
+      window.fetch = function(url, options) {
+        const baseURL = getBaseURL();
+        const isClientMode = isClientModeActive();
+
+        if (typeof url === 'string' && url.startsWith('elos-db://')) {
+          url = url.replace('elos-db://', baseURL + '/');
+        } else if (isClientMode && typeof url === 'string' && url.includes('http://127.0.0.1:48572')) {
+          url = url.replace('http://127.0.0.1:48572', baseURL);
+        }
+
+        // Auto-add x-session-id header if available
+        const sessionId = localStorage.getItem('sessionId');
+        if (sessionId && (url.includes(baseURL) || url.includes('127.0.0.1:48572'))) {
+          options = options || {};
+          options.headers = options.headers || {};
+
+          if (options.headers instanceof Headers) {
+            const plainHeaders = {};
+            options.headers.forEach((value, key) => {
+              plainHeaders[key] = value;
+            });
+            options.headers = plainHeaders;
+          }
+
+          if (!options.headers['x-session-id']) {
+            options.headers['x-session-id'] = sessionId;
+          }
+        }
+
+        return originalFetch.call(this, url, options);
+      };
+      console.log('[FETCH-INTERCEPTOR] ✅ Installed');
+    })();
+    
+
+  </script>
+</body>
+</html>
+

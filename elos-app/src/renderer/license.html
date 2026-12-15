@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-page="license">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://*:48572;">
+  <title>تفعيل البرنامج - ELOS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- Theme Sync Script -->
+  <script>(function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();</script>
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- Responsive Styles -->
+  <link rel="stylesheet" href="styles/responsive.css">
+  <!-- Theme Governance Layer -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- Lucide Icons -->
+  <script src="icons/lucide.min.js"></script>
+  <link rel="stylesheet" href="styles/license-screen.css">
+</head>
+<body>
+  <!-- Titlebar -->
+  <div class="titlebar">
+    <div class="titlebar-left">
+      <button class="titlebar-btn minimize" onclick="minimizeWindow()" title="تصغير">−</button>
+      <button class="titlebar-btn close" onclick="closeWindow()" title="إغلاق">×</button>
+    </div>
+    <div class="titlebar-center">تفعيل الترخيص</div>
+    <div class="titlebar-right">
+      <span class="titlebar-brand">ELOS</span>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="app-container">
+    <div class="content-wrapper">
+      <!-- Header -->
+      <div class="page-header">
+        <div class="page-badge"><i data-lucide="shield-check"></i></div>
+        <h1 class="page-title" id="pageTitle">تفعيل البرنامج</h1>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════════════
+           🔀 MODE SELECTION - اختيار وضع التشغيل
+           ═══════════════════════════════════════════════════════════════════ -->
+      <div class="mode-selection" id="modeSelection">
+        <h2 class="mode-question">الجهاز ده إيه بالنسبالك؟</h2>
+
+        <div class="path-list">
+          <button type="button" class="path-card" id="serverModeCard" onclick="selectMode('server')">
+            <span class="path-icon"><i data-lucide="monitor"></i></span>
+            <span class="path-text">
+              <span class="path-title">
+                كمبيوتر المحل الأساسي
+                <!-- 🆓 بيبان بس لو التجربة متاحة فعلاً (JS بيتحكم فيه) -->
+                <span class="path-badge" id="trialBadge" style="display:none;">7 أيام مجاناً</span>
+              </span>
+              <span class="path-sub" id="serverPathSub">أول تركيب · محتاج تفعيل</span>
+            </span>
+            <i data-lucide="chevron-left" class="path-arrow"></i>
+          </button>
+
+          <button type="button" class="path-card" id="clientModeCard" onclick="selectMode('client')">
+            <span class="path-icon"><i data-lucide="link"></i></span>
+            <span class="path-text">
+              <span class="path-title">كمبيوتر تاني في نفس المحل</span>
+              <span class="path-sub">بيتوصل بالأساسي · من غير مفتاح</span>
+            </span>
+            <i data-lucide="chevron-left" class="path-arrow"></i>
+          </button>
+
+          <button type="button" class="path-card" id="restoreModeCard" onclick="selectMode('restore')">
+            <span class="path-icon rescue"><i data-lucide="life-buoy"></i></span>
+            <span class="path-text">
+              <span class="path-title">كنت شغّال وجهازي باظ</span>
+              <span class="path-sub">رجّع ترخيصك وبياناتك ببريد محلك</span>
+            </span>
+            <i data-lucide="chevron-left" class="path-arrow"></i>
+          </button>
+        </div>
+
+        <!-- 🆓 حالة التجربة صريحة في الشاشة الأولى.
+             شيلنا الكارت الأخضر عشان مايبقاش فيه نداء لمسار مقفول — بس
+             السكوت التام كان أسوأ: العميل الجديد مكانش هيعرف إن فيه تجربة
+             أصلاً، والعميل اللي خلّصها مكانش هيعرف إنها خلصت. -->
+        <div class="trial-note" id="trialNote" style="display:none;"></div>
+
+        <!-- 💬 واتساب بقى مساعدة دايمة في الأسفل، مش زرار بيتنافس مع الأزرار -->
+        <div class="mode-help">
+          محتاج مساعدة؟
+          <a href="#" onclick="requestActivationViaWhatsApp(event)">كلّمنا واتساب</a>
+        </div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════════════
+           🔍 CLIENT MODE - البحث عن السيرفر
+           ═══════════════════════════════════════════════════════════════════ -->
+      <div class="client-mode-section" id="clientModeSection" style="display: none;">
+        <div class="section">
+          <div class="section-label">
+            <i data-lucide="search"></i>
+            البحث عن الكمبيوتر الأساسي
+          </div>
+
+          <div class="search-buttons">
+            <button class="search-btn" onclick="discoverServers()" id="discoverBtn">
+              <i data-lucide="radar"></i>
+              <span>بحث تلقائي</span>
+            </button>
+            <button class="search-btn secondary" onclick="showManualInput()" id="manualBtn">
+              <i data-lucide="edit-3"></i>
+              <span>إدخال يدوي</span>
+            </button>
+          </div>
+
+          <!-- قائمة السيرفرات المكتشفة -->
+          <div class="servers-list" id="serversList" style="display: none;">
+            <div class="servers-header">
+              <span>الأجهزة المتاحة على الشبكة:</span>
+              <button class="refresh-btn" onclick="discoverServers()" title="تحديث">
+                <i data-lucide="refresh-cw"></i>
+              </button>
+            </div>
+            <div class="servers-container" id="serversContainer">
+              <!-- سيتم ملؤها بـ JavaScript -->
+            </div>
+          </div>
+
+          <!-- إدخال يدوي -->
+          <div class="manual-input" id="manualInput" style="display: none;">
+            <div class="input-row">
+              <div class="input-group">
+                <label>عنوان IP السيرفر:</label>
+                <input type="text" id="serverIP" placeholder="192.168.1.100" />
+              </div>
+              <div class="input-group small">
+                <label>المنفذ:</label>
+                <input type="number" id="serverPort" value="48572" />
+              </div>
+              <button class="test-btn" onclick="testConnection()">
+                <i data-lucide="plug"></i>
+                اختبار
+              </button>
+            </div>
+          </div>
+
+          <!-- رمز الإقران (PIN) -->
+          <div class="input-group" style="margin-top: 14px;">
+            <label>🔑 رمز الإقران (6 أرقام من الكمبيوتر الأساسي: الإعدادات ← الشبكة):</label>
+            <input type="text" inputmode="numeric" maxlength="6" id="clientPairingPin" placeholder="● ● ● ● ● ●" autocomplete="off"
+              style="text-align:center; letter-spacing:10px; font-size:1.3rem; font-weight:700; font-family:'Consolas',monospace;" />
+          </div>
+
+          <!-- نتيجة الاتصال -->
+          <div class="connection-result" id="connectionResult" style="display: none;">
+            <div class="connection-success" id="connectionSuccess" style="display: none;">
+              <div class="success-icon">✅</div>
+              <div class="success-info">
+                <h4 id="connectedServerName">تم الاتصال بنجاح!</h4>
+                <p id="connectedCompanyName">-</p>
+              </div>
+            </div>
+            <div class="license-info-card" id="serverLicenseInfo" style="display: none;">
+              <div class="license-row">
+                <span class="license-label">نوع الترخيص:</span>
+                <span class="license-value" id="serverLicenseType">-</span>
+              </div>
+              <div class="license-row">
+                <span class="license-label">الصلاحية:</span>
+                <span class="license-value" id="serverLicenseExpiry">-</span>
+              </div>
+              <div class="license-row">
+                <span class="license-label">المستخدمين:</span>
+                <span class="license-value" id="serverLicenseUsers">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- زر الرجوع -->
+        <button class="back-btn" onclick="goBackToModeSelection()">
+          <i data-lucide="arrow-right"></i>
+          رجوع لاختيار المسار
+        </button>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════════════
+           🖥️ SERVER MODE — كمبيوتر المحل الأساسي
+           ───────────────────────────────────────────────────────────────────
+           الترتيب مقصود: التجربة (لو متاحة) ← الصق المفتاح ← اطلبه واتساب.
+           معرّف الجهاز **مابقاش خطوة**: بيتبعت جوه رسالة الواتساب تلقائياً،
+           وفاضل متاح في «تفاصيل» لمن يطلبه.
+           ═══════════════════════════════════════════════════════════════════ -->
+      <div class="server-mode-section" id="serverModeSection" style="display: none;">
+        <!-- 🆓 التجربة المجانية — جوه المسار، وبتبان بس لو متاحة فعلاً -->
+        <div class="trial-inline" id="trialInline" style="display: none;">
+          <!-- 📱 رقم واتساب صاحب المحل — إجباري لبدء التجربة. بيتبعت مع trial-claim عشان الدعم
+               يعرف مين بدأ ويتابع معاه (main/trial-contact.js). السبب مكتوب جنب الخانة بقصد. -->
+          <div class="trial-phone">
+            <label class="trial-phone-label" for="trialPhone">رقم الواتساب بتاعك</label>
+            <input type="tel" id="trialPhone" class="trial-phone-input" inputmode="tel" dir="ltr"
+                   autocomplete="tel" maxlength="20" placeholder="01xxxxxxxxx"
+                   aria-describedby="trialPhoneHint trialPhoneError">
+            <div class="trial-phone-hint" id="trialPhoneHint">هنبعتلك عليه شرح سريع ونساعدك تظبّط البرنامج في أول يوم. برّه مصر؟ اكتبه بكود الدولة.</div>
+            <div class="trial-phone-error" id="trialPhoneError" role="alert" style="display: none;"></div>
+          </div>
+          <button class="trial-cta-btn" id="trialBtn" onclick="startFreeTrial()">
+            <div class="spinner"></div>
+            <div class="btn-content">
+              <i data-lucide="gift"></i>
+              <span>جرّب 7 أيام مجاناً</span>
+            </div>
+          </button>
+          <div class="trial-or">أو</div>
+        </div>
+        <!-- لو مستهلكة: سطر رمادي هادي — بلا زرار وبلا تحذير برتقالي -->
+        <div class="trial-used-note" id="trialUsedNote" style="display: none;"></div>
+
+        <!-- Stepper — خطوتين بعد ما خطوة «انسخ المعرّف» اتشالت -->
+        <div class="stepper">
+          <div class="step active" id="step1">
+            <div class="step-icon">
+              <i data-lucide="message-circle"></i>
+            </div>
+            <span class="step-text">اطلب المفتاح</span>
+          </div>
+          <div class="step-connector" id="connector1"></div>
+          <div class="step" id="step2">
+            <div class="step-icon">
+              <i data-lucide="shield-check"></i>
+            </div>
+            <span class="step-text">الصقه وفعّل</span>
+          </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+          <!-- عندك مفتاح؟ -->
+          <div class="section">
+            <div class="section-label">
+              <i data-lucide="key-round"></i>
+              عندك مفتاح؟ الصقه هنا
+            </div>
+            <div class="license-input-wrapper">
+              <textarea class="license-input" id="licenseKey" placeholder="الصق مفتاح الترخيص هنا..." rows="3"></textarea>
+              <i data-lucide="key" class="license-input-icon"></i>
+              <button class="paste-btn" onclick="pasteFromClipboard()" title="لصق من الحافظة">
+                <i data-lucide="clipboard-paste"></i>
+                <span>لصق</span>
+              </button>
+            </div>
+            <div class="input-error" id="licenseError">
+              <i data-lucide="alert-circle"></i>
+              <span id="licenseErrorText"></span>
+            </div>
+            <div class="input-success" id="licenseSuccess">
+              <i data-lucide="check-circle-2"></i>
+              <span>مفتاح الترخيص يبدو صحيحاً</span>
+            </div>
+          </div>
+
+          <!-- لسه مامعاكش؟ — ده المسار الفعلي لمعظم العملاء -->
+          <div class="section">
+            <div class="section-label">
+              <i data-lucide="message-circle"></i>
+              لسه مامعاكش مفتاح؟
+            </div>
+            <button class="wa-request-btn" onclick="requestActivationViaWhatsApp(event)">
+              <i data-lucide="message-circle"></i>
+              <span>اطلبه واتساب — معرّف جهازك بيتبعت مع الرسالة</span>
+            </button>
+            <p class="wa-hours">مواعيد الدعم: كل يوم من 12 مساءً إلى 12 صباحاً عدا الجمعة والإجازات الرسمية.</p>
+            <button class="view-details-btn show" onclick="openActivationDetails(false)" id="viewDetailsBtn">تفاصيل الجهاز ومعرّفه</button>
+          </div>
+
+          <!-- 🔒 المعرّف مخبّي: قيمته بتتقري من هنا وبتتبعت في رسالة الواتساب -->
+          <span id="machineId" hidden></span>
+
+          <!-- زر الرجوع -->
+          <button class="back-btn" onclick="goBackToModeSelection()">
+            <i data-lucide="arrow-right"></i>
+            رجوع لاختيار المسار
+          </button>
+        </div>
+      </div>
+      <!-- نهاية server-mode-section -->
+
+      <!-- ═══════════════════════════════════════════════════════════════════
+           🆘 RESTORE MODE — «كنت شغّال وجهازي باظ»
+           ───────────────────────────────────────────────────────────────────
+           كان مدفون جوه مسار الجهاز الأساسي تحت المفتاح والمساعدة، وهي
+           بالظبط الحالة اللي المستخدم فيها مضغوط. بقى مسار من التلاتة.
+           ═══════════════════════════════════════════════════════════════════ -->
+      <div class="restore-mode-section" id="restoreModeSection" style="display: none;">
+        <div class="section" id="restoreSection">
+          <div class="section-label">
+            <i data-lucide="life-buoy"></i>
+            رجّع محلك المسجّل عندنا
+          </div>
+
+          <div class="restore-card">
+            <p class="restore-intro">
+              لو جهازك القديم باظ أو اتسرق، ادخل ببريد محلك وهنرجّعلك ترخيصك وآخر نسخة من بياناتك.
+            </p>
+
+            <div id="restoreForm">
+              <div class="restore-fields">
+                <input type="email" id="restoreEmail" class="restore-input" placeholder="بريد المحل" dir="ltr" autocomplete="off">
+                <input type="password" id="restorePass" class="restore-input" placeholder="كلمة المرور" autocomplete="off">
+              </div>
+
+              <!-- ⚠️ التحذير قبل الزرار مش بعده: الضغطة بتوقف الجهاز القديم
+                   فوراً وبتستهلك نقلة من التلاتة. -->
+              <div class="restore-warn">
+                <i data-lucide="alert-triangle"></i>
+                <span>أول ما تضغط، <b>الجهاز القديم هيتوقف</b> ومش هيشتغل تاني — عشان مايبقاش فيه جهازين بنفس البيانات. وده بيستهلك نقلة من 3 نقلات في الشهر.</span>
+              </div>
+
+              <button class="restore-btn" id="restoreBtn" onclick="startRestore()">
+                <i data-lucide="download-cloud"></i>
+                <span>استرجع محلي</span>
+              </button>
+              <div class="restore-msg" id="restoreMsg"></div>
+              <button type="button" class="restore-link" onclick="openForgot()">نسيت كلمة مرور <b>بريد المحل</b>؟</button>
+
+              <!-- 🔑 استرجاع كلمة المرور — خطوتين جوه نفس الكارت -->
+              <div id="forgotBox" style="display:none; margin-top:14px; padding:14px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.2);">
+                <div style="font-weight:700; margin-bottom:8px;">استرجاع كلمة المرور</div>
+                <p class="restore-intro" style="margin-bottom:12px;">
+                  هنبعت كود من 6 أرقام على بريد محلك. اكتبه هنا مع كلمة المرور الجديدة.
+                </p>
+                <div class="restore-fields">
+                  <input type="email" id="forgotEmail" class="restore-input" placeholder="بريد المحل" dir="ltr" autocomplete="off">
+                  <button class="restore-btn" id="forgotSendBtn" style="width:auto; padding:12px 20px;" onclick="requestResetCode()">
+                    <span>ابعت الكود</span>
+                  </button>
+                </div>
+
+                <div id="forgotStep2" style="display:none; margin-top:12px;">
+                  <div class="restore-fields">
+                    <input type="text" id="forgotCode" class="restore-input" placeholder="الكود (6 أرقام)" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="off" style="letter-spacing:6px; text-align:center;">
+                    <input type="password" id="forgotPass" class="restore-input" placeholder="كلمة مرور جديدة" autocomplete="off">
+                    <input type="password" id="forgotPass2" class="restore-input" placeholder="تأكيد كلمة المرور" autocomplete="off">
+                  </div>
+                  <button class="restore-btn" id="forgotConfirmBtn" onclick="confirmResetCode()">
+                    <i data-lucide="key-round"></i>
+                    <span>غيّر كلمة المرور</span>
+                  </button>
+                </div>
+
+                <div class="restore-msg" id="forgotMsg"></div>
+                <button class="restore-cancel" onclick="closeForgot()">إغلاق</button>
+              </div>
+
+            </div>
+
+            <!-- بعد المطالبة: اختيار النسخة -->
+            <div id="restorePick" style="display:none;">
+              <div class="restore-ok">
+                <i data-lucide="check-circle-2"></i>
+                <div>
+                  <b id="restoreShopName">—</b>
+                  <div class="restore-sub" id="restoreTransfers"></div>
+                </div>
+              </div>
+              <div class="section-label" style="margin-top:14px;">
+                <i data-lucide="database"></i>
+                اختار النسخة اللي ترجّعها
+              </div>
+              <div id="restoreList" class="restore-list"></div>
+              <div class="restore-msg" id="restorePickMsg"></div>
+            </div>
+
+            <!-- بعد التجهيز: إعادة تشغيل -->
+            <div id="restoreDone" style="display:none;">
+              <div class="restore-ok">
+                <i data-lucide="check-circle-2"></i>
+                <div>
+                  <b>النسخة اتنزّلت واتفحصت</b>
+                  <div class="restore-sub" id="restoreDoneSize"></div>
+                </div>
+              </div>
+              <p class="restore-intro" style="margin-top:10px;">
+                البيانات هتتركّب أول ما البرنامج يفتح تاني. نسخة الجهاز الحالية بتتحفظ جنبها للرجوع.
+              </p>
+              <button class="restore-btn" onclick="finishRestore()">
+                <i data-lucide="refresh-cw"></i>
+                <span>اقفل وافتح البرنامج دلوقتي</span>
+              </button>
+              <button class="restore-cancel" onclick="cancelRestore()">إلغاء الاستعادة</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- زر الرجوع -->
+        <button class="back-btn" onclick="goBackToModeSelection()">
+          <i data-lucide="arrow-right"></i>
+          رجوع لاختيار المسار
+        </button>
+      </div>
+
+      <!-- سطر طمأنة سفلي مشترك (يتحدّث حسب الوضع عبر JS) -->
+      <div class="page-footnote">
+        <i data-lucide="lock"></i>
+        <span id="reassuranceText">مافيش بيانات شخصية بتتحفظ. معرّف الجهاز بيتستخدم للتحقق من الترخيص فقط.</span>
+      </div>
+    </div>
+
+    <!-- Action Bar (Sticky) - Server Mode
+         مخفي افتراضياً: على شاشة اختيار المسار مفيش فعل يستاهل شريط ثابت.
+         وواتساب اتشال من هنا — بقى سطر مساعدة وزرار جوه المسار نفسه. -->
+    <div class="action-bar" id="serverActionBar" style="display: none;">
+      <div class="action-bar-inner">
+        <button class="action-btn activate-btn" id="activateBtn" onclick="activateLicense()">
+          <div class="spinner"></div>
+          <div class="btn-content">
+            <i data-lucide="shield-check"></i>
+            <span>تفعيل الترخيص</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- Action Bar (Sticky) - Client Mode -->
+    <div class="action-bar" id="clientActionBar" style="display: none;">
+      <div class="action-bar-inner">
+        <button class="action-btn connect-btn" id="connectBtn" onclick="connectToServer()" disabled>
+          <div class="spinner"></div>
+          <div class="btn-content">
+            <i data-lucide="link"></i>
+            <span>الاتصال والبدء</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Details Modal -->
+  <div class="modal-overlay" id="detailsModal" onclick="closeDetailsModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header" id="detailsModalHeader">
+        <div class="modal-title" id="detailsModalTitle">تفاصيل التفعيل</div>
+        <div class="modal-subtitle" id="detailsModalSubtitle">معلومات تفعيل البرنامج</div>
+      </div>
+      <div class="modal-body" id="detailsModalContent">
+        <div class="detail-row">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">اسم البرنامج</span>
+            <span class="detail-value">ELOS Accounting System</span>
+          </div>
+        </div>
+        <div class="detail-row">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 12l2 2 4-4"/>
+            <path d="M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9 9 4.03 9 9z"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">حالة الترخيص</span>
+            <span class="detail-value" id="detailsStatus">غير مفعل</span>
+          </div>
+        </div>
+        <!-- License Type Row -->
+        <div class="detail-row" id="detailsLicenseTypeRow" style="display: none;">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">نوع الترخيص</span>
+            <span class="detail-value" id="detailsLicenseType">-</span>
+          </div>
+        </div>
+        <!-- Expiry Date Row - IMPORTANT -->
+        <div class="detail-row" id="detailsExpiryRow" style="display: none;">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">صلاحية الترخيص</span>
+            <span class="detail-value" id="detailsExpiry">-</span>
+          </div>
+        </div>
+        <!-- Days Remaining Row -->
+        <div class="detail-row" id="detailsDaysRow" style="display: none;">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">الأيام المتبقية</span>
+            <span class="detail-value" id="detailsDaysRemaining">-</span>
+          </div>
+        </div>
+        <div class="detail-row">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">معرّف الجهاز</span>
+            <span class="detail-value" id="detailsMachineId">-</span>
+          </div>
+          <button class="detail-copy-btn" onclick="copyMachineId()" id="copyBtn" title="نسخ المعرّف">
+            <i data-lucide="copy"></i>
+            <span id="copyText">نسخ</span>
+          </button>
+        </div>
+        <div class="detail-row">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">تاريخ التفعيل</span>
+            <span class="detail-value" id="detailsDateTime">-</span>
+          </div>
+        </div>
+        <div class="detail-row" id="detailsVersionRow" style="display: none;">
+          <svg class="detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 1v6m0 6v6"/>
+            <path d="M1 12h6m6 0h6"/>
+          </svg>
+          <div class="detail-content">
+            <span class="detail-label">النسخة</span>
+            <span class="detail-value" id="detailsVersion">-</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" onclick="closeDetailsModal()">إغلاق</button>
+        <button class="modal-btn modal-btn-primary" id="detailsModalCloseBtn" onclick="closeDetailsModal()">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">
+    <svg id="toastIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="9 12 12 15 22 5"/>
+    </svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script src="js/license-screen.js"></script>
+</body>
+</html>
+

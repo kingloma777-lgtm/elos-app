@@ -1,0 +1,113 @@
+table,class,sync,conflict,pk,has_branch_id,has_outbox_trigger,confidence,reason
+accessories,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+accessory_movements,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+app_settings,local_only,0,none,key,0,0,evidence,تفضيلات واجهة محلية (تبويبات، أعمدة، تنبيهات)
+attendance_sessions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+audit_log,excluded_sensitive,0,none,id,0,0,evidence,سجل تدقيق جهاز — يحتوي تفاصيل جلسات، ولا حاجة تشغيلية له على فرع آخر
+bank_accounts,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+barcode_config,local_only,0,none,id,1,0,evidence,إعداد قارئ الباركود الموصول بهذا الجهاز
+branch_item_request_replies,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+branch_item_requests,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+branches,tenant_shared,1,revision,id,0,1,evidence,تعريف الفروع نفسه — تُدار من الرئيسي ويقرأها الجميع
+cash_ledger,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+client_adjustments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+client_payment_allocations,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+clients,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+cloud_members,local_only,0,none,user_id,1,0,evidence,عضوية النسخ الاحتياطي السحابي — نظام آخر تمامًا
+damaged_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+device_blacklist,tenant_shared,1,append_only,id,0,1,evidence,إضافة فقط: الكل يضيف ولا أحد يعدّل، والرصيد مشتق من الإضافات
+device_purchase_attachment_links,local_only,0,none,purchase_id,0,0,evidence,ربط المرفقات بالأجهزة — تابع للمرفقات
+device_purchase_attachments,local_only,0,none,id,0,0,evidence,مرفقات شراء — الملف على القرص، ونقل الصف وحده يكذب
+device_skus,tenant_shared,1,revision,sku_key,0,0,evidence,أكواد SKU لأجهزة — بيانات مرجعية مشتركة
+devices,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_advances,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_attendance,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_bonuses,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_deductions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_salaries,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_salary_deductions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_targets,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employee_vacations,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+employees,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+expense_categories,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+held_invoice_events,local_only,0,none,id,0,0,inferred,أحداث الفاتورة المعلّقة — سجل جهاز
+held_invoice_items,local_only,0,none,id,0,0,inferred,بنود الفاتورة المعلّقة — تابع لها
+held_invoices,local_only,0,none,id,1,0,inferred,فواتير معلّقة: سلة كاشير موقوفة على هذا الجهاز — لا تُشارَك
+installment_collections,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+installment_payments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+installment_plans,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+inventory_cost_changes,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+invoice_counters,local_only,0,none,id,1,0,evidence,عدّاد ترقيم الفواتير — لكل فرع عدّاده، ومزامنته تصنع تكرارًا
+invoice_notes,branch_owned,1,owner_only,invoice_number,0,0,evidence,ملاحظات على فاتورة — تسقط إن لم تُزامَن مع فاتورتها
+loyalty_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+member_permissions_uploaded,local_only,0,none,local_id,0,0,evidence,علامة رفع صلاحيات الأعضاء
+mobile_request_applied,local_only,0,none,request_id,0,0,evidence,منع تكرار طلبات الموبايل على هذا الجهاز
+money_transfers,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+partner_profit_distributions,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+partner_transactions,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+partners,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+payment_wallets,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+pending_supabase_deletes,local_only,0,none,id,0,0,evidence,شواهد حذف للنسخ الاحتياطي السحابي — نظام آخر
+purchase_invoice_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+purchase_invoices,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+purchase_order_items,branch_owned,1,owner_only,id,0,0,evidence,بنود أوامر الشراء — تابع لها
+purchase_orders,branch_owned,1,owner_only,id,1,0,evidence,أوامر شراء للموردين — بيانات تجارية للفرع
+purchase_returns,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+purchases,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+reminders,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_day_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_events,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_invoice_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_invoices,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_parts,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_parts_movements,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_parts_pos_sales,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_payments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_shift_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_status_history,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_ticket_parts,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+repair_tickets,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+return_request_keys,local_only,0,none,id,0,0,evidence,مفاتيح منع تكرار طلبات المرتجع
+safe_month_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+safe_negative_events,local_only,0,none,id,0,0,evidence,سجل منع الرصيد السالب — تشخيص جهاز لا بيانات تجارية
+safe_transaction_edits,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+safe_transaction_templates,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+safe_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+sales,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+sales_commissions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+settings,tenant_shared,1,revision,id,1,1,evidence,إعدادات المتجر — تُدار من الرئيسي، وأسرارها تُنقّى بمفتاحها
+shift_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+stocktake_adjustments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+stocktake_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+stocktake_mobile_batches,local_only,0,none,batch_id,0,0,evidence,دفعات جرد من الموبايل — حالة جهاز
+stocktakes,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+supplier_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+suppliers,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+sync_control,local_only,0,none,id,1,0,evidence,حالة هذا الجهاز: فرعه، تفعيله، مؤشره
+sync_kpis_local,local_only,0,none,branch_id,1,0,evidence,آخر kpis محسوب على هذا الجهاز
+sync_outbox,local_only,0,none,seq,0,0,evidence,صندوق الصادر — ملك الجهاز الذي أنشأه
+sync_skipped_rows,local_only,0,none,,0,0,evidence,صفوف رفضها البروكسي — سجل جهاز
+sync_state,local_only,0,none,table_name,0,0,evidence,بصمة آخر مزامنة لكل جدول على هذا الجهاز
+sync_touch,local_only,0,none,id,1,0,evidence,سجل لمس محلي يخدم الرفع التزايدي
+sync_touched_days,local_only,0,none,,1,0,evidence,أيام تغيّر ملخصها — حساب محلي
+technician_commissions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+transfer_shift_closing_lines,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+transfer_shift_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+transfer_wallet_movements,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+transfer_wallets,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+user_permissions,tenant_shared,1,hq_only,user_id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+user_shifts,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+users,tenant_shared,1,hq_only,id,0,1,evidence,إدارة مركزية: الرئيسي يكتب والفروع تقرأ
+wallet_sms_transfers,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+wallet_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+warehouse_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+warehouse_movements,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+warehouse_transfer_receipts,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+warehouse_transfers,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+warehouses,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+whatsapp_campaign_recipients,local_only,0,none,id,0,0,evidence,مستلمو الحملات — حالة جهاز
+whatsapp_campaigns,local_only,0,none,id,0,0,evidence,حملات واتساب — حالة جهاز الإرسال
+whatsapp_contact_stats,local_only,0,none,phone_e164,0,0,evidence,إحصاءات جهات الاتصال — كاش محلي
+whatsapp_inbound_pending,local_only,0,none,id,0,0,evidence,رسائل واردة معلّقة — طابور جهاز
+whatsapp_send_log,local_only,0,none,id,0,0,evidence,سجل إرسال واتساب — سجل جهاز
+whatsapp_send_queue,local_only,0,none,id,0,0,evidence,طابور إرسال واتساب — لا معنى له على فرع آخر

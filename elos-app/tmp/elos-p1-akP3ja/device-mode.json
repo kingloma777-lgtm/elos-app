@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "mode": "host",
+  "host": null,
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "history": [
+    {
+      "at": "2026-01-01T00:00:00.000Z",
+      "from": "unconfigured",
+      "to": "standalone",
+      "forced": false
+    },
+    {
+      "at": "2026-01-01T00:00:00.000Z",
+      "from": "standalone",
+      "to": "host",
+      "forced": false
+    }
+  ]
+}

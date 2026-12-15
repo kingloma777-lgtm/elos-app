@@ -1,0 +1,115 @@
+'use strict';
+// Schema runner. `npm run migrate` is safe to run repeatedly: every statement
+// is CREATE TABLE IF NOT EXISTS.
+const fs = require('node:fs');
+const path = require('node:path');
+const db = require('./db');
+
+const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
+
+// Columns added after their table first shipped.
+//
+// `CREATE TABLE IF NOT EXISTS` does nothing to a table that already exists, so
+// a live database would never see a column appended to schema.sql. These are
+// applied separately, and idempotently.
+//
+// MariaDB accepts `ALTER TABLE … ADD COLUMN IF NOT EXISTS` and MySQL 8.0 does
+// not. Writing that form would make the migration MariaDB-only, which is the
+// exact class of mistake this project keeps finding late. So the existence
+// check is a query against information_schema — one statement shape, both
+// engines, no dialect branch.
+const COLUMNS = [
+  ['licences', 'device_install_id', 'VARCHAR(64) NULL AFTER device_fingerprint'],
+  ['licences', 'device_parts', 'VARCHAR(512) NULL AFTER device_install_id'],
+];
+
+// Tables in reverse dependency order, for test resets only.
+const TABLES = [
+  'site_content_versions',
+  'site_content',
+  'trial_claims',
+  'operator_recovery_codes',
+  'operator_totp',
+  'login_throttle',
+  'rate_limits',
+  'cron_runs',
+  'login_codes',
+  'merchant_credentials',
+  'audit',
+  'payments',
+  'addons',
+  'licences',
+  'branches',
+  'accounts',
+  'releases',
+  'leads',
+  'sessions',
+  'operators',
+];
+
+function statements() {
+  const raw = fs.readFileSync(SCHEMA_PATH, 'utf8');
+  return raw
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((chunk) => chunk.trim())
+    .filter((chunk) => {
+      if (!chunk) return false;
+      // Drop chunks that contain nothing but comment lines.
+      const meaningful = chunk
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('--'));
+      return meaningful.length > 0;
+    });
+}
+
+async function ensureColumn(table, column, definition) {
+  const rows = await db.q(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [table, column]
+  );
+  if (rows.length > 0) return false;
+  await db.q(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+  return true;
+}
+
+async function migrate({ quiet = false } = {}) {
+  const list = statements();
+  for (const sql of list) {
+    await db.q(sql);
+  }
+
+  const added = [];
+  for (const [table, column, definition] of COLUMNS) {
+    if (await ensureColumn(table, column, definition)) added.push(`${table}.${column}`);
+  }
+
+  if (!quiet) {
+    console.log(`schema: ${list.length} statements applied to ${require('./config').db.database}`);
+    if (added.length) console.log(`columns: ${added.length} added (${added.join(', ')})`);
+    else console.log(`columns: ${COLUMNS.length} present`);
+  }
+  return list.length;
+}
+
+async function reset() {
+  await db.q('SET FOREIGN_KEY_CHECKS = 0');
+  for (const table of TABLES) {
+    await db.q(`DROP TABLE IF EXISTS \`${table}\``);
+  }
+  await db.q('SET FOREIGN_KEY_CHECKS = 1');
+  return migrate({ quiet: true });
+}
+
+if (require.main === module) {
+  migrate()
+    .then(() => db.pool.end())
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('migrate failed:', err.message);
+      process.exit(1);
+    });
+}
+
+module.exports = { migrate, reset, statements, TABLES };

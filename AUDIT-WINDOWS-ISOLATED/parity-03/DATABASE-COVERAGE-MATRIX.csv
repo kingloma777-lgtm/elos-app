@@ -1,0 +1,114 @@
+﻿Table,Kind,Original Reads,Original Writes,New Reads,New Writes,New Write Routes,Domains,Status,Note
+accessories,BUSINESS,58,25,25,2,POST accessory-sale | POST return-invoice,ACCESSORIES ACCOUNTS BRANCHES CLIENTS DEVICES INVENTORY PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES WAREHOUSES,WRITTEN_BOTH,
+accessory_movements,BUSINESS,53,19,21,2,POST accessory-sale | POST return-invoice,ACCESSORIES ACCOUNTS CLIENTS DEVICES NOTIFICATIONS PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES WAREHOUSES,WRITTEN_BOTH,
+app_settings,INTERNAL,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+attendance_sessions,BUSINESS,8,6,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+audit_log,INTERNAL,5,2,2,1,PUT edit-invoice-item,AUDIT BACKUP SAFE USERS,WRITTEN_BOTH,
+bank_accounts,BUSINESS,7,3,1,0,,REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+barcode_config,BUSINESS,5,4,0,0,,BRANCHES DEVICES REPAIRS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+branch_item_request_replies,BUSINESS,6,2,0,0,,BRANCHES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+branch_item_requests,BUSINESS,6,2,0,0,,BRANCHES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+branches,BUSINESS,23,4,46,0,,BRANCHES PURCHASES REPAIRS SAFE SETTINGS USERS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+cash_ledger,BUSINESS,43,24,17,5,POST accessory-sale | PUT edit-invoice-item | POST return-invoice | POST return-sale | POST sell,ACCESSORIES ACCOUNTS CLIENTS INSTALLMENTS INVENTORY OTHER REPAIRS REPORTS SAFE SALES SUPPLIERS USERS,WRITTEN_BOTH,
+client_adjustments,BUSINESS,4,2,4,0,,ACCOUNTS CLIENTS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+client_payment_allocations,BUSINESS,1,0,1,0,,REPAIRS,READ_ONLY_BOTH,قراءة فقط في الطرفين
+clients,BUSINESS,56,7,18,1,POST clients-add,ACCESSORIES ACCOUNTS CLIENTS DEVICES INSTALLMENTS NOTIFICATIONS PURCHASES REPAIRS REPORTS SAFE SALES SETTINGS SUPPLIERS,WRITTEN_BOTH,
+cloud_members,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+damaged_items,BUSINESS,8,6,4,0,,ACCESSORIES DEVICES INVENTORY REPAIRS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+device_blacklist,BUSINESS,6,4,0,0,,DEVICES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+device_purchase_attachment_links,BUSINESS,1,0,0,0,,PURCHASES,UNUSED,لا يقرأه ولا يكتبه أي طرف
+device_purchase_attachments,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+device_skus,BUSINESS,2,0,0,0,,DEVICES,UNUSED,لا يقرأه ولا يكتبه أي طرف
+devices,BUSINESS,74,33,25,3,POST return-invoice | POST return-sale | POST sell,ACCOUNTS BRANCHES CLIENTS DEVICES INSTALLMENTS INVENTORY OTHER PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES SETTINGS SUPPLIERS WAREHOUSES,WRITTEN_BOTH,
+employee_advances,BUSINESS,13,8,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_attendance,BUSINESS,7,3,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_bonuses,BUSINESS,8,5,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_deductions,BUSINESS,12,8,1,0,,EMPLOYEES REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_salaries,BUSINESS,13,8,1,0,,EMPLOYEES PARTNERS REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_salary_deductions,BUSINESS,5,4,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_targets,BUSINESS,2,2,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employee_vacations,BUSINESS,8,5,0,0,,EMPLOYEES SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+employees,BUSINESS,30,4,3,0,,EMPLOYEES REPAIRS SAFE USERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+expense_categories,BUSINESS,5,2,3,0,,REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+held_invoice_events,INTERNAL,0,0,2,0,,,READ_ONLY_BOTH,قراءة فقط في الطرفين
+held_invoice_items,INTERNAL,0,0,3,0,,,READ_ONLY_BOTH,قراءة فقط في الطرفين
+held_invoices,INTERNAL,0,0,3,0,,,READ_ONLY_BOTH,قراءة فقط في الطرفين
+installment_collections,BUSINESS,6,3,0,0,,INSTALLMENTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+installment_payments,BUSINESS,12,6,0,0,,INSTALLMENTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+installment_plans,BUSINESS,12,6,0,0,,INSTALLMENTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+inventory_cost_changes,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+invoice_counters,INTERNAL,11,9,4,4,POST accessory-sale | POST return-invoice | POST return-sale | POST sell,BRANCHES REPAIRS SAFE SALES SETTINGS WAREHOUSES,WRITTEN_BOTH,
+invoice_notes,BUSINESS,5,0,4,0,,ACCESSORIES INVENTORY SAFE SALES,READ_ONLY_BOTH,قراءة فقط في الطرفين
+loyalty_transactions,BUSINESS,3,0,1,0,,CLIENTS,READ_ONLY_BOTH,قراءة فقط في الطرفين
+member_permissions_uploaded,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+mobile_request_applied,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+money_transfers,BUSINESS,17,5,9,0,,ACCOUNTS PARTNERS REPORTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+partner_profit_distributions,BUSINESS,9,4,2,0,,ACCOUNTS PARTNERS PURCHASES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+partner_transactions,BUSINESS,10,7,0,0,,PARTNERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+partners,BUSINESS,13,8,4,0,,ACCOUNTS PARTNERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+payment_wallets,BUSINESS,41,8,12,4,POST accessory-sale | POST return-invoice | POST return-sale | POST sell,ACCESSORIES CLIENTS DEVICES INVENTORY PARTNERS PURCHASES REPAIRS SAFE SALES SUPPLIERS,WRITTEN_BOTH,
+pending_supabase_deletes,BUSINESS,2,2,0,0,,BRANCHES CLIENTS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+purchase_invoice_items,BUSINESS,7,1,2,0,,PURCHASES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+purchase_invoices,BUSINESS,12,3,4,0,,PURCHASES REPAIRS SUPPLIERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+purchase_order_items,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+purchase_orders,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+purchase_returns,BUSINESS,8,1,2,0,,PURCHASES REPORTS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+purchases,BUSINESS,24,10,7,0,,DEVICES OTHER PURCHASES REPORTS SALES SUPPLIERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+reminders,INTERNAL,13,11,1,0,,INSTALLMENTS NOTIFICATIONS REPORTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_day_closings,BUSINESS,11,2,2,0,,ACCOUNTS REPAIRS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_events,BUSINESS,21,17,2,0,,EMPLOYEES PARTNERS REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_invoice_items,BUSINESS,7,2,2,0,,INVENTORY REPAIRS SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_invoices,BUSINESS,10,2,2,0,,INVENTORY REPAIRS SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_parts,BUSINESS,66,26,21,0,,ACCOUNTS BRANCHES EMPLOYEES INVENTORY PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES SUPPLIERS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_parts_movements,BUSINESS,38,23,7,0,,INVENTORY PURCHASES REPAIRS SAFE SALES WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_parts_pos_sales,BUSINESS,29,5,13,0,,ACCOUNTS CLIENTS INVENTORY NOTIFICATIONS PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_payments,BUSINESS,29,6,8,0,,ACCOUNTS EMPLOYEES REPAIRS REPORTS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_shift_closings,BUSINESS,3,2,0,0,,REPAIRS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_status_history,BUSINESS,6,3,0,0,,REPAIRS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_ticket_parts,BUSINESS,27,7,7,0,,EMPLOYEES INVENTORY PARTNERS REPAIRS REPORTS SAFE SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+repair_tickets,BUSINESS,55,11,13,0,,ACCOUNTS CLIENTS EMPLOYEES INVENTORY NOTIFICATIONS PARTNERS REPAIRS REPORTS SAFE SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+return_request_keys,BUSINESS,1,1,0,0,,SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+safe_month_closings,BUSINESS,3,2,0,0,,SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+safe_negative_events,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+safe_transaction_edits,BUSINESS,1,1,0,0,,SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+safe_transaction_templates,BUSINESS,6,4,0,0,,SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+safe_transactions,BUSINESS,70,42,14,0,,ACCESSORIES ACCOUNTS CLIENTS DEVICES EMPLOYEES INSTALLMENTS INVENTORY OTHER PARTNERS PURCHASES REPAIRS REPORTS SAFE SALES,WRITTEN_UNREACHABLE,الشيفرة تكتبه لكن لا مسار يوصلها (كود ميت/اختباري)
+sales,BUSINESS,43,12,23,4,PUT edit-invoice-item | POST return-invoice | POST return-sale | POST sell,ACCOUNTS CLIENTS DEVICES INSTALLMENTS NOTIFICATIONS OTHER PARTNERS PURCHASES REPORTS SAFE SALES SETTINGS SUPPLIERS,WRITTEN_BOTH,
+sales_commissions,BUSINESS,8,5,0,0,,EMPLOYEES SAFE SALES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+settings,BUSINESS,5,4,17,0,,BRANCHES SAFE SETTINGS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+shift_closings,BUSINESS,4,1,4,0,,SAFE,WRITTEN_UNREACHABLE,الشيفرة تكتبه لكن لا مسار يوصلها (كود ميت/اختباري)
+sqlite_sequence,INTERNAL,1,1,0,0,,SETTINGS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+stocktake_adjustments,BUSINESS,3,3,0,0,,REPAIRS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+stocktake_items,BUSINESS,9,6,0,0,,REPAIRS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+stocktake_mobile_batches,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+stocktakes,BUSINESS,13,7,0,0,,REPAIRS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+supplier_transactions,BUSINESS,19,7,5,1,PUT edit-invoice-item,ACCESSORIES CLIENTS INVENTORY PURCHASES SUPPLIERS,WRITTEN_BOTH,
+suppliers,BUSINESS,51,17,19,0,,ACCESSORIES ACCOUNTS CLIENTS DEVICES INVENTORY PURCHASES REPAIRS SAFE SUPPLIERS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+sync_control,INTERNAL,6,6,56,0,,BRANCHES SETTINGS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+sync_kpis_local,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+sync_outbox,BUSINESS,1,1,0,0,,BRANCHES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+sync_skipped_rows,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+sync_state,BUSINESS,1,1,0,0,,SETTINGS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+sync_touch,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+sync_touched_days,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+technician_commissions,BUSINESS,14,9,0,0,,EMPLOYEES REPAIRS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+transfer_shift_closing_lines,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+transfer_shift_closings,BUSINESS,2,0,0,0,,SAFE,UNUSED,لا يقرأه ولا يكتبه أي طرف
+transfer_wallet_movements,BUSINESS,6,5,0,0,,SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+transfer_wallets,BUSINESS,14,9,2,0,,ACCOUNTS SAFE SETTINGS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+user_permissions,BUSINESS,5,4,0,0,,SAFE USERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+user_shifts,BUSINESS,4,2,0,0,,SAFE USERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+users,BUSINESS,41,14,2,0,,ACCESSORIES AUDIT BACKUP CLIENTS DEVICES EMPLOYEES INVENTORY LICENCE PURCHASES REPAIRS SAFE SALES SETTINGS SYNC USERS,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+wallet_sms_transfers,BUSINESS,5,2,0,0,,SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+wallet_transactions,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+warehouse_items,BUSINESS,9,4,3,0,,ACCOUNTS SAFE SUPPLIERS WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+warehouse_movements,BUSINESS,3,3,0,0,,SAFE WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+warehouse_transfer_receipts,BUSINESS,3,1,0,0,,BRANCHES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+warehouse_transfers,BUSINESS,11,5,1,0,,BRANCHES DEVICES SAFE WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+warehouses,BUSINESS,33,4,11,0,,ACCESSORIES ACCOUNTS BRANCHES DEVICES INVENTORY OTHER PURCHASES REPAIRS SAFE WAREHOUSES,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+whatsapp_campaign_recipients,BUSINESS,5,4,0,0,,CLIENTS NOTIFICATIONS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+whatsapp_campaigns,BUSINESS,4,4,0,0,,CLIENTS NOTIFICATIONS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+whatsapp_contact_stats,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+whatsapp_inbound_pending,BUSINESS,2,2,0,0,,NOTIFICATIONS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا
+whatsapp_send_log,BUSINESS,0,0,0,0,,,UNUSED,لا يقرأه ولا يكتبه أي طرف
+whatsapp_send_queue,BUSINESS,4,4,0,0,,CLIENTS NOTIFICATIONS SAFE,WRITE_MISSING,الأصل يكتب فيه، الجديد لا

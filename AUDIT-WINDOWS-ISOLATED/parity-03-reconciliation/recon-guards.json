@@ -1,0 +1,10147 @@
+{
+  "report": {
+    "generatedAt": "2026-12-13T05:30:41.425Z",
+    "source": "D:/elos-full/db.js",
+    "rawGuards": 479,
+    "pairs": 482,
+    "distinctRoutes": 419,
+    "byKind": {
+      "exact": 369,
+      "prefix": 71,
+      "regex": 42
+    },
+    "droppedByOldScanner": null
+  },
+  "guards": [
+    {
+      "kind": "exact",
+      "route": "license/machine-id",
+      "methods": [
+        "GET"
+      ],
+      "line": 2428,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "license/activate",
+      "methods": [
+        "POST"
+      ],
+      "line": 2442,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "license/transfer-info",
+      "methods": [
+        "GET"
+      ],
+      "line": 2460,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "license/transfer",
+      "methods": [
+        "POST"
+      ],
+      "line": 2479,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/claim",
+      "methods": [
+        "POST"
+      ],
+      "line": 2504,
+      "lines": 42,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/cloud-list",
+      "methods": [
+        "GET"
+      ],
+      "line": 2552,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/download",
+      "methods": [
+        "POST"
+      ],
+      "line": 2573,
+      "lines": 27,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/reset-request",
+      "methods": [
+        "POST"
+      ],
+      "line": 2605,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/reset-confirm",
+      "methods": [
+        "POST"
+      ],
+      "line": 2616,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/status",
+      "methods": [
+        "GET"
+      ],
+      "line": 2632,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "restore/cancel",
+      "methods": [
+        "POST"
+      ],
+      "line": 2636,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/owner-login",
+      "methods": [
+        "POST"
+      ],
+      "line": 2721,
+      "lines": 60,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/owner-reset/request",
+      "methods": [
+        "POST"
+      ],
+      "line": 2785,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/owner-reset/verify",
+      "methods": [
+        "POST"
+      ],
+      "line": 2796,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/owner-reset/apply",
+      "methods": [
+        "POST"
+      ],
+      "line": 2820,
+      "lines": 31,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "license/start-trial",
+      "methods": [
+        "POST"
+      ],
+      "line": 2853,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "license/trial-status",
+      "methods": [
+        "GET"
+      ],
+      "line": 2896,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "license/status",
+      "methods": [
+        "GET"
+      ],
+      "line": 2909,
+      "lines": 25,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "license/addons",
+      "methods": [
+        "GET"
+      ],
+      "line": 2936,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "license/check-user-limit",
+      "methods": [
+        "GET"
+      ],
+      "line": 2942,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/client-info",
+      "methods": [
+        "GET"
+      ],
+      "line": 2979,
+      "lines": 65,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/connected-clients",
+      "methods": [
+        "GET"
+      ],
+      "line": 3048,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/register-client",
+      "methods": [
+        "POST"
+      ],
+      "line": 3090,
+      "lines": 96,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/pairing-pin",
+      "methods": [
+        "GET"
+      ],
+      "line": 3188,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/pairing-pin/regenerate",
+      "methods": [
+        "POST"
+      ],
+      "line": 3199,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/client-heartbeat",
+      "methods": [
+        "POST"
+      ],
+      "line": 3227,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/rename-client",
+      "methods": [
+        "POST"
+      ],
+      "line": 3246,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/remove-client",
+      "methods": [
+        "POST"
+      ],
+      "line": 3266,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/block-client",
+      "methods": [
+        "POST"
+      ],
+      "line": 3284,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/local-ips",
+      "methods": [
+        "GET"
+      ],
+      "line": 3304,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/current-config",
+      "methods": [
+        "GET"
+      ],
+      "line": 3335,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/configure",
+      "methods": [
+        "POST"
+      ],
+      "line": 3356,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/test-connection",
+      "methods": [
+        "GET"
+      ],
+      "line": 3366,
+      "lines": 59,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/ping",
+      "methods": [
+        "GET"
+      ],
+      "line": 3427,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/network/discover",
+      "methods": [
+        "GET"
+      ],
+      "line": 3446,
+      "lines": 121,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/sync/check",
+      "methods": [
+        "POST"
+      ],
+      "line": 3573,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/sync/timestamps",
+      "methods": [
+        "GET"
+      ],
+      "line": 3593,
+      "lines": 6,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/lock/acquire",
+      "methods": [
+        "POST"
+      ],
+      "line": 3605,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/lock/release",
+      "methods": [
+        "POST"
+      ],
+      "line": 3633,
+      "lines": 22,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "api/lock/check",
+      "methods": [
+        "GET"
+      ],
+      "line": 3657,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "api/lock/list",
+      "methods": [
+        "GET"
+      ],
+      "line": 3675,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "settings/check-setup",
+      "methods": [
+        "GET"
+      ],
+      "line": 3695,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "system-info",
+      "methods": [
+        "GET"
+      ],
+      "line": 3716,
+      "lines": 71,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "create-backup",
+      "methods": [
+        "POST"
+      ],
+      "line": 3791,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "cloud-backup/status",
+      "methods": [
+        "GET"
+      ],
+      "line": 3821,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "cloud-backup/upload-now",
+      "methods": [
+        "POST"
+      ],
+      "line": 3838,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "backup-history",
+      "methods": [
+        "GET"
+      ],
+      "line": 3861,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "clear-all-data",
+      "methods": [
+        "POST"
+      ],
+      "line": 3906,
+      "lines": 124,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "settings/first-setup",
+      "methods": [
+        "POST"
+      ],
+      "line": 4034,
+      "lines": 49,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "users/setup-admin",
+      "methods": [
+        "POST"
+      ],
+      "line": 4087,
+      "lines": 63,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "held-invoices",
+      "methods": [
+        "GET"
+      ],
+      "line": 4203,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/verify",
+      "methods": [
+        "POST"
+      ],
+      "line": 4341,
+      "lines": 43,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/verify-admin",
+      "methods": [
+        "POST"
+      ],
+      "line": 4386,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "session",
+      "methods": [
+        "GET"
+      ],
+      "line": 4404,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "session/keepalive",
+      "methods": [
+        "POST"
+      ],
+      "line": 4422,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "sessions",
+      "methods": [
+        "GET"
+      ],
+      "line": 4454,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "session-terminate",
+      "methods": [
+        "POST"
+      ],
+      "line": 4485,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 4526,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "global-device-search",
+      "methods": [
+        "GET"
+      ],
+      "line": 4562,
+      "lines": 61,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory",
+      "methods": [
+        "GET"
+      ],
+      "line": 4625,
+      "lines": 258,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-groups",
+      "methods": [
+        "GET"
+      ],
+      "line": 4917,
+      "lines": 42,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "methods": [
+        "GET"
+      ],
+      "line": 4963,
+      "lines": 3,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-min-stock",
+      "methods": [
+        "POST"
+      ],
+      "line": 4966,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-group-units",
+      "methods": [
+        "GET"
+      ],
+      "line": 4979,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-skus-of",
+      "methods": [
+        "GET"
+      ],
+      "line": 5001,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-sku-by-code",
+      "methods": [
+        "GET"
+      ],
+      "line": 5007,
+      "lines": 7,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-locations",
+      "methods": [
+        "GET"
+      ],
+      "line": 5019,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 5035,
+      "lines": 74,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "check-wallet-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 5112,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "integrity-check",
+      "methods": [
+        "GET"
+      ],
+      "line": 5133,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "check-cash-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 5147,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "verify-admin",
+      "methods": [
+        "POST"
+      ],
+      "line": 5173,
+      "lines": 79,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "pos-purchase",
+      "methods": [
+        "POST"
+      ],
+      "line": 5258,
+      "lines": 160,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "methods": [
+        "GET"
+      ],
+      "line": 5420,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^devices/\\d+$",
+      "methods": [
+        "PATCH"
+      ],
+      "line": 5430,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PATCH"
+    },
+    {
+      "kind": "regex",
+      "route": "^devices/\\d+/scrap$",
+      "methods": [
+        "POST"
+      ],
+      "line": 5457,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^accessories/\\d+/damage$",
+      "methods": [
+        "POST"
+      ],
+      "line": 5485,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^repair-parts/\\d+/damage$",
+      "methods": [
+        "POST"
+      ],
+      "line": 5515,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "damaged-items",
+      "methods": [
+        "GET"
+      ],
+      "line": 5545,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "device-brands",
+      "methods": [
+        "GET"
+      ],
+      "line": 5575,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "devices",
+      "methods": [
+        "GET"
+      ],
+      "line": 5586,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessories",
+      "methods": [
+        "GET"
+      ],
+      "line": 5623,
+      "lines": 185,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "quick-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 5810,
+      "lines": 111,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "sales",
+      "methods": [
+        "GET"
+      ],
+      "line": 5923,
+      "lines": 169,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-sales-feed",
+      "methods": [
+        "GET"
+      ],
+      "line": 6102,
+      "lines": 126,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sales-general-feed",
+      "methods": [
+        "GET"
+      ],
+      "line": 6237,
+      "lines": 132,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sales-return-fees",
+      "methods": [
+        "GET"
+      ],
+      "line": 6385,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sales-general-stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 6399,
+      "lines": 94,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchases-feed",
+      "methods": [
+        "GET"
+      ],
+      "line": 6506,
+      "lines": 141,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchases-feed-details",
+      "methods": [
+        "GET"
+      ],
+      "line": 6653,
+      "lines": 60,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "item-purchases-stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 6726,
+      "lines": 118,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "item-ledger",
+      "methods": [
+        "GET"
+      ],
+      "line": 6861,
+      "lines": 376,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "reports-pricing-margin",
+      "methods": [
+        "GET"
+      ],
+      "line": 7242,
+      "lines": 65,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sell",
+      "methods": [
+        "POST"
+      ],
+      "line": 7309,
+      "lines": 281,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "invoice-seller",
+      "methods": [
+        "POST"
+      ],
+      "line": 7603,
+      "lines": 62,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "pos-checkout",
+      "methods": [
+        "POST"
+      ],
+      "line": 7666,
+      "lines": 281,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "invoices",
+      "methods": [
+        "GET"
+      ],
+      "line": 7949,
+      "lines": 184,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "return-lookup/",
+      "methods": [
+        "GET"
+      ],
+      "line": 8143,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "invoice-by-code/",
+      "methods": [
+        "GET"
+      ],
+      "line": 8192,
+      "lines": 40,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "invoice/",
+      "methods": [
+        "GET"
+      ],
+      "line": 8234,
+      "lines": 260,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "return-invoice",
+      "methods": [
+        "POST"
+      ],
+      "line": 8496,
+      "lines": 737,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "edit-invoice-item",
+      "methods": [
+        "PUT"
+      ],
+      "line": 9235,
+      "lines": 470,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "return-sale",
+      "methods": [
+        "POST"
+      ],
+      "line": 9707,
+      "lines": 141,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "cancel-sale",
+      "methods": [
+        "POST"
+      ],
+      "line": 9850,
+      "lines": 69,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "delete-sale",
+      "methods": [
+        "POST"
+      ],
+      "line": 9921,
+      "lines": 75,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "archive-device",
+      "methods": [
+        "POST"
+      ],
+      "line": 10000,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "delete-device",
+      "methods": [
+        "POST"
+      ],
+      "line": 10020,
+      "lines": 46,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "device/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 10068,
+      "lines": 37,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-returns",
+      "methods": [
+        "GET"
+      ],
+      "line": 10109,
+      "lines": 84,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-purchase-returns",
+      "methods": [
+        "GET"
+      ],
+      "line": 10197,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-purchase-returns",
+      "methods": [
+        "GET"
+      ],
+      "line": 10241,
+      "lines": 54,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchases",
+      "methods": [
+        "GET"
+      ],
+      "line": 10296,
+      "lines": 113,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 10413,
+      "lines": 107,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-bulk-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 10524,
+      "lines": 217,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "product-search",
+      "methods": [
+        "GET"
+      ],
+      "line": 10748,
+      "lines": 31,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repair-part-history/",
+      "methods": [
+        "GET"
+      ],
+      "line": 10781,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "accessory-history/",
+      "methods": [
+        "GET"
+      ],
+      "line": 10828,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "device-history/",
+      "methods": [
+        "GET"
+      ],
+      "line": 10868,
+      "lines": 77,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "update-device",
+      "methods": [
+        "POST"
+      ],
+      "line": 10946,
+      "lines": 118,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "devices/average-prices",
+      "methods": [
+        "POST"
+      ],
+      "line": 11068,
+      "lines": 67,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "methods": [
+        "GET"
+      ],
+      "line": 11148,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-attachments",
+      "methods": [
+        "POST"
+      ],
+      "line": 11165,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 11192,
+      "lines": 253,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-edit",
+      "methods": [
+        "POST"
+      ],
+      "line": 11467,
+      "lines": 238,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^purchases/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 11709,
+      "lines": 89,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "bulk-purchase-reverse",
+      "methods": [
+        "POST"
+      ],
+      "line": 11804,
+      "lines": 63,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-return",
+      "methods": [
+        "POST"
+      ],
+      "line": 11873,
+      "lines": 203,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-purchase-return",
+      "methods": [
+        "POST"
+      ],
+      "line": 12080,
+      "lines": 363,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-purchase-return",
+      "methods": [
+        "POST"
+      ],
+      "line": 12446,
+      "lines": 180,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients/top",
+      "methods": [
+        "GET"
+      ],
+      "line": 12640,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "clients",
+      "methods": [
+        "GET"
+      ],
+      "line": 12692,
+      "lines": 232,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 12926,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-bulk-import",
+      "methods": [
+        "POST"
+      ],
+      "line": 12978,
+      "lines": 67,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-update",
+      "methods": [
+        "POST"
+      ],
+      "line": 13047,
+      "lines": 76,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 13125,
+      "lines": 58,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-payment",
+      "methods": [
+        "POST"
+      ],
+      "line": 13185,
+      "lines": 138,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "loyalty-summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 13329,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "loyalty-transactions",
+      "methods": [
+        "GET"
+      ],
+      "line": 13354,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "loyalty-redeem",
+      "methods": [
+        "POST"
+      ],
+      "line": 13366,
+      "lines": 87,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "loyalty-adjust",
+      "methods": [
+        "POST"
+      ],
+      "line": 13455,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "clients-payout",
+      "methods": [
+        "POST"
+      ],
+      "line": 13483,
+      "lines": 78,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "account-adjustment-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 13717,
+      "lines": 52,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "account-adjustments",
+      "methods": [
+        "GET"
+      ],
+      "line": 13774,
+      "lines": 32,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "account-adjustment-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 13812,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "client-statement",
+      "methods": [
+        "GET"
+      ],
+      "line": 13859,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "client-recent",
+      "methods": [
+        "GET"
+      ],
+      "line": 13870,
+      "lines": 93,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "cash-ledger",
+      "methods": [
+        "GET"
+      ],
+      "line": 13965,
+      "lines": 75,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "cash-ledger",
+      "methods": [
+        "POST"
+      ],
+      "line": 14042,
+      "lines": 60,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers",
+      "methods": [
+        "GET"
+      ],
+      "line": 14104,
+      "lines": 101,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 14206,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers-bulk-import",
+      "methods": [
+        "POST"
+      ],
+      "line": 14247,
+      "lines": 64,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers-update",
+      "methods": [
+        "POST"
+      ],
+      "line": 14312,
+      "lines": 46,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 14359,
+      "lines": 89,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "suppliers-payment",
+      "methods": [
+        "POST"
+      ],
+      "line": 14449,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "supplier-transactions",
+      "methods": [
+        "GET"
+      ],
+      "line": 14608,
+      "lines": 117,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "supplier-payments",
+      "methods": [
+        "GET"
+      ],
+      "line": 14729,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "supplier-sales-report",
+      "methods": [
+        "GET"
+      ],
+      "line": 14761,
+      "lines": 141,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branches",
+      "methods": [
+        "GET"
+      ],
+      "line": 14928,
+      "lines": 6,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/current",
+      "methods": [
+        "GET"
+      ],
+      "line": 14936,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branches-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 14942,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches-update",
+      "methods": [
+        "POST"
+      ],
+      "line": 14978,
+      "lines": 37,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/join-token",
+      "methods": [
+        "GET"
+      ],
+      "line": 15028,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/set-sync-token",
+      "methods": [
+        "POST"
+      ],
+      "line": 15046,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/join",
+      "methods": [
+        "POST"
+      ],
+      "line": 15127,
+      "lines": 59,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 15202,
+      "lines": 109,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/join-code",
+      "methods": [
+        "POST"
+      ],
+      "line": 15356,
+      "lines": 48,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/join-preview",
+      "methods": [
+        "POST"
+      ],
+      "line": 15406,
+      "lines": 32,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/join-by-code",
+      "methods": [
+        "POST"
+      ],
+      "line": 15447,
+      "lines": 209,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branches/set-device",
+      "methods": [
+        "POST"
+      ],
+      "line": 15658,
+      "lines": 72,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/items",
+      "methods": [
+        "GET"
+      ],
+      "line": 15743,
+      "lines": 30,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/my-warehouses",
+      "methods": [
+        "GET"
+      ],
+      "line": 15775,
+      "lines": 6,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/send-sku",
+      "methods": [
+        "POST"
+      ],
+      "line": 15790,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/send",
+      "methods": [
+        "POST"
+      ],
+      "line": 15841,
+      "lines": 88,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-search",
+      "methods": [
+        "GET"
+      ],
+      "line": 15957,
+      "lines": 62,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-requests/create",
+      "methods": [
+        "POST"
+      ],
+      "line": 16020,
+      "lines": 40,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-requests/outgoing",
+      "methods": [
+        "GET"
+      ],
+      "line": 16061,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-requests/incoming",
+      "methods": [
+        "GET"
+      ],
+      "line": 16067,
+      "lines": 6,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-requests/incoming-count",
+      "methods": [
+        "GET"
+      ],
+      "line": 16074,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "methods": [
+        "POST"
+      ],
+      "line": 16084,
+      "lines": 12,
+      "suffixes": [
+        "/cancel"
+      ],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "branch-requests/",
+      "methods": [
+        "POST"
+      ],
+      "line": 16097,
+      "lines": 16,
+      "suffixes": [
+        "/decline"
+      ],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-scope",
+      "methods": [
+        "POST"
+      ],
+      "line": 16118,
+      "lines": 7,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-scope",
+      "methods": [
+        "GET"
+      ],
+      "line": 16126,
+      "lines": 3,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-scopes",
+      "methods": [
+        "GET"
+      ],
+      "line": 16132,
+      "lines": 32,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/incoming",
+      "methods": [
+        "GET"
+      ],
+      "line": 16166,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-transfers/in-transit",
+      "methods": [
+        "GET"
+      ],
+      "line": 16181,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "branch-transfers/",
+      "methods": [
+        "POST"
+      ],
+      "line": 16195,
+      "lines": 187,
+      "suffixes": [
+        "/receive"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-sync/status",
+      "methods": [
+        "GET"
+      ],
+      "line": 16384,
+      "lines": 7,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sync/cloud-accuracy",
+      "methods": [
+        "GET"
+      ],
+      "line": 16394,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "branch-sync/now",
+      "methods": [
+        "POST"
+      ],
+      "line": 16405,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partners",
+      "methods": [
+        "GET"
+      ],
+      "line": 16417,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-monthly-draw-set",
+      "methods": [
+        "POST"
+      ],
+      "line": 16427,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-draws-due",
+      "methods": [
+        "GET"
+      ],
+      "line": 16442,
+      "lines": 3,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-draws",
+      "methods": [
+        "GET"
+      ],
+      "line": 16447,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-draw-pay",
+      "methods": [
+        "POST"
+      ],
+      "line": 16462,
+      "lines": 39,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-draw-cancel",
+      "methods": [
+        "POST"
+      ],
+      "line": 16503,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partners-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 16519,
+      "lines": 90,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partners-update",
+      "methods": [
+        "POST"
+      ],
+      "line": 16610,
+      "lines": 51,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partners-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 16662,
+      "lines": 49,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-transactions",
+      "methods": [
+        "GET"
+      ],
+      "line": 16712,
+      "lines": 27,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-transaction-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 16740,
+      "lines": 93,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-calculate-profits",
+      "methods": [
+        "POST"
+      ],
+      "line": 16855,
+      "lines": 364,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-confirm-distribution",
+      "methods": [
+        "POST"
+      ],
+      "line": 17223,
+      "lines": 128,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-statement",
+      "methods": [
+        "GET"
+      ],
+      "line": 17364,
+      "lines": 112,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-distributions",
+      "methods": [
+        "GET"
+      ],
+      "line": 17480,
+      "lines": 21,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-distribution-pay",
+      "methods": [
+        "POST"
+      ],
+      "line": 17505,
+      "lines": 74,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "partner-distribution-cancel",
+      "methods": [
+        "POST"
+      ],
+      "line": 17583,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "export-csv",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT"
+      ],
+      "line": 17613,
+      "lines": 25150,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "export-csv",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT"
+      ],
+      "line": 17613,
+      "lines": 25150,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "export-csv",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT"
+      ],
+      "line": 17613,
+      "lines": 25150,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "export-csv",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT"
+      ],
+      "line": 17613,
+      "lines": 25150,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "employees-basic",
+      "methods": [
+        "GET"
+      ],
+      "line": 21204,
+      "lines": 4,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employees",
+      "methods": [
+        "GET"
+      ],
+      "line": 21209,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-statement",
+      "methods": [
+        "GET"
+      ],
+      "line": 21250,
+      "lines": 132,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-salaries",
+      "methods": [
+        "GET"
+      ],
+      "line": 21383,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-salary-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 21417,
+      "lines": 297,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-salary-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 21716,
+      "lines": 22,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-salary-deductions",
+      "methods": [
+        "GET"
+      ],
+      "line": 21740,
+      "lines": 9,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-salary-deduction-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 21750,
+      "lines": 34,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-salary-deduction-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 21785,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-attendance",
+      "methods": [
+        "GET"
+      ],
+      "line": 21813,
+      "lines": 49,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-clock",
+      "methods": [
+        "POST"
+      ],
+      "line": 21867,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-attendance-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 21903,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "attendance-sessions",
+      "methods": [
+        "GET"
+      ],
+      "line": 21952,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "attendance-session-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 21967,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "attendance-session-update/",
+      "methods": [
+        "POST"
+      ],
+      "line": 21991,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "attendance-session-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22008,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-attendance-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22014,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employees-stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 22028,
+      "lines": 75,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-advances",
+      "methods": [
+        "GET"
+      ],
+      "line": 22107,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-availability",
+      "methods": [
+        "GET"
+      ],
+      "line": 22137,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-advance-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 22146,
+      "lines": 76,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "drawer-employee-advance",
+      "methods": [
+        "POST"
+      ],
+      "line": 22228,
+      "lines": 77,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-advance-approve/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22306,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-advance-reject/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22312,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-advance-pay/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22318,
+      "lines": 21,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-advance-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22340,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-deductions",
+      "methods": [
+        "GET"
+      ],
+      "line": 22367,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-deduction-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 22383,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-deduction-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22399,
+      "lines": 22,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-bonuses",
+      "methods": [
+        "GET"
+      ],
+      "line": 22425,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-bonus-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 22441,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-bonus-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22457,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-deductions-apply",
+      "methods": [
+        "POST"
+      ],
+      "line": 22469,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-vacations",
+      "methods": [
+        "GET"
+      ],
+      "line": 22485,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-vacation-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 22506,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-vacation-approve/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22523,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-vacation-reject/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22542,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-vacation-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22548,
+      "lines": 5,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-salary-pay/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22557,
+      "lines": 95,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-update/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22656,
+      "lines": 104,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "technician-commissions",
+      "methods": [
+        "GET"
+      ],
+      "line": 22762,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-day-summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 22815,
+      "lines": 62,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "sales-commissions",
+      "methods": [
+        "GET"
+      ],
+      "line": 22879,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-sales-summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 22900,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "my-sales-target",
+      "methods": [
+        "GET"
+      ],
+      "line": 22943,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "employee-delete/",
+      "methods": [
+        "POST"
+      ],
+      "line": 22962,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "employee-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 22988,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "setup/status",
+      "methods": [
+        "GET"
+      ],
+      "line": 23041,
+      "lines": 7,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "setup/create-admin",
+      "methods": [
+        "POST"
+      ],
+      "line": 23050,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "auth/login",
+      "methods": [
+        "POST"
+      ],
+      "line": 23101,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "users/active",
+      "methods": [
+        "GET"
+      ],
+      "line": 23163,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "users",
+      "methods": [
+        "GET"
+      ],
+      "line": 23176,
+      "lines": 25,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "users",
+      "methods": [
+        "POST"
+      ],
+      "line": 23202,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "users/update-login",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23251,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "users",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23273,
+      "lines": 25,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "audit-log",
+      "methods": [
+        "GET"
+      ],
+      "line": 23300,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^users/\\d+/activity$",
+      "methods": [
+        "GET"
+      ],
+      "line": 23349,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "users/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23373,
+      "lines": 72,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "methods": [
+        "GET"
+      ],
+      "line": 23449,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23472,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^users/(\\d+)/permissions$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 23505,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "prefix",
+      "route": "users/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 23520,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "prefix",
+      "route": "invoice-number/",
+      "methods": [
+        "GET"
+      ],
+      "line": 23576,
+      "lines": 32,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "invoice-counters",
+      "methods": [
+        "GET"
+      ],
+      "line": 23610,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "invoice-counters/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23620,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "check-imei/",
+      "methods": [
+        "GET"
+      ],
+      "line": 23655,
+      "lines": 68,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "blacklist",
+      "methods": [
+        "GET"
+      ],
+      "line": 23725,
+      "lines": 27,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "blacklist",
+      "methods": [
+        "POST"
+      ],
+      "line": 23754,
+      "lines": 36,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "blacklist/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 23792,
+      "lines": 27,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "blacklist/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 23821,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "qr",
+      "methods": [
+        "GET"
+      ],
+      "line": 23901,
+      "lines": 13,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-track/enable",
+      "methods": [
+        "POST"
+      ],
+      "line": 23921,
+      "lines": 23,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "settings",
+      "methods": [
+        "GET"
+      ],
+      "line": 23945,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "settings",
+      "methods": [
+        "POST"
+      ],
+      "line": 23987,
+      "lines": 65,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "settings/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 24053,
+      "lines": 48,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-plans",
+      "methods": [
+        "POST"
+      ],
+      "line": 24107,
+      "lines": 78,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-plans",
+      "methods": [
+        "GET"
+      ],
+      "line": 24187,
+      "lines": 55,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^installment-plans/(\\d+)$",
+      "methods": [
+        "GET"
+      ],
+      "line": 24244,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^installment-pay/(\\d+)$",
+      "methods": [
+        "POST"
+      ],
+      "line": 24265,
+      "lines": 205,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^installment-update/(\\d+)$",
+      "methods": [
+        "POST"
+      ],
+      "line": 24482,
+      "lines": 102,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^installment-delete/(\\d+)$",
+      "methods": [
+        "POST"
+      ],
+      "line": 24594,
+      "lines": 69,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-create",
+      "methods": [
+        "POST"
+      ],
+      "line": 24664,
+      "lines": 147,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^installment-settle/(\\d+)$",
+      "methods": [
+        "POST"
+      ],
+      "line": 24813,
+      "lines": 70,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 24885,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-due",
+      "methods": [
+        "GET"
+      ],
+      "line": 24925,
+      "lines": 57,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "installment-breakdown",
+      "methods": [
+        "GET"
+      ],
+      "line": 24988,
+      "lines": 71,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouses",
+      "methods": [
+        "GET"
+      ],
+      "line": 25068,
+      "lines": 229,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "warehouses/",
+      "methods": [
+        "GET"
+      ],
+      "line": 25299,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouses",
+      "methods": [
+        "POST"
+      ],
+      "line": 25325,
+      "lines": 104,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "warehouses/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 25431,
+      "lines": 40,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "warehouses/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 25473,
+      "lines": 48,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "methods": [
+        "GET"
+      ],
+      "line": 25527,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouse-transfers",
+      "methods": [
+        "POST"
+      ],
+      "line": 25555,
+      "lines": 262,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouse-transfers/bulk",
+      "methods": [
+        "POST"
+      ],
+      "line": 25819,
+      "lines": 285,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "warehouse-transfers/",
+      "methods": [
+        "GET"
+      ],
+      "line": 26106,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "meta/accessories-columns",
+      "methods": [
+        "GET"
+      ],
+      "line": 26138,
+      "lines": 105,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "accessories/",
+      "methods": [
+        "GET"
+      ],
+      "line": 26245,
+      "lines": 30,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessories",
+      "methods": [
+        "POST"
+      ],
+      "line": 26277,
+      "lines": 169,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "assets-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 26457,
+      "lines": 130,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "accessories-bulk-import",
+      "methods": [
+        "POST"
+      ],
+      "line": 26591,
+      "lines": 141,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "accessories/average-prices",
+      "methods": [
+        "POST"
+      ],
+      "line": 26736,
+      "lines": 64,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "accessories/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 26802,
+      "lines": 72,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^accessories/\\d+/add-quantity$",
+      "methods": [
+        "POST"
+      ],
+      "line": 26876,
+      "lines": 53,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "accessories/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 26931,
+      "lines": 28,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "regex",
+      "route": "^accessories/\\d+/movements$",
+      "methods": [
+        "GET"
+      ],
+      "line": 26965,
+      "lines": 30,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-sales",
+      "methods": [
+        "GET"
+      ],
+      "line": 26997,
+      "lines": 73,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-sale",
+      "methods": [
+        "POST"
+      ],
+      "line": 27072,
+      "lines": 259,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-return",
+      "methods": [
+        "POST"
+      ],
+      "line": 27333,
+      "lines": 190,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-part-sale",
+      "methods": [
+        "POST"
+      ],
+      "line": 27525,
+      "lines": 289,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-pos-sales",
+      "methods": [
+        "GET"
+      ],
+      "line": 27816,
+      "lines": 128,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "money-transfer",
+      "methods": [
+        "POST"
+      ],
+      "line": 27950,
+      "lines": 162,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "money-transfers",
+      "methods": [
+        "GET"
+      ],
+      "line": 28114,
+      "lines": 41,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "money-transfers-summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 28157,
+      "lines": 32,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-wallets",
+      "methods": [
+        "GET"
+      ],
+      "line": 28196,
+      "lines": 96,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-wallet",
+      "methods": [
+        "POST"
+      ],
+      "line": 28294,
+      "lines": 30,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-wallet-adjust",
+      "methods": [
+        "POST"
+      ],
+      "line": 28326,
+      "lines": 73,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-create",
+      "methods": [
+        "POST"
+      ],
+      "line": 28401,
+      "lines": 123,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 28526,
+      "lines": 62,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-wallet-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 28590,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-list",
+      "methods": [
+        "GET"
+      ],
+      "line": 28625,
+      "lines": 64,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfer-breakdown",
+      "methods": [
+        "GET"
+      ],
+      "line": 28696,
+      "lines": 63,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-report",
+      "methods": [
+        "GET"
+      ],
+      "line": 28761,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-daily-report",
+      "methods": [
+        "GET"
+      ],
+      "line": 28795,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-closing-preview",
+      "methods": [
+        "GET"
+      ],
+      "line": 28808,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-close-shift",
+      "methods": [
+        "POST"
+      ],
+      "line": 28826,
+      "lines": 12,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-closings",
+      "methods": [
+        "GET"
+      ],
+      "line": 28840,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-closing",
+      "methods": [
+        "GET"
+      ],
+      "line": 28852,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-deferred-debtors",
+      "methods": [
+        "GET"
+      ],
+      "line": 28869,
+      "lines": 11,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-deferred-repay",
+      "methods": [
+        "POST"
+      ],
+      "line": 28882,
+      "lines": 16,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "transfers-deferred-repay-void",
+      "methods": [
+        "POST"
+      ],
+      "line": 28900,
+      "lines": 14,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "wa-status",
+      "methods": [
+        "GET"
+      ],
+      "line": 28928,
+      "lines": 10,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "wa-enqueue",
+      "methods": [
+        "POST"
+      ],
+      "line": 28941,
+      "lines": 69,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "marketing-audience",
+      "methods": [
+        "GET"
+      ],
+      "line": 29050,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "wa-campaign-add",
+      "methods": [
+        "POST"
+      ],
+      "line": 29108,
+      "lines": 49,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "wa-campaigns",
+      "methods": [
+        "GET"
+      ],
+      "line": 29159,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "wa-campaign-action",
+      "methods": [
+        "POST"
+      ],
+      "line": 29179,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "debtors",
+      "methods": [
+        "GET"
+      ],
+      "line": 29277,
+      "lines": 38,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "debtors/remind",
+      "methods": [
+        "POST"
+      ],
+      "line": 29318,
+      "lines": 126,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "shortages/summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 29452,
+      "lines": 6,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "shortages",
+      "methods": [
+        "GET"
+      ],
+      "line": 29460,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "shortages/catalog-search",
+      "methods": [
+        "GET"
+      ],
+      "line": 29477,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-orders",
+      "methods": [
+        "GET"
+      ],
+      "line": 29494,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-orders-save",
+      "methods": [
+        "POST"
+      ],
+      "line": 29515,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-orders-mark-sent",
+      "methods": [
+        "POST"
+      ],
+      "line": 29535,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-orders-delete",
+      "methods": [
+        "POST"
+      ],
+      "line": 29552,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "wallet-sms-list",
+      "methods": [
+        "GET"
+      ],
+      "line": 29580,
+      "lines": 61,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "wallet-sms-resolve",
+      "methods": [
+        "POST"
+      ],
+      "line": 29648,
+      "lines": 96,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-purchases",
+      "methods": [
+        "GET"
+      ],
+      "line": 29748,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-movements",
+      "methods": [
+        "GET"
+      ],
+      "line": 29797,
+      "lines": 183,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "accessory-movements",
+      "methods": [
+        "POST"
+      ],
+      "line": 29982,
+      "lines": 314,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "warehouse-items",
+      "methods": [
+        "GET"
+      ],
+      "line": 30302,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "warehouse-items/",
+      "methods": [
+        "GET"
+      ],
+      "line": 30337,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "methods": [
+        "GET"
+      ],
+      "line": 30382,
+      "lines": 78,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "methods": [
+        "GET"
+      ],
+      "line": 30462,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "purchase-invoices",
+      "methods": [
+        "POST"
+      ],
+      "line": 31291,
+      "lines": 17,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 31312,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+/cancel$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 31332,
+      "lines": 85,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^purchase-invoices/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 31419,
+      "lines": 107,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "regex",
+      "route": "^accessory-movements/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 31528,
+      "lines": 88,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "cash-drawer-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 31622,
+      "lines": 125,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "fix-old-returns",
+      "methods": [
+        "POST"
+      ],
+      "line": 31751,
+      "lines": 77,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "old-returns-status",
+      "methods": [
+        "GET"
+      ],
+      "line": 31830,
+      "lines": 44,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "drawer-wallets-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 31876,
+      "lines": 274,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "drawer-guard-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 32156,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "wallet-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 32176,
+      "lines": 65,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "dashboard-extra-profits",
+      "methods": [
+        "GET"
+      ],
+      "line": 32243,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "main-safe-balance",
+      "methods": [
+        "GET"
+      ],
+      "line": 32274,
+      "lines": 88,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "vat-report",
+      "methods": [
+        "GET"
+      ],
+      "line": 32371,
+      "lines": 74,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "safe-month-closings",
+      "methods": [
+        "GET"
+      ],
+      "line": 32456,
+      "lines": 39,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "safe-month-close",
+      "methods": [
+        "POST"
+      ],
+      "line": 32496,
+      "lines": 62,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "safe-month-reopen",
+      "methods": [
+        "POST"
+      ],
+      "line": 32559,
+      "lines": 38,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "zakat-business-snapshot",
+      "methods": [
+        "GET"
+      ],
+      "line": 32599,
+      "lines": 131,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "inventory-cost-changes",
+      "methods": [
+        "GET"
+      ],
+      "line": 32733,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "general-accounts-summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 32743,
+      "lines": 320,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "update-status",
+      "methods": [
+        "GET"
+      ],
+      "line": 33066,
+      "lines": 19,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "current-user-role",
+      "methods": [
+        "GET"
+      ],
+      "line": 33087,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "buy-device-from-customer",
+      "methods": [
+        "POST"
+      ],
+      "line": 33109,
+      "lines": 201,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "trade-in-device",
+      "methods": [
+        "POST"
+      ],
+      "line": 33313,
+      "lines": 124,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "safe-to-drawer-transfer",
+      "methods": [
+        "POST"
+      ],
+      "line": 33439,
+      "lines": 170,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/stats",
+      "methods": [
+        "GET"
+      ],
+      "line": 33664,
+      "lines": 63,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-details",
+      "methods": [
+        "GET"
+      ],
+      "line": 33731,
+      "lines": 266,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/kpis",
+      "methods": [
+        "GET"
+      ],
+      "line": 33999,
+      "lines": 133,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/summary",
+      "methods": [
+        "GET"
+      ],
+      "line": 34134,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/damaged-parts",
+      "methods": [
+        "GET"
+      ],
+      "line": 34216,
+      "lines": 89,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/day-report",
+      "methods": [
+        "GET"
+      ],
+      "line": 34306,
+      "lines": 97,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs",
+      "methods": [
+        "GET"
+      ],
+      "line": 34405,
+      "lines": 184,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/attachments",
+      "methods": [
+        "POST"
+      ],
+      "line": 34614,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs",
+      "methods": [
+        "POST"
+      ],
+      "line": 34635,
+      "lines": 210,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs-batch",
+      "methods": [
+        "POST"
+      ],
+      "line": 34851,
+      "lines": 210,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs-customer-suggest",
+      "methods": [
+        "GET"
+      ],
+      "line": 35067,
+      "lines": 34,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/by-barcode/",
+      "methods": [
+        "GET"
+      ],
+      "line": 35114,
+      "lines": 97,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "barcode-config",
+      "methods": [
+        "GET"
+      ],
+      "line": 35213,
+      "lines": 8,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "barcode-config/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 35223,
+      "lines": 36,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 35262,
+      "lines": 72,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 35336,
+      "lines": 27,
+      "suffixes": [
+        "/adjustments"
+      ],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 35365,
+      "lines": 70,
+      "suffixes": [
+        "/aggregates"
+      ],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 35437,
+      "lines": 120,
+      "suffixes": [
+        "/create-adjustment"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 35559,
+      "lines": 19,
+      "suffixes": [
+        "/events"
+      ],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 35580,
+      "lines": 37,
+      "suffixes": [
+        "/events"
+      ],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 35619,
+      "lines": 195,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs-warranty-check",
+      "methods": [
+        "GET"
+      ],
+      "line": 35857,
+      "lines": 33,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 35891,
+      "lines": 756,
+      "suffixes": [
+        "/status"
+      ],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 36650,
+      "lines": 203,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 36855,
+      "lines": 48,
+      "suffixes": [
+        "/payments"
+      ],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/client-batch-payment",
+      "methods": [
+        "POST"
+      ],
+      "line": 37073,
+      "lines": 66,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 37141,
+      "lines": 61,
+      "suffixes": [
+        "/payments"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 37283,
+      "lines": 54,
+      "suffixes": [
+        "/redeem-loyalty"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 37337,
+      "lines": 151,
+      "suffixes": [
+        "/total_cost"
+      ],
+      "hasTx": true,
+      "method": "PUT"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/invoice-number",
+      "methods": [
+        "GET"
+      ],
+      "line": 37494,
+      "lines": 30,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 37526,
+      "lines": 170,
+      "suffixes": [
+        "/generate-invoice"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/invoices",
+      "methods": [
+        "GET"
+      ],
+      "line": 37698,
+      "lines": 39,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/invoices/",
+      "methods": [
+        "GET"
+      ],
+      "line": 37739,
+      "lines": 43,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift/preview",
+      "methods": [
+        "GET"
+      ],
+      "line": 37788,
+      "lines": 68,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift/close",
+      "methods": [
+        "POST"
+      ],
+      "line": 37858,
+      "lines": 61,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift/closings",
+      "methods": [
+        "GET"
+      ],
+      "line": 37921,
+      "lines": 35,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-cash",
+      "methods": [
+        "GET"
+      ],
+      "line": 38034,
+      "lines": 18,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-fund",
+      "methods": [
+        "POST"
+      ],
+      "line": 38058,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-expense",
+      "methods": [
+        "POST"
+      ],
+      "line": 38089,
+      "lines": 39,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-suppliers",
+      "methods": [
+        "GET"
+      ],
+      "line": 38135,
+      "lines": 21,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/shift-supplier-payment",
+      "methods": [
+        "POST"
+      ],
+      "line": 38160,
+      "lines": 29,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/pending-commissions",
+      "methods": [
+        "GET"
+      ],
+      "line": 38191,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/pay-tech-commission",
+      "methods": [
+        "POST"
+      ],
+      "line": 38213,
+      "lines": 60,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "methods": [
+        "GET"
+      ],
+      "line": 38275,
+      "lines": 280,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/close-day",
+      "methods": [
+        "POST"
+      ],
+      "line": 38557,
+      "lines": 215,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repairs/open-day",
+      "methods": [
+        "POST"
+      ],
+      "line": 38774,
+      "lines": 187,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/day-locked/",
+      "methods": [
+        "GET"
+      ],
+      "line": 38963,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^repairs/(\\d+)/refund$",
+      "methods": [
+        "POST"
+      ],
+      "line": 38992,
+      "lines": 214,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-day-closings",
+      "methods": [
+        "GET"
+      ],
+      "line": 39212,
+      "lines": 20,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^repair-day-closings/(\\d+)/details$",
+      "methods": [
+        "GET"
+      ],
+      "line": 39234,
+      "lines": 118,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts",
+      "methods": [
+        "GET"
+      ],
+      "line": 39358,
+      "lines": 199,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts",
+      "methods": [
+        "POST"
+      ],
+      "line": 39559,
+      "lines": 82,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-bulk-import",
+      "methods": [
+        "POST"
+      ],
+      "line": 39646,
+      "lines": 124,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts/average-prices",
+      "methods": [
+        "POST"
+      ],
+      "line": 39775,
+      "lines": 63,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "methods": [
+        "GET"
+      ],
+      "line": 39843,
+      "lines": 38,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-purchases",
+      "methods": [
+        "GET"
+      ],
+      "line": 39883,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-movements",
+      "methods": [
+        "POST"
+      ],
+      "line": 39941,
+      "lines": 261,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^repair-parts-movements/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 40204,
+      "lines": 94,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "methods": [
+        "PUT"
+      ],
+      "line": 40300,
+      "lines": 80,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 40382,
+      "lines": 56,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "DELETE"
+    },
+    {
+      "kind": "prefix",
+      "route": "repair-parts/",
+      "methods": [
+        "POST"
+      ],
+      "line": 40440,
+      "lines": 32,
+      "suffixes": [
+        "/adjust"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "GET"
+      ],
+      "line": 40474,
+      "lines": 57,
+      "suffixes": [
+        "/parts"
+      ],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "repair-parts-sales",
+      "methods": [
+        "GET"
+      ],
+      "line": 40533,
+      "lines": 145,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 40680,
+      "lines": 104,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 40786,
+      "lines": 57,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 40850,
+      "lines": 50,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 40902,
+      "lines": 182,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 41092,
+      "lines": 76,
+      "suffixes": [
+        "/parts/damage-charge"
+      ],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "prefix",
+      "route": "repairs/",
+      "methods": [
+        "POST"
+      ],
+      "line": 41170,
+      "lines": 77,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "payment-wallets",
+      "methods": [
+        "GET"
+      ],
+      "line": 41253,
+      "lines": 59,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "payment-wallets",
+      "methods": [
+        "POST"
+      ],
+      "line": 41314,
+      "lines": 61,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "methods": [
+        "GET"
+      ],
+      "line": 41377,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 41403,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^payment-wallets/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 41450,
+      "lines": 45,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "bank-accounts",
+      "methods": [
+        "GET"
+      ],
+      "line": 41497,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "bank-accounts",
+      "methods": [
+        "POST"
+      ],
+      "line": 41525,
+      "lines": 71,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "exact",
+      "route": "bank-accounts/sync-wallets",
+      "methods": [
+        "POST"
+      ],
+      "line": 41598,
+      "lines": 44,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "methods": [
+        "GET"
+      ],
+      "line": 41644,
+      "lines": 24,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 41670,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^bank-accounts/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 41719,
+      "lines": 52,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "exact",
+      "route": "stocktakes",
+      "methods": [
+        "GET"
+      ],
+      "line": 41777,
+      "lines": 55,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "methods": [
+        "GET"
+      ],
+      "line": 41834,
+      "lines": 26,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "exact",
+      "route": "stocktakes",
+      "methods": [
+        "POST"
+      ],
+      "line": 41862,
+      "lines": 146,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items$",
+      "methods": [
+        "GET"
+      ],
+      "line": 42010,
+      "lines": 66,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/items/\\d+$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 42078,
+      "lines": 72,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count$",
+      "methods": [
+        "POST"
+      ],
+      "line": 42152,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/count-batch$",
+      "methods": [
+        "POST"
+      ],
+      "line": 42204,
+      "lines": 15,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/status$",
+      "methods": [
+        "PUT"
+      ],
+      "line": 42221,
+      "lines": 83,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "PUT"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/zero-uncounted$",
+      "methods": [
+        "POST"
+      ],
+      "line": 42306,
+      "lines": 38,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/commit-counted$",
+      "methods": [
+        "POST"
+      ],
+      "line": 42348,
+      "lines": 145,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/complete$",
+      "methods": [
+        "POST"
+      ],
+      "line": 42494,
+      "lines": 159,
+      "suffixes": [],
+      "hasTx": true,
+      "method": "POST"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+$",
+      "methods": [
+        "DELETE"
+      ],
+      "line": 42655,
+      "lines": 34,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "DELETE"
+    },
+    {
+      "kind": "regex",
+      "route": "^stocktakes/\\d+/variance-report$",
+      "methods": [
+        "GET"
+      ],
+      "line": 42691,
+      "lines": 47,
+      "suffixes": [],
+      "hasTx": false,
+      "method": "GET"
+    }
+  ],
+  "routes": [
+    {
+      "route": "license/machine-id",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2428
+      ]
+    },
+    {
+      "route": "license/activate",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2442
+      ]
+    },
+    {
+      "route": "license/transfer-info",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2460
+      ]
+    },
+    {
+      "route": "license/transfer",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2479
+      ]
+    },
+    {
+      "route": "restore/claim",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2504
+      ]
+    },
+    {
+      "route": "restore/cloud-list",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2552
+      ]
+    },
+    {
+      "route": "restore/download",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2573
+      ]
+    },
+    {
+      "route": "restore/reset-request",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2605
+      ]
+    },
+    {
+      "route": "restore/reset-confirm",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2616
+      ]
+    },
+    {
+      "route": "restore/status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2632
+      ]
+    },
+    {
+      "route": "restore/cancel",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2636
+      ]
+    },
+    {
+      "route": "auth/owner-login",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2721
+      ]
+    },
+    {
+      "route": "auth/owner-reset/request",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2785
+      ]
+    },
+    {
+      "route": "auth/owner-reset/verify",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2796
+      ]
+    },
+    {
+      "route": "auth/owner-reset/apply",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2820
+      ]
+    },
+    {
+      "route": "license/start-trial",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        2853
+      ]
+    },
+    {
+      "route": "license/trial-status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2896
+      ]
+    },
+    {
+      "route": "license/status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2909
+      ]
+    },
+    {
+      "route": "license/addons",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2936
+      ]
+    },
+    {
+      "route": "license/check-user-limit",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2942
+      ]
+    },
+    {
+      "route": "api/network/client-info",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        2979
+      ]
+    },
+    {
+      "route": "api/network/connected-clients",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3048
+      ]
+    },
+    {
+      "route": "api/network/register-client",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3090
+      ]
+    },
+    {
+      "route": "api/network/pairing-pin",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3188
+      ]
+    },
+    {
+      "route": "api/network/pairing-pin/regenerate",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3199
+      ]
+    },
+    {
+      "route": "api/network/client-heartbeat",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3227
+      ]
+    },
+    {
+      "route": "api/network/rename-client",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3246
+      ]
+    },
+    {
+      "route": "api/network/remove-client",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3266
+      ]
+    },
+    {
+      "route": "api/network/block-client",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3284
+      ]
+    },
+    {
+      "route": "api/network/local-ips",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3304
+      ]
+    },
+    {
+      "route": "api/network/current-config",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3335
+      ]
+    },
+    {
+      "route": "api/network/configure",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3356
+      ]
+    },
+    {
+      "route": "api/network/test-connection",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3366
+      ]
+    },
+    {
+      "route": "api/network/ping",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3427
+      ]
+    },
+    {
+      "route": "api/network/discover",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3446
+      ]
+    },
+    {
+      "route": "api/sync/check",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3573
+      ]
+    },
+    {
+      "route": "api/sync/timestamps",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3593
+      ]
+    },
+    {
+      "route": "api/lock/acquire",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3605
+      ]
+    },
+    {
+      "route": "api/lock/release",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3633
+      ]
+    },
+    {
+      "route": "api/lock/check",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3657
+      ]
+    },
+    {
+      "route": "api/lock/list",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3675
+      ]
+    },
+    {
+      "route": "settings/check-setup",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3695
+      ]
+    },
+    {
+      "route": "system-info",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3716
+      ]
+    },
+    {
+      "route": "create-backup",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3791
+      ]
+    },
+    {
+      "route": "cloud-backup/status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3821
+      ]
+    },
+    {
+      "route": "cloud-backup/upload-now",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3838
+      ]
+    },
+    {
+      "route": "backup-history",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        3861
+      ]
+    },
+    {
+      "route": "clear-all-data",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        3906
+      ]
+    },
+    {
+      "route": "settings/first-setup",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4034
+      ]
+    },
+    {
+      "route": "users/setup-admin",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4087
+      ]
+    },
+    {
+      "route": "held-invoices",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4203
+      ]
+    },
+    {
+      "route": "auth/verify",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4341
+      ]
+    },
+    {
+      "route": "auth/verify-admin",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4386
+      ]
+    },
+    {
+      "route": "session",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4404
+      ]
+    },
+    {
+      "route": "session/keepalive",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4422
+      ]
+    },
+    {
+      "route": "sessions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4454
+      ]
+    },
+    {
+      "route": "session-terminate",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        4485
+      ]
+    },
+    {
+      "route": "summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4526
+      ]
+    },
+    {
+      "route": "global-device-search",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4562
+      ]
+    },
+    {
+      "route": "inventory",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4625
+      ]
+    },
+    {
+      "route": "inventory-groups",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4917
+      ]
+    },
+    {
+      "route": "inventory-min-stock",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        4963,
+        4966
+      ]
+    },
+    {
+      "route": "inventory-group-units",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        4979
+      ]
+    },
+    {
+      "route": "inventory-skus-of",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5001
+      ]
+    },
+    {
+      "route": "inventory-sku-by-code",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5007
+      ]
+    },
+    {
+      "route": "inventory-locations",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5019
+      ]
+    },
+    {
+      "route": "inventory-stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5035
+      ]
+    },
+    {
+      "route": "check-wallet-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5112
+      ]
+    },
+    {
+      "route": "integrity-check",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5133
+      ]
+    },
+    {
+      "route": "check-cash-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5147
+      ]
+    },
+    {
+      "route": "verify-admin",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5173
+      ]
+    },
+    {
+      "route": "pos-purchase",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5258
+      ]
+    },
+    {
+      "route": "^devices/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "lines": [
+        5420,
+        5430
+      ]
+    },
+    {
+      "route": "^devices/\\d+/scrap$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5457
+      ]
+    },
+    {
+      "route": "^accessories/\\d+/damage$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5485
+      ]
+    },
+    {
+      "route": "^repair-parts/\\d+/damage$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5515
+      ]
+    },
+    {
+      "route": "damaged-items",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5545
+      ]
+    },
+    {
+      "route": "device-brands",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5575
+      ]
+    },
+    {
+      "route": "devices",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5586
+      ]
+    },
+    {
+      "route": "accessories",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        5623,
+        26277
+      ]
+    },
+    {
+      "route": "quick-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        5810
+      ]
+    },
+    {
+      "route": "sales",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        5923
+      ]
+    },
+    {
+      "route": "repair-parts-sales-feed",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6102
+      ]
+    },
+    {
+      "route": "sales-general-feed",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6237
+      ]
+    },
+    {
+      "route": "sales-return-fees",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6385
+      ]
+    },
+    {
+      "route": "sales-general-stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6399
+      ]
+    },
+    {
+      "route": "purchases-feed",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6506
+      ]
+    },
+    {
+      "route": "purchases-feed-details",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6653
+      ]
+    },
+    {
+      "route": "item-purchases-stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6726
+      ]
+    },
+    {
+      "route": "item-ledger",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        6861
+      ]
+    },
+    {
+      "route": "reports-pricing-margin",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        7242
+      ]
+    },
+    {
+      "route": "sell",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        7309
+      ]
+    },
+    {
+      "route": "invoice-seller",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        7603
+      ]
+    },
+    {
+      "route": "pos-checkout",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        7666
+      ]
+    },
+    {
+      "route": "invoices",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        7949
+      ]
+    },
+    {
+      "route": "return-lookup/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        8143
+      ]
+    },
+    {
+      "route": "invoice-by-code/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        8192
+      ]
+    },
+    {
+      "route": "invoice/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        8234
+      ]
+    },
+    {
+      "route": "return-invoice",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        8496
+      ]
+    },
+    {
+      "route": "edit-invoice-item",
+      "kind": "exact",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        9235
+      ]
+    },
+    {
+      "route": "return-sale",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        9707
+      ]
+    },
+    {
+      "route": "cancel-sale",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        9850
+      ]
+    },
+    {
+      "route": "delete-sale",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        9921
+      ]
+    },
+    {
+      "route": "archive-device",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        10000
+      ]
+    },
+    {
+      "route": "delete-device",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        10020
+      ]
+    },
+    {
+      "route": "device/",
+      "kind": "prefix",
+      "methods": [
+        "DELETE"
+      ],
+      "lines": [
+        10068
+      ]
+    },
+    {
+      "route": "purchase-returns",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10109
+      ]
+    },
+    {
+      "route": "accessory-purchase-returns",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10197
+      ]
+    },
+    {
+      "route": "repair-parts-purchase-returns",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10241
+      ]
+    },
+    {
+      "route": "purchases",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10296
+      ]
+    },
+    {
+      "route": "inventory-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        10413
+      ]
+    },
+    {
+      "route": "inventory-bulk-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        10524
+      ]
+    },
+    {
+      "route": "product-search",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10748
+      ]
+    },
+    {
+      "route": "repair-part-history/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10781
+      ]
+    },
+    {
+      "route": "accessory-history/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10828
+      ]
+    },
+    {
+      "route": "device-history/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        10868
+      ]
+    },
+    {
+      "route": "update-device",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        10946
+      ]
+    },
+    {
+      "route": "devices/average-prices",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        11068
+      ]
+    },
+    {
+      "route": "purchase-attachments",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        11148,
+        11165
+      ]
+    },
+    {
+      "route": "purchase-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        11192
+      ]
+    },
+    {
+      "route": "purchase-edit",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        11467
+      ]
+    },
+    {
+      "route": "^purchases/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "DELETE"
+      ],
+      "lines": [
+        11709
+      ]
+    },
+    {
+      "route": "bulk-purchase-reverse",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        11804
+      ]
+    },
+    {
+      "route": "purchase-return",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        11873
+      ]
+    },
+    {
+      "route": "accessory-purchase-return",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        12080
+      ]
+    },
+    {
+      "route": "repair-parts-purchase-return",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        12446
+      ]
+    },
+    {
+      "route": "clients/top",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        12640
+      ]
+    },
+    {
+      "route": "clients",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        12692
+      ]
+    },
+    {
+      "route": "clients-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        12926
+      ]
+    },
+    {
+      "route": "clients-bulk-import",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        12978
+      ]
+    },
+    {
+      "route": "clients-update",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13047
+      ]
+    },
+    {
+      "route": "clients-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13125
+      ]
+    },
+    {
+      "route": "clients-payment",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13185
+      ]
+    },
+    {
+      "route": "loyalty-summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        13329
+      ]
+    },
+    {
+      "route": "loyalty-transactions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        13354
+      ]
+    },
+    {
+      "route": "loyalty-redeem",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13366
+      ]
+    },
+    {
+      "route": "loyalty-adjust",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13455
+      ]
+    },
+    {
+      "route": "clients-payout",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13483
+      ]
+    },
+    {
+      "route": "account-adjustment-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13717
+      ]
+    },
+    {
+      "route": "account-adjustments",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        13774
+      ]
+    },
+    {
+      "route": "account-adjustment-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        13812
+      ]
+    },
+    {
+      "route": "client-statement",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        13859
+      ]
+    },
+    {
+      "route": "client-recent",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        13870
+      ]
+    },
+    {
+      "route": "cash-ledger",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        13965,
+        14042
+      ]
+    },
+    {
+      "route": "suppliers",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14104
+      ]
+    },
+    {
+      "route": "suppliers-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14206
+      ]
+    },
+    {
+      "route": "suppliers-bulk-import",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14247
+      ]
+    },
+    {
+      "route": "suppliers-update",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14312
+      ]
+    },
+    {
+      "route": "suppliers-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14359
+      ]
+    },
+    {
+      "route": "suppliers-payment",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14449
+      ]
+    },
+    {
+      "route": "supplier-transactions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14608
+      ]
+    },
+    {
+      "route": "supplier-payments",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14729
+      ]
+    },
+    {
+      "route": "supplier-sales-report",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14761
+      ]
+    },
+    {
+      "route": "branches",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14928
+      ]
+    },
+    {
+      "route": "branches/current",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        14936
+      ]
+    },
+    {
+      "route": "branches-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14942
+      ]
+    },
+    {
+      "route": "branches-update",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        14978
+      ]
+    },
+    {
+      "route": "branches/join-token",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        15028
+      ]
+    },
+    {
+      "route": "branches/set-sync-token",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15046
+      ]
+    },
+    {
+      "route": "branches/join",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15127
+      ]
+    },
+    {
+      "route": "branches-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15202
+      ]
+    },
+    {
+      "route": "branches/join-code",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15356
+      ]
+    },
+    {
+      "route": "branches/join-preview",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15406
+      ]
+    },
+    {
+      "route": "branches/join-by-code",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15447
+      ]
+    },
+    {
+      "route": "branches/set-device",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15658
+      ]
+    },
+    {
+      "route": "branch-transfers/items",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        15743
+      ]
+    },
+    {
+      "route": "branch-transfers/my-warehouses",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        15775
+      ]
+    },
+    {
+      "route": "branch-transfers/send-sku",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15790
+      ]
+    },
+    {
+      "route": "branch-transfers/send",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        15841
+      ]
+    },
+    {
+      "route": "branch-search",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        15957
+      ]
+    },
+    {
+      "route": "branch-requests/create",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16020
+      ]
+    },
+    {
+      "route": "branch-requests/outgoing",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16061
+      ]
+    },
+    {
+      "route": "branch-requests/incoming",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16067
+      ]
+    },
+    {
+      "route": "branch-requests/incoming-count",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16074
+      ]
+    },
+    {
+      "route": "branch-requests/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16084,
+        16097
+      ]
+    },
+    {
+      "route": "branch-scope",
+      "kind": "exact",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "lines": [
+        16118,
+        16126
+      ]
+    },
+    {
+      "route": "branch-scopes",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16132
+      ]
+    },
+    {
+      "route": "branch-transfers/incoming",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16166
+      ]
+    },
+    {
+      "route": "branch-transfers/in-transit",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16181
+      ]
+    },
+    {
+      "route": "branch-transfers/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16195
+      ]
+    },
+    {
+      "route": "branch-sync/status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16384
+      ]
+    },
+    {
+      "route": "sync/cloud-accuracy",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16394
+      ]
+    },
+    {
+      "route": "branch-sync/now",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16405
+      ]
+    },
+    {
+      "route": "partners",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16417
+      ]
+    },
+    {
+      "route": "partner-monthly-draw-set",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16427
+      ]
+    },
+    {
+      "route": "partner-draws-due",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16442
+      ]
+    },
+    {
+      "route": "partner-draws",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16447
+      ]
+    },
+    {
+      "route": "partner-draw-pay",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16462
+      ]
+    },
+    {
+      "route": "partner-draw-cancel",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16503
+      ]
+    },
+    {
+      "route": "partners-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16519
+      ]
+    },
+    {
+      "route": "partners-update",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16610
+      ]
+    },
+    {
+      "route": "partners-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16662
+      ]
+    },
+    {
+      "route": "partner-transactions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        16712
+      ]
+    },
+    {
+      "route": "partner-transaction-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16740
+      ]
+    },
+    {
+      "route": "partner-calculate-profits",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        16855
+      ]
+    },
+    {
+      "route": "partner-confirm-distribution",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        17223
+      ]
+    },
+    {
+      "route": "partner-statement",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        17364
+      ]
+    },
+    {
+      "route": "partner-distributions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        17480
+      ]
+    },
+    {
+      "route": "partner-distribution-pay",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        17505
+      ]
+    },
+    {
+      "route": "partner-distribution-cancel",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        17583
+      ]
+    },
+    {
+      "route": "export-csv",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE",
+        "PUT"
+      ],
+      "lines": [
+        17613,
+        17613,
+        17613,
+        17613
+      ]
+    },
+    {
+      "route": "employees-basic",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21204
+      ]
+    },
+    {
+      "route": "employees",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21209
+      ]
+    },
+    {
+      "route": "employee-statement",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21250
+      ]
+    },
+    {
+      "route": "employee-salaries",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21383
+      ]
+    },
+    {
+      "route": "employee-salary-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21417
+      ]
+    },
+    {
+      "route": "employee-salary-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21716
+      ]
+    },
+    {
+      "route": "employee-salary-deductions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21740
+      ]
+    },
+    {
+      "route": "employee-salary-deduction-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21750
+      ]
+    },
+    {
+      "route": "employee-salary-deduction-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21785
+      ]
+    },
+    {
+      "route": "employee-attendance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21813
+      ]
+    },
+    {
+      "route": "employee-clock",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21867
+      ]
+    },
+    {
+      "route": "employee-attendance-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21903
+      ]
+    },
+    {
+      "route": "attendance-sessions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        21952
+      ]
+    },
+    {
+      "route": "attendance-session-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21967
+      ]
+    },
+    {
+      "route": "attendance-session-update/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        21991
+      ]
+    },
+    {
+      "route": "attendance-session-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22008
+      ]
+    },
+    {
+      "route": "employee-attendance-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22014
+      ]
+    },
+    {
+      "route": "employees-stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22028
+      ]
+    },
+    {
+      "route": "employee-advances",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22107
+      ]
+    },
+    {
+      "route": "employee-availability",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22137
+      ]
+    },
+    {
+      "route": "employee-advance-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22146
+      ]
+    },
+    {
+      "route": "drawer-employee-advance",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22228
+      ]
+    },
+    {
+      "route": "employee-advance-approve/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22306
+      ]
+    },
+    {
+      "route": "employee-advance-reject/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22312
+      ]
+    },
+    {
+      "route": "employee-advance-pay/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22318
+      ]
+    },
+    {
+      "route": "employee-advance-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22340
+      ]
+    },
+    {
+      "route": "employee-deductions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22367
+      ]
+    },
+    {
+      "route": "employee-deduction-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22383
+      ]
+    },
+    {
+      "route": "employee-deduction-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22399
+      ]
+    },
+    {
+      "route": "employee-bonuses",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22425
+      ]
+    },
+    {
+      "route": "employee-bonus-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22441
+      ]
+    },
+    {
+      "route": "employee-bonus-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22457
+      ]
+    },
+    {
+      "route": "employee-deductions-apply",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22469
+      ]
+    },
+    {
+      "route": "employee-vacations",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22485
+      ]
+    },
+    {
+      "route": "employee-vacation-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22506
+      ]
+    },
+    {
+      "route": "employee-vacation-approve/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22523
+      ]
+    },
+    {
+      "route": "employee-vacation-reject/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22542
+      ]
+    },
+    {
+      "route": "employee-vacation-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22548
+      ]
+    },
+    {
+      "route": "employee-salary-pay/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22557
+      ]
+    },
+    {
+      "route": "employee-update/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22656
+      ]
+    },
+    {
+      "route": "technician-commissions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22762
+      ]
+    },
+    {
+      "route": "employee-day-summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22815
+      ]
+    },
+    {
+      "route": "sales-commissions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22879
+      ]
+    },
+    {
+      "route": "employee-sales-summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22900
+      ]
+    },
+    {
+      "route": "my-sales-target",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        22943
+      ]
+    },
+    {
+      "route": "employee-delete/",
+      "kind": "prefix",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22962
+      ]
+    },
+    {
+      "route": "employee-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        22988
+      ]
+    },
+    {
+      "route": "setup/status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23041
+      ]
+    },
+    {
+      "route": "setup/create-admin",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        23050
+      ]
+    },
+    {
+      "route": "auth/login",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        23101
+      ]
+    },
+    {
+      "route": "users/active",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23163
+      ]
+    },
+    {
+      "route": "users",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "lines": [
+        23176,
+        23202,
+        23273
+      ]
+    },
+    {
+      "route": "users/update-login",
+      "kind": "exact",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        23251
+      ]
+    },
+    {
+      "route": "audit-log",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23300
+      ]
+    },
+    {
+      "route": "^users/\\d+/activity$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23349
+      ]
+    },
+    {
+      "route": "users/",
+      "kind": "prefix",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        23373,
+        23520
+      ]
+    },
+    {
+      "route": "^users/(\\d+)/permissions$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        23449,
+        23472,
+        23505
+      ]
+    },
+    {
+      "route": "invoice-number/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23576
+      ]
+    },
+    {
+      "route": "invoice-counters",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23610
+      ]
+    },
+    {
+      "route": "invoice-counters/",
+      "kind": "prefix",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        23620
+      ]
+    },
+    {
+      "route": "check-imei/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23655
+      ]
+    },
+    {
+      "route": "blacklist",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        23725,
+        23754
+      ]
+    },
+    {
+      "route": "blacklist/",
+      "kind": "prefix",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        23792,
+        23821
+      ]
+    },
+    {
+      "route": "qr",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        23901
+      ]
+    },
+    {
+      "route": "repair-track/enable",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        23921
+      ]
+    },
+    {
+      "route": "settings",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        23945,
+        23987
+      ]
+    },
+    {
+      "route": "settings/",
+      "kind": "prefix",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        24053
+      ]
+    },
+    {
+      "route": "installment-plans",
+      "kind": "exact",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "lines": [
+        24107,
+        24187
+      ]
+    },
+    {
+      "route": "^installment-plans/(\\d+)$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        24244
+      ]
+    },
+    {
+      "route": "^installment-pay/(\\d+)$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        24265
+      ]
+    },
+    {
+      "route": "^installment-update/(\\d+)$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        24482
+      ]
+    },
+    {
+      "route": "^installment-delete/(\\d+)$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        24594
+      ]
+    },
+    {
+      "route": "installment-create",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        24664
+      ]
+    },
+    {
+      "route": "^installment-settle/(\\d+)$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        24813
+      ]
+    },
+    {
+      "route": "installment-stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        24885
+      ]
+    },
+    {
+      "route": "installment-due",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        24925
+      ]
+    },
+    {
+      "route": "installment-breakdown",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        24988
+      ]
+    },
+    {
+      "route": "warehouses",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        25068,
+        25325
+      ]
+    },
+    {
+      "route": "warehouses/",
+      "kind": "prefix",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        25299,
+        25431,
+        25473
+      ]
+    },
+    {
+      "route": "warehouse-transfers",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        25527,
+        25555
+      ]
+    },
+    {
+      "route": "warehouse-transfers/bulk",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        25819
+      ]
+    },
+    {
+      "route": "warehouse-transfers/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        26106
+      ]
+    },
+    {
+      "route": "meta/accessories-columns",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        26138
+      ]
+    },
+    {
+      "route": "accessories/",
+      "kind": "prefix",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        26245,
+        26802,
+        26931
+      ]
+    },
+    {
+      "route": "assets-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        26457
+      ]
+    },
+    {
+      "route": "accessories-bulk-import",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        26591
+      ]
+    },
+    {
+      "route": "accessories/average-prices",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        26736
+      ]
+    },
+    {
+      "route": "^accessories/\\d+/add-quantity$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        26876
+      ]
+    },
+    {
+      "route": "^accessories/\\d+/movements$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        26965
+      ]
+    },
+    {
+      "route": "accessory-sales",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        26997
+      ]
+    },
+    {
+      "route": "accessory-sale",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        27072
+      ]
+    },
+    {
+      "route": "accessory-return",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        27333
+      ]
+    },
+    {
+      "route": "repair-part-sale",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        27525
+      ]
+    },
+    {
+      "route": "repair-parts-pos-sales",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        27816
+      ]
+    },
+    {
+      "route": "money-transfer",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        27950
+      ]
+    },
+    {
+      "route": "money-transfers",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28114
+      ]
+    },
+    {
+      "route": "money-transfers-summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28157
+      ]
+    },
+    {
+      "route": "transfer-wallets",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28196
+      ]
+    },
+    {
+      "route": "transfer-wallet",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28294
+      ]
+    },
+    {
+      "route": "transfer-wallet-adjust",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28326
+      ]
+    },
+    {
+      "route": "transfer-create",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28401
+      ]
+    },
+    {
+      "route": "transfer-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28526
+      ]
+    },
+    {
+      "route": "transfer-wallet-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28590
+      ]
+    },
+    {
+      "route": "transfers-list",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28625
+      ]
+    },
+    {
+      "route": "transfer-breakdown",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28696
+      ]
+    },
+    {
+      "route": "transfers-report",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28761
+      ]
+    },
+    {
+      "route": "transfers-daily-report",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28795
+      ]
+    },
+    {
+      "route": "transfers-closing-preview",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28808
+      ]
+    },
+    {
+      "route": "transfers-close-shift",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28826
+      ]
+    },
+    {
+      "route": "transfers-closings",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28840
+      ]
+    },
+    {
+      "route": "transfers-closing",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28852
+      ]
+    },
+    {
+      "route": "transfers-deferred-debtors",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28869
+      ]
+    },
+    {
+      "route": "transfers-deferred-repay",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28882
+      ]
+    },
+    {
+      "route": "transfers-deferred-repay-void",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28900
+      ]
+    },
+    {
+      "route": "wa-status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        28928
+      ]
+    },
+    {
+      "route": "wa-enqueue",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        28941
+      ]
+    },
+    {
+      "route": "marketing-audience",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29050
+      ]
+    },
+    {
+      "route": "wa-campaign-add",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29108
+      ]
+    },
+    {
+      "route": "wa-campaigns",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29159
+      ]
+    },
+    {
+      "route": "wa-campaign-action",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29179
+      ]
+    },
+    {
+      "route": "debtors",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29277
+      ]
+    },
+    {
+      "route": "debtors/remind",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29318
+      ]
+    },
+    {
+      "route": "shortages/summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29452
+      ]
+    },
+    {
+      "route": "shortages",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29460
+      ]
+    },
+    {
+      "route": "shortages/catalog-search",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29477
+      ]
+    },
+    {
+      "route": "purchase-orders",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29494
+      ]
+    },
+    {
+      "route": "purchase-orders-save",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29515
+      ]
+    },
+    {
+      "route": "purchase-orders-mark-sent",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29535
+      ]
+    },
+    {
+      "route": "purchase-orders-delete",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29552
+      ]
+    },
+    {
+      "route": "wallet-sms-list",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29580
+      ]
+    },
+    {
+      "route": "wallet-sms-resolve",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        29648
+      ]
+    },
+    {
+      "route": "accessory-purchases",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        29748
+      ]
+    },
+    {
+      "route": "accessory-movements",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        29797,
+        29982
+      ]
+    },
+    {
+      "route": "warehouse-items",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        30302
+      ]
+    },
+    {
+      "route": "warehouse-items/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        30337
+      ]
+    },
+    {
+      "route": "purchase-invoices",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        30382,
+        31291
+      ]
+    },
+    {
+      "route": "^purchase-invoices/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        30462,
+        31312,
+        31419
+      ]
+    },
+    {
+      "route": "^purchase-invoices/\\d+/cancel$",
+      "kind": "regex",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        31332
+      ]
+    },
+    {
+      "route": "^accessory-movements/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "DELETE"
+      ],
+      "lines": [
+        31528
+      ]
+    },
+    {
+      "route": "cash-drawer-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        31622
+      ]
+    },
+    {
+      "route": "fix-old-returns",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        31751
+      ]
+    },
+    {
+      "route": "old-returns-status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        31830
+      ]
+    },
+    {
+      "route": "drawer-wallets-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        31876
+      ]
+    },
+    {
+      "route": "drawer-guard-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32156
+      ]
+    },
+    {
+      "route": "wallet-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32176
+      ]
+    },
+    {
+      "route": "dashboard-extra-profits",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32243
+      ]
+    },
+    {
+      "route": "main-safe-balance",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32274
+      ]
+    },
+    {
+      "route": "vat-report",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32371
+      ]
+    },
+    {
+      "route": "safe-month-closings",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32456
+      ]
+    },
+    {
+      "route": "safe-month-close",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        32496
+      ]
+    },
+    {
+      "route": "safe-month-reopen",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        32559
+      ]
+    },
+    {
+      "route": "zakat-business-snapshot",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32599
+      ]
+    },
+    {
+      "route": "inventory-cost-changes",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32733
+      ]
+    },
+    {
+      "route": "general-accounts-summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        32743
+      ]
+    },
+    {
+      "route": "update-status",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        33066
+      ]
+    },
+    {
+      "route": "current-user-role",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        33087
+      ]
+    },
+    {
+      "route": "buy-device-from-customer",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        33109
+      ]
+    },
+    {
+      "route": "trade-in-device",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        33313
+      ]
+    },
+    {
+      "route": "safe-to-drawer-transfer",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        33439
+      ]
+    },
+    {
+      "route": "repairs/stats",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        33664
+      ]
+    },
+    {
+      "route": "repairs/shift-details",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        33731
+      ]
+    },
+    {
+      "route": "repairs/kpis",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        33999
+      ]
+    },
+    {
+      "route": "repairs/summary",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        34134
+      ]
+    },
+    {
+      "route": "repairs/damaged-parts",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        34216
+      ]
+    },
+    {
+      "route": "repairs/day-report",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        34306
+      ]
+    },
+    {
+      "route": "repairs",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        34405,
+        34635
+      ]
+    },
+    {
+      "route": "repairs/attachments",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        34614
+      ]
+    },
+    {
+      "route": "repairs-batch",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        34851
+      ]
+    },
+    {
+      "route": "repairs-customer-suggest",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        35067
+      ]
+    },
+    {
+      "route": "repairs/by-barcode/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        35114
+      ]
+    },
+    {
+      "route": "barcode-config",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        35213
+      ]
+    },
+    {
+      "route": "barcode-config/",
+      "kind": "prefix",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        35223
+      ]
+    },
+    {
+      "route": "repairs/",
+      "kind": "prefix",
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        35262,
+        35336,
+        35365,
+        35437,
+        35559,
+        35580,
+        35619,
+        35891,
+        36650,
+        36855,
+        37141,
+        37283,
+        37337,
+        37526,
+        40474,
+        40680,
+        40786,
+        40850,
+        40902,
+        41092,
+        41170
+      ]
+    },
+    {
+      "route": "repairs-warranty-check",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        35857
+      ]
+    },
+    {
+      "route": "repairs/client-batch-payment",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        37073
+      ]
+    },
+    {
+      "route": "repairs/invoice-number",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        37494
+      ]
+    },
+    {
+      "route": "repairs/invoices",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        37698
+      ]
+    },
+    {
+      "route": "repairs/invoices/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        37739
+      ]
+    },
+    {
+      "route": "repairs/shift/preview",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        37788
+      ]
+    },
+    {
+      "route": "repairs/shift/close",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        37858
+      ]
+    },
+    {
+      "route": "repairs/shift/closings",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        37921
+      ]
+    },
+    {
+      "route": "repairs/shift-cash",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        38034
+      ]
+    },
+    {
+      "route": "repairs/shift-fund",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38058
+      ]
+    },
+    {
+      "route": "repairs/shift-expense",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38089
+      ]
+    },
+    {
+      "route": "repairs/shift-suppliers",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        38135
+      ]
+    },
+    {
+      "route": "repairs/shift-supplier-payment",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38160
+      ]
+    },
+    {
+      "route": "repairs/pending-commissions",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        38191
+      ]
+    },
+    {
+      "route": "repairs/pay-tech-commission",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38213
+      ]
+    },
+    {
+      "route": "repairs/close-day",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        38275,
+        38557
+      ]
+    },
+    {
+      "route": "repairs/open-day",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38774
+      ]
+    },
+    {
+      "route": "repairs/day-locked/",
+      "kind": "prefix",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        38963
+      ]
+    },
+    {
+      "route": "^repairs/(\\d+)/refund$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        38992
+      ]
+    },
+    {
+      "route": "repair-day-closings",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        39212
+      ]
+    },
+    {
+      "route": "^repair-day-closings/(\\d+)/details$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        39234
+      ]
+    },
+    {
+      "route": "repair-parts",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        39358,
+        39559
+      ]
+    },
+    {
+      "route": "repair-parts-bulk-import",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        39646
+      ]
+    },
+    {
+      "route": "repair-parts/average-prices",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        39775
+      ]
+    },
+    {
+      "route": "repair-parts-movements",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        39843,
+        39941
+      ]
+    },
+    {
+      "route": "repair-parts-purchases",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        39883
+      ]
+    },
+    {
+      "route": "^repair-parts-movements/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "DELETE"
+      ],
+      "lines": [
+        40204
+      ]
+    },
+    {
+      "route": "repair-parts/",
+      "kind": "prefix",
+      "methods": [
+        "PUT",
+        "DELETE",
+        "POST"
+      ],
+      "lines": [
+        40300,
+        40382,
+        40440
+      ]
+    },
+    {
+      "route": "repair-parts-sales",
+      "kind": "exact",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        40533
+      ]
+    },
+    {
+      "route": "payment-wallets",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        41253,
+        41314
+      ]
+    },
+    {
+      "route": "^payment-wallets/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        41377,
+        41403,
+        41450
+      ]
+    },
+    {
+      "route": "bank-accounts",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        41497,
+        41525
+      ]
+    },
+    {
+      "route": "bank-accounts/sync-wallets",
+      "kind": "exact",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        41598
+      ]
+    },
+    {
+      "route": "^bank-accounts/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "lines": [
+        41644,
+        41670,
+        41719
+      ]
+    },
+    {
+      "route": "stocktakes",
+      "kind": "exact",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "lines": [
+        41777,
+        41862
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "GET",
+        "DELETE"
+      ],
+      "lines": [
+        41834,
+        42655
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/items$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        42010
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/items/\\d+$",
+      "kind": "regex",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        42078
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/count$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        42152
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/count-batch$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        42204
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/status$",
+      "kind": "regex",
+      "methods": [
+        "PUT"
+      ],
+      "lines": [
+        42221
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/zero-uncounted$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        42306
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/commit-counted$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        42348
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/complete$",
+      "kind": "regex",
+      "methods": [
+        "POST"
+      ],
+      "lines": [
+        42494
+      ]
+    },
+    {
+      "route": "^stocktakes/\\d+/variance-report$",
+      "kind": "regex",
+      "methods": [
+        "GET"
+      ],
+      "lines": [
+        42691
+      ]
+    }
+  ]
+}

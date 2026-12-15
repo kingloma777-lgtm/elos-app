@@ -1,0 +1,53 @@
+<%- include('../partials/panel-head', {
+  title: 'استرداد دفعة',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>استرداد دفعة</h1>
+    <div class="sub"><%= payment.shop_name %> · دفعة #<%= payment.id %></div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/op/accounts/<%= payment.account_id %>">رجوع</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="section-card">
+  <dl class="kv">
+    <dt>المبلغ</dt><dd><%= helpers.money(payment.amount_egp) %> ج.م</dd>
+    <dt>الطريقة</dt><dd><%= prices.payment_methods[payment.method] ? prices.payment_methods[payment.method].label_ar : payment.method %></dd>
+    <dt>المرجع</dt><dd class="mono"><%= payment.reference %></dd>
+    <dt>الاستلام</dt><dd><%= helpers.dateTime(payment.received_at) %></dd>
+    <dt>العمر</dt><dd><%= ageDays %> يوم</dd>
+    <dt>النافذة</dt><dd><%= windowDays %> يوم</dd>
+    <dt>الحالة</dt><dd><span class="badge badge-<%= payment.state %>"><%= payment.state %></span></dd>
+  </dl>
+</div>
+
+<% if (!eligible) { %>
+<div class="alert alert-error">
+  الاسترداد مش متاح للدفعة دي: إما عدّت <%= windowDays %> يوم، أو إنها مستردة بالفعل.
+</div>
+<% } %>
+
+<form class="section-card mt-1" method="post" action="/op/payments/<%= payment.id %>/refund">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <div class="field">
+    <label for="reason">السبب (مطلوب)</label>
+    <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500"
+      placeholder="مثال: طلب استرداد خلال المدة، الترخيص ما اشتغلش"><%= reason %></textarea>
+  </div>
+  <label class="check-row mt-1">
+    <input type="checkbox" name="confirm" value="yes" />
+    <span>أيوه، سجّل الاسترداد.</span>
+  </label>
+  <div class="actions mt-12">
+    <button class="btn btn-danger" type="submit" <%= eligible ? '' : 'disabled' %>>تأكيد الاسترداد</button>
+    <a class="btn btn-ghost" href="/op/accounts/<%= payment.account_id %>">إلغاء</a>
+  </div>
+</form>
+
+<%- include('../partials/panel-foot') %>

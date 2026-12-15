@@ -1,0 +1,53 @@
+{
+  "report": "ELOS-AUDIT-P3-FINAL",
+  "captured_at": "2026-12-13T00:35:00+02:00",
+  "code_integrity": {
+    "elos_app": {
+      "head": "68831910cbcfb6c0e85ded2c57f7e47aa1f31c87",
+      "dirty_lines": 0,
+      "expected_head": "68831910cbcfb6c0e85ded2c57f7e47aa1f31c87",
+      "verdict": "PASS"
+    },
+    "temo_web": {
+      "head": "48f67920f65b3171bc5c58d7b2bdaf3b8390f65f",
+      "dirty_lines": 0,
+      "verdict": "PASS"
+    },
+    "installed_app_modified": false,
+    "registry_modified": false
+  },
+  "database_integrity": {
+    "path": "D:/ELOS_Data/elos.db",
+    "size_bytes": 2527232,
+    "size_unchanged": true,
+    "integrity_check": "ok",
+    "table_count": 114,
+    "tables_with_identical_row_counts": 112,
+    "sha256_baseline": "1c3be991faeb114c0b9c9e7bf08790259650efa78c2774c3a1dce37fab382553",
+    "sha256_final": "438adf5a7485a5f9139c902a135371149e6721b86901e5eac5241faa15b7b9b4",
+    "drift": [
+      { "table": "sync_outbox", "baseline": 20, "final": 22, "delta": 2 },
+      { "table": "sync_state", "baseline": 17, "final": 18, "delta": 1 }
+    ],
+    "drift_cause": "Written by the ORIGINAL application's sync engine (supabase-sync.js:4654 sets sync_state '__p1_full_ok'); the rebuilt codebase contains no such write. Not produced by any audit business write.",
+    "business_tables_changed": 0,
+    "verdict": "DEVIATION_DISCLOSED_NO_BUSINESS_IMPACT",
+    "corrective_action_taken": false
+  },
+  "environment_a": {
+    "booted": false,
+    "blocker": "reg.exe blocked by sandbox program blacklist",
+    "evidence": "logs/original-launch-attempt.log",
+    "call_chain": [
+      "main/platform.js:310 ACTIVATION_REG_KEY",
+      "main/platform.js:317 queryActivationRegistry -> reg query",
+      "main/platform.js:327 writeActivationRegistry -> reg add",
+      "license.js:160 writeActivationRegistry('TS')",
+      "license.js:165 queryActivationRegistry('TS')",
+      "license.js:356 queryActivationRegistry('MachineId')",
+      "license.js:374 writeActivationRegistry('MachineId')"
+    ]
+  },
+  "repair_started": false,
+  "status": "awaiting_review"
+}

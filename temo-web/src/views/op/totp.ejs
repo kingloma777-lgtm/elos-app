@@ -1,0 +1,89 @@
+<%- include('../partials/panel-head', {
+  title: 'التحقق بخطوتين',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>التحقق بخطوتين</h1>
+    <div class="sub">طبقة تانية فوق كلمة السر، بتطبيق مصادقة على تليفونك. الحساب ده بيحكم المحلات كلها.</div>
+  </div>
+</div>
+
+<% if (locals.error) { %>
+<div class="alert alert-error"><%= error %></div>
+<% } %>
+
+<% if (locals.newCodes) { %>
+<div class="section-card">
+  <h2>أكواد الاسترجاع</h2>
+  <div class="alert alert-warn mt-1">
+    دي أكواد الاسترجاع العشرة. كل واحد بيشتغل مرة واحدة. احفظهم دلوقتي في مكان آمن —
+    مش هيظهروا تاني، والداتابيز فيها الهاش بس.
+  </div>
+  <ul class="code-list mt-1">
+    <% newCodes.forEach(function (code) { %>
+    <li class="mono"><%= code %></li>
+    <% }); %>
+  </ul>
+  <div class="actions mt-1">
+    <button class="btn btn-sm btn-ghost" type="button" data-print>طباعة</button>
+    <a class="btn btn-sm" href="/op">تمام، حفظتهم</a>
+  </div>
+</div>
+
+<% } else if (!factor) { %>
+<div class="section-card">
+  <p>التحقق بخطوتين مش مفعّل على الحساب ده.</p>
+  <p class="sub">لما تفعّله، هتحتاج رمز من تطبيق المصادقة (Google Authenticator أو أي تطبيق TOTP) مع كل دخول.</p>
+  <form method="post" action="/op/totp/start">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <button class="btn" type="submit">ابدأ التفعيل</button>
+  </form>
+</div>
+
+<% } else if (!factor.confirmed_at) { %>
+<div class="section-card">
+  <h2>خطوة ١ — ضيف السر في التطبيق</h2>
+  <p class="sub">الصق السر يدويًا، أو استخدم الرابط لو التطبيق بيقبل otpauth.</p>
+  <dl class="kv">
+    <dt>السر</dt><dd class="mono"><%= secretGrouped %></dd>
+    <dt>الرابط</dt><dd class="mono break"><%= uri %></dd>
+  </dl>
+
+  <h2 class="mt-2">خطوة ٢ — أكّد برمز</h2>
+  <p class="sub">اكتب الرمز اللي التطبيق بيعرضه دلوقتي. مش هنفعّل الحماية قبل ما نتأكد إن التطبيق شايل السر فعلًا.</p>
+  <form method="post" action="/op/totp/confirm">
+    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+    <div class="field">
+      <label for="code">الرمز</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required autofocus />
+    </div>
+    <button class="btn mt-1" type="submit">تأكيد وتفعيل</button>
+  </form>
+</div>
+
+<% } else { %>
+<div class="section-card">
+  <div class="alert alert-ok">التحقق بخطوتين مفعّل على الحساب ده.</div>
+  <p class="sub">أكواد استرجاع متبقية: <strong><%= remainingCodes %></strong> من ١٠.
+    <% if (remainingCodes <= 3) { %>قرّب يخلصوا — أوقف التفعيل وابدأه تاني عشان تطلع عشرة جداد.<% } %>
+  </p>
+  <details class="mt-1">
+    <summary>إيقاف التحقق بخطوتين</summary>
+    <p class="sub">ده بيضعّف الحساب. محتاج كلمة السر للتأكيد.</p>
+    <form method="post" action="/op/totp/disable">
+      <input type="hidden" name="_csrf" value="<%= csrf %>" />
+      <div class="field">
+        <label for="password">كلمة السر</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button class="btn btn-sm mt-1" type="submit">أوقف التفعيل</button>
+    </form>
+  </details>
+</div>
+<% } %>
+
+<%- include('../partials/panel-foot') %>
