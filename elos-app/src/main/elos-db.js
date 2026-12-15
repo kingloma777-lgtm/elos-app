@@ -1598,10 +1598,16 @@ const ROUTES = {
     async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
   },
 
-  // GET /purchase-invoices — db.js:30382 · التفصيل `purchase-invoices/<id>` في DYNAMIC
+  // GET /purchase-invoices — db.js:30430 (4.3.1) · التفصيل `purchase-invoices/<id>` في DYNAMIC
+  // البوابة المركزية تقبل purchases|accessories، والمعالج نفسه يطلب
+  // accessories/read صراحةً (db.js:30434) — فالمحصلة accessories وحدها.
   'purchase-invoices': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.purchaseInvoices(url)); },
+    async run(ctx, _request, url) {
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'accessories', 'GET');
+      if (denial) return fail(denial.error, denial.status);
+      return json(ctx.views.purchaseInvoices(url));
+    },
   },
 
   // GET /partners — db.js:16417 · مصفوفة، أو صفًّا واحدًا مع `?id=`
@@ -2458,6 +2464,25 @@ const notImplemented = (route) =>
  * هو المسار في كل مكان آخر (العدّاد، الصلاحيات، خريطة المسارات).
  */
 const ROUTES_METHOD = {
+  // purchase-returns بلا فحص طريقة عندهم (db.js:10140) — أي فعل يصل نفس
+  // المعالج القرائي. البوابة المركزية تفرض purchases/read لأي فعل (بند
+  // السجل يحمل الفعل صراحةً)، فلا كتابة ولا حذف فعلي هنا.
+  'POST purchase-returns': {
+    method: 'POST',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'PUT purchase-returns': {
+    method: 'PUT',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'DELETE purchase-returns': {
+    method: 'DELETE',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'PATCH purchase-returns': {
+    method: 'PATCH',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
   // POST /stocktakes — db.js:41862 · إنشاء جرد (مدير). هنا لا في `ROUTES` لأن
   // `stocktakes` مسجَّل بفعل GET (قائمة)، وهذا فعل ثانٍ على المسار نفسه.
   'POST stocktakes': {
@@ -2680,7 +2705,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.add(p));
+      return json(ctx.suppliers.add(p, actorOf(ctx)));
     },
   },
 
@@ -2689,10 +2714,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.update(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-      }));
+      return json(ctx.suppliers.update(p, actorOf(ctx)));
     },
   },
 
@@ -2701,7 +2723,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.suppliers.remove(p, actorOf(ctx)));
     },
   },
 
@@ -2710,7 +2732,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.bulkImport(p));
+      return json(ctx.suppliers.bulkImport(p, actorOf(ctx)));
     },
   },
 
@@ -4803,6 +4825,35 @@ function createElosDb(deps) {
       if (d.second) params[d.second] = Number(m[2]);
       return Object.assign({}, spec, { params });
     }
+
+    // الشراء من البائع بأفعاله الثلاثة — نسخة من توزيع الأصل
+    // (`db/held-purchases.js:handle` عبر db.js:4209): المسار كله بحروف
+    // صغيرة عندهم (db.js:2354)، والمعرّف يُفحص قبل الفعل (غير الرقمي
+    // 400 validation)، والفعل يُقرأ من المقطع الثالث وحده فالمقاطع
+    // الزائدة بعده لا تمنع التنفيذ، وما عدا ذلك يسقط لآخر المعالج
+    // فيردّ 404 `Route not found` لا 501.
+    const heldPurchaseParts = name.toLowerCase().split('/');
+    if (heldPurchaseParts[0] === 'held-purchases' && heldPurchaseParts.length >= 3) {
+      const id = Number(heldPurchaseParts[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return {
+          method,
+          params: {},
+          async run() { return json({ error: 'رقم الطلب غير صحيح', error_code: 'validation' }, 400); },
+        };
+      }
+      const action = heldPurchaseParts[2] || '';
+      const key = action === 'context' && method === 'GET' ? 'held-purchase-context'
+        : action === 'pay' && method === 'POST' ? 'held-purchase-pay'
+          : action === 'cancel' && method === 'POST' ? 'held-purchase-cancel' : null;
+      if (key) return Object.assign({}, DYNAMIC_ROUTES[key], { params: { id } });
+      const lower = name.toLowerCase();
+      return {
+        method,
+        params: {},
+        async run() { return fail(`Route not found: ${lower}`, 404); },
+      };
+    }
     return null;
   }
 
@@ -4853,17 +4904,50 @@ function createElosDb(deps) {
       session = auth.session(request.headers.get('x-session-id'));
       if (!session) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
 
+      // صفّ مرآة في `users` لمستخدم الجلسة: `audit_log.user_id` مفتاح خارجي
+      // إليه، وبلا الصفّ تسقط نسبة التدقيق لغير المدير (user_id=NULL).
+      try {
+        const uid = Number(session.userId);
+        if (Number.isInteger(uid) && uid > 0) {
+          ctx.app.db.prepare(
+            `INSERT OR IGNORE INTO users (id, username, password_hash, role, is_active)
+             VALUES (?, ?, '!', ?, 1)`
+          ).run(uid, String(session.username || ('user' + uid)),
+            ['admin', 'cashier', 'viewer'].includes(session.role) ? session.role : 'cashier');
+        }
+      } catch (_e) { /* المرآة لا تمنع الطلب */ }
+
       // إعفاءات الأصل الصريحة (db.js:4179-4187) — انظر `AUTHZ_SKIP`.
       if (!AUTHZ_SKIP.has(route) && !route.startsWith('setup/')) {
         const denial = authz.check(session.permissions, route, method);
-        if (denial) return fail(denial.error, denial.status);
+        if (denial) {
+          // db.js:4193 — الرفض نفسه يُدقَّق.
+          try {
+            ctx.app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+              .run('PERMISSION_DENIED',
+                JSON.stringify({ username: session.username, route, method }),
+                Number.isInteger(Number(session.userId)) && Number(session.userId) > 0 ? Number(session.userId) : null);
+          } catch (_e) { /* السجل لا يغيّر الرفض */ }
+          return fail(denial.error, denial.status);
+        }
       }
     }
 
     const spec = resolve(route, method);
 
     if (!spec) {
+      // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
+      // فيردّ `404 Route not found: <route مُصغَّر>`.
+      if (/^(suppliers-payment|supplier-transactions|supplier-payments|supplier-sales-report)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
       counter(route, method, 'stub');
+      // مسارات مشتريات/موردين منفَّذة بطريقة أخرى: الأصل يسقط لآخر
+      // المعالج فيردّ 404 Route not found (db.js:42943) لا 501.
+      if (['purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import', 'suppliers-update', 'suppliers-delete'].includes(route)) {
+        return fail(`Route not found: ${route}`, 404);
+      }
       return notImplemented(route);
     }
 
@@ -4873,13 +4957,50 @@ function createElosDb(deps) {
     }
 
     counter(route, method, 'implemented');
+    const mutating = /^(POST|PUT|PATCH|DELETE)$/.test(method);
+    const dbConn = ctx.app && ctx.app.db;
+    const lastSafeEventId = () => {
+      try { return dbConn.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM safe_negative_events').get().m || 0; }
+      catch (_e) { return 0; }
+    };
+    const safeEventBefore = mutating && dbConn ? lastSafeEventId() : 0;
     try {
       // فرع المستخدم يتقدّم على فرع الجهاز — يُضبط قبل التنفيذ مباشرةً،
       // وكل أجسام مسارات القراءة متزامنة فلا يتسلّل طلب بينهما.
       if (ctx.views && typeof ctx.views.useBranch === 'function') {
         ctx.views.useBranch(session ? session.branchId : 0);
       }
-      return await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      const response = await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      // تحذير allow_warn عندهم header على الرد الناجح: أحداث الرصيد
+      // السالب التي سببها هذا الطلب وحده (db/safe-negative-guard.js).
+      if (mutating && dbConn && response.status >= 200 && response.status < 300) {
+        try {
+          const events = dbConn.prepare(
+            'SELECT * FROM safe_negative_events WHERE id > ? ORDER BY id'
+          ).all(safeEventBefore);
+          if (events.length) {
+            const names = { cash: 'الكاش', mobile_wallet: 'المحفظة الإلكترونية', bank: 'الحساب البنكي' };
+            const last = new Map();
+            for (const ev of events) last.set(ev.wallet_id ? `id:${ev.wallet_id}` : `type:${ev.wallet_type}`, ev);
+            const parts = [];
+            for (const ev of last.values()) {
+              let label = names[ev.wallet_type] || ev.wallet_type || 'المحفظة';
+              if (ev.wallet_id) {
+                const w = dbConn.prepare('SELECT name FROM payment_wallets WHERE id = ?').get(ev.wallet_id);
+                if (w && w.name) label = w.name;
+              }
+              const bal = Number(ev.balance_after || 0).toLocaleString('en-US', {
+                minimumFractionDigits: 2, maximumFractionDigits: 2,
+              });
+              parts.push(`«${label}» بقى ${bal} ج.م`);
+            }
+            const headers = new Headers(response.headers);
+            headers.set('x-elos-safe-warning', encodeURIComponent('⚠️ رصيد الخزنة بالسالب: ' + parts.join(' · ')));
+            return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+          }
+        } catch (_e) { /* التحذير لا يمنع الرد */ }
+      }
+      return response;
     } catch (err) {
       return asResponse(err);
     } finally {
