@@ -500,12 +500,12 @@ const ROUTES = {
   // ونُسقط الباقي — بدل أن نُرسل إكسسوارًا فيُعرض بطاقةَ جهاز كما حدث
   // أول مرة (سبعة صفوف، سبع بطاقات «جهاز»).
   'inventory': {
-    method: 'GET',
+    // db.js:4642 has no method check — POST/PUT/DELETE return the list too.
+    method: '*',
     async run(ctx, request, url) {
-      // شاشة التقارير تطلب شكلين لا قائمة: `report_summary=true` و`page`.
-      // نُجيبها من طبقة القراءة؛ وما عدا ذلك يبقى على شريحتنا كما كان.
-      // الحرس على وجود الطبقة: مجموعة اختبار الجسر (t75) تبني `ctx` بلا
-      // `views`، وسقوط النداء هناك كان سيحوّل مسارًا يعمل إلى خطأ 500.
+      if (ctx.views && typeof ctx.views.inventoryList === 'function') {
+        return json(ctx.views.inventoryList(url));
+      }
       const report = ctx.views && typeof ctx.views.inventoryReport === 'function'
         ? ctx.views.inventoryReport(url)
         : null;
@@ -832,7 +832,11 @@ const ROUTES = {
   // GET /accessory-movements — db.js:29797 · am.* + أسماء الوصلات
   'accessory-movements': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.accessoryMovements(url)); },
+    async run(ctx, _request, url) {
+      const r = ctx.views.accessoryMovements(url);
+      if (r && r.__status) return fail(r.error, r.__status);
+      return json(r);
+    },
   },
 
   // GET /warehouses — db.js:25068 · {warehouses:[…]}
@@ -850,12 +854,13 @@ const ROUTES = {
   // GET /device-brands — db.js:5575 · مصفوفة نصوص
   'device-brands': {
     method: 'GET',
-    async run(ctx) { return json(ctx.views.deviceBrands()); },
+    async run(ctx, _request, url) { return json(ctx.views.deviceBrands(url)); },
   },
 
   // GET /inventory-stats — db.js:5035 · {count, totalCost, totalExpectedPrice}
   'inventory-stats': {
-    method: 'GET',
+    // الأصل بلا شرط طريقة (db.js:5052): أي فعل يردّ الإحصائيات.
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.inventoryStats(url)); },
   },
 
@@ -1141,6 +1146,8 @@ const ROUTES = {
   'shortages': {
     method: 'GET',
     async run(ctx, _request, url) {
+      const kind = url.searchParams.get('kind') || 'all';
+      if (!SHORTAGE_KINDS.includes(kind)) return fail('نوع غير معروف', 400);
       const canCost = authz.check(ctx.session ? ctx.session.permissions : null, 'purchases', 'GET') === null;
       return json(ctx.views.shortages(url, canCost));
     },
@@ -1554,7 +1561,13 @@ const ROUTES = {
   // GET /warehouse-items — db.js:30302 · `{items}`
   'warehouse-items': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.warehouseItems(url)); },
+    async run(ctx, _request, url) {
+      // الأصل يفحص inventory:read داخل المعالج فوق بوابة warehouses
+      // العامة (db.js:30355) — الصلاحيتان معًا مطلوبتان فعليًا.
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'inventory', 'GET');
+      if (denial) return fail(denial.error, denial.status);
+      return json(ctx.views.warehouseItems(url));
+    },
   },
 
   // GET /accessory-purchases — db.js:29748
@@ -2616,12 +2629,28 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.warehouses.bulkTransfer(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-        branchId: ctx.session ? ctx.session.branchId : null,
-      }));
+      try {
+        return json(ctx.warehouses.bulkTransfer(p, {
+          userId: ctx.session ? ctx.session.userId : null,
+          username: ctx.session ? ctx.session.username : null,
+          branchId: ctx.session ? ctx.session.branchId : null,
+        }));
+      } catch (e) {
+        // سلوك الأصل: posInt يرمي Response فيبتلعه catch المعالج
+        // ويردّ 500 بجسم فارغ (db.js:25868+26239) — مُبلَّغ ومُطابَق.
+        const field = e && e.details && e.details.field;
+        if ((field === 'from_warehouse_id' || field === 'to_warehouse_id')
+          && e.details.route === 'input') return json({}, 500);
+        throw e;
+      }
     },
+  },
+
+  // GET warehouse-transfers/bulk عندهم يطابق warehouse-transfers/:id
+  // فيرمي posInt('bulk') داخل catch فيردّ 500 فارغًا (db.js:26196).
+  'GET warehouse-transfers/bulk': {
+    method: 'GET',
+    async run() { return json({}, 500); },
   },
 
   // POST /accessory-purchase-return — db.js:12080 · شكلان: `movement_id`
@@ -3213,64 +3242,25 @@ const ROUTES_METHOD = {
     },
   },
 
-  // POST /accessory-movements — db.js:29982 · تسجيل حركة إكسسوار.
-  //
-  // البوابة تضمن قبل الوصول إلى هنا: جلسة، ثم `accessories` بفعل `write`
-  // (قاعدة البادئة `accessory-movements` في `authz.gen.json`) — وهو نفس ما
-  // يفعله الأصل نصًّا: `requirePermission(authCheck.session, 'accessories', 'write')`
-  // في db.js:29986. لا توسيع ولا استثناء.
-  //
-  // **الكاتب واحد**: `ctx.day.purchaseStock` هو من يحرّك الكمية ويكتب الحركة
-  // في معاملة واحدة. لا نسخة ثانية هنا تكرّر تحديث المخزون.
-  //
-  // ما لا يُنفَّذ بعد يُرفض بـ501 مسمّى: أنواع الحركة غير التوريد لها في
-  // الأصل أثر مالي مختلف (درج + خزنة + دين عميل) — db.js:30203 وما بعدها.
-  // ردّ 200 بحركة ناقصة الأثر أسوأ من 501 صريح.
+  // POST /accessory-movements — db.js:30030 · تسجيل حركة إكسسوار بكل
+  // أنواعها (purchase بأثره المالي، sale بدرجه وخزنته، وغيرها كمية فقط).
+  // البوابة تضمن قبل الوصول: جلسة + `accessories/write` كما في الأصل.
   'POST accessory-movements': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const type = String(p.type === undefined || p.type === null ? 'purchase' : p.type).trim();
-
-      if (!['purchase', 'in'].includes(type)) {
-        return json({
-          error: `نوع الحركة «${type}» غير منفّذ بعد على هذا المسار — المنفّذ: purchase وin (توريد المخزون)`,
-          code: 'NOT_IMPLEMENTED',
-          route: 'POST accessory-movements',
-          type,
-        }, 501);
-      }
-
-      const r = ctx.day.purchaseStock({
-        itemId: p.accessory_id,
-        quantity: p.quantity,
-        unitCost: p.unit_price,
-        type,
-        totalPrice: p.total_price === undefined ? null : p.total_price,
-        supplierId: p.supplier_id === undefined ? null : p.supplier_id,
-        clientId: p.client_id === undefined ? null : p.client_id,
-        paidNow: p.paid_amount === undefined ? null : p.paid_amount,
-        paymentMethod: p.payment_method,
-        walletId: p.wallet_id === undefined ? null : p.wallet_id,
-        notes: p.notes,
-        reason: p.reason,
-        referenceType: p.reference_type || 'manual',
-        referenceId: p.reference_id === undefined ? null : p.reference_id,
-        warehouseId: p.warehouse_id === undefined ? null : p.warehouse_id,
-        location: p.location,
+      try {
+        return json(ctx.accessories.movementCreate(p, {
         userId: ctx.session ? ctx.session.userId : null,
         username: ctx.session ? ctx.session.username : null,
-        weightedAvg: p.use_weighted_avg === true,
-        branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
-      });
-
-      return json({
-        success: true,
-        message: 'تم تسجيل الحركة بنجاح',
-        new_quantity: r.newQuantity,
-        balanceWarning: r.balanceWarning,
-        supplierDebt: r.supplierDebt,
-      });
+          branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
+        }));
+      } catch (err) {
+        // posInt/reqStr عندهم يرميان Response يلتقطه catch المعالج فيردّ
+        // 500 بجسم فارغ — نفس الشكل هنا.
+        if (err && err.message === '') return json({}, 500);
+        throw err;
+      }
     },
   },
 
@@ -3803,8 +3793,9 @@ const DYNAMIC = [
   // والنوع يُصغَّر (`SALE` يعمل)؛ `lower` يفعل الثاني هنا.
   { re: /^invoice-number\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-number', raw: true, lower: true },
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
-  { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
-  { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
+  { re: /^accessory-history\/([^/]+)$/, method: 'GET', key: 'accessory-history', raw: true },
+  { re: /^accessory-movements\/(\d+)$/, method: 'DELETE', key: 'accessory-movement-delete' },
+  { re: /^device-history\/([^/]+)$/, method: 'GET', key: 'device-history', raw: true },
   { re: /^repair-part-history\/([^/]+)$/, method: 'GET', key: 'repair-part-history', raw: true },
   { re: /^invoice\/([^/]+)$/, method: 'GET', key: 'invoice', raw: true },
   // ── الإكسسوارات بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ──────
@@ -3856,7 +3847,7 @@ const DYNAMIC = [
   { re: /^warehouses\/(\d+)$/, method: 'PUT', key: 'warehouse-update' },
   { re: /^warehouses\/(\d+)$/, method: 'DELETE', key: 'warehouse-delete' },
   { re: /^warehouse-transfers\/(\d+)$/, method: 'GET', key: 'warehouse-transfer-detail' },
-  { re: /^warehouse-items\/(\d+)$/, method: 'GET', key: 'warehouse-items-detail' },
+  { re: /^warehouse-items\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'warehouse-items-detail', raw: true },
   // ── الموظفون بمعرّف — db.js:21716 · 21785 · 22014 · 22306 · 22312 · 22318
   //    · 22340 · 22399 · 22457 · 22523 · 22542 · 22548 · 22557 · 22656 · 22962 ──
   //    كلها POST بمعرّف في المقطع الثاني، فالاسم هو ما يميّزها لا الفعل.
@@ -4176,6 +4167,22 @@ const DYNAMIC_ROUTES = {
     },
   },
 
+  // DELETE /accessory-movements/:id — db.js:31576 · حذف توريد سريع بعكس
+  // كامل، للمديرين فقط (البوابة: accessories/delete، والداخل: admin).
+  'accessory-movement-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      const r = ctx.accessories.movementDelete(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+        role: ctx.session ? ctx.session.role : null,
+        branchId: ctx.session && ctx.session.branchId ? ctx.session.branchId : 1,
+      });
+      if (r && r.status && r.body) return json(r.body, r.status);
+      return json(r);
+    },
+  },
+
   // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ─────────────
 
   // PUT /repair-parts/:id — db.js:40300 · جزئي
@@ -4291,7 +4298,14 @@ const DYNAMIC_ROUTES = {
 
   'warehouse-items-detail': {
     method: 'GET',
-    async run(ctx) { return json(ctx.warehouses.warehouseItems(ctx.params.id)); },
+    async run(ctx, _request, url) {
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'inventory', 'GET');
+      if (denial) return fail(denial.error, denial.status);
+      const id = parseInt(ctx.params.id, 10);
+      // posInt عندهم يرمي Response يبتلعه catch فيردّ 500 فارغًا.
+      if (!Number.isFinite(id) || id <= 0) return json({}, 500);
+      return json(ctx.warehouses.warehouseItems(id, url));
+    },
   },
 
   // ── الإكسسوار بمعرّف — db.js:26245 · 26802 · 26865 · 26931 ────────
@@ -5040,7 +5054,7 @@ function createElosDb(deps) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
       // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
-      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number)(\/|$)/.test(route)
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|stocktakes)(\/|$)/.test(route)
         || /^repair-parts(\/|$)/.test(route)
         || /^repair-parts-(bulk-import|movements)(\/|$)/.test(route)
         || /^repair-part-history(\/|$)/.test(route)
@@ -5100,13 +5114,32 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
+      // عائلات الإكسسوار/التجميع (batch10): فعل خاطئ يسقط لآخر db.js
+      // فيردّ 404 — إلا accessories/average-prices بغير POST فيلتقطه
+      // معالج accessories/:id فيردّ 500 بجسم فارغ (posInt يرمي Response).
+      if (route === 'accessories/average-prices') {
+        counter(route, method, 'implemented');
+        return json({}, 500);
+      }
+      if (/^(accessories-bulk-import|accessory-movements|accessory-history|inventory-groups|inventory-group-units|inventory-skus-of|inventory-locations|product-search)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       counter(route, method, 'stub');
       // مسارات منفَّذة بطريقة أخرى: الأصل يسقط لآخر المعالج فيردّ
       // 404 Route not found لا 501.
       if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist',
         'purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import',
-        'suppliers-update', 'suppliers-delete'].includes(route)
-        || route.startsWith('blacklist/')) {
+        'suppliers-update', 'suppliers-delete',
+        'inventory-add', 'inventory-bulk-add', 'archive-device', 'device-brands',
+        'devices/average-prices', 'check-imei',
+        'inventory-min-stock', 'damaged-items', 'warehouses', 'warehouse-items',
+        'shortages', 'shortages/summary', 'shortages/catalog-search',
+        'warehouse-transfers/bulk'].includes(route)
+        || route.startsWith('blacklist/')
+        || route.startsWith('check-imei/')
+        || route.startsWith('device-history/')
+        || route.startsWith('warehouse-items/')) {
         return fail(`Route not found: ${route}`, 404);
       }
       return notImplemented(route);

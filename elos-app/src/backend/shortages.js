@@ -27,6 +27,7 @@ const { readSetting, currentBranchId } = require('./settings');
 const ACC_SHORT_BASE = (p = '') => `(${p}status IS NULL OR ${p}status != 'inactive') AND COALESCE(${p}is_active, 1) = 1`;
 const ACC_OUT = (p = '') => `${p}quantity <= 0`;
 const ACC_LOW = (p = '') => `${p}quantity > 0 AND ${p}quantity <= COALESCE(${p}min_stock, 5)`;
+const PART_ACTIVE = (p = '') => `COALESCE(${p}is_active, 1) = 1`;
 const PART_OUT = (p = '') => `${p}qty <= 0`;
 const PART_LOW = (p = '') => `${p}qty > 0 AND ${p}min_qty > 0 AND ${p}qty <= ${p}min_qty`;
 
@@ -207,7 +208,7 @@ function shortageItems(conn, opts) {
     const qc = q ? ` AND (${arNormSQL('rp.name')} LIKE @qn OR rp.sku LIKE @q OR rp.barcode LIKE @q)` : '';
     conn.prepare(`SELECT rp.id, rp.name, COALESCE(rp.barcode, rp.sku) AS code, rp.category, rp.brand, rp.qty, rp.min_qty,
         ${lc.supplier} AS supplier_id, ${lc.supplierSource} AS supplier_source, ${lc.cost} AS last_cost, ${lc.costAt} AS last_cost_at
-      FROM repair_parts rp WHERE rp.branch_id = @me AND ${cond}${qc}
+      FROM repair_parts rp WHERE rp.branch_id = @me AND ${PART_ACTIVE('rp.')} AND ${cond}${qc}
       ORDER BY rp.qty ASC, rp.id DESC${lim}`).all(qArgs).forEach((r) => {
       const qty = Number(r.qty) || 0;
       const min = Number(r.min_qty) || 0;
@@ -257,6 +258,7 @@ function shortageItems(conn, opts) {
     } else {
       deviceStockStatus(conn, me).items
         .filter((i) => i.state === 'out' || i.state === 'low')
+        .filter((i) => !q || arNorm(i.name).includes(arNorm(q)))
         .forEach((i) => pushDev(i.sku_key, i.name, i.code, i.count, i.min, i.state));
     }
   }
@@ -264,26 +266,21 @@ function shortageItems(conn, opts) {
   return items;
 }
 
-/**
- * حجب التكلفة عمّن لا يملك `purchases:read` — `purchaseOrders.stripCosts`.
- * يُحذف المفتاح ولا يُصفَّر: `last_cost: null` تعني «لا تكلفة معروفة»،
- * والصفر يعني «التكلفة صفر» — فرق يُبنى عليه قرار شراء.
- */
-function stripCosts(value) {
-  if (Array.isArray(value)) return value.map(stripCosts);
-  if (!value || typeof value !== 'object') return value;
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (k === 'last_cost' || k === 'last_cost_at' || k === 'est_total' || k === 'unit_cost'
-      || k === 'purchase_price' || k === 'cost' || k === 'total_cost') continue;
-    out[k] = v;
-  }
-  return out;
+/** حجب التكلفة عمّن لا يملك `purchases:read` — `purchaseOrders.stripCosts`
+ * (db/purchase-orders.js:253): تُصفَّر القيم ولا تُحذف المفاتيح. */
+function stripCosts(obj) {
+  if (!obj) return obj;
+  if (Array.isArray(obj)) return obj.map(stripCosts);
+  const o = Object.assign({}, obj);
+  if ('last_cost' in o) o.last_cost = null;
+  if ('last_cost_at' in o) o.last_cost_at = null;
+  if ('est_total' in o) o.est_total = null;
+  return o;
 }
 
 module.exports = {
   SHORTAGE_KINDS,
-  ACC_SHORT_BASE, ACC_OUT, ACC_LOW, PART_OUT, PART_LOW,
+  ACC_SHORT_BASE, ACC_OUT, ACC_LOW, PART_ACTIVE, PART_OUT, PART_LOW,
   arNorm,
   arNormSQL,
   lastCostSql,

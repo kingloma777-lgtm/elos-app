@@ -27,7 +27,7 @@
  */
 
 const {
-  ValidationError, NotFoundError, ConflictError, ForbiddenError,
+  BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError,
 } = require('./errors');
 const { withTransaction } = require('./tx');
 const { deleteWithTombstones } = require('./cloud-tombstones');
@@ -36,8 +36,8 @@ const { currentBranchId } = require('./settings');
 const live = require('./stocktake-live');
 
 /** مقطع الفرع في الأرقام النصّية — الفرع 1 بلا مقطع (db.js:233). */
-function branchSegment() {
-  const id = currentBranchId();
+function branchSegment(branchId) {
+  const id = Number(branchId) || 1;
   return id === 1 ? '' : `B${String(id).padStart(2, '0')}-`;
 }
 
@@ -60,12 +60,12 @@ class StocktakeBackend {
   _scope(alias, url) {
     if (this.views && typeof this.views.scope === 'function') return this.views.scope(alias, url);
     const col = alias ? `${alias}.branch_id` : 'branch_id';
-    return `${col} = ${currentBranchId()}`;
+    return `${col} = ${currentBranchId(this.conn)}`;
   }
 
   _own(alias) {
     const col = alias ? `${alias}.branch_id` : 'branch_id';
-    return `${col} = ${currentBranchId()}`;
+    return `${col} = ${currentBranchId(this.conn)}`;
   }
 
   _tx(fn) { return withTransaction(this.conn, fn); }
@@ -90,6 +90,44 @@ class StocktakeBackend {
     if (!actor || actor.role !== 'admin') throw new ForbiddenError('stocktakes', message);
   }
 
+  _branch() { return currentBranchId(this.conn); }
+
+  /** `isHqDevice()` عندهم: `branches.is_hq` لفرع الجهاز. */
+  _isHq() {
+    try {
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return this._branch() === 1; }
+  }
+
+  /**
+   * 🔒 عزل فرع غير رئيسي (إصلاح أمني مقصود — PARTIAL): الأصل لا يفحص فرع
+   * الجرد في التفاصيل/الأصناف/العدّ/الحالة/التصفير/الترحيل/الإكمال، فيقرأ
+   * جهاز فرعٍ جردَ فرعٍ آخر ويحاول تعديله (يوقفه حارس القاعدة بـ500).
+   * الرئيسي يبقى كما الأصل (إشراف). غير الرئيسي: 404 كأنه غير موجود.
+   */
+  _guardBranch(row, route) {
+    if (row && !this._isHq() && Number(row.branch_id) !== Number(this._branch())) {
+      throw new NotFoundError(route, 'الجرد غير موجود', 'الجرد غير موجود');
+    }
+  }
+
+  _notFound(route, message) { return new NotFoundError(route, message, message); }
+
+  /** لفّ أخطاء القاعدة ببادئة الأصل (`فشل …: <msg>` 500)؛ أخطاء التحقق تمرّ. */
+  _wrap(prefix, fn) {
+    try { return fn(); } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new Error(prefix + (e && e.message ? e.message : String(e)));
+    }
+  }
+
+  _warehouseJoin() {
+    return this._isHq()
+      ? 'LEFT JOIN warehouses w ON s.warehouse_id = w.id'
+      : `LEFT JOIN warehouses w ON s.warehouse_id = w.id AND w.branch_id = ${Number(this._branch())}`;
+  }
+
   /** أول مخزن إكسسوارات رئيسي في الفرع — db.js:1904. */
   _mainAccessoriesWarehouseId() {
     try {
@@ -107,7 +145,8 @@ class StocktakeBackend {
   // ══════════════════════════════════════════════════════════════════
 
   /** GET /stocktakes — db.js:41777. */
-  list(url) {
+  list(url) { return this._wrap('فشل جلب قائمة الجرد: ', () => this._list(url)); }
+  _list(url) {
     const warehouseId = url.searchParams.get('warehouse_id');
     const status = url.searchParams.get('status');
     const limit = parseInt(url.searchParams.get('limit'), 10) || 50;
@@ -116,7 +155,7 @@ class StocktakeBackend {
     let sql = `
       SELECT s.*, w.name as warehouse_name, w.type as warehouse_main_type
       FROM stocktakes s
-      LEFT JOIN warehouses w ON s.warehouse_id = w.id
+      ${this._warehouseJoin()}
       WHERE ${this._scope('s', url)} AND 1=1
     `;
     const params = [];
@@ -137,21 +176,31 @@ class StocktakeBackend {
 
   /** GET /stocktakes/:id — db.js:41834 · يحدّث «كمية السيستم» للأصناف غير المعدودة. */
   detail(id) {
-    live.refreshUncounted(this.conn, id);
-    const stocktake = this.conn.prepare(`
-      SELECT s.*, w.name as warehouse_name, w.type as warehouse_main_type
-      FROM stocktakes s
-      LEFT JOIN warehouses w ON s.warehouse_id = w.id
-      WHERE s.id = ?
-    `).get(id);
-    if (!stocktake) throw new NotFoundError('stocktakes', `الجرد ${id} غير موجود`);
-    return stocktake;
+    posInt(id, 'معرف الجرد غير صحيح');
+    return this._wrap('فشل جلب تفاصيل الجرد: ', () => {
+      const existing = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
+      this._guardBranch(existing, 'stocktakes');
+      live.refreshUncounted(this.conn, id);
+      const stocktake = this.conn.prepare(`
+        SELECT s.*, w.name as warehouse_name, w.type as warehouse_main_type
+        FROM stocktakes s
+        ${this._warehouseJoin()}
+        WHERE s.id = ?
+      `).get(id);
+      if (!stocktake) throw this._notFound('stocktakes', 'الجرد غير موجود');
+      return stocktake;
+    });
   }
 
   /** GET /stocktakes/:id/items — db.js:42010 · بحث وفلاتر وإحصاء. */
   items(id, url) {
+    posInt(id, 'معرف الجرد غير صحيح');
+    return this._wrap('فشل جلب أصناف الجرد: ', () => this._items(id, url));
+  }
+  _items(id, url) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-items', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-items', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-items');
 
     // 🔄 بيع/توريد حصل والجرد مفتوح لا بد أن يظهر في «كمية السيستم».
     live.refreshUncounted(this.conn, id);
@@ -200,7 +249,8 @@ class StocktakeBackend {
       LEFT JOIN warehouses w ON s.warehouse_id = w.id
       WHERE s.id = ?
     `).get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-variance', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-variance', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-variance');
 
     const items = this.conn.prepare(`
       SELECT * FROM stocktake_items
@@ -233,9 +283,14 @@ class StocktakeBackend {
     this._requireAdmin(actor, 'صلاحية المدير مطلوبة لإنشاء جرد');
     const warehouseId = posInt(p.warehouse_id, 'معرف المخزن مطلوب');
     const notes = p.notes ? sanitizeNotes(p.notes) : null;
-
+    return this._wrap('فشل إنشاء الجرد: ', () => this._create(warehouseId, notes, actor, url));
+  }
+  _create(warehouseId, notes, actor, url) {
     const warehouse = this.conn.prepare('SELECT * FROM warehouses WHERE id = ? AND is_active = 1').get(warehouseId);
-    if (!warehouse) throw new NotFoundError('stocktakes', 'المخزن غير موجود أو غير نشط');
+    // 🔒 غير الرئيسي لا ينشئ جردًا على مخزن فرع آخر (الأصل يسمح — PARTIAL أمني).
+    if (!warehouse || (!this._isHq() && Number(warehouse.branch_id) !== Number(this._branch()))) {
+      throw this._notFound('stocktakes', 'المخزن غير موجود أو غير نشط');
+    }
 
     // نوع المخزن: `type` أولًا، ثم `storage_type` كبديل، و`repair_parts` يُسمّى
     // `spare_parts` في الجرد (تسمية الأصل نفسها).
@@ -255,21 +310,21 @@ class StocktakeBackend {
     }
 
     const counter = this.conn.prepare("SELECT * FROM invoice_counters WHERE branch_id = ? AND type = 'stocktake'")
-      .get(currentBranchId());
+      .get(currentBranchId(this.conn));
     const newNumber = ((counter && counter.last_number) || 0) + 1;
     const now = new Date();
     const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const stocktakeNo = `ST-${branchSegment()}${yearMonth}-${String(newNumber).padStart(4, '0')}`;
+    const stocktakeNo = `ST-${branchSegment(currentBranchId(this.conn))}${yearMonth}-${String(newNumber).padStart(4, '0')}`;
 
     const result = this._tx(() => {
       this.conn.prepare(
         "UPDATE invoice_counters SET last_number = ?, updated_at = datetime('now', 'localtime') WHERE branch_id = ? AND type = 'stocktake'",
-      ).run(newNumber, currentBranchId());
+      ).run(newNumber, currentBranchId(this.conn));
 
       const ins = this.conn.prepare(`
         INSERT INTO stocktakes (stocktake_no, warehouse_id, warehouse_type, status, created_by, notes, branch_id)
         VALUES (?, ?, ?, 'in_progress', ?, ?, ?)
-      `).run(stocktakeNo, warehouseId, warehouseType, this._actorName(actor), notes, currentBranchId());
+      `).run(stocktakeNo, warehouseId, warehouseType, this._actorName(actor), notes, currentBranchId(this.conn));
       const stocktakeId = Number(ins.lastInsertRowid);
 
       let totalItems = 0;
@@ -277,7 +332,7 @@ class StocktakeBackend {
         INSERT INTO stocktake_items (stocktake_id, item_type, item_id, item_name, barcode, system_quantity, unit_cost, branch_id)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `);
-      const branch = currentBranchId();
+      const branch = currentBranchId(this.conn);
 
       if (warehouseType === 'accessories' || warehouseType === 'mixed') {
         // الإكسسوارات اليتيمة (`warehouse_id IS NULL`) تنتمي للمخزن الرئيسي
@@ -297,10 +352,13 @@ class StocktakeBackend {
       }
 
       if (warehouseType === 'devices') {
+        // الأصل بلا نطاق فرع للأجهزة؛ الرئيسي كما هو، وغير الرئيسي فرعه فقط
+        // (إصلاح أمني — PARTIAL) حتى لا يدخل جهاز فرع آخر جردَه.
+        const deviceScope = this._isHq() ? '1=1' : `branch_id = ${Number(this._branch())}`;
         const devices = this.conn.prepare(`
           SELECT id, type, model, storage, color, imei1, short_code, purchase_cost
           FROM devices
-          WHERE status IN ('in_stock', 'available', 'متاح')
+          WHERE ${deviceScope} AND status IN ('in_stock', 'available', 'متاح')
           AND (warehouse_id = ? OR (warehouse_id IS NULL AND ? = 1))
         `).all(warehouseId, warehouseId);
         for (const dev of devices) {
@@ -312,10 +370,11 @@ class StocktakeBackend {
       }
 
       if (warehouseType === 'spare_parts') {
+        // M205 (4.3.1): القطع المؤرشفة خارج الجرد — `PART_ACTIVE()` عندهم.
         const parts = this.conn.prepare(`
           SELECT id, name, barcode, qty, unit_cost
           FROM repair_parts
-          WHERE ${this._scope('', url)} AND (warehouse_id = ? OR warehouse_id IS NULL)
+          WHERE ${this._scope('', url)} AND COALESCE(is_active, 1) = 1 AND (warehouse_id = ? OR warehouse_id IS NULL)
         `).all(warehouseId);
         for (const part of parts) {
           insertItem.run(stocktakeId, 'spare_part', part.id, part.name, part.barcode,
@@ -350,14 +409,20 @@ class StocktakeBackend {
 
   /** PUT /stocktakes/:id/items/:itemId — db.js:42078. */
   updateItem(id, itemId, p, actor) {
+    posInt(id, 'معرف الجرد غير صحيح');
+    posInt(itemId, 'معرف الصنف غير صحيح');
+    return this._wrap('فشل تحديث الصنف: ', () => this._updateItem(id, itemId, p, actor));
+  }
+  _updateItem(id, itemId, p, actor) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-item-update', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-item-update', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-item-update');
     if (CLOSED.has(stocktake.status)) {
       throw new ValidationError('stocktake-item-update', 'status', 'لا يمكن تعديل جرد مكتمل أو ملغي');
     }
 
     const item = this.conn.prepare('SELECT * FROM stocktake_items WHERE id = ? AND stocktake_id = ?').get(itemId, id);
-    if (!item) throw new NotFoundError('stocktake-item-update', 'الصنف غير موجود في الجرد');
+    if (!item) throw this._notFound('stocktake-item-update', 'الصنف غير موجود في الجرد');
     if (item.committed_at) {
       throw new ValidationError('stocktake-item-update', 'itemId', 'هذا الصنف تم ترحيله بالفعل ولا يمكن تعديله');
     }
@@ -377,6 +442,7 @@ class StocktakeBackend {
     `).run(countedQuantity, varianceReason, notes, this._actorName(actor), itemId);
 
     const stats = live.recomputeStats(this.conn, id);
+    this.conn.prepare("UPDATE stocktakes SET updated_at = datetime('now', 'localtime') WHERE id = ?").run(id);
     return {
       ok: true,
       variance: countedQuantity !== null ? countedQuantity - item.system_quantity : null,
@@ -386,32 +452,32 @@ class StocktakeBackend {
 
   /** POST /stocktakes/:id/count — db.js:42152 · عدّ بالباركود (بلا سقف للأجهزة). */
   count(id, p, actor) {
+    posInt(id, 'معرف الجرد غير صحيح');
+    const barcode = reqStr(p.barcode, 'الباركود مطلوب');
+    const quantity = parseInt(p.quantity, 10) || 1;
+    return this._wrap('فشل عد الصنف: ', () => this._count(id, barcode, quantity, actor));
+  }
+  _count(id, barcode, quantity, actor) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-count', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-count', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-count');
     if (CLOSED.has(stocktake.status)) {
       throw new ValidationError('stocktake-count', 'status', 'لا يمكن العد في جرد مكتمل أو ملغي');
     }
-
-    const barcode = reqStr(p.barcode, 'الباركود مطلوب');
-    const quantity = parseInt(p.quantity, 10) || 1;
 
     const c = live.countByCode(this.conn, id, barcode, quantity, {
       capDevices: false, countedBy: this._actorName(actor),
     });
 
     if (c.outcome === 'not_in_stocktake') {
-      throw new NotFoundError('stocktake-count', 'الصنف غير موجود في الجرد');
+      throw this._notFound('stocktake-count', 'الصنف غير موجود في الجرد');
     }
     if (c.outcome === 'already_committed') {
       throw new ValidationError('stocktake-count', 'barcode', 'هذا الصنف تم ترحيله بالفعل ولا يمكن تعديله');
     }
 
-    // ⚠️ فرق مُعلَن عن الأصل: الأصل لا يحدّث عدّادات الجرد هنا (فقط
-    // `count-batch` و`PUT items/:itemId` يفعلان)، فتظل `counted_items`
-    // و`variance_items` و`total_variance_value` قديمة على القائمة وتقرير
-    // الفروقات بعد كل مسح — رقم خاطئ يُقرأ «لا فروق». التحديث هنا يجعل
-    // العدّاد يتبع آخر مسح، وهو ما تعرضه الشاشة نفسها.
-    live.recomputeStats(this.conn, id);
+    // عيب أصل مُكرَّر ومُعلَّم: العدّ بالباركود لا يحدّث عدّادات الجرد
+    // (counted_items/variance/total_variance_value تظل قديمة حتى تحديث آخر).
 
     return {
       ok: true,
@@ -463,7 +529,7 @@ class StocktakeBackend {
 
     const countedBy = String(meta.requested_by_name || '').trim()
       || (session && session.username) || 'system';
-    const branchId = currentBranchId();
+    const branchId = currentBranchId(this.conn);
 
     const run = this._tx(() => {
       const stored = this.conn.prepare('SELECT result_json FROM stocktake_mobile_batches WHERE batch_id = ?').get(batchId);
@@ -530,9 +596,14 @@ class StocktakeBackend {
 
   /** PUT /stocktakes/:id/status — db.js:42221. */
   setStatus(id, newStatus, actor, url) {
+    posInt(id, 'معرف الجرد غير صحيح');
     reqStr(newStatus, 'الحالة مطلوبة');
+    return this._wrap('فشل تغيير الحالة: ', () => this._setStatus(id, newStatus, actor, url));
+  }
+  _setStatus(id, newStatus, actor, url) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-status', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-status', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-status');
 
     // الإلغاء قابل للرجوع: الإلغاء لا يعيد شيئًا، والعدّ والترحيل الجزئي باقيان.
     const validTransitions = {
@@ -586,8 +657,13 @@ class StocktakeBackend {
 
   /** POST /stocktakes/:id/zero-uncounted — db.js:42306. */
   zeroUncounted(id, actor) {
+    posInt(id, 'معرف الجرد غير صحيح');
+    return this._wrap('فشل تصفير الأصناف: ', () => this._zeroUncounted(id, actor));
+  }
+  _zeroUncounted(id, actor) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-zero', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-zero', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-zero');
     if (stocktake.status !== 'in_progress') throw new ValidationError('stocktake-zero', 'status', 'الجرد غير نشط');
 
     live.refreshUncounted(this.conn, id);
@@ -612,7 +688,7 @@ class StocktakeBackend {
    * `reason` نصّ سبب التسوية، و`label` بادئة الوصف («جرد» أو «جرد جزئي»).
    * مستخرجة لأن `commit-counted` و`complete` يفعلان الشيء نفسه حرفًا بحرف.
    */
-  _commitItem(stocktake, item, reason, label, actor) {
+  _commitItem(stocktake, item, reason, label, actor, adjustmentReason) {
     const { variance, before: liveBefore, after: liveAfter } = live.commitTarget(this.conn, item);
     if (variance === 0) return 0;
 
@@ -625,7 +701,7 @@ class StocktakeBackend {
     `).run(
       stocktake.id, item.id, item.item_type, item.item_id,
       adjustmentType, Math.abs(variance), liveBefore, liveAfter,
-      item.variance_reason || reason, username, currentBranchId(),
+      item.variance_reason || adjustmentReason || reason, username, currentBranchId(this.conn),
     );
 
     if (item.item_type === 'accessory') {
@@ -638,7 +714,7 @@ class StocktakeBackend {
         variance > 0 ? 'adjustment_increase' : 'adjustment_decrease',
         Math.abs(variance), liveBefore, liveAfter,
         `${label} #${stocktake.stocktake_no} - ${item.variance_reason || reason}`,
-        this._userIdOrNull(actor && actor.userId), currentBranchId(),
+        this._userIdOrNull(actor && actor.userId), currentBranchId(this.conn),
       );
       // 🗑️ العجز هالك موثّق — الصفحة تعِد بذلك وتقرير الهالك يبوّب للإكسسوارات،
       //    والكتابة كانت للأجهزة فقط فكان عجز الإكسسوار يختفي من التقرير.
@@ -650,7 +726,7 @@ class StocktakeBackend {
         `).run(
           item.item_id, item.item_name, Math.abs(variance), accCost, Math.abs(variance) * accCost,
           `عجز جرد #${stocktake.stocktake_no} - ${item.variance_reason || reason}`,
-          stocktake.warehouse_id || null, username, currentBranchId(),
+          stocktake.warehouse_id || null, username, currentBranchId(this.conn),
         );
       }
     } else if (item.item_type === 'device') {
@@ -674,7 +750,7 @@ class StocktakeBackend {
           `).run(
             item.item_id, item.item_name, cost, cost,
             `عجز جرد #${stocktake.stocktake_no} - ${item.variance_reason || reason}`,
-            stocktake.warehouse_id || null, username, currentBranchId(),
+            stocktake.warehouse_id || null, username, currentBranchId(this.conn),
           );
         }
       }
@@ -688,7 +764,7 @@ class StocktakeBackend {
         variance > 0 ? 'adjustment_in' : 'adjustment_out',
         Math.abs(variance),
         `${label} #${stocktake.stocktake_no} - ${item.variance_reason || reason}`,
-        currentBranchId(),
+        currentBranchId(this.conn),
       );
       if (variance < 0) {
         const rpCost = Number(item.unit_cost || 0);
@@ -698,7 +774,7 @@ class StocktakeBackend {
         `).run(
           item.item_id, item.item_name, Math.abs(variance), rpCost, Math.abs(variance) * rpCost,
           `عجز جرد #${stocktake.stocktake_no} - ${item.variance_reason || reason}`,
-          stocktake.warehouse_id || null, username, currentBranchId(),
+          stocktake.warehouse_id || null, username, currentBranchId(this.conn),
         );
       }
     }
@@ -709,8 +785,13 @@ class StocktakeBackend {
   /** POST /stocktakes/:id/commit-counted — db.js:42348 · ترحيل المعدود فقط. */
   commitCounted(id, p, actor) {
     this._requireAdmin(actor, 'صلاحية المدير مطلوبة لترحيل الجرد');
+    posInt(id, 'معرف الجرد غير صحيح');
+    return this._wrap('فشل ترحيل الأصناف المعدوده: ', () => this._commitCounted(id, p, actor));
+  }
+  _commitCounted(id, p, actor) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-commit', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-commit', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-commit');
     if (stocktake.status !== 'in_progress') {
       throw new ValidationError('stocktake-commit', 'status', 'لا يمكن ترحيل أصناف في جرد ليس قيد التنفيذ');
     }
@@ -753,8 +834,13 @@ class StocktakeBackend {
   /** POST /stocktakes/:id/complete — db.js:42494 · يتطلب عدّ كل الأصناف. */
   complete(id, actor) {
     this._requireAdmin(actor, 'صلاحية المدير مطلوبة لترحيل الجرد');
+    posInt(id, 'معرف الجرد غير صحيح');
+    return this._wrap('فشل ترحيل الجرد: ', () => this._complete(id, actor));
+  }
+  _complete(id, actor) {
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-complete', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-complete', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-complete');
     if (stocktake.status === 'completed') {
       throw new ValidationError('stocktake-complete', 'status', 'الجرد مكتمل بالفعل');
     }
@@ -778,7 +864,8 @@ class StocktakeBackend {
 
       let adjustmentsCount = 0;
       for (const item of itemsWithVariance) {
-        adjustmentsCount += this._commitItem(stocktake, item, 'تسوية', 'جرد', actor);
+        // سبب التسوية «جرد» ووصف الحركة/الهالك «تسوية» — فرق الأصل نفسه.
+        adjustmentsCount += this._commitItem(stocktake, item, 'تسوية', 'جرد', actor, 'جرد');
       }
 
       this.conn.prepare(`
@@ -808,7 +895,8 @@ class StocktakeBackend {
   remove(id, actor) {
     this._requireAdmin(actor, 'صلاحية المدير مطلوبة لحذف الجرد');
     const stocktake = this.conn.prepare('SELECT * FROM stocktakes WHERE id = ?').get(id);
-    if (!stocktake) throw new NotFoundError('stocktake-delete', `الجرد ${id} غير موجود`);
+    if (!stocktake) throw this._notFound('stocktake-delete', 'الجرد غير موجود');
+    this._guardBranch(stocktake, 'stocktake-delete');
     if (stocktake.status === 'completed') {
       throw new ValidationError('stocktake-delete', 'id', 'لا يمكن حذف جرد مكتمل');
     }

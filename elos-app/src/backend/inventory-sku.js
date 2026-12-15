@@ -66,6 +66,18 @@ class InventorySkuBackend {
     return w;
   }
 
+  _branch() {
+    const row = this.conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+    return row && row.branch_id ? Number(row.branch_id) : 1;
+  }
+
+  _isHq() {
+    try {
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return false; }
+  }
+
   /** سجل الصنف بالكود، مع بناء السجلات عند أول مسح (الكود مشتق فيخرج نفسه). */
   _byCode(code) {
     const find = () => this.conn.prepare('SELECT * FROM device_skus WHERE code = ?').get(code);
@@ -142,6 +154,13 @@ class InventorySkuBackend {
       const rec = this._byCode(String(query.code).trim());
       if (!rec) throw new BackendError(CODES.NOT_FOUND, 'كود الصنف مش موجود', { route: 'inventory-group-units' });
       key = rec.sku_key;
+      // أمنيًا (PARTIAL): غير الرئيسي لا يؤكَّد له وجود صنف فرع آخر بالكود.
+      if (!this._isHq()) {
+        const own = this.conn.prepare(
+          `SELECT 1 FROM devices d WHERE ${SKU_EXPR} = ? AND d.branch_id = ? LIMIT 1`
+        ).get(key, this._branch());
+        if (!own) throw new BackendError(CODES.NOT_FOUND, 'كود الصنف مش موجود', { route: 'inventory-group-units' });
+      }
     }
     if (!key) throw new ValidationError('inventory-group-units', 'sku_key', 'الصنف مطلوب');
 
@@ -168,10 +187,13 @@ class InventorySkuBackend {
     if (!ids.length) return [];
     for (let i = 0; i < ids.length; i += 500) {
       const chunk = ids.slice(i, i + 500);
+      // أمنيًا (PARTIAL): غير الرئيسي لا يرى أصناف/أسعار أجهزة فرع آخر
+      // حتى لو عرف معرّفاتها؛ الرئيسي كما الأصل.
+      const branchCond = this._isHq() ? '' : ` AND branch_id = ${this._branch()}`;
       this.conn.prepare(`
         SELECT id, type, model, storage, ram, condition, expected_price,
                elos_sku_key(type, model, storage, ram, condition) AS k
-        FROM devices WHERE id IN (${chunk.map(() => '?').join(',')})
+        FROM devices WHERE id IN (${chunk.map(() => '?').join(',')})${branchCond}
       `).all(...chunk).forEach((d) => {
         const g = out.get(d.k) || { sample: d, count: 0, price: 0, last: 0 };
         g.count++;
