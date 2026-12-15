@@ -48,6 +48,7 @@ const {
 } = require('./text');
 const { currentBranchId, readSetting } = require('./settings');
 const lateness = require('./lateness');
+const { ensureWalletId } = require('./wallet-guard');
 const PayWeek = require('../renderer/js/pay-week.js');
 
 /** أسماء الشهور العربية — صيغة `month` القديمة في الصفوف (db.js:1417). */
@@ -85,17 +86,59 @@ class EmployeeBackend {
 
   get conn() { return this.app.db; }
 
+  /** فرع الجهاز/المستخدم المربوط — views.currentBranch يحترم تجاوز الجلسة. */
+  _branch() {
+    if (this.views && typeof this.views.currentBranch === 'function') {
+      return Number(this.views.currentBranch()) || 1;
+    }
+    return Number(currentBranchId(this.conn)) || 1;
+  }
+
+  /** هل الجهاز في الفرع الرئيسي — `isHqDevice()` (db.js:286). */
+  _isHq() {
+    if (this.views && typeof this.views.isHq === 'function') return Boolean(this.views.isHq());
+    try {
+      const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
+      return Boolean(row && row.is_hq);
+    } catch (_e) { return false; }
+  }
+
+  /**
+   * بوابة فرع الموظف (Batch15 security): الأصل يقرأ/يعدّل أي موظف بالمعرّف
+   * من أي فرع (مرتب/رقم قومي/عمولات). عندنا: فرعنا، أو جهاز رئيسي
+   * (إشراف HQ كما في branchScope) — وغير ذلك «غير موجود» بلا كشف وجود.
+   */
+  _gateEmployee(emp, route) {
+    if (!emp || (Number(emp.branch_id) !== this._branch() && !this._isHq())) {
+      throw new NotFoundError(route, 'employee', 'الموظف غير موجود');
+    }
+    return emp;
+  }
+
   /** `branchScope(alias, url)` — db.js:348. */
   _scope(alias, url) {
     if (this.views && typeof this.views.scope === 'function') return this.views.scope(alias, url);
     const col = alias ? `${alias}.branch_id` : 'branch_id';
-    return `${col} = ${currentBranchId()}`;
+    return `${col} = ${this._branch()}`;
   }
 
   /** `ownBranchOnly(alias)` — db.js:381: فرع الجهاز وحده، بلا نطاق عرض. */
   _own(alias) {
     const col = alias ? `${alias}.branch_id` : 'branch_id';
-    return `${col} = ${currentBranchId()}`;
+    return `${col} = ${this._branch()}`;
+  }
+
+  /** 🔒 موظف فرع الجهاز وحده للكتابة — الأصل بلا فحص في add (تسريب عبر الفروع). */
+  _ownEmployeeOr404(route, empId) {
+    const emp = this.conn.prepare(
+      `SELECT id FROM employees WHERE ${this._own('')} AND id = ?`,
+    ).get(empId);
+    if (!emp) {
+      // مجهول تمامًا: اترك FK الأصل يردّ كما هو؛ موجود بفرع آخر: 404 بلا تسريب
+      const any = this.conn.prepare('SELECT id FROM employees WHERE id = ?').get(empId);
+      if (any) throw new NotFoundError(route, empId, 'الموظف غير موجود');
+    }
+    return emp;
   }
 
   _tx(fn) { return withTransaction(this.conn, fn); }
@@ -165,14 +208,16 @@ class EmployeeBackend {
     };
     try {
       const ym = `${year}-${String(month).padStart(2, '0')}`;
+      const empRow = this.conn.prepare('SELECT branch_id FROM employees WHERE id = ?').get(employeeId);
+      const empBranch = empRow ? Number(empRow.branch_id) : this._branch();
       const ids = this._linkedUserIds(employeeId);
       const ph = ids.length ? ids.map(() => '?').join(',') : 'NULL';
       const MINE = `(seller_employee_id = ? OR (seller_employee_id IS NULL AND user_id IN (${ph})))`;
 
       const dev = this.conn.prepare(`
         SELECT COALESCE(SUM(sell_price - discount), 0) t FROM sales
-        WHERE ${MINE} AND status = 'completed' AND strftime('%Y-%m', created_at) = ?
-      `).get(employeeId, ...ids, ym).t || 0;
+        WHERE branch_id = ? AND ${MINE} AND status = 'completed' AND strftime('%Y-%m', created_at) = ?
+      `).get(empBranch, employeeId, ...ids, ym).t || 0;
 
       const acc = this.conn.prepare(`
         SELECT COALESCE(SUM(
@@ -180,8 +225,8 @@ class EmployeeBackend {
                ELSE total_price * (1.0 - MIN(1.0, COALESCE(returned_quantity, 0) * 1.0 / MAX(ABS(quantity), 1)))
           END), 0) t
         FROM accessory_movements
-        WHERE type = 'sale' AND ${MINE} AND strftime('%Y-%m', created_at) = ?
-      `).get(employeeId, ...ids, ym).t || 0;
+        WHERE branch_id = ? AND type = 'sale' AND ${MINE} AND strftime('%Y-%m', created_at) = ?
+      `).get(empBranch, employeeId, ...ids, ym).t || 0;
 
       const parts = this.conn.prepare(`
         SELECT COALESCE(SUM(
@@ -189,8 +234,8 @@ class EmployeeBackend {
                ELSE total_price * (1.0 - MIN(1.0, COALESCE(returned_quantity, 0) * 1.0 / MAX(ABS(quantity), 1)))
           END), 0) t
         FROM repair_parts_pos_sales
-        WHERE ${this._own('')} AND ${MINE} AND strftime('%Y-%m', created_at) = ?
-      `).get(employeeId, ...ids, ym).t || 0;
+        WHERE branch_id = ? AND ${MINE} AND strftime('%Y-%m', created_at) = ?
+      `).get(empBranch, employeeId, ...ids, ym).t || 0;
 
       const byScope = {
         all: dev + acc + parts, device: dev, accessory: acc, repair_part: parts,
@@ -223,7 +268,7 @@ class EmployeeBackend {
     };
     try {
       const emp = this.conn.prepare('SELECT * FROM employees WHERE id = ?').get(employeeId);
-      if (!emp) return empty;
+      if (!emp || (Number(emp.branch_id) !== this._branch() && !this._isHq())) return empty;
 
       // 📅 الموظف الأسبوعي: الكاب على راتب **الأسبوع** بنفس الصيغة.
       if (emp.pay_cycle === 'weekly') {
@@ -296,13 +341,13 @@ class EmployeeBackend {
       try {
         pendingBonuses = this.conn.prepare(`
           SELECT COALESCE(SUM(amount), 0) t FROM employee_bonuses
-          WHERE employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
+          WHERE ${this._own('')} AND employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
         `).get(employeeId).t || 0;
       } catch (_e) { /* جدول قديم */ }
       try {
         pendingDeductions = this.conn.prepare(`
           SELECT COALESCE(SUM(amount), 0) t FROM employee_deductions
-          WHERE employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
+          WHERE ${this._own('')} AND employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
         `).get(employeeId).t || 0;
       } catch (_e) { /* جدول قديم */ }
 
@@ -400,13 +445,13 @@ class EmployeeBackend {
       try {
         pendingBonuses = this.conn.prepare(`
           SELECT COALESCE(SUM(amount), 0) t FROM employee_bonuses
-          WHERE employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
+          WHERE ${this._own('')} AND employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
         `).get(employeeId).t || 0;
       } catch (_e) { /* جدول قديم */ }
       try {
         pendingDeductions = this.conn.prepare(`
           SELECT COALESCE(SUM(amount), 0) t FROM employee_deductions
-          WHERE employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
+          WHERE ${this._own('')} AND employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
         `).get(employeeId).t || 0;
       } catch (_e) { /* جدول قديم */ }
 
@@ -457,7 +502,7 @@ class EmployeeBackend {
       const info = this.conn.prepare(`
         INSERT INTO employee_deductions(employee_id, amount, reason, status, created_by, branch_id)
         VALUES (?, ?, ?, 'pending', ?, ?)
-      `).run(emp.id, late.deduction, lateness.deductionReason(emp, date, checkIn, late), this._actorName(actor), currentBranchId());
+      `).run(emp.id, late.deduction, lateness.deductionReason(emp, date, checkIn, late), this._actorName(actor), this._branch());
       deductionId = Number(info.lastInsertRowid);
       this.conn.prepare('UPDATE employee_attendance SET late_deduction_id = ? WHERE id = ?').run(deductionId, attendanceId);
     }
@@ -472,8 +517,8 @@ class EmployeeBackend {
       const user = this.conn.prepare(`
         SELECT u.id, u.username, u.password_hash, u.password_salt, u.is_active, r.name AS role
         FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-        WHERE UPPER(u.username) = UPPER(?) AND u.is_active = 1
-      `).get(String(username).trim());
+        WHERE u.username = ? AND u.is_active = 1
+      `).get(username);
       if (!user) return null;
       if (!verifyPassword(password, user.password_hash, user.password_salt)) return null;
       if (user.role !== 'admin') return null;
@@ -486,10 +531,12 @@ class EmployeeBackend {
   // ══════════════════════════════════════════════════════════════════
 
   /** GET /employees-basic — db.js:21204 · مودال سلفة الدرج في نقطة البيع. */
-  basic() {
+  basic(url) {
+    // Batch15 security: الأصل بلا فلتر فرع (أسماء كل الفروع لأي كاشير).
+    // عندنا نطاق العرض: فرعنا، والرئيسي يقدر يوسّع بـbranch_scope.
     return this.conn.prepare(`
       SELECT id, name, COALESCE(pay_cycle, 'monthly') AS pay_cycle
-      FROM employees WHERE status = 'active' ORDER BY name
+      FROM employees WHERE ${this._scope('', url)} AND status = 'active' ORDER BY name
     `).all();
   }
 
@@ -511,8 +558,8 @@ class EmployeeBackend {
   /** GET /employee-statement — db.js:21250 · كشف حساب: كاش خارج + مستحق، لا رقم واحد. */
   statement(url) {
     const eid = posInt(url.searchParams.get('id'), 'invalid_employee_id');
-    const emp = this.conn.prepare('SELECT * FROM employees WHERE id = ?').get(eid);
-    if (!emp) throw new NotFoundError('employee-statement', `الموظف ${eid} غير موجود`);
+    const emp = this._gateEmployee(
+      this.conn.prepare('SELECT * FROM employees WHERE id = ?').get(eid), 'employee-statement');
 
     const from = isoDateOrNull(url.searchParams.get('from'));
     const to = isoDateOrNull(url.searchParams.get('to'));
@@ -549,10 +596,10 @@ class EmployeeBackend {
 
     const pendingBonuses = q(`
       SELECT id, 'bonus' AS kind, amount, created_at AS at, reason AS ref
-      FROM employee_bonuses WHERE employee_id = @eid AND status = 'pending' ${range('created_at')}`);
+      FROM employee_bonuses WHERE ${this._scope('', url)} AND employee_id = @eid AND status = 'pending' ${range('created_at')}`);
     const pendingDeductions = q(`
       SELECT id, 'deduction' AS kind, amount, created_at AS at, reason AS ref
-      FROM employee_deductions WHERE employee_id = @eid AND status = 'pending' ${range('created_at')}`);
+      FROM employee_deductions WHERE ${this._scope('', url)} AND employee_id = @eid AND status = 'pending' ${range('created_at')}`);
     const pendingTechComm = q(`
       SELECT id, 'tech_commission' AS kind, commission_amount AS amount, created_at AS at,
              ('تذكرة ' || COALESCE(ticket_no,'')) AS ref
@@ -654,7 +701,7 @@ class EmployeeBackend {
         advances_outstanding: advOutstanding,
         current_month: availability,
       },
-      note: 'الكاش الخارج والمستحق رقمين منفصلين عن قصد — الأول اتصرف فعلًا والتاني التزام لسه.',
+      note: 'الكاش الخارج والمستحق رقمين منفصلين عن قصد — الأول اتصرف فعلاً والتاني التزام لسه.',
     };
   }
 
@@ -699,10 +746,10 @@ class EmployeeBackend {
     const salaryId = url.searchParams.get('salary_id');
     if (!salaryId) throw new ValidationError('employee-salary-deductions', 'salary_id', 'salary_id مطلوب');
     const rows = this.conn.prepare(
-      'SELECT * FROM employee_salary_deductions WHERE salary_id = ? ORDER BY id ASC',
+      `SELECT * FROM employee_salary_deductions WHERE ${this._own('')} AND salary_id = ? ORDER BY id ASC`,
     ).all(Number(salaryId));
     const total = rows.reduce((s, r) => s + (r.amount || 0), 0);
-    return { deductions: rows, total: this._r2(total) };
+    return { deductions: rows, total };
   }
 
   /** GET /employee-attendance — db.js:21813 · `include_sessions=true` يضمّ الفترات. */
@@ -821,7 +868,7 @@ class EmployeeBackend {
 
     return {
       totalEmployees,
-      totalSalaries: this._r2(monthlyPayroll),
+      totalSalaries: monthlyPayroll,
       monthlyPayroll: this._r2(monthlyPayroll),
       paidThisMonth: this._r2(paidThisMonth),
       paidInSafe: this._r2(paidInSafe),
@@ -940,8 +987,9 @@ class EmployeeBackend {
       throw new ValidationError('employee-day-summary', 'date', 'صيغة التاريخ غير صحيحة (YYYY-MM-DD)');
     }
 
-    const emp = this.conn.prepare('SELECT id, name FROM employees WHERE id = ?').get(empId);
-    if (!emp) throw new NotFoundError('employee-day-summary', `الموظف ${empId} غير موجود`);
+    const emp = this._gateEmployee(
+      this.conn.prepare('SELECT id, name, branch_id FROM employees WHERE id = ?').get(empId),
+      'employee-day-summary');
 
     // الربط بالـID أولًا، والاسم احتياطي للتذاكر القديمة المسجّلة قبل ربط الـID.
     const tickets = this.conn.prepare(`
@@ -964,7 +1012,7 @@ class EmployeeBackend {
     const dayCommissions = this.conn.prepare(`
       SELECT ticket_id, ticket_no, commission_amount, commission_pct, entry_type, status, note
       FROM technician_commissions
-      WHERE employee_id = @empId AND DATE(created_at) = @d AND status != 'reversed'
+      WHERE ${this._own('')} AND employee_id = @empId AND DATE(created_at) = @d AND status != 'reversed'
     `).all({ empId, d: day });
 
     const commByTicket = {};
@@ -999,11 +1047,10 @@ class EmployeeBackend {
     const empId = posInt(url.searchParams.get('employee_id'), 'invalid_employee_id');
     const year = Number(url.searchParams.get('year')) || new Date().getFullYear();
     const month = Number(url.searchParams.get('month')) || (new Date().getMonth() + 1);
-    const emp = this.conn.prepare(`
-      SELECT id, name, sales_commission_pct, monthly_target, target_reward, over_target_pct, target_scope
+    const emp = this._gateEmployee(this.conn.prepare(`
+      SELECT id, name, sales_commission_pct, monthly_target, target_reward, over_target_pct, target_scope, branch_id
       FROM employees WHERE id = ?
-    `).get(empId);
-    if (!emp) throw new NotFoundError('employee-sales-summary', `الموظف ${empId} غير موجود`);
+    `).get(empId), 'employee-sales-summary');
 
     const empScope = emp.target_scope || 'all';
     const salesTotals = this.computeSalesTotal(empId, year, month, empScope);
@@ -1047,9 +1094,10 @@ class EmployeeBackend {
 
   /** POST /employee-add — db.js:22988. */
   add(p, actor) {
+    if (p && p.linked_user_id !== undefined) this._checkLinkedUser(p.linked_user_id, this._branch());
     const info = this.conn.prepare(`
-      INSERT INTO employees(name,phone,email,national_id,job_title,department,salary,salary_type,pay_cycle,hourly_rate,allowances,vacation_balance,hire_date,status,address,notes,repair_commission_pct,sales_commission_pct,monthly_target,target_reward,over_target_pct,target_scope,repair_incentive_mode,repair_target_count,repair_target_reward,repair_over_incentive_type,repair_over_incentive_value,shift_start,shift_end,late_grace_minutes,late_deduct_mode,late_deduct_value,branch_id)
-      VALUES (@name,@phone,@email,@nid,@title,@dept,@salary,@salaryType,@payCycle,@hourlyRate,@allowances,@vacBalance,@hireDate,@status,@address,@notes,@commissionPct,@salesPct,@monthlyTarget,@targetReward,@overTargetPct,@targetScope,@repairMode,@repairTargetCount,@repairTargetReward,@repairOverType,@repairOverValue,@shiftStart,@shiftEnd,@lateGrace,@lateMode,@lateValue,@branch)
+      INSERT INTO employees(name,phone,email,national_id,job_title,department,salary,salary_type,pay_cycle,hourly_rate,allowances,vacation_balance,hire_date,status,address,notes,repair_commission_pct,sales_commission_pct,monthly_target,target_reward,over_target_pct,target_scope,repair_incentive_mode,repair_target_count,repair_target_reward,repair_over_incentive_type,repair_over_incentive_value,shift_start,shift_end,late_grace_minutes,late_deduct_mode,late_deduct_value,branch_id,updated_at)
+      VALUES (@name,@phone,@email,@nid,@title,@dept,@salary,@salaryType,@payCycle,@hourlyRate,@allowances,@vacBalance,@hireDate,@status,@address,@notes,@commissionPct,@salesPct,@monthlyTarget,@targetReward,@overTargetPct,@targetScope,@repairMode,@repairTargetCount,@repairTargetReward,@repairOverType,@repairOverValue,@shiftStart,@shiftEnd,@lateGrace,@lateMode,@lateValue,@branch,CASE WHEN @branch = 1 THEN NULL ELSE datetime('now','localtime') END)
     `).run({
       name: reqStr(p.name, 'name_required'),
       phone: (p.phone || '').trim() || null,
@@ -1083,7 +1131,7 @@ class EmployeeBackend {
       lateGrace: Math.max(0, parseInt(p.late_grace_minutes, 10) || 0),
       lateMode: lateness.normalizeMode(p.late_deduct_mode),
       lateValue: Math.max(0, Number(p.late_deduct_value) || 0),
-      branch: currentBranchId(),
+      branch: this._branch(),
     });
 
     const id = Number(info.lastInsertRowid);
@@ -1095,8 +1143,9 @@ class EmployeeBackend {
 
   /** POST /employee-update/:id — db.js:22656 · جزئي: الغائب يبقى كما هو. */
   update(id, p, actor) {
-    const cur = this.conn.prepare('SELECT * FROM employees WHERE id=?').get(id);
-    if (!cur) throw new NotFoundError('employee-update', `الموظف ${id} غير موجود`);
+    const cur = this._gateEmployee(
+      this.conn.prepare('SELECT * FROM employees WHERE id=?').get(id), 'employee-update');
+    if (p && p.linked_user_id !== undefined) this._checkLinkedUser(p.linked_user_id, cur.branch_id);
 
     this.conn.prepare(`
       UPDATE employees SET
@@ -1190,6 +1239,21 @@ class EmployeeBackend {
     return { ok: true };
   }
 
+  /**
+   * Batch15 security: ربط حساب من فرع آخر بموظفنا (أو حساب شركة من جهاز
+   * فرعي) ينقل نسبة المبيعات عبر الفروع. غير الموجود يبقى بلا أثر كالأصل.
+   */
+  _checkLinkedUser(linkedUserId, empBranch) {
+    const luid = parseInt(linkedUserId, 10) || null;
+    if (!luid) return;
+    const user = this.conn.prepare('SELECT branch_id FROM auth_users WHERE id = ?').get(luid);
+    if (!user) return;
+    const ub = Number(user.branch_id) || 0;
+    if ((ub !== 0 && ub !== Number(empBranch)) || (!this._isHq() && ub !== this._branch())) {
+      throw new ValidationError('employee-link', 'linked_user_id', 'المستخدم غير موجود');
+    }
+  }
+
   /** ربط/فك ربط حساب الدخول — `db.js:22720`. */
   _linkUser(employeeId, linkedUserId) {
     const luid = parseInt(linkedUserId, 10) || null;
@@ -1199,16 +1263,16 @@ class EmployeeBackend {
 
   /** POST /employee-delete/:id — db.js:22962 · حماية التاريخ: موظف له سجل لا يُحذف. */
   remove(id, actor) {
-    const employee = this.conn.prepare('SELECT * FROM employees WHERE id=?').get(id);
-    if (!employee) throw new NotFoundError('employee-delete', `الموظف ${id} غير موجود`);
+    const employee = this._gateEmployee(
+      this.conn.prepare('SELECT * FROM employees WHERE id=?').get(id), 'employee-delete');
 
     const safeCount = (sql) => {
       try { return this.conn.prepare(sql).get(id).c || 0; } catch (_e) { return 0; }
     };
     const history = [
-      ['رواتب', safeCount(`SELECT COUNT(*) c FROM employee_salaries WHERE ${this._own('')} AND employee_id=?`)],
-      ['سلف', safeCount(`SELECT COUNT(*) c FROM employee_advances WHERE ${this._own('')} AND employee_id=?`)],
-      ['عمولات', safeCount(`SELECT COUNT(*) c FROM technician_commissions WHERE ${this._own('')} AND employee_id=?`)],
+      ['رواتب', safeCount('SELECT COUNT(*) c FROM employee_salaries WHERE employee_id=?')],
+      ['سلف', safeCount('SELECT COUNT(*) c FROM employee_advances WHERE employee_id=?')],
+      ['عمولات', safeCount('SELECT COUNT(*) c FROM technician_commissions WHERE employee_id=?')],
       ['خصومات', safeCount('SELECT COUNT(*) c FROM employee_deductions WHERE employee_id=?')],
       ['إجازات', safeCount('SELECT COUNT(*) c FROM employee_vacations WHERE employee_id=?')],
       ['حضور', safeCount('SELECT COUNT(*) c FROM employee_attendance WHERE employee_id=?')],
@@ -1242,7 +1306,10 @@ class EmployeeBackend {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
 
     // 📅 دورة الراتب: الأسبوعي بالأسبوع والشهري بالشهر — ولا صفّ من نوع الآخر.
-    const cycleRow = this.conn.prepare('SELECT pay_cycle FROM employees WHERE id=?').get(empId);
+    const cycleRow = this.conn.prepare('SELECT pay_cycle, branch_id FROM employees WHERE id=?').get(empId);
+    if (cycleRow && Number(cycleRow.branch_id) !== this._branch()) {
+      throw new NotFoundError('employee-salary-add', 'employee', 'الموظف غير موجود');
+    }
     const isWeekly = (cycleRow && cycleRow.pay_cycle) === 'weekly';
     const wantsWeek = p.period_type === 'week'
       || (p.period_start != null && String(p.period_start).trim() !== '');
@@ -1364,7 +1431,7 @@ class EmployeeBackend {
         empTarget = 0; // أسبوع في نص الشهر — لا تارجت عليه
       } else {
         const prev = this.conn.prepare(
-          'SELECT applied_salary_id FROM employee_targets WHERE employee_id=? AND year=? AND month=?',
+          `SELECT applied_salary_id FROM employee_targets WHERE ${this._own('')} AND employee_id=? AND year=? AND month=?`,
         ).get(empId, tm.year, Number(tm.month));
         const alreadyGiven = prev && prev.applied_salary_id && this.isLiveSalaryId(prev.applied_salary_id);
         if (alreadyGiven) empTarget = 0;
@@ -1414,7 +1481,7 @@ class EmployeeBackend {
     if (dedIds.length) {
       const ph = dedIds.map(() => '?').join(',');
       dedRows = this.conn.prepare(
-        `SELECT * FROM employee_deductions WHERE id IN (${ph}) AND employee_id=? AND status='pending' AND applied_salary_id IS NULL ORDER BY id ASC`,
+        `SELECT * FROM employee_deductions WHERE ${this._own('')} AND id IN (${ph}) AND employee_id=? AND status='pending' AND applied_salary_id IS NULL ORDER BY id ASC`,
       ).all(...dedIds, empId);
     }
     const rowsSum = this._r2(dedRows.reduce((s, d) => s + (d.amount || 0), 0));
@@ -1463,13 +1530,13 @@ class EmployeeBackend {
         paymentDate: (p.payment_date || '').trim() || null,
         status: p.payment_status || 'pending',
         notes: (p.notes || '').trim() || null,
-        branch: currentBranchId(),
+        branch: this._branch(),
       });
       newSalaryId = Number(info.lastInsertRowid);
 
       // حجز الخصومات التي دخلت في الراتب (تبقى pending وتُستهلك عند الصرف)
       const reserveDed = this.conn.prepare(
-        "UPDATE employee_deductions SET applied_salary_id=? WHERE id=? AND status='pending' AND applied_salary_id IS NULL",
+        `UPDATE employee_deductions SET applied_salary_id=? WHERE ${this._own('')} AND id=? AND status='pending' AND applied_salary_id IS NULL`,
       );
       for (const d of reservedRows) reserveDed.run(newSalaryId, d.id);
 
@@ -1477,7 +1544,7 @@ class EmployeeBackend {
       const bonusIds = Array.isArray(p.bonus_ids)
         ? p.bonus_ids.map((x) => parseInt(x, 10)).filter(Boolean) : [];
       const reserveBonus = this.conn.prepare(
-        "UPDATE employee_bonuses SET applied_salary_id=? WHERE id=? AND employee_id=? AND status='pending' AND applied_salary_id IS NULL",
+        `UPDATE employee_bonuses SET applied_salary_id=? WHERE ${this._own('')} AND id=? AND employee_id=? AND status='pending' AND applied_salary_id IS NULL`,
       );
       for (const bid of bonusIds) reserveBonus.run(newSalaryId, bid, empId);
 
@@ -1486,14 +1553,14 @@ class EmployeeBackend {
         if (week) {
           this.conn.prepare(`
             UPDATE technician_commissions SET applied_salary_id=?
-            WHERE employee_id=? AND status='pending' AND applied_salary_id IS NULL
+            WHERE ${this._own('')} AND employee_id=? AND status='pending' AND applied_salary_id IS NULL
               AND date(created_at)<=?
           `).run(newSalaryId, empId, week.end);
         } else {
           const ym = `${salYear}-${String(salMonth).padStart(2, '0')}`;
           this.conn.prepare(`
             UPDATE technician_commissions SET applied_salary_id=?
-            WHERE employee_id=? AND status='pending' AND applied_salary_id IS NULL
+            WHERE ${this._own('')} AND employee_id=? AND status='pending' AND applied_salary_id IS NULL
               AND strftime('%Y-%m', created_at)<=?
           `).run(newSalaryId, empId, ym);
         }
@@ -1503,14 +1570,14 @@ class EmployeeBackend {
         if (week) {
           this.conn.prepare(`
             UPDATE sales_commissions SET applied_salary_id=?
-            WHERE employee_id=? AND status='pending' AND applied_salary_id IS NULL
+            WHERE ${this._own('')} AND employee_id=? AND status='pending' AND applied_salary_id IS NULL
               AND date(created_at)<=?
           `).run(newSalaryId, empId, week.end);
         } else {
           const ymSales = `${salYear}-${String(salMonth).padStart(2, '0')}`;
           this.conn.prepare(`
             UPDATE sales_commissions SET applied_salary_id=?
-            WHERE employee_id=? AND status='pending' AND applied_salary_id IS NULL
+            WHERE ${this._own('')} AND employee_id=? AND status='pending' AND applied_salary_id IS NULL
               AND strftime('%Y-%m', created_at)<=?
           `).run(newSalaryId, empId, ymSales);
         }
@@ -1529,12 +1596,11 @@ class EmployeeBackend {
         `).run(
           empId, targetYear, Number(targetMonth), empTarget, Number(empRow.target_reward) || 0,
           Number(empRow.over_target_pct) || 0, targetAchieved, targetBonus, newSalaryId, empScope,
-          currentBranchId(),
+          this._branch(),
         );
       }
     });
 
-    this._audit('SALARY_ADDED', { id: newSalaryId, employee_id: empId, net: netSalary }, actor && actor.userId);
     return {
       ok: true,
       id: newSalaryId,
@@ -1553,25 +1619,27 @@ class EmployeeBackend {
   }
 
   /** POST /employee-salary-delete/:id — db.js:21716 · راتب مصروف لا يُحذف. */
-  salaryDelete(id, actor) {
-    const salary = this.conn.prepare('SELECT * FROM employee_salaries WHERE id = ?').get(id);
-    if (!salary) throw new NotFoundError('employee-salary-delete', `الراتب ${id} غير موجود`);
+  salaryDelete(rawId, actor) {
+    const id = posInt(rawId, 'invalid_id');
+    const salary = this.conn.prepare(
+      `SELECT * FROM employee_salaries WHERE ${this._own('')} AND id = ?`,
+    ).get(id);
+    if (!salary) throw new NotFoundError('employee-salary-delete', 'salary', 'الراتب غير موجود');
     if (salary.payment_status === 'paid') {
       throw new ValidationError('employee-salary-delete', 'id', 'لا يمكن حذف راتب تم صرفه بالفعل');
     }
 
     this._tx(() => {
-      this.conn.prepare('DELETE FROM employee_salary_deductions WHERE salary_id = ?').run(id);
+      this.conn.prepare(`DELETE FROM employee_salary_deductions WHERE ${this._own('')} AND salary_id = ?`).run(id);
       // فكّ الحجز → يعود للصرف في راتب جديد
-      this.conn.prepare("UPDATE employee_deductions SET applied_salary_id = NULL WHERE applied_salary_id = ? AND status = 'pending'").run(id);
-      this.conn.prepare("UPDATE technician_commissions SET applied_salary_id = NULL WHERE applied_salary_id = ? AND status = 'pending'").run(id);
-      this.conn.prepare("UPDATE sales_commissions SET applied_salary_id = NULL WHERE applied_salary_id = ? AND status = 'pending'").run(id);
+      this.conn.prepare(`UPDATE employee_deductions SET applied_salary_id = NULL WHERE ${this._own('')} AND applied_salary_id = ? AND status = 'pending'`).run(id);
+      this.conn.prepare(`UPDATE technician_commissions SET applied_salary_id = NULL WHERE ${this._own('')} AND applied_salary_id = ? AND status = 'pending'`).run(id);
+      this.conn.prepare(`UPDATE sales_commissions SET applied_salary_id = NULL WHERE ${this._own('')} AND applied_salary_id = ? AND status = 'pending'`).run(id);
       deleteWithTombstones(this.conn, 'employee_targets', 'applied_salary_id = ?', id);
-      this.conn.prepare("UPDATE employee_bonuses SET applied_salary_id = NULL WHERE applied_salary_id = ? AND status = 'pending'").run(id);
+      this.conn.prepare(`UPDATE employee_bonuses SET applied_salary_id = NULL WHERE ${this._own('')} AND applied_salary_id = ? AND status = 'pending'`).run(id);
       this.conn.prepare('DELETE FROM employee_salaries WHERE id = ?').run(id);
     });
 
-    this._audit('SALARY_DELETED', { id }, actor && actor.userId);
     return { ok: true };
   }
 
@@ -1585,8 +1653,10 @@ class EmployeeBackend {
       throw new ValidationError('employee-salary-deduction-add', 'amount', 'قيمة الخصم يجب أن تكون أكبر من صفر');
     }
 
-    const salary = this.conn.prepare('SELECT * FROM employee_salaries WHERE id = ?').get(salaryId);
-    if (!salary) throw new NotFoundError('employee-salary-deduction-add', `الراتب ${salaryId} غير موجود`);
+    const salary = this.conn.prepare(
+      `SELECT * FROM employee_salaries WHERE ${this._own('')} AND id = ?`,
+    ).get(salaryId);
+    if (!salary) throw new NotFoundError('employee-salary-deduction-add', 'salary', 'الراتب غير موجود');
     if (salary.payment_status === 'paid') {
       throw new ValidationError('employee-salary-deduction-add', 'salary_id', 'لا يمكن إضافة خصم لراتب تم صرفه');
     }
@@ -1594,7 +1664,7 @@ class EmployeeBackend {
     if (amount > (salary.net_salary || 0)) {
       throw new ValidationError(
         'employee-salary-deduction-add', 'amount',
-        `قيمة الخصم أكبر من صافي الراتب المتبقي (${this._r2(salary.net_salary || 0)})`,
+        `قيمة الخصم أكبر من صافي الراتب المتبقي (${this._r2(salary.net_salary || 0)} ج.م)`,
       );
     }
 
@@ -1602,7 +1672,7 @@ class EmployeeBackend {
       this.conn.prepare(`
         INSERT INTO employee_salary_deductions (salary_id, employee_id, name, amount, created_by, branch_id)
         VALUES (?, ?, ?, ?, ?, ?)
-      `).run(salaryId, salary.employee_id, name, amount, this._actorName(actor), currentBranchId());
+      `).run(salaryId, salary.employee_id, name, amount, this._actorName(actor), this._branch());
       this.conn.prepare(`
         UPDATE employee_salaries
         SET deductions = COALESCE(deductions,0) + ?, net_salary = net_salary - ?
@@ -1613,10 +1683,15 @@ class EmployeeBackend {
   }
 
   /** POST /employee-salary-deduction-delete/:id — db.js:21785. */
-  salaryDeductionDelete(id) {
-    const ded = this.conn.prepare('SELECT * FROM employee_salary_deductions WHERE id = ?').get(id);
-    if (!ded) throw new NotFoundError('employee-salary-deduction-delete', `الخصم ${id} غير موجود`);
-    const salary = this.conn.prepare('SELECT * FROM employee_salaries WHERE id = ?').get(ded.salary_id);
+  salaryDeductionDelete(rawId) {
+    const id = posInt(rawId, 'invalid_id');
+    const ded = this.conn.prepare(
+      `SELECT * FROM employee_salary_deductions WHERE ${this._own('')} AND id = ?`,
+    ).get(id);
+    if (!ded) throw new NotFoundError('employee-salary-deduction-delete', 'deduction', 'الخصم غير موجود');
+    const salary = this.conn.prepare(
+      `SELECT * FROM employee_salaries WHERE ${this._own('')} AND id = ?`,
+    ).get(ded.salary_id);
     if (salary && salary.payment_status === 'paid') {
       throw new ValidationError('employee-salary-deduction-delete', 'id', 'لا يمكن تعديل خصومات راتب تم صرفه');
     }
@@ -1640,19 +1715,30 @@ class EmployeeBackend {
    * الترتيب مقصود: الحالة ← قيد الخزينة ← استهلاك العمولات المحجوزة ←
    * استرداد قسط السلفة ← استهلاك الخصومات والمكافآت المحجوزة.
    */
-  salaryPay(id, p, actor) {
+  salaryPay(rawId, p, actor) {
+    const id = posInt(rawId, 'invalid_id');
     const salary = this.conn.prepare(`
       SELECT s.*, e.name as employee_name FROM employee_salaries s
-      LEFT JOIN employees e ON e.id=s.employee_id WHERE s.id=?
+      LEFT JOIN employees e ON e.id=s.employee_id WHERE ${this._own('s')} AND s.id=?
     `).get(id);
-    if (!salary) throw new NotFoundError('employee-salary-pay', `الراتب ${id} غير موجود`);
+    if (!salary) throw new NotFoundError('employee-salary-pay', 'salary', 'الراتب غير موجود');
     if (salary.payment_status === 'paid') {
       throw new ValidationError('employee-salary-pay', 'id', 'هذا الراتب مصروف بالفعل');
     }
 
-    const paymentMethod = p.payment_method || 'cash';
-    const walletType = p.wallet_type || paymentMethod;
+    let paymentMethod = p.payment_method || 'cash';
+    let walletType = p.wallet_type || paymentMethod;
     const walletId = p.wallet_id ? parseInt(p.wallet_id, 10) : null;
+    // 🔒 محفظة صريحة: فرع الجهاز ونشطة فقط، ويُحجز بنوعها الفعلي —
+    //    الأصل كان يكتب أي wallet_id أعمى (فرع تاني/موقوفة/وهمية).
+    if (walletId) {
+      const w = this.conn.prepare(
+        `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`,
+      ).get(walletId);
+      if (!w) throw new NotFoundError('employee-salary-pay', 'wallet', 'المحفظة غير موجودة أو معطلة');
+      walletType = w.type;
+      paymentMethod = w.type;
+    }
     const username = this._actorName(actor);
 
     this._tx(() => {
@@ -1672,14 +1758,14 @@ class EmployeeBackend {
       `).run(
         salarySubType, salary.net_salary, desc,
         paymentMethod === 'mobile_wallet' ? 'card' : paymentMethod === 'bank' ? 'transfer' : paymentMethod,
-        walletType, walletId, id, username, currentBranchId(),
+        walletType, walletId, id, username, this._branch(),
       );
 
       // ✅ تعليم العمولات المحجوزة **بالراتب** لا بالشهر — عمولة سُجّلت بعد الحساب
       //    لا تُعلَّم «مصروفة» بلا أن تدخل في أي مبلغ.
-      this.conn.prepare("UPDATE sales_commissions SET status='paid' WHERE applied_salary_id=? AND status='pending'").run(id);
+      this.conn.prepare(`UPDATE sales_commissions SET status='paid' WHERE ${this._own('')} AND applied_salary_id=? AND status='pending'`).run(id);
       const commPaid = this.conn.prepare(
-        "UPDATE technician_commissions SET status='paid' WHERE applied_salary_id=? AND status='pending'",
+        `UPDATE technician_commissions SET status='paid' WHERE ${this._own('')} AND applied_salary_id=? AND status='pending'`,
       ).run(id);
 
       // راتب حُسب قبل نظام الحجز — رجوع للتعليم بالشهر (غير المحجوز لرواتب أخرى فقط).
@@ -1688,7 +1774,7 @@ class EmployeeBackend {
         this.conn.prepare(`
           UPDATE technician_commissions
           SET status = 'paid'
-          WHERE employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
+          WHERE ${this._own('')} AND employee_id = ? AND status = 'pending' AND applied_salary_id IS NULL
             AND strftime('%Y-%m', created_at) = ?
         `).run(salary.employee_id, ymKey);
       }
@@ -1718,11 +1804,10 @@ class EmployeeBackend {
         }
       }
 
-      this.conn.prepare("UPDATE employee_deductions SET status='applied', applied_at=datetime('now','localtime') WHERE applied_salary_id=? AND status='pending'").run(id);
-      this.conn.prepare("UPDATE employee_bonuses SET status='applied', applied_at=datetime('now','localtime') WHERE applied_salary_id=? AND status='pending'").run(id);
+      this.conn.prepare(`UPDATE employee_deductions SET status='applied', applied_at=datetime('now','localtime') WHERE ${this._own('')} AND applied_salary_id=? AND status='pending'`).run(id);
+      this.conn.prepare(`UPDATE employee_bonuses SET status='applied', applied_at=datetime('now','localtime') WHERE ${this._own('')} AND applied_salary_id=? AND status='pending'`).run(id);
     });
 
-    this._audit('SALARY_PAID', { id, net: salary.net_salary }, actor && actor.userId);
     return { ok: true, message: `تم صرف راتب ${salary.employee_name} بنجاح` };
   }
 
@@ -1739,10 +1824,10 @@ class EmployeeBackend {
       SELECT id, name, shift_start, shift_end, late_grace_minutes, late_deduct_mode, late_deduct_value
       FROM employees WHERE ${this._own('')} AND id = ?
     `).get(empId);
-    if (!emp) throw new NotFoundError('employee-clock', `الموظف ${empId} غير موجود`);
+    if (!emp) throw new NotFoundError('employee-clock', empId, 'الموظف غير موجود');
 
     const now = this.conn.prepare("SELECT date('now','localtime') d, strftime('%H:%M','now','localtime') t").get();
-    const row = this.conn.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND date = ?').get(empId, now.d);
+    const row = this.conn.prepare(`SELECT * FROM employee_attendance WHERE ${this._own('')} AND employee_id = ? AND date = ?`).get(empId, now.d);
 
     if (action === 'in') {
       if (row && row.check_in) {
@@ -1755,7 +1840,7 @@ class EmployeeBackend {
       } else {
         attId = Number(this.conn.prepare(
           "INSERT INTO employee_attendance(employee_id, date, check_in, status, branch_id) VALUES (?, ?, ?, 'present', ?)",
-        ).run(empId, now.d, now.t, currentBranchId()).lastInsertRowid);
+        ).run(empId, now.d, now.t, this._branch()).lastInsertRowid);
       }
       const late = this._applyLatenessOnCheckIn(emp, attId, now.d, now.t, actor);
       this._audit('EMPLOYEE_CLOCK_IN', {
@@ -1793,69 +1878,73 @@ class EmployeeBackend {
   attendanceAdd(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
     const date = reqStr(p.date, 'date_required');
+    this._ownEmployeeOr404('employee-attendance-add', empId);
 
-    let attendanceId = null;
-    let lateInfo = null;
-    this._tx(() => {
-      const info = this.conn.prepare(`
-        INSERT INTO employee_attendance(employee_id,date,check_in,check_out,status,notes,branch_id)
-        VALUES (@empId,@date,@checkIn,@checkOut,@status,@notes,@branch)
-      `).run({
-        empId,
-        date,
-        checkIn: (p.check_in || '').trim() || null,
-        checkOut: (p.check_out || '').trim() || null,
-        status: p.status || 'present',
-        notes: (p.notes || '').trim() || null,
-        branch: currentBranchId(),
-      });
-      attendanceId = Number(info.lastInsertRowid);
-
-      const manualCheckIn = (p.check_in
-        || (Array.isArray(p.sessions) && p.sessions[0] && p.sessions[0].check_in) || '').trim();
-      if (manualCheckIn && p.skip_late_eval !== true) {
-        const empRow = this.conn.prepare(`
-          SELECT id, name, shift_start, shift_end, late_grace_minutes, late_deduct_mode, late_deduct_value
-          FROM employees WHERE id = ?
-        `).get(empId);
-        if (empRow) lateInfo = this._applyLatenessOnCheckIn(empRow, attendanceId, date, manualCheckIn, actor);
-      }
-
-      if (Array.isArray(p.sessions) && p.sessions.length > 0) {
-        const ins = this.conn.prepare(`
-          INSERT INTO attendance_sessions(attendance_id,check_in,check_out,session_number,notes,branch_id)
-          VALUES (@attId,@checkIn,@checkOut,@sessionNum,@notes,@branch)
-        `);
-        p.sessions.forEach((session, idx) => {
-          if (session && session.check_in) {
-            ins.run({
-              attId: attendanceId,
-              checkIn: String(session.check_in).trim(),
-              checkOut: (session.check_out || '').trim() || null,
-              sessionNum: idx + 1,
-              notes: (session.notes || '').trim() || null,
-              branch: currentBranchId(),
-            });
-          }
-        });
-      }
+    // الأصل بلا معاملة: فشل جلسة لاحقة يترك صف الحضور وخصم التأخير قائمين.
+    const info = this.conn.prepare(`
+      INSERT INTO employee_attendance(employee_id,date,check_in,check_out,status,notes,branch_id)
+      VALUES (@empId,@date,@checkIn,@checkOut,@status,@notes,@branch)
+    `).run({
+      empId,
+      date,
+      checkIn: (p.check_in || '').trim() || null,
+      checkOut: (p.check_out || '').trim() || null,
+      status: p.status || 'present',
+      notes: (p.notes || '').trim() || null,
+      branch: this._branch(),
     });
+    const attendanceId = Number(info.lastInsertRowid);
 
-    this._audit('ATTENDANCE_ADDED', { id: attendanceId, employee_id: empId, date }, actor && actor.userId);
+    let lateInfo = null;
+    const manualCheckIn = (p.check_in
+      || (Array.isArray(p.sessions) && p.sessions[0] && p.sessions[0].check_in) || '').trim();
+    if (manualCheckIn && p.skip_late_eval !== true) {
+      const empRow = this.conn.prepare(`
+        SELECT id, name, shift_start, shift_end, late_grace_minutes, late_deduct_mode, late_deduct_value
+        FROM employees WHERE id = ?
+      `).get(empId);
+      if (empRow) lateInfo = this._applyLatenessOnCheckIn(empRow, attendanceId, date, manualCheckIn, actor);
+    }
+
+    if (Array.isArray(p.sessions) && p.sessions.length > 0) {
+      const ins = this.conn.prepare(`
+        INSERT INTO attendance_sessions(attendance_id,check_in,check_out,session_number,notes,branch_id)
+        VALUES (@attId,@checkIn,@checkOut,@sessionNum,@notes,@branch)
+      `);
+      p.sessions.forEach((session, idx) => {
+        if (session.check_in) {
+          ins.run({
+            attId: attendanceId,
+            checkIn: session.check_in.trim(),
+            checkOut: (session.check_out || '').trim() || null,
+            sessionNum: idx + 1,
+            notes: (session.notes || '').trim() || null,
+            branch: this._branch(),
+          });
+        }
+      });
+    }
     return { ok: true, id: attendanceId, late: lateInfo };
   }
 
   /** POST /employee-attendance-delete/:id — db.js:22014 · خصم التأخير المعلّق يُشال معه. */
   attendanceDelete(id, actor) {
-    const attRow = this.conn.prepare('SELECT late_deduction_id FROM employee_attendance WHERE id = ?').get(id);
-    if (attRow && attRow.late_deduction_id) {
+    const attId = posInt(id, 'invalid_id');
+    const attRow = this.conn.prepare(
+      'SELECT late_deduction_id, branch_id FROM employee_attendance WHERE id = ?',
+    ).get(attId);
+    if (!attRow) return { ok: true };
+    // 🔒 حارس الملكية عندهم (M141 trigger) يرفض حذف صف فرع آخر بـ500
+    if (Number(attRow.branch_id) !== Number(this._branch())) {
+      throw new Error('هذا السجل يخص فرعاً آخر — الحذف غير مسموح');
+    }
+    if (attRow.late_deduction_id) {
       this.conn.prepare(
         "DELETE FROM employee_deductions WHERE id = ? AND status = 'pending' AND applied_salary_id IS NULL",
       ).run(attRow.late_deduction_id);
     }
-    this.conn.prepare('DELETE FROM attendance_sessions WHERE attendance_id=?').run(id);
-    deleteWithTombstones(this.conn, 'employee_attendance', 'id=?', id);
-    this._audit('ATTENDANCE_DELETED', { id }, actor && actor.userId);
+    this.conn.prepare('DELETE FROM attendance_sessions WHERE attendance_id=?').run(attId);
+    deleteWithTombstones(this.conn, 'employee_attendance', 'id=?', attId);
     return { ok: true };
   }
 
@@ -1882,16 +1971,19 @@ class EmployeeBackend {
         blocked: {
           ok: false,
           code: 'SALARY_EXHAUSTED',
-          error: `الموظف استنفد راتب ${avail.period ? 'الأسبوع' : 'الشهر'} — المتاح ${avail.available.toFixed(this._dp())} فقط (يمكن للمدير تجاوز الحد)`,
+          error: `الموظف استنفد راتب ${avail.period ? 'الأسبوع' : 'الشهر'} — المتاح ${avail.available.toFixed(this._dp())} ج.م فقط (يمكن للمدير تجاوز الحد)`,
           available: avail.available,
           entitlement: avail.entitlement,
           drawn: avail.drawn,
         },
       };
     }
-    this._audit('ADVANCE_CAP_OVERRIDE', {
-      employee_id: empId, amount, available: avail.available, admin: admin.username, source,
-    }, admin.id);
+    // الأصل: `source:'drawer'` في مسار الدرج وحده (db.js:22315) — بلا حقل في الإضافة.
+    const details = {
+      employee_id: empId, amount, available: avail.available, admin: admin.username,
+    };
+    if (source === 'drawer') details.source = 'drawer';
+    this._audit('ADVANCE_CAP_OVERRIDE', details, admin.id);
     return null;
   }
 
@@ -1910,6 +2002,28 @@ class EmployeeBackend {
       if (cap) return cap.blocked;
     }
 
+    // 🛡️ Batch15 security (PARTIAL vs original): original books an advance
+    // for a cross-branch employee (name/salary leak, own-branch stamp) and
+    // books safe_transactions to any supplied wallet_id blindly
+    // (cross-branch/inactive/unknown, payload wallet_type). Guard both:
+    // employee must belong to the device branch (unknown keeps original
+    // FK/cap flow), supplied wallet must be own-branch + active and books
+    // its actual type. Declared diffs in harness evidence.
+    const empRow = this.conn.prepare('SELECT id, name, branch_id FROM employees WHERE id = ?').get(empId);
+    if (empRow && Number(empRow.branch_id) !== Number(this._branch())) {
+      throw new NotFoundError('employee-advance-add', 'employee', 'الموظف غير موجود');
+    }
+    let bookWalletType = walletType;
+    let walletMismatch = false;
+    if (walletId) {
+      const w = this.conn.prepare(
+        `SELECT id, type FROM payment_wallets WHERE branch_id = ${Number(this._branch())} AND id = ? AND is_active = 1`,
+      ).get(walletId);
+      if (!w) throw new NotFoundError('employee-advance-add', 'wallet', 'المحفظة غير موجودة أو معطلة');
+      walletMismatch = w.type !== walletType;
+      bookWalletType = w.type;
+    }
+
     let advanceId = null;
     this._tx(() => {
       const info = this.conn.prepare(`
@@ -1924,9 +2038,9 @@ class EmployeeBackend {
         reason: (p.reason || '').trim() || null,
         status,
         pm: paymentMethod,
-        wt: walletType,
+        wt: bookWalletType,
         wid: walletId,
-        branch: currentBranchId(),
+        branch: this._branch(),
       });
       advanceId = Number(info.lastInsertRowid);
 
@@ -1934,22 +2048,23 @@ class EmployeeBackend {
       // لا تحديث يدوي لرصيد المحفظة: `payment_wallets` بلا عمود `balance`، والرصيد
       // محسوب من `safe_transactions`، وقيد السحب فوقه يخصمه صحيحًا.
       if (status === 'active' && amount > 0) {
-        const emp = this.conn.prepare('SELECT name FROM employees WHERE id=?').get(empId);
+        const emp = empRow;
         const desc = `سلفة (مقدم راتب) - ${emp ? emp.name : ''}`;
         const stInfo = this.conn.prepare(`
           INSERT INTO safe_transactions(type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, reference_id, affects_capital, affects_profit, created_by, branch_id)
           VALUES ('withdrawal', 'advance', ?, 'سلف', ?, ?, ?, ?, 'advance', ?, 0, 1, ?, ?)
         `).run(
           amount, desc,
-          paymentMethod === 'mobile_wallet' ? 'card' : paymentMethod === 'bank' ? 'transfer' : paymentMethod,
-          walletType, walletId, advanceId, username, currentBranchId(),
+          walletMismatch
+            ? (bookWalletType === 'mobile_wallet' ? 'card' : bookWalletType === 'bank' ? 'transfer' : 'cash')
+            : (paymentMethod === 'mobile_wallet' ? 'card' : paymentMethod === 'bank' ? 'transfer' : paymentMethod),
+          bookWalletType, walletId, advanceId, username, this._branch(),
         );
         this.conn.prepare("UPDATE employee_advances SET disbursement_tx_id=?, disbursed_at=datetime('now','localtime') WHERE id=?")
           .run(Number(stInfo.lastInsertRowid), advanceId);
       }
     });
 
-    this._audit('ADVANCE_ADDED', { id: advanceId, employee_id: empId, amount, status }, actor && actor.userId);
     return { ok: true, id: advanceId };
   }
 
@@ -1968,11 +2083,19 @@ class EmployeeBackend {
     const walletId = p.wallet_id ? posInt(p.wallet_id, 'معرف المحفظة غير صحيح') : null;
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
 
-    const emp = this.conn.prepare('SELECT id, name FROM employees WHERE id=?').get(empId);
-    if (!emp) throw new NotFoundError('drawer-employee-advance', `الموظف ${empId} غير موجود`);
+    const emp = this.conn.prepare('SELECT id, name, branch_id FROM employees WHERE id=?').get(empId);
+    // 🛡️ Batch15 security: cross-branch employee reads as not-found
+    // (original returns the other branch's name and books the advance).
+    if (!emp || Number(emp.branch_id) !== Number(this._branch())) {
+      throw new NotFoundError('drawer-employee-advance', 'employee', 'الموظف غير موجود');
+    }
 
     const cap = this._advanceCap(empId, amount, p, 'drawer');
     if (cap) return cap.blocked;
+
+    // الأصل (db.js:22320): ensureWalletId — المعرّف الصريح يُقبل لو من فرعنا
+    // ونشط ومن نفس النوع، وإلا الافتراضية من النوع (تُنشأ لو غائبة).
+    const finalWalletId = ensureWalletId(this.conn, walletType, walletId);
 
     let advanceId = null;
     this._tx(() => {
@@ -1987,8 +2110,8 @@ class EmployeeBackend {
         note || 'سلفة من درج الكاش',
         walletType === 'bank' ? 'transfer' : walletType === 'mobile_wallet' ? 'card' : 'cash',
         walletType,
-        walletId,
-        currentBranchId(),
+        finalWalletId,
+        this._branch(),
       );
       advanceId = Number(info.lastInsertRowid);
 
@@ -2000,35 +2123,37 @@ class EmployeeBackend {
         amount,
         `employee_advance_${advanceId}`,
         walletType,
-        walletId,
+        finalWalletId,
         `سلفة موظف - ${emp.name}${note ? ` — ${note}` : ''}`,
         this._userIdOrNull(actor && actor.userId),
-        this._actorName(actor),
-        currentBranchId(),
+        (actor && actor.username) ? String(actor.username) : 'unknown',
+        this._branch(),
       );
     });
 
-    this._audit('DRAWER_ADVANCE', { id: advanceId, employee_id: empId, amount }, actor && actor.userId);
     return { ok: true, id: advanceId, employee_name: emp.name };
   }
 
   /** POST /employee-advance-approve/:id — db.js:22306. */
-  advanceApprove(id) {
+  advanceApprove(rawId) {
+    const id = posInt(rawId, 'invalid_id');
     this.conn.prepare("UPDATE employee_advances SET status='active', approved_at=datetime('now', 'localtime') WHERE id=?").run(id);
     return { ok: true };
   }
 
   /** POST /employee-advance-reject/:id — db.js:22312. */
-  advanceReject(id) {
+  advanceReject(rawId) {
+    const id = posInt(rawId, 'invalid_id');
     this.conn.prepare("UPDATE employee_advances SET status='rejected' WHERE id=?").run(id);
     return { ok: true };
   }
 
   /** POST /employee-advance-pay/:id — db.js:22318 · الإقفال بهامش قرش. */
-  advancePay(id, p) {
+  advancePay(rawId, p) {
+    const id = posInt(rawId, 'invalid_id');
     const amount = Number(p.amount) || 0;
     const advance = this.conn.prepare('SELECT * FROM employee_advances WHERE id=?').get(id);
-    if (!advance) throw new NotFoundError('employee-advance-pay', `السلفة ${id} غير موجودة`);
+    if (!advance) throw new NotFoundError('employee-advance-pay', 'advance', 'السلفة غير موجودة');
 
     const remaining = Math.max(0, (advance.amount || 0) - (advance.paid_amount || 0));
     const credit = Math.min(amount, remaining);
@@ -2044,9 +2169,10 @@ class EmployeeBackend {
   }
 
   /** POST /employee-advance-delete/:id — db.js:22340 · عكس حركة الخزينة (soft-delete). */
-  advanceDelete(id, actor) {
+  advanceDelete(rawId, actor) {
+    const id = posInt(rawId, 'invalid_id');
     const adv = this.conn.prepare('SELECT * FROM employee_advances WHERE id=?').get(id);
-    if (!adv) throw new NotFoundError('employee-advance-delete', `السلفة ${id} غير موجودة`);
+    if (!adv) throw new NotFoundError('employee-advance-delete', 'advance', 'السلفة غير موجودة');
     // لو خُصم منها أقساط من الرواتب لا تُحذف — وإلا رجع كاش أكثر من اللازم.
     if ((adv.paid_amount || 0) > 0) {
       throw new ValidationError('employee-advance-delete', 'id', 'السلفة اتخصم منها أقساط بالفعل — لا يمكن حذفها');
@@ -2060,7 +2186,6 @@ class EmployeeBackend {
       this.conn.prepare('DELETE FROM employee_advances WHERE id=?').run(id);
     });
 
-    this._audit('ADVANCE_DELETED', { id, amount: adv.amount }, actor && actor.userId);
     return { ok: true };
   }
 
@@ -2070,6 +2195,7 @@ class EmployeeBackend {
 
   /** POST /employee-deduction-add — db.js:22383. */
   deductionAdd(p, actor) {
+    this._ownEmployeeOr404('employee-deduction-add', posInt(p.employee_id, 'invalid_employee_id'));
     const info = this.conn.prepare(`
       INSERT INTO employee_deductions(employee_id, amount, reason, status, created_by, branch_id)
       VALUES (@empId, @amount, @reason, 'pending', @by, @branch)
@@ -2078,15 +2204,19 @@ class EmployeeBackend {
       amount: Number(p.amount) || 0,
       reason: (p.reason || '').trim() || null,
       by: this._actorName(actor),
-      branch: currentBranchId(),
+      branch: this._branch(),
     });
     return { ok: true, id: Number(info.lastInsertRowid) };
   }
 
   /** POST /employee-deduction-delete/:id — db.js:22399 · المعلّق وحده يُحذف. */
   deductionDelete(id, actor) {
-    const d = this.conn.prepare('SELECT * FROM employee_deductions WHERE id=?').get(id);
-    if (!d) throw new NotFoundError('employee-deduction-delete', `الخصم ${id} غير موجود`);
+    const dedId = posInt(id, 'invalid_id');
+    const d = this.conn.prepare('SELECT * FROM employee_deductions WHERE id=?').get(dedId);
+    if (!d) throw new NotFoundError('employee-deduction-delete', dedId, 'الخصم غير موجود');
+    if (Number(d.branch_id) !== Number(this._branch())) {
+      throw new Error('هذا السجل يخص فرعاً آخر — الحذف غير مسموح');
+    }
     if (d.status === 'applied') {
       throw new ValidationError('employee-deduction-delete', 'id', 'هذا الخصم اتخصم من راتب بالفعل — لا يمكن حذفه');
     }
@@ -2094,7 +2224,7 @@ class EmployeeBackend {
       throw new ValidationError('employee-deduction-delete', 'id', 'الخصم محجوز لراتب معلّق — احذف الراتب الأول');
     }
 
-    this.conn.prepare('DELETE FROM employee_deductions WHERE id=?').run(id);
+    this.conn.prepare('DELETE FROM employee_deductions WHERE id=?').run(dedId);
 
     // 👷 خصم قطعة تالفة: القطعة ترجع «هالك عادي» وحدها (الربط في صفّ الخصم) —
     //    نترك أثرًا في سجل التذكرة ليبقى التاريخ مفهومًا.
@@ -2108,7 +2238,7 @@ class EmployeeBackend {
           this.conn.prepare("INSERT INTO repair_events (ticket_id, event_type, note, created_by) VALUES (?, 'note', ?, ?)")
             .run(
               tp.ticket_id,
-              `↩️ الخصم على الفني للقطعة التالفة ${tp.name} (${d.amount}) اتلغى من شاشة الموظفين — القطعة بقت هالك عادي`,
+              `↩️ الخصم على الفني للقطعة التالفة ${tp.name} (${d.amount} ج.م) اتلغى من شاشة الموظفين — القطعة بقت هالك عادي`,
               this._actorName(actor),
             );
         }
@@ -2119,6 +2249,7 @@ class EmployeeBackend {
 
   /** POST /employee-bonus-add — db.js:22441. */
   bonusAdd(p, actor) {
+    this._ownEmployeeOr404('employee-bonus-add', posInt(p.employee_id, 'invalid_employee_id'));
     const info = this.conn.prepare(`
       INSERT INTO employee_bonuses(employee_id, amount, reason, status, created_by, branch_id)
       VALUES (@empId, @amount, @reason, 'pending', @by, @branch)
@@ -2127,22 +2258,26 @@ class EmployeeBackend {
       amount: Number(p.amount) || 0,
       reason: (p.reason || '').trim() || null,
       by: this._actorName(actor),
-      branch: currentBranchId(),
+      branch: this._branch(),
     });
     return { ok: true, id: Number(info.lastInsertRowid) };
   }
 
   /** POST /employee-bonus-delete/:id — db.js:22457. */
   bonusDelete(id) {
-    const b = this.conn.prepare('SELECT * FROM employee_bonuses WHERE id=?').get(id);
-    if (!b) throw new NotFoundError('employee-bonus-delete', `المكافأة ${id} غير موجودة`);
+    const bonusId = posInt(id, 'invalid_id');
+    const b = this.conn.prepare('SELECT * FROM employee_bonuses WHERE id=?').get(bonusId);
+    if (!b) throw new NotFoundError('employee-bonus-delete', bonusId, 'المكافأة غير موجودة');
+    if (Number(b.branch_id) !== Number(this._branch())) {
+      throw new Error('هذا السجل يخص فرعاً آخر — الحذف غير مسموح');
+    }
     if (b.status === 'applied') {
       throw new ValidationError('employee-bonus-delete', 'id', 'المكافأة اتصرفت في راتب بالفعل — لا يمكن حذفها');
     }
     if (b.applied_salary_id) {
       throw new ValidationError('employee-bonus-delete', 'id', 'المكافأة محجوزة لراتب معلّق — احذف الراتب الأول');
     }
-    deleteWithTombstones(this.conn, 'employee_bonuses', 'id=?', id);
+    deleteWithTombstones(this.conn, 'employee_bonuses', 'id=?', bonusId);
     return { ok: true };
   }
 
@@ -2161,26 +2296,39 @@ class EmployeeBackend {
 
   /** POST /employee-vacation-add — db.js:22506. */
   vacationAdd(p) {
+    const empId = posInt(p.employee_id, 'invalid_employee_id');
+    const emp = this.conn.prepare('SELECT branch_id FROM employees WHERE id = ?').get(empId);
+    if (emp) this._gateEmployee(emp, 'employee-vacation-add');
     const info = this.conn.prepare(`
       INSERT INTO employee_vacations(employee_id,vacation_type,from_date,to_date,days_count,reason,status,branch_id)
       VALUES (@empId,@type,@from,@to,@days,@reason,@status,@branch)
     `).run({
-      empId: posInt(p.employee_id, 'invalid_employee_id'),
+      empId,
       type: p.vacation_type || 'annual',
       from: reqStr(p.from_date, 'from_date_required'),
       to: reqStr(p.to_date, 'to_date_required'),
       days: Number(p.days_count) || 0,
       reason: (p.reason || '').trim() || null,
       status: p.status || 'pending',
-      branch: currentBranchId(),
+      branch: this._branch(),
     });
     return { ok: true, id: Number(info.lastInsertRowid) };
   }
 
   /** POST /employee-vacation-approve/:id — db.js:22523 · السنوية تُخصم من الرصيد. */
-  vacationApprove(id) {
+  _gateVacation(id, route) {
     const vacation = this.conn.prepare('SELECT * FROM employee_vacations WHERE id=?').get(id);
-    if (!vacation) throw new NotFoundError('employee-vacation-approve', `الإجازة ${id} غير موجودة`);
+    if (!vacation) return null;
+    const emp = this.conn.prepare('SELECT branch_id FROM employees WHERE id = ?').get(vacation.employee_id);
+    const own = Number(vacation.branch_id) === this._branch()
+      || (emp && Number(emp.branch_id) === this._branch());
+    if (!own && !this._isHq()) throw new NotFoundError(route, 'vacation', 'الإجازة غير موجودة');
+    return vacation;
+  }
+
+  vacationApprove(id) {
+    const vacation = this._gateVacation(id, 'employee-vacation-approve');
+    if (!vacation) throw new NotFoundError('employee-vacation-approve', 'vacation', 'الإجازة غير موجودة');
 
     this._tx(() => {
       this.conn.prepare("UPDATE employee_vacations SET status='approved', approved_at=datetime('now', 'localtime') WHERE id=?").run(id);
@@ -2194,12 +2342,14 @@ class EmployeeBackend {
 
   /** POST /employee-vacation-reject/:id — db.js:22542. */
   vacationReject(id) {
+    this._gateVacation(id, 'employee-vacation-reject');
     this.conn.prepare("UPDATE employee_vacations SET status='rejected' WHERE id=?").run(id);
     return { ok: true };
   }
 
   /** POST /employee-vacation-delete/:id — db.js:22548. */
   vacationDelete(id) {
+    this._gateVacation(id, 'employee-vacation-delete');
     this.conn.prepare('DELETE FROM employee_vacations WHERE id=?').run(id);
     return { ok: true };
   }
