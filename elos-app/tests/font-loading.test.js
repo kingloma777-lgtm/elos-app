@@ -13,6 +13,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { tempDir, cleanup } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = 9333;
@@ -76,7 +77,9 @@ async function attach(match, tries = 80) {
 }
 
 test('t-FONT — Tajawal يُحمَّل من app://elos بلا CORS أو 404', { timeout: 180000 }, async () => {
-  const dataDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'elos-font-'));
+  // داخل tmp/ المشروع ككل الاختبارات (C: ممتلئ)، ويُحذف في finally أدناه —
+  // كان في os.tmpdir() بلا أي حذف، فيتسرّب مجلد Electron كامل كل تشغيل.
+  const dataDir = tempDir('elos-font-');
   const userDir = path.join(dataDir, 'user-data');
   fs.mkdirSync(userDir, { recursive: true });
   const env = { ...process.env };
@@ -140,6 +143,13 @@ test('t-FONT — Tajawal يُحمَّل من app://elos بلا CORS أو 404', {
     assert.deepStrictEqual(app404, [], 'no 404 on app:// assets');
     app.close();
   } finally {
-    try { child.kill(); } catch {}
+    // انتظر خروج Electron فعلًا قبل الحذف: kill() وحدها تترك مقبض
+    // user-data مقفلًا فيفشل الحذف على Windows ويبقى المجلد.
+    try {
+      const exited = new Promise((r) => child.once('exit', r));
+      child.kill();
+      await Promise.race([exited, sleep(10000)]);
+    } catch {}
+    cleanup(dataDir);
   }
 });

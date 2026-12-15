@@ -107,7 +107,43 @@ let newSys;
   const closing = (db) => db.prepare('SELECT collections, cash_total, mobile_wallet_total, bank_total, parts_cost FROM repair_day_closings ORDER BY id').all();
 
   console.log = quiet;
+  // ── صيغة الدليل القياسية (شكل فقط — السيناريو والمقارنات كما هي) ──
+  // build-parity-map.js يتجاهل أي دليل بلا generatedAt حديث، ويعدّ النظيف
+  // فقط differingResponses فارغة وبلا statusMismatches وstateEqual.
+  // القيم هنا محسوبة من الأزواج المقارَنة أصلًا في هذا الملف، لا مُدّعاة:
+  // الردود = statuses + payments + delivered + partSale، والحالة = صفوف
+  // ticket/paymentsTable/invoice/commission/part/safe/closing وصفوف partSale.
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const responsePairs = {
+    statuses: [[tA.status, pA.status, cA.status, dA.status, clA.status], [tB.status, pB.status, cB.status, dB.status, clB.status]],
+    payments: [pA.json, pB.json],
+    delivered: [dA.json && dA.json.status, dB.json && dB.json.status],
+    partSaleStatus: [psA.status, psB.status],
+    partSaleResponse: [psA.json, psB.json],
+  };
+  const differingResponses = Object.entries(responsePairs)
+    .filter(([, [a, b]]) => !eq(a, b)).map(([k]) => k);
+  const log = [
+    { label: 'create', route: 'repairs', refStatus: tA.status, newStatus: tB.status },
+    { label: 'payment', route: 'repairs/:id/payments', refStatus: pA.status, newStatus: pB.status },
+    { label: 'totalCost', route: 'repairs/:id/total_cost', refStatus: cA.status, newStatus: cB.status },
+    { label: 'delivered', route: 'repairs/:id/status', refStatus: dA.status, newStatus: dB.status },
+    { label: 'closeDay', route: 'repairs/close-day', refStatus: clA.status, newStatus: clB.status },
+    { label: 'partSale', route: 'repair-part-sale', refStatus: psA.status, newStatus: psB.status },
+  ];
+  const statusMismatches = log.filter((l) => l.refStatus !== l.newStatus);
+  const statePairs = [
+    [tickets(dbA), tickets(dbB)], [pays(dbA), pays(dbB)], [inv(dbA), inv(dbB)],
+    [comm(dbA), comm(dbB)], [part(dbA), part(dbB)], [safe(dbA), safe(dbB)],
+    [closing(dbA), closing(dbB)], [posRows(dbA), posRows(dbB)], [posDrawer(dbA), posDrawer(dbB)],
+  ];
+  const stateEqual = statePairs.every(([a, b]) => eq(a, b));
   const result = {
+    generatedAt: new Date().toISOString(),
+    differingResponses,
+    statusMismatches,
+    stateEqual,
+    log,
     statuses: { ref: [tA.status, pA.status, cA.status, dA.status, clA.status], new: [tB.status, pB.status, cB.status, dB.status, clB.status] },
     payments: { ref: pA.json, new: pB.json },
     delivered: { ref: dA.json && dA.json.status, new: dB.json && dB.json.status },

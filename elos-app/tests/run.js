@@ -235,3 +235,9 @@ require('./repair-part-sale.test');
 
 // UI/الخطوط — t-FONT: تشغيل حقيقي + document.fonts.check + صفر أخطاء CORS/404
 require('./font-loading.test');
+
+// UI/QR — t-QR: مكتبة qrcode-generator مورّدة محليًا وتُعترض من CDN إلى القرص
+require('./qr-vendor.test');
+
+// بنية الاختبارات — تنظيف المجلدات المؤقتة: حارس ملكية وإعادة محاولة مؤجلة
+require('./temp-cleanup.test');
