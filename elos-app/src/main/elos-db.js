@@ -1554,10 +1554,16 @@ const ROUTES = {
     async run(ctx) { return json(ctx.views.repairPartsPurchaseReturns()); },
   },
 
-  // GET /purchase-invoices — db.js:30382 · التفصيل `purchase-invoices/<id>` في DYNAMIC
+  // GET /purchase-invoices — db.js:30430 (4.3.1) · التفصيل `purchase-invoices/<id>` في DYNAMIC
+  // البوابة المركزية تقبل purchases|accessories، والمعالج نفسه يطلب
+  // accessories/read صراحةً (db.js:30434) — فالمحصلة accessories وحدها.
   'purchase-invoices': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.views.purchaseInvoices(url)); },
+    async run(ctx, _request, url) {
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'accessories', 'GET');
+      if (denial) return fail(denial.error, denial.status);
+      return json(ctx.views.purchaseInvoices(url));
+    },
   },
 
   // GET /partners — db.js:16417 · مصفوفة، أو صفًّا واحدًا مع `?id=`
@@ -2404,6 +2410,25 @@ const notImplemented = (route) =>
  * هو المسار في كل مكان آخر (العدّاد، الصلاحيات، خريطة المسارات).
  */
 const ROUTES_METHOD = {
+  // purchase-returns بلا فحص طريقة عندهم (db.js:10140) — أي فعل يصل نفس
+  // المعالج القرائي. البوابة المركزية تفرض purchases/read لأي فعل (بند
+  // السجل يحمل الفعل صراحةً)، فلا كتابة ولا حذف فعلي هنا.
+  'POST purchase-returns': {
+    method: 'POST',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'PUT purchase-returns': {
+    method: 'PUT',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'DELETE purchase-returns': {
+    method: 'DELETE',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
+  'PATCH purchase-returns': {
+    method: 'PATCH',
+    async run(ctx, _request, url) { return json(ctx.views.purchaseReturns(url)); },
+  },
   // POST /stocktakes — db.js:41862 · إنشاء جرد (مدير). هنا لا في `ROUTES` لأن
   // `stocktakes` مسجَّل بفعل GET (قائمة)، وهذا فعل ثانٍ على المسار نفسه.
   'POST stocktakes': {
@@ -2640,7 +2665,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.add(p));
+      return json(ctx.suppliers.add(p, actorOf(ctx)));
     },
   },
 
@@ -2649,10 +2674,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.update(p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-      }));
+      return json(ctx.suppliers.update(p, actorOf(ctx)));
     },
   },
 
@@ -2661,7 +2683,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.remove(p, { userId: ctx.session ? ctx.session.userId : null }));
+      return json(ctx.suppliers.remove(p, actorOf(ctx)));
     },
   },
 
@@ -2670,7 +2692,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.suppliers.bulkImport(p));
+      return json(ctx.suppliers.bulkImport(p, actorOf(ctx)));
     },
   },
 
@@ -4819,6 +4841,35 @@ function createElosDb(deps) {
       if (d.second) params[d.second] = Number(m[2]);
       return Object.assign({}, spec, { params });
     }
+
+    // الشراء من البائع بأفعاله الثلاثة — نسخة من توزيع الأصل
+    // (`db/held-purchases.js:handle` عبر db.js:4209): المسار كله بحروف
+    // صغيرة عندهم (db.js:2354)، والمعرّف يُفحص قبل الفعل (غير الرقمي
+    // 400 validation)، والفعل يُقرأ من المقطع الثالث وحده فالمقاطع
+    // الزائدة بعده لا تمنع التنفيذ، وما عدا ذلك يسقط لآخر المعالج
+    // فيردّ 404 `Route not found` لا 501.
+    const heldPurchaseParts = name.toLowerCase().split('/');
+    if (heldPurchaseParts[0] === 'held-purchases' && heldPurchaseParts.length >= 3) {
+      const id = Number(heldPurchaseParts[1]);
+      if (!Number.isInteger(id) || id <= 0) {
+        return {
+          method,
+          params: {},
+          async run() { return json({ error: 'رقم الطلب غير صحيح', error_code: 'validation' }, 400); },
+        };
+      }
+      const action = heldPurchaseParts[2] || '';
+      const key = action === 'context' && method === 'GET' ? 'held-purchase-context'
+        : action === 'pay' && method === 'POST' ? 'held-purchase-pay'
+          : action === 'cancel' && method === 'POST' ? 'held-purchase-cancel' : null;
+      if (key) return Object.assign({}, DYNAMIC_ROUTES[key], { params: { id } });
+      const lower = name.toLowerCase();
+      return {
+        method,
+        params: {},
+        async run() { return fail(`Route not found: ${lower}`, 404); },
+      };
+    }
     return null;
   }
 
@@ -4938,10 +4989,16 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
+      if (/^(suppliers-payment|supplier-transactions|supplier-payments|supplier-sales-report)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
       counter(route, method, 'stub');
-      // مسارات العملاء/البلاك ليست المنفَّذة بطريقة أخرى: الأصل يسقط لآخر
-      // المعالج فيردّ 404 Route not found (db.js:42753) لا 501.
-      if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist'].includes(route)
+      // مسارات منفَّذة بطريقة أخرى: الأصل يسقط لآخر المعالج فيردّ
+      // 404 Route not found لا 501.
+      if (['clients-add', 'clients-bulk-import', 'clients-delete', 'clients/top', 'blacklist',
+        'purchase-invoices', 'accessory-purchases', 'suppliers-add', 'suppliers-bulk-import',
+        'suppliers-update', 'suppliers-delete'].includes(route)
         || route.startsWith('blacklist/')) {
         return fail(`Route not found: ${route}`, 404);
       }

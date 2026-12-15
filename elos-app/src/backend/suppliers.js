@@ -22,14 +22,14 @@
  * من `opening_balance + الدفتر` — فلا يمكن أن يتضاعف.
  */
 
-const { ValidationError, NotFoundError, ConflictError, ForbiddenError } = require('./errors');
+const { ValidationError, NotFoundError, ConflictError, ForbiddenError, BackendError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
 const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const { currentBranchId } = require('./settings');
 const { walletAvailable, safeNegativeBlocked } = require('./safe-balance');
 const {
-  sanitizeName, sanitizePhone, sanitizeText, sanitizeNotes, num, reqStr,
+  sanitizeName, sanitizePhone, sanitizeText, sanitizeNotes, num, reqStr, posInt,
 } = require('./text');
 const { brokenImportError } = require('./import-text');
 const { supplierBalanceSQL } = require('../main/db-views');
@@ -80,6 +80,15 @@ class SupplierBackend {
     } catch (_e) { /* السجل لا يمنع العملية */ }
   }
 
+  /** `isViewerRequest` عندهم (db/middleware.js:62): دور viewer ممنوع من
+   * الكتابة حتى لو منحه تخصيصُ الصلاحيات موردَ suppliers — فحص المعالج
+   * طبقة خلفية فوق بوابة الصلاحية، ويسبق قراءة الحقول. */
+  _viewerGuard(actor) {
+    if (actor && String(actor.role) === 'viewer') {
+      throw new ForbiddenError('suppliers', 'ليس لديك صلاحية لتنفيذ هذا الإجراء');
+    }
+  }
+
   /** إعادة اشتقاق المخزّن من الافتتاحي + الدفتر — نفس نصّ الشاشات. */
   _rederive(id) {
     this.conn.prepare(`
@@ -90,7 +99,8 @@ class SupplierBackend {
   }
 
   /** POST /suppliers-add — db.js:14206 */
-  add(payload = {}) {
+  add(payload = {}, actor = {}) {
+    this._viewerGuard(actor);
     const p = payload || {};
     const openingBalance = num(p.opening_balance, 0);
 
@@ -108,9 +118,9 @@ class SupplierBackend {
         opening_balance: openingBalance,
       });
 
-      const id = Number(info.lastInsertRowid);
-      this._rederive(id);
-      return { ok: true, id };
+      // بلا إعادة اشتقاق: المخزّن = الافتتاحي وهو المشتق لمورد بلا دفتر،
+      // والأصل لا يحدّث الصف بعد إدخاله (أثر sync_touch/updated_at يفرق).
+      return { ok: true, id: Number(info.lastInsertRowid) };
     });
   }
 
@@ -125,7 +135,8 @@ class SupplierBackend {
    *
    * @param {{rows?:Array, mode?:string}} payload
    */
-  bulkImport(payload = {}) {
+  bulkImport(payload = {}, actor = {}) {
+    this._viewerGuard(actor);
     const p = payload || {};
     const rows = Array.isArray(p.rows) ? p.rows : [];
     if (!rows.length) throw new ValidationError('suppliers', 'rows', 'لا توجد بيانات للاستيراد');
@@ -144,8 +155,7 @@ class SupplierBackend {
     `);
     const updateContact = this.conn.prepare(`
       UPDATE suppliers SET name = @name, phone = @phone, address = @address,
-             notes = @notes, opening_balance = @opening_balance,
-             updated_at = datetime('now','localtime') WHERE id = @id
+             notes = @notes, opening_balance = @opening_balance WHERE id = @id
     `);
 
     let added = 0;
@@ -153,32 +163,38 @@ class SupplierBackend {
     let skipped = 0;
     const errors = [];
 
-    return this._tx(() => {
-      rows.forEach((raw, i) => {
-        const name = sanitizeName(String((raw && raw.name) || '').trim(), 100);
-        if (!name) { errors.push({ row: i + 1, error: 'الاسم مطلوب' }); return; }
-        const phone = sanitizePhone(raw.phone);
-        const address = sanitizeText(raw.address, 200) || null;
-        const notes = sanitizeNotes(raw.notes) || null;
-        const openingBalance = num(raw.opening_balance, 0);
+    try {
+      return this._tx(() => {
+        rows.forEach((raw, i) => {
+          const name = sanitizeName(String(raw.name || '').trim(), 100);
+          if (!name) { errors.push({ row: i + 1, error: 'الاسم مطلوب' }); return; }
+          const phone = sanitizePhone(raw.phone);
+          const address = sanitizeText(raw.address, 200) || null;
+          const notes = sanitizeNotes(raw.notes) || null;
+          const openingBalance = num(raw.opening_balance, 0);
 
-        const existing = phone ? findByPhone.get(phone) : null;
-        if (existing) {
-          if (mode !== 'update') { skipped++; return; }
-          updateContact.run({
-            id: existing.id, name, phone: phone || null, address, notes, opening_balance: openingBalance,
-          });
-          this._rederive(existing.id);
-          updated++;
-        } else {
-          const info = insert.run({ name, phone: phone || null, address, notes, opening_balance: openingBalance });
-          this._rederive(Number(info.lastInsertRowid));
-          added++;
-        }
+          const existing = phone ? findByPhone.get(phone) : null;
+          if (existing) {
+            if (mode !== 'update') { skipped++; return; }
+            updateContact.run({
+              id: existing.id, name, phone: phone || null, address, notes, opening_balance: openingBalance,
+            });
+            this._rederive(existing.id);
+            updated++;
+          } else {
+            const info = insert.run({ name, phone: phone || null, address, notes, opening_balance: openingBalance });
+            this._rederive(Number(info.lastInsertRowid));
+            added++;
+          }
+        });
+
+        return { ok: true, added, updated, skipped, errors, total: rows.length };
       });
-
-      return { ok: true, added, updated, skipped, errors, total: rows.length };
-    });
+    } catch (e) {
+      // الأصل يلفّ أي فشل داخل المعاملة (صف null، حارس فرع) بهذه الرسالة
+      // و500، والمعاملة كلها تتراجع — لا صفّ قبل الخطأ يبقى.
+      throw new Error('فشل الاستيراد: ' + ((e && e.message) || ''));
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -196,13 +212,13 @@ class SupplierBackend {
    * العامة (تقرأ الدفتر).
    */
   update(payload = {}, actor = {}) {
+    this._viewerGuard(actor);
     const p = payload || {};
-    const id = Number(p.id);
-    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('suppliers', 'id', 'invalid_id');
+    const id = posInt(p.id, 'invalid_id');
 
     return this._tx(() => {
       const cur = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
-      if (!cur) throw new NotFoundError('suppliers', `المورد #${id}`);
+      if (!cur) throw new BackendError(CODES.NOT_FOUND, 'not_found', { route: 'suppliers', id });
 
       const currentRev = Number(cur.rev || 0);
       if (p.expected_rev != null && Number(p.expected_rev) !== currentRev) {
@@ -233,8 +249,7 @@ class SupplierBackend {
       this.conn.prepare(`
         UPDATE suppliers
         SET name = @name, phone = @phone, address = @address, balance = @balance,
-            notes = @notes, opening_balance = @opening_balance, rev = @rev,
-            updated_at = datetime('now','localtime')
+            notes = @notes, opening_balance = @opening_balance, rev = @rev
         WHERE id = @id
       `).run({
         id,
@@ -262,12 +277,12 @@ class SupplierBackend {
    * `devices.supplier_id` وغيرها كانت ستبقى معلّقة على مورد غير موجود.
    */
   remove(payload = {}, actor = {}) {
+    this._viewerGuard(actor);
     const p = payload || {};
-    const id = Number(p.id);
-    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('suppliers', 'id', 'invalid_id');
+    const id = posInt(p.id, 'invalid_id');
 
     const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
-    if (!supplier) throw new NotFoundError('suppliers', `المورد #${id}`);
+    if (!supplier) throw new BackendError(CODES.NOT_FOUND, 'المورد غير موجود', { route: 'suppliers', id });
 
     if (supplier.balance && Math.abs(supplier.balance) > this._eps()) {
       throw new ValidationError(
@@ -343,19 +358,18 @@ class SupplierBackend {
    *    تحت قفل كتابة واحد — يمنع الـlost-update عند تزامن كاشيرين على نفس
    *    المورد (الرصيد مخزَّن).
    *
-   * ⚠️ بعد كتابة الدفتر يُعاد اشتقاق العمود المخزّن (`_rederive`) بدل الاعتماد
-   *    على `balance = balance - amount` وحدها: القاعدة في هذا الملف أن المخزّن
-   *    يبقى **مقفولًا** على المشتق، وإلا افترقت قائمة الموردين عن «مستحق
-   *    الموردين». النتيجة الرقمية هي نفسها (`before − amount`) لأن الحارس
-   *    قرأ المخزّن وهو مقفول قبل الحركة.
+   * ⚠️ المخزّن يُكتب `before − amount` خامًا كما عندهم — لا تقريب ولا
+   *    إعادة اشتقاق من الدفتر (batch8 cluster D: التقريب كان يبتلع دفعة
+   *    0.001، وإعادة الاشتقاق كانت تقفز بالمخزّن المنحرف إلى المشتق).
    */
   payment(payload = {}, actor = {}) {
     if (actor && String(actor.role) === 'viewer') {
       throw new ForbiddenError('suppliers', 'ليس لديك صلاحية لتنفيذ هذا الإجراء');
     }
     const p = payload || {};
-    const id = Number(p.supplier_id);
-    if (!Number.isInteger(id) || id <= 0) {
+    // `posInt` عندهم (db/context.js:99): parseInt — 1.9 و'1abc' يصلان للمورد 1.
+    const id = parseInt(p.supplier_id, 10);
+    if (!Number.isFinite(id) || id <= 0) {
       throw new ValidationError('suppliers', 'supplier_id', 'invalid_supplier_id');
     }
     const amount = Number(p.amount);
@@ -369,18 +383,18 @@ class SupplierBackend {
     const walletTypeMap = { cash: 'cash', card: 'mobile_wallet', transfer: 'bank' };
     const walletType = p.wallet_type || walletTypeMap[paymentMethod] || 'cash';
 
-    const rawWallet = p.wallet_id === null || p.wallet_id === undefined || String(p.wallet_id).trim() === ''
-      ? null
-      : Number(p.wallet_id);
+    // عندهم: `p.wallet_id ? posInt(...) : null` — الصفري/الفارغ/‏false يعني الافتراضية،
+    // و‏10.9 تُبتر إلى 10 (posInt = parseInt).
     let walletId = null;
-    if (rawWallet !== null) {
-      if (!Number.isInteger(rawWallet) || rawWallet <= 0) {
+    if (p.wallet_id) {
+      const rawWallet = parseInt(p.wallet_id, 10);
+      if (!Number.isFinite(rawWallet) || rawWallet <= 0) {
         throw new ValidationError('suppliers', 'wallet_id', 'معرف المحفظة غير صحيح');
       }
       const wallet = this.conn.prepare(
         `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`
       ).get(rawWallet);
-      if (!wallet) throw new NotFoundError('suppliers', 'المحفظة غير موجودة أو معطلة');
+      if (!wallet) throw new NotFoundError('suppliers', 'wallet', 'المحفظة غير موجودة أو معطلة');
       if (wallet.type !== walletType) {
         throw new ValidationError('suppliers', 'wallet_type', 'نوع المحفظة لا يتطابق مع طريقة الدفع');
       }
@@ -400,7 +414,7 @@ class SupplierBackend {
 
     const balanceAfter = this._tx(() => {
       const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
-      if (!supplier) throw new NotFoundError('suppliers', `المورد #${id}`);
+      if (!supplier) throw new NotFoundError('suppliers', 'supplier', 'المورد غير موجود');
 
       const balanceBefore = Number(supplier.balance) || 0;
       if (balanceBefore <= 0) {
@@ -455,22 +469,22 @@ class SupplierBackend {
         );
       }
 
-      // دفتر المورد — دائمًا
+      // دفتر المورد — دائمًا. الرصيد خام بلا تقريب ولا إعادة اشتقاق: الأصل
+      // يكتب `balance = before - amount` في المخزّن والدفتر والردّ كما هو
+      // (دفعة 0.001 من 19500 تترك 19499.999، ومخزّن منحرف عن المشتق يتحرّك
+      // من قيمته هو لا من المشتق). ولا audit عندهم لهذا المسار.
+      const balanceAfter = balanceBefore - amount;
+      this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(balanceAfter, id);
       this.conn.prepare(`
         INSERT INTO supplier_transactions(supplier_id, type, amount, balance_before, balance_after, payment_method, notes, created_by)
         VALUES (?, 'payment', ?, ?, ?, ?, ?, ?)
       `).run(
-        id, amount, balanceBefore, roundMoney(balanceBefore - amount, dp), paymentMethod,
+        id, amount, balanceBefore, balanceAfter, paymentMethod,
         notes || (fromPOS ? 'دفعة من نقطة البيع' : ''), createdBy
       );
 
-      this._rederive(id);
-      return roundMoney(balanceBefore - amount, dp);
+      return balanceAfter;
     });
-
-    this._audit('SUPPLIER_PAYMENT', {
-      supplier_id: id, amount, balance_after: balanceAfter, wallet_id: walletId, wallet_type: walletType, from_pos: fromPOS,
-    }, actor.userId);
 
     return { ok: true, balance_after: balanceAfter, from_pos: fromPOS };
   }
@@ -517,7 +531,7 @@ class SupplierBackend {
     }
 
     const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(supplierId);
-    if (!supplier) throw new NotFoundError('supplier-sales-report', `المورد ${supplierId}`);
+    if (!supplier) throw new NotFoundError('supplier-sales-report', 'supplier', 'المورد غير موجود');
 
     const fromDate = query.from || null;
     const toDate = query.to || null;
