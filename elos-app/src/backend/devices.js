@@ -57,6 +57,7 @@ const { ensureWalletId, walletTypeFor } = require('./wallets');
 const { withTransaction } = require('./tx');
 const { nextInvoiceNumber } = require('./counters');
 const { trackCostChange } = require('./inventory-revaluation');
+const { sellRoute } = require('./sell-accessory');
 
 /** أكواد الجهاز — معلنة هنا كأكواد المرتجع، لا تُضاف إلى errors.js */
 const DEVICE_CODES = Object.freeze({
@@ -396,6 +397,15 @@ class DeviceBackend {
    * الكاشير، وهو باب خطأ لا باب بيع. السعر المعروض `sale_price` وإن كان
    * صفرًا فـ`expected_price` — نفس ما يبدأ به الأصل (db.js:7499).
    */
+  /**
+   * POST sell (db.js:7309) — عقد الريندرر كاملًا في sell-accessory.js:
+   * آجل/جزئي، خصم/رسوم/ضريبة، تقسيم محافظ، رقم فاتورة المنادي،
+   * عمولة/ولاء/دفتر مورد. `sellDevice` أعلاه يبقى لقناة IPC الداخلية.
+   */
+  sellRoute(payload, session) {
+    return sellRoute(this.conn, payload, session);
+  }
+
   listInStock() {
     const rows = this.conn.prepare(
       `SELECT id, type, model, storage, color, condition, imei1, sale_price, expected_price

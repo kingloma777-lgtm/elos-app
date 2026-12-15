@@ -364,16 +364,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const result = ctx.devices.sellDevice({
-        deviceId: int(p.id),
-        sellPrice: num(p.price),
-        discount: num(p.discount, 0),
-        paidNow: p.amount_paid === undefined ? null : num(p.amount_paid),
-        clientId: int(p.client_id),
-        paymentMethod: p.payment_method || 'cash',
-        walletId: int(p.wallet_id),
-      });
-      return json({ ok: true, saleId: result.saleId });
+      return json(ctx.devices.sellRoute(p, actorOf(ctx)));
     },
   },
 
@@ -385,106 +376,34 @@ const ROUTES = {
   'accessory-sale': {
     method: 'POST',
     async run(ctx, request) {
+      // db.js:27073: فحص ثانٍ داخل المعالج — accessories/write فوق
+      // بوابة sales/write المركزية.
+      const denied = authz.check(ctx.session ? ctx.session.permissions : null, 'accessories', 'POST');
+      if (denied) return fail(denied.error, denied.status);
       const p = await readBody(request);
-      const result = ctx.slice.createSale({
-        itemId: int(p.accessory_id),
-        quantity: num(p.quantity, 1),
-        paymentMethod: p.payment_method || 'cash',
-        clientId: int(p.client_id),
-        invoiceNumber: p.invoice_number || null,
-      });
-      return json({
-        ok: true,
-        sale_id: result.saleId,
-        invoice_number: result.invoiceNumber,
-        accessory_name: result.itemName,
-        quantity: result.quantity,
-        total_price: result.total,
-        paid_amount: result.cashAmount,
-        remaining: 0,
-      });
+      return json(ctx.slice.accessorySaleRoute(p, actorOf(ctx)));
     },
   },
 
   // ── مرتجع الجهاز: POST /return-sale — db.js:9707 ────────────────────
-  // وسائطهم: {sale_id, refund_amount, reason, restock, wallet_type,
-  //           wallet_id, is_deferred_return}
-  // ردّهم: {ok, withdrew_from_safe, return_invoice_number}
-  // شريحتنا ترفض المرتجع إذا لم يكفِ الدرج ولا تسحب من الخزنة — فالقيمة
-  // صفر بالبناء، وهي الصدق: لم يُسحب شيء.
+  // الجسم كاملًا إلى backend/returns.js:returnSale (restock/آجل/محفظة/
+  // قصّ+رسوم/سحب خزنة) مع فاعل الجلسة لختم القيود.
   'return-sale': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const saleId = int(p.sale_id);
-      const row = ctx.app.db.prepare('SELECT invoice_number FROM sales WHERE id = ?').get(saleId);
-      if (!row) return fail('الفاتورة مش موجودة', 404);
-
-      // الرمز إلزامي عندنا: نقرأ ما نراه الآن من نفس دالة البحث التي
-      // تستخدمها الشاشة، لا من حساب نعيده هنا.
-      const found = ctx.returns.lookupInvoice(row.invoice_number);
-      const result = ctx.returns.createDeviceReturn({
-        saleId,
-        refundAmount: p.refund_amount === undefined ? null : num(p.refund_amount),
-        reason: p.reason || '',
-        openQtySeen: found.openQty,
-      });
-      return json({
-        ok: true,
-        withdrew_from_safe: 0,
-        return_invoice_number: result.returnInvoiceNumber,
-      });
+      return json(ctx.returns.returnSale(p, actorOf(ctx)));
     },
   },
 
-  // ── مرتجع الإكسسوار: POST /return-invoice — db.js:8496 ──────────────
-  // وسائطهم: {invoice_number, idempotency_key, items:[{sale_id,
-  //           item_type, refund_amount, restock?}], reason, restock}
-  // شريحتنا تُرجع صنفًا واحدًا في النداء الواحد، وشاشتهم (inline-return)
-  // تُرسل صنفًا واحدًا. أكثر من صنف = رفض صريح لا نصف تنفيذ.
+  // ── مرتجع الفاتورة: POST /return-invoice — db.js:8496 ───────────────
+  // الجسم كاملًا إلى backend/returns.js:returnInvoice (متعدد الأصناف/
+  // return_all/مفتاح تكرار/restock لكل بند/آجل/محفظة) مع فاعل الجلسة.
   'return-invoice': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const items = Array.isArray(p.items) ? p.items : [];
-      if (items.length === 0) return fail('لا توجد عناصر قابلة للإرجاع في هذه الفاتورة', 404);
-      if (items.length > 1) {
-        throw new BackendError(
-          'E_MULTI_ITEM_RETURN',
-          'مرتجع متعدد الأصناف غير مدعوم في هذه الشريحة — صنف واحد لكل طلب',
-          { items: items.length }
-        );
-      }
-
-      const item = items[0];
-      const saleId = int(item.sale_id);
-      const found = ctx.returns.lookupInvoice(p.invoice_number);
-      const result = found.kind === 'device'
-        ? ctx.returns.createDeviceReturn({
-          saleId,
-          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
-          reason: p.reason || '',
-          openQtySeen: found.openQty,
-        })
-        : ctx.returns.createReturn({
-          saleId,
-          quantity: item.quantity === undefined ? null : num(item.quantity),
-          refundAmount: item.refund_amount === undefined ? null : num(item.refund_amount),
-          reason: p.reason || '',
-          openQtySeen: found.openQty,
-        });
-
-      return json({
-        ok: true,
-        invoice_number: p.invoice_number,
-        return_invoice_number: result.returnInvoiceNumber,
-        items_returned: 1,
-        devices_returned: found.kind === 'device' ? 1 : 0,
-        accessories_returned: found.kind === 'device' ? 0 : 1,
-        repair_parts_returned: 0,
-        total_refund: result.refundAmount,
-        withdrawn_from_safe: 0,
-      });
+      return json(ctx.returns.returnInvoice(p, actorOf(ctx)));
     },
   },
 
@@ -1788,24 +1707,14 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.views.zakatBusinessSnapshot(url)); },
   },
 
-  // PUT /edit-invoice-item — db.js:9235 · تعديل بند فاتورة (مدير فقط)
+  // PUT /edit-invoice-item — db.js:9234 · تعديل بند فاتورة (admin فقط)
+  // كل البوابات داخل `editInvoiceItem` بترتيب الأصل: دور admin، ثم
+  // الحقول والمبالغ، ثم كلمة مرور المدير مع قفل المحاولات. الموزِّع
+  // يقرأ الجسم كما `body(req)` عندهم (JSON فاسد = {}) ويمرّر فقط.
   'edit-invoice-item': {
     method: 'PUT',
     async run(ctx, request) {
-      // بوابتان كما عندهم: الجلسة والصلاحية أولًا (`authz` في الموزِّع)،
-      // ثم دور المدير — لا يكفي أن يملك المستخدم `sales`.
-      const role = ctx.session && ctx.session.role ? String(ctx.session.role) : '';
-      if (!['admin', 'manager'].includes(role)) {
-        return fail('هذه العملية مخصصة للمديرين فقط', 403);
-      }
-      // كلمة مرور المدير تُتحقّق مقابل `auth_users` (جدولهم `users` فاضي).
-      const raw = request.text ? await request.text() : '';
-      let body = {};
-      try { body = raw ? JSON.parse(raw) : {}; } catch (_e) { return fail('بيانات غير صالحة', 400); }
-      const typed = String(body.admin_password || '').trim();
-      if (!typed) return fail('كلمة مرور المدير مطلوبة', 400);
-      if (!ctx.views.adminPasswordOk(typed)) return fail('كلمة مرور المدير غير صحيحة', 401);
-
+      const body = await readBody(request);
       const r = ctx.views.editInvoiceItem(body, ctx.session);
       if (r && r.__status) return fail(r.error, r.__status);
       return json(r);
@@ -3735,20 +3644,24 @@ const DYNAMIC = [
   { re: /^bank-accounts\/(\d+)$/, method: 'GET', key: 'bank-account-detail' },
   { re: /^bank-accounts\/(\d+)$/, method: 'PUT', key: 'bank-account-update' },
   { re: /^bank-accounts\/(\d+)$/, method: 'DELETE', key: 'bank-account-delete' },
-  { re: /^held-invoices\/(\d+)$/, method: 'GET', key: 'held-invoices/detail' },
-  // ── الفاتورة المعلّقة: أفعال بمعرّف — db/held-invoices.js:handle ────
-  // (لا `raw`: كل الأفعال أرقام؛ `lines/:lineNo` يحمل معرّفين.)
-  { re: /^held-invoices\/(\d+)\/claim$/, method: 'POST', key: 'held-claim' },
-  { re: /^held-invoices\/(\d+)\/takeover$/, method: 'POST', key: 'held-takeover' },
-  { re: /^held-invoices\/(\d+)\/unclaim$/, method: 'POST', key: 'held-unclaim' },
-  { re: /^held-invoices\/(\d+)\/cancel$/, method: 'POST', key: 'held-cancel' },
-  { re: /^held-invoices\/(\d+)\/extend$/, method: 'POST', key: 'held-extend' },
-  { re: /^held-invoices\/(\d+)\/reprice$/, method: 'POST', key: 'held-reprice' },
-  { re: /^held-invoices\/(\d+)\/convert$/, method: 'POST', key: 'held-convert' },
-  { re: /^held-invoices\/(\d+)\/lines$/, method: 'POST', key: 'held-add-line' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PATCH', key: 'held-patch-line', second: 'lineNo' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'POST', key: 'held-patch-line', second: 'lineNo' },
-  { re: /^held-invoices\/(\d+)\/lines\/(\d+)$/, method: 'PUT', key: 'held-patch-line', second: 'lineNo' },
+  // ── الفاتورة المعلّقة — db/held-invoices.js:handle ───────────────────
+  // الأصل يفكّ المسار بـ`split('/')` فكًّا رخوًا: المعرّف `Number(parts[1])`
+  // (غير الرقمي ← NaN، وcancel/extend يرجعان لـ`client_request_id` في الجسم)،
+  // ومقاطع زائدة بعد الفعل تُتجاهل، والمسار كله يُصغَّر قبل المطابقة فالفعل
+  // غير حسّاس لحالة الحروف. `lines` وحدها مضبوطة بعدد المقاطع: ٣ للإضافة
+  // و٤ للتعديل (ورقم السطر `Number(parts[3])` أيضًا).
+  { re: /^held-invoices\/([^/]+)$/, method: 'GET', key: 'held-invoices/detail' },
+  { re: /^held-invoices\/([^/]+)\/claim(?:\/.*)?$/i, method: 'POST', key: 'held-claim' },
+  { re: /^held-invoices\/([^/]+)\/takeover(?:\/.*)?$/i, method: 'POST', key: 'held-takeover' },
+  { re: /^held-invoices\/([^/]+)\/unclaim(?:\/.*)?$/i, method: 'POST', key: 'held-unclaim' },
+  { re: /^held-invoices\/([^/]+)\/cancel(?:\/.*)?$/i, method: 'POST', key: 'held-cancel' },
+  { re: /^held-invoices\/([^/]+)\/extend(?:\/.*)?$/i, method: 'POST', key: 'held-extend' },
+  { re: /^held-invoices\/([^/]+)\/reprice(?:\/.*)?$/i, method: 'POST', key: 'held-reprice' },
+  { re: /^held-invoices\/([^/]+)\/convert(?:\/.*)?$/i, method: 'POST', key: 'held-convert' },
+  { re: /^held-invoices\/([^/]+)\/lines$/i, method: 'POST', key: 'held-add-line' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'PATCH', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'POST', key: 'held-patch-line', second: 'lineNo' },
+  { re: /^held-invoices\/([^/]+)\/lines\/([^/]+)$/i, method: 'PUT', key: 'held-patch-line', second: 'lineNo' },
   // ── الشراء من البائع: أفعال بمعرّف — db/held-purchases.js:handle ────
   { re: /^held-purchases\/(\d+)$/, method: 'GET', key: 'held-purchases/detail' },
   { re: /^held-purchases\/(\d+)\/context$/, method: 'GET', key: 'held-purchase-context' },
@@ -3757,7 +3670,9 @@ const DYNAMIC = [
   // المرحلة 15 — S1: مسارات بمعرّف. `invoice` معرّفه **نصّ** (رقم فاتورة أو
   // `RET-…`)، فالقبض يبقى كما هو بلا تحويل رقمي — `raw: true`.
   // GET /invoice-number/:type — db.js:23576 · توليد رقم فاتورة من العدّاد (نصّ النوع)
-  { re: /^invoice-number\/([^/]+)$/, method: 'GET', key: 'invoice-number', raw: true },
+  // الأصل: `route.split('/')[1]` على مسار مُصغَّر — مقاطع زائدة تُتجاهل
+  // والنوع يُصغَّر (`SALE` يعمل)؛ `lower` يفعل الثاني هنا.
+  { re: /^invoice-number\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-number', raw: true, lower: true },
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
   { re: /^accessory-history\/(\d+)$/, method: 'GET', key: 'accessory-history' },
   { re: /^device-history\/(\d+)$/, method: 'GET', key: 'device-history' },
@@ -3870,8 +3785,11 @@ const DYNAMIC = [
   { re: /^installment-delete\/(\d+)$/, method: 'POST', key: 'installment-delete' },
   { re: /^installment-settle\/(\d+)$/, method: 'POST', key: 'installment-settle' },
   // ── عمليات المبيعات — db.js:8143 · 8192 (`raw`: الكود نصّ قد يبدأ بصفر) ──
-  { re: /^return-lookup\/([^/]+)$/, method: 'GET', key: 'return-lookup', raw: true },
-  { re: /^invoice-by-code\/([^/]+)$/, method: 'GET', key: 'invoice-by-code', raw: true },
+  // الأصل يقرأ الكود من المقطع الثاني في المسار الأصلي الحالة ويتجاهل ما
+  // بعده — فالكود يحتفظ بحالته (يُردّ كما هو في رسائل الخطأ) والمقاطع
+  // الزائدة لا تُسقط المسار.
+  { re: /^return-lookup\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'return-lookup', raw: true },
+  { re: /^invoice-by-code\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-by-code', raw: true },
   // ── حذف جهاز مؤرشف — db.js:10068 · `device/:id` (مفرد، غير `devices/:id`) ──
   { re: /^device\/(\d+)$/, method: 'DELETE', key: 'device-delete' },
 ];
@@ -4797,7 +4715,7 @@ function createElosDb(deps) {
       const spec = (d.key === 'held-invoices/detail' || d.key === 'held-purchases/detail') ? ROUTES[d.key] : DYNAMIC_ROUTES[d.key];
       if (!spec) continue;
       // `raw` يحفظ المقطع نصًّا: `invoice/RET-1001` ليس رقمًا.
-      const params = { id: d.raw ? m[1] : Number(m[1]) };
+      const params = { id: d.raw ? (d.lower ? m[1].toLowerCase() : m[1]) : Number(m[1]) };
       // بعض المسارات تحمل معرّفين (`stocktakes/:id/items/:itemId`) — الاسم
       // الثاني يُعلَن في النمط نفسه، وإلا صار الرقم بلا اسم يُقرأ من `id`.
       if (d.second) params[d.second] = Number(m[2]);
@@ -4863,6 +4781,13 @@ function createElosDb(deps) {
     const spec = resolve(route, method);
 
     if (!spec) {
+      // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
+      // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
+      // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
       counter(route, method, 'stub');
       return notImplemented(route);
     }

@@ -46,6 +46,183 @@ const { ensureWalletId, walletTypeFor, walletBalance } = require('./wallets');
 const { withTransaction } = require('./tx');
 const { nextInvoiceNumber } = require('./counters');
 
+// ══════════════════════════════════════════════════════════════════════
+// مرتجع الراوترات — نقل حرفي لمعالجَي الأصل:
+//   POST return-sale    db.js:9707-9848
+//   POST return-invoice db.js:8496-9233
+// الدوال أعلاه (createReturn/createDeviceReturn/lookupInvoice) شريحة
+// IPC الداخلية وتبقى كما هي؛ ما يلي هو سطح الراوترات بلا قصّ ولا
+// اختصار: تعدد أصناف، return_all، مفتاح تكرار، restock لكل بند،
+// مرتجع آجل، اشتقاق محفظة، قصّ الاسترداد مع return_fee، سحب تلقائي
+// من الخزنة عند عجز الدرج، وعكس مورد/عمولة/ولاء.
+// الأخطاء تُرمى BackendError برسالة الأصل حرفًا؛ الحالة تُشتق من
+// الكود في asResponse (NOT_FOUND→404، DUPLICATE/CONFLICT→409، غيرها 400).
+// ══════════════════════════════════════════════════════════════════════
+
+const { ensureWalletId: ensureWalletIdGuard } = require('./wallet-guard');
+const { currentBranchId } = require('./settings');
+const { safeNegativeBlocked } = require('./safe-balance');
+const { supplierSaleLedger } = require('./supplier-ledger');
+const { reverseSalesCommission } = require('./sale-reversals');
+const loyalty = require('./loyalty');
+
+function routeError(status, message) {
+  const code = status === 404 ? 'E_RETURN_NOT_FOUND'
+    : status === 409 ? 'E_RETURN_DUPLICATE_CONFLICT'
+      : 'E_RETURN_INVALID';
+  return new BackendError(code, message, {});
+}
+
+/** posInt/posNum عندهم (db/context.js:93-105): رفض 400 بالرسالة نفسها. */
+function posIntRoute(v, msg) {
+  const n = parseInt(v, 10);
+  if (!Number.isFinite(n) || n <= 0) throw routeError(400, msg);
+  return n;
+}
+function posNumRoute(v, msg) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) throw routeError(400, msg);
+  return n;
+}
+function numRoute(v, f = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : f;
+}
+
+/** ownBranchOnly عندهم (db.js:381): فرع الجهاز من sync_control. */
+function ownBranchOnly(db, alias) {
+  const col = alias ? `${alias}.branch_id` : 'branch_id';
+  return `${col} = ${Number(currentBranchId(db))}`;
+}
+
+/** getDrawerBalance (db/wallet-guard.js:127) — بلا تقريب، كنصّهم. */
+function drawerBalanceRoute(db, walletType, walletId) {
+  const type = walletType || 'cash';
+  let id = null;
+  if (walletId) {
+    const n = parseInt(walletId, 10);
+    if (!Number.isNaN(n) && n > 0) id = n;
+  }
+  if (!id) {
+    try { id = ensureWalletIdGuard(db, type, null); } catch (_e) { id = null; }
+  }
+  const legacy = `(wallet_id IS NULL AND (wallet_type = ? OR (wallet_type IS NULL AND ? = 'cash')))`;
+  const where = id ? `(wallet_id = ? OR ${legacy})` : legacy;
+  const params = id ? [id, type, type] : [type, type];
+  const lastClosing = db.prepare(
+    `SELECT closed_at FROM shift_closings WHERE ${ownBranchOnly(db, '')} ORDER BY closed_at DESC LIMIT 1`
+  ).get();
+  let windowSql = '';
+  const windowParams = [];
+  if (lastClosing && lastClosing.closed_at) {
+    windowSql = ` AND datetime(created_at) > datetime(?)`;
+    windowParams.push(lastClosing.closed_at);
+  }
+  const row = db.prepare(`
+    SELECT COALESCE(SUM(CASE kind WHEN 'in' THEN amount ELSE -amount END), 0) AS bal
+    FROM cash_ledger
+    WHERE ${ownBranchOnly(db, '')} AND (${where})${windowSql}
+  `).get(...params, ...windowParams);
+  return row ? row.bal : 0;
+}
+
+/** stats.safeWalletBalance (db/stats.js:450) — حارس صرف، فرع الجهاز فقط. */
+function safeWalletBalanceRoute(db, sel, dp) {
+  const id = sel && sel.wallet_id ? Number(sel.wallet_id) : null;
+  const type = (sel && sel.wallet_type) || 'cash';
+  const mine = (a) => `${a}.deleted_at IS NULL AND ${a}.branch_id = ${Number(currentBranchId(db))}`;
+  const branchW = `w.branch_id = ${Number(currentBranchId(db))}`;
+  if (id) {
+    const row = db.prepare(`
+      SELECT ROUND(COALESCE(SUM(CASE
+          WHEN st.type IN ('deposit','sale') THEN st.amount
+          WHEN st.type IN ('withdrawal','purchase','expense') THEN -st.amount
+          WHEN st.type = 'transfer' THEN -st.amount
+          ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(t.amount) FROM safe_transactions t
+                    WHERE ${mine('t')}
+                      AND t.type = 'transfer'
+                      AND (t.target_wallet_id = ?
+                           OR (t.target_wallet_id IS NULL AND t.target_wallet = ?
+                               AND EXISTS(SELECT 1 FROM payment_wallets w WHERE w.id = ? AND w.type = ?
+                                          AND w.is_default = 1 AND ${branchW})))), 0), ${dp}) AS bal
+      FROM safe_transactions st
+      WHERE ${mine('st')}
+        AND (st.wallet_id = ? OR (st.wallet_id IS NULL AND st.wallet_type = ?
+             AND EXISTS(SELECT 1 FROM payment_wallets w WHERE w.id = ? AND w.type = ?
+                        AND w.is_default = 1 AND ${branchW})))
+    `).get(id, type, id, type, id, type, id, type) || {};
+    return roundMoney(Number(row.bal) || 0, dp);
+  }
+  const row = db.prepare(`
+    SELECT ROUND(COALESCE(SUM(CASE
+        WHEN st.type IN ('deposit','sale') THEN st.amount
+        WHEN st.type IN ('withdrawal','purchase','expense') THEN -st.amount
+        WHEN st.type = 'transfer' THEN -st.amount
+        ELSE 0 END), 0)
+      + COALESCE((SELECT SUM(t.amount) FROM safe_transactions t
+                  WHERE ${mine('t')}
+                    AND t.type = 'transfer' AND t.target_wallet = ?), 0), ${dp}) AS bal
+    FROM safe_transactions st
+    WHERE ${mine('st')}
+      AND (st.wallet_type = ? OR (st.wallet_type IS NULL AND ? = 'cash'))
+  `).get(type, type, type) || {};
+  return roundMoney(Number(row.bal) || 0, dp);
+}
+
+/**
+ * nextReturnInvoiceNumber (db.js:1734): عدّاد فرع الجهاز، وغيابه =
+ * RET-<timestamp> بلا إنشاء صف. موضع النداء هو السلوك: return-invoice
+ * ينادي قبل المعاملة فيُحرق الرقم عند فشلها، وreturn-sale داخلها.
+ */
+function nextReturnInvoiceNumberRoute(db) {
+  const bid = currentBranchId(db);
+  try {
+    const counter = db.prepare(
+      "SELECT last_number, prefix, padding FROM invoice_counters WHERE branch_id = ? AND type = 'return'"
+    ).get(bid);
+    if (!counter) return `RET-${Date.now()}`;
+    const next = (counter.last_number || 0) + 1;
+    db.prepare(
+      "UPDATE invoice_counters SET last_number = ?, updated_at = datetime('now','localtime') WHERE branch_id = ? AND type = 'return'"
+    ).run(next, bid);
+    return `${counter.prefix}${String(next).padStart(counter.padding, '0')}`;
+  } catch (e) {
+    console.error('[RETURN] فشل توليد رقم المرتجع:', e.message);
+    return `RET-${Date.now()}`;
+  }
+}
+
+/** recordReturnDamage (db.js:1761): صف هالك توثيقي لمرتجع restock=false. */
+function recordReturnDamageRoute(db, { itemType, itemId, itemName, qty, unitCost, reason, warehouseId, user }, dp) {
+  const q = Number(qty) || 0;
+  if (!(q > 0)) return;
+  const u = Number(unitCost) || 0;
+  db.prepare(`INSERT INTO damaged_items (item_type, item_id, item_name, qty, unit_cost, total_loss, reason, warehouse_id, created_by)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(itemType, itemId || null, itemName || null, q, u, roundMoney(u * q, dp), reason || null, warehouseId || null, user || null);
+}
+
+/** supplierDueOfSaleRow (db.js:1819): الآجل المقيّد على المورد من صف بيعة جهاز. */
+function supplierDueOfSaleRowRoute(sale, dp) {
+  if (!sale || !sale.buyer_supplier_id) return 0;
+  const due = (Number(sale.sell_price) || 0)
+            - (Number(sale.discount) || 0)
+            + (Number(sale.extra_fees) || 0)
+            - Math.max(0, Number(sale.paid_now) || 0);
+  return Math.max(0, roundMoney(due, dp));
+}
+
+/** logAudit (db/middleware.js:916): user_id غير مُمرَّر من المرتجعات = NULL. */
+function logAuditRoute(db, action, details) {
+  try {
+    db.prepare(`INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)`)
+      .run(action, JSON.stringify(details), null);
+  } catch (e) {
+    console.error('[AUDIT] Failed to log:', e.message);
+  }
+}
+
 /**
  * أكواد أخطاء المرتجع. معلنة هنا لا في errors.js — تلك طبقة المرحلة 2
  * ولا تُلمس في هذه المرحلة. الكود ثابت ومقروء، وهذا ما يهم المستدعي.
@@ -815,6 +992,749 @@ class ReturnBackend {
       };
     });
   }
+  /**
+   * POST return-sale — db.js:9707-9848 حرفًا.
+   * @param {object} p جسم الطلب كما وصل
+   * @param {{userId:number|null, username:string|null}} actor جلسة الطلب
+   * @returns {{ok:true, withdrew_from_safe:number, return_invoice_number:string}}
+   */
+  returnSale(p, actor) {
+    const db = this.conn;
+    const dp = this._moneyDp();
+    const round = (x) => roundMoney(x, dp);
+    p = p || {};
+    const saleId = posIntRoute(p.sale_id, 'invalid_sale_id');
+    let refund = posNumRoute(p.refund_amount, 'invalid_refund_amount');
+    const reason = (p.reason || '').trim();
+    const restock = p.restock !== false;
+    const isDeferredReturn = p.is_deferred_return === true;
+    let retInvoiceNumber = null;
+
+    const returnUserId = (actor && actor.userId) || null;
+    const returnUsername = (actor && actor.username) || 'system';
+
+    const sale = db.prepare(`SELECT * FROM sales WHERE id=?`).get(saleId);
+    if (!sale) throw routeError(404, 'sale_not_found');
+    if (sale.status === 'returned') throw routeError(409, 'already_returned');
+
+    let returnFee = 0;
+    if (!isDeferredReturn) {
+      const _net = Math.max(0, Number(sale.sell_price || 0) - Number(sale.discount || 0));
+      const _collected = round(Number(sale.paid_now || _net || 0));
+      if (refund > _collected + 0.005) refund = _collected;
+      returnFee = round(Math.max(0, _collected - refund));
+    }
+
+    const saleWalletType = sale.payment_method === 'card' ? 'mobile_wallet' : sale.payment_method === 'transfer' ? 'bank' : 'cash';
+    const walletType = p.wallet_type || saleWalletType;
+    const saleWalletId = p.wallet_id ? parseInt(p.wallet_id) : ensureWalletIdGuard(db, walletType, sale.wallet_id);
+
+    try {
+      const withdrew = this._tx(() => {
+        let withdrewFromSafe = 0;
+        if (!isDeferredReturn && walletType === 'cash') {
+          const currentBalance = drawerBalanceRoute(db, walletType, saleWalletId);
+          if (refund > currentBalance) {
+            const shortfall = round((refund - currentBalance));
+            const safeBal = safeWalletBalanceRoute(db, { wallet_id: saleWalletId, wallet_type: walletType }, dp);
+            if (safeNegativeBlocked(db) && shortfall > safeBal + 0.005) {
+              throw new Error(`INSUFFICIENT_BALANCE:${currentBalance.toFixed(dp)}:${safeBal.toFixed(dp)}`);
+            }
+            db.prepare(`
+              INSERT INTO safe_transactions(type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, reference_id, created_by)
+              VALUES ('withdrawal', ?, 'سحب لمرتجع', ?, 'cash', ?, ?, 'return', ?, ?)
+            `).run(shortfall, `سحب لتغطية مرتجع بيعة#${saleId}`, walletType, saleWalletId, saleId, returnUsername);
+            db.prepare(`
+              INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+              VALUES ('in', ?, 'safe_withdraw', ?, ?, ?, ?, ?)
+            `).run(shortfall, `سحب من الخزنة لمرتجع بيعة#${saleId}`, walletType, saleWalletId, returnUserId, returnUsername);
+            withdrewFromSafe = shortfall;
+          }
+        }
+
+        retInvoiceNumber = nextReturnInvoiceNumberRoute(db);
+        db.prepare(
+          "UPDATE sales SET status='returned', refund_amount=?, return_fee=?, return_reason=?, " +
+          "returned_at=datetime('now', 'localtime'), return_invoice_number=? WHERE id=?"
+        ).run(refund, returnFee, reason, retInvoiceNumber, saleId);
+        {
+          const supDue = supplierDueOfSaleRowRoute(sale, dp);
+          if (supDue > 0) {
+            supplierSaleLedger(db, {
+              supplierId: sale.buyer_supplier_id, amount: supDue,
+              invoiceNumber: retInvoiceNumber, refType: 'pos_sale_return', refId: saleId,
+              user: returnUsername, reverse: true,
+              note: `مرتجع بيعة للمورد - بيعة#${saleId}`,
+            });
+          }
+        }
+        reverseSalesCommission(db, {
+          saleType: 'device', saleId, fraction: 1,
+          note: `عكس عمولة - مرتجع بيعة#${saleId}`, branchId: currentBranchId(db),
+        });
+        loyalty.reverseForSaleRef(db, { refType: 'sale', refId: saleId, fraction: 1, note: `عكس نقاط - مرتجع بيعة#${saleId}` });
+        const newDeviceStatus = restock ? 'in_stock' : 'scrapped';
+        db.prepare(`UPDATE devices SET status=?, updated_at=datetime('now', 'localtime'), notes = COALESCE(notes, '') || ? WHERE id=?`).run(
+          newDeviceStatus,
+          restock ? '' : ` | تالف من مرتجع فاتورة#${saleId}${reason ? ': ' + reason : ''}`,
+          sale.device_id
+        );
+        const retDev = db.prepare('SELECT type, model, storage, color, purchase_cost, warehouse_id FROM devices WHERE id=?').get(sale.device_id);
+        const retDevLabel = retDev ? [retDev.type, retDev.model, retDev.storage, retDev.color].filter(Boolean).join(' - ') : 'جهاز';
+        if (!restock && retDev) {
+          recordReturnDamageRoute(db, {
+            itemType: 'device', itemId: sale.device_id,
+            itemName: [retDev.type, retDev.model, retDev.storage].filter(Boolean).join(' ') || `جهاز #${sale.device_id}`,
+            qty: 1, unitCost: Number(retDev.purchase_cost || 0),
+            reason: `مرتجع تالف - ${retInvoiceNumber} (بيعة#${saleId})${reason ? ': ' + reason : ''}`,
+            warehouseId: retDev.warehouse_id, user: returnUsername,
+          }, dp);
+        }
+        if (!isDeferredReturn) {
+          db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'return',?,?,?,?,?)`).run(
+            refund, `مرتجع ${retDevLabel} - فاتورة#${saleId}${!restock ? ' (تالف)' : ''}`, walletType, saleWalletId, returnUserId, returnUsername
+          );
+        }
+        logAuditRoute(db, 'SALE_RETURNED', { sale_id: saleId, device_id: sale.device_id, refund_amount: refund, restock, marked_as_scrapped: !restock, wallet_type: isDeferredReturn ? 'deferred' : walletType, withdrew_from_safe: withdrewFromSafe });
+        return withdrewFromSafe;
+      });
+      return { ok: true, withdrew_from_safe: withdrew || 0, return_invoice_number: retInvoiceNumber };
+    } catch (txError) {
+      if (txError.message && txError.message.startsWith('INSUFFICIENT_BALANCE:')) {
+        const [, drawerBal, safeBal] = txError.message.split(':');
+        throw routeError(400, `الكاش مش مكفي للمرتجع — درج الكاش: ${drawerBal} ج.م والمتاح في الخزنة (نفس المحفظة): ${safeBal} ج.م. اشحن الخزنة أو اختار محفظة تانية.`);
+      }
+      throw txError;
+    }
+  }
+
+  /**
+   * POST return-invoice — db.js:8496-9233 حرفًا، بعيوبه المقصودة بقاءً:
+   * return_all يعيد كامل المدفوع/الكمية لبند مُرجع جزئيًا، والبنود
+   * المكررة تُعالج مرتين، وبنود الجهاز/الإكسسوار بلا نطاق فرع (قطع
+   * الغيار بنطاق فرع الجهاز)، والسحب من الخزنة بلا حارس رصيد في
+   * المعالج (تريجر الخزنة السالبة هو الحارس الوحيد)، ورقم RET يُولَّد
+   * قبل المعاملة فيُحرق عند فشلها.
+   * @param {object} p جسم الطلب كما وصل
+   * @param {{userId:number|null, username:string|null}} actor جلسة الطلب
+   */
+  returnInvoice(p, actor) {
+    const db = this.conn;
+    const dp = this._moneyDp();
+    const round = (x) => roundMoney(x, dp);
+    p = p || {};
+    const invoiceNumber = p.invoice_number;
+    const itemsToReturn = p.items || [];
+    const reason = (p.reason || '').trim();
+    const returnAll = p.return_all === true;
+    const idempotencyKey = typeof p.idempotency_key === 'string' ? p.idempotency_key.trim() : '';
+    const restockInvoice = p.restock !== false;
+    const lineRestock = (type, saleId) => {
+      const li = itemsToReturn.find(r => r && r.item_type === type && r.sale_id === saleId);
+      return (li && li.restock !== undefined && li.restock !== null) ? li.restock !== false : restockInvoice;
+    };
+
+    if (!invoiceNumber) throw routeError(400, 'رقم الفاتورة مطلوب');
+    if (!idempotencyKey) throw routeError(400, 'مفتاح طلب المرتجع مطلوب');
+    if (idempotencyKey.length > 200) throw routeError(400, 'مفتاح طلب المرتجع غير صالح');
+
+    const previousReturnRequest = db.prepare(
+      'SELECT id FROM return_request_keys WHERE idempotency_key = ?'
+    ).get(idempotencyKey);
+    if (previousReturnRequest) {
+      throw routeError(409, 'تم تنفيذ طلب المرتجع مسبقاً');
+    }
+
+    const deviceItems = db.prepare(`
+        SELECT s.*, d.type, d.model FROM sales s
+        LEFT JOIN devices d ON s.device_id = d.id
+        WHERE s.invoice_number = ? AND s.status = 'completed'
+      `).all(invoiceNumber);
+
+    const accessoryItems = db.prepare(`
+        SELECT am.*, a.name as accessory_name FROM accessory_movements am
+        LEFT JOIN accessories a ON am.accessory_id = a.id
+        WHERE am.invoice_number = ? AND am.type = 'sale' AND (am.status IS NULL OR am.status = 'completed')
+      `).all(invoiceNumber);
+
+    const repairPartItems = db.prepare(`
+        SELECT rps.*, rp.name as part_name FROM repair_parts_pos_sales rps
+        LEFT JOIN repair_parts rp ON rps.part_id = rp.id
+        WHERE ${ownBranchOnly(db, 'rps')} AND rps.invoice_number = ? AND (rps.status IS NULL OR rps.status = 'completed')
+      `).all(invoiceNumber);
+
+    if (deviceItems.length === 0 && accessoryItems.length === 0 && repairPartItems.length === 0) {
+      throw routeError(404, 'لا توجد عناصر قابلة للإرجاع في هذه الفاتورة');
+    }
+
+    let totalRefund = 0;
+    const itemsToProcess = [];
+    let overQuantity = null;
+
+    const _deferredReturnReq = p.is_deferred_return === true;
+    const pickRefund = (requested, maxRefund) => {
+      if (_deferredReturnReq || requested === undefined || requested === null || requested === '') return maxRefund;
+      const n = Number(requested);
+      if (!Number.isFinite(n)) return maxRefund;
+      return round(Math.min(maxRefund, Math.max(0, n)));
+    };
+
+    if (returnAll) {
+      deviceItems.forEach(item => {
+        const netPrice = Math.max(0, Number(item.sell_price || 0) - Number(item.discount || 0));
+        const refundAmount = Number(item.paid_now || netPrice || 0);
+        totalRefund += refundAmount;
+        itemsToProcess.push({ ...item, item_type: 'device', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('device', item.id) });
+      });
+      accessoryItems.forEach(item => {
+        const refundAmount = Number(item.paid_amount || item.total_price || 0);
+        totalRefund += refundAmount;
+        itemsToProcess.push({ ...item, item_type: 'accessory', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('accessory', item.id) });
+      });
+      repairPartItems.forEach(item => {
+        const refundAmount = Number(item.paid_amount || item.total_price || 0);
+        totalRefund += refundAmount;
+        itemsToProcess.push({ ...item, item_type: 'repair_part', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('repair_part', item.id) });
+      });
+    } else {
+      itemsToReturn.forEach(returnItem => {
+        if (returnItem.item_type === 'device') {
+          const item = deviceItems.find(d => d.id === returnItem.sale_id);
+          if (item) {
+            const netPrice = Math.max(0, Number(item.sell_price || 0) - Number(item.discount || 0));
+            const maxRefund = round(Number(item.paid_now || netPrice || 0));
+            const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
+            totalRefund += refundAmount;
+            itemsToProcess.push({ ...item, item_type: 'device', refund_amount: refundAmount, fee_now: round(maxRefund - refundAmount), line_restock: lineRestock('device', item.id) });
+          }
+        } else if (returnItem.item_type === 'accessory') {
+          const item = accessoryItems.find(a => a.id === returnItem.sale_id);
+          if (item) {
+            const totalQty = Math.abs(Number(item.quantity) || 1);
+            const returnedQty = Number(item.returned_quantity) || 0;
+            const availableQty = totalQty - returnedQty;
+            const qtyToReturn = Number(returnItem.return_quantity) || availableQty;
+            if (qtyToReturn > availableQty) {
+              overQuantity = { name: item.name || 'إكسسوار', requested: qtyToReturn, available: availableQty };
+              return;
+            }
+            if (qtyToReturn > 0) {
+              const unitPrice = Number(item.paid_amount || item.total_price || 0) / totalQty;
+              const maxRefund = round(unitPrice * qtyToReturn);
+              const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
+              const feeNow = round(maxRefund - refundAmount);
+              totalRefund += refundAmount;
+              itemsToProcess.push({
+                ...item,
+                item_type: 'accessory',
+                refund_amount: refundAmount,
+                fee_now: feeNow,
+                line_restock: lineRestock('accessory', item.id),
+                return_quantity: qtyToReturn,
+                total_quantity: totalQty,
+                already_returned: returnedQty
+              });
+            }
+          }
+        } else if (returnItem.item_type === 'repair_part') {
+          const item = repairPartItems.find(r => r.id === returnItem.sale_id);
+          if (item) {
+            const totalQty = Math.abs(Number(item.quantity) || 1);
+            const returnedQty = Number(item.returned_quantity) || 0;
+            const availableQty = totalQty - returnedQty;
+            const qtyToReturn = Number(returnItem.return_quantity) || availableQty;
+            if (qtyToReturn > availableQty) {
+              overQuantity = { name: item.name || 'قطعة غيار', requested: qtyToReturn, available: availableQty };
+              return;
+            }
+            if (qtyToReturn > 0) {
+              const unitPrice = Number(item.paid_amount || item.total_price || 0) / totalQty;
+              const maxRefund = round(unitPrice * qtyToReturn);
+              const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
+              const feeNow = round(maxRefund - refundAmount);
+              totalRefund += refundAmount;
+              itemsToProcess.push({
+                ...item,
+                item_type: 'repair_part',
+                refund_amount: refundAmount,
+                fee_now: feeNow,
+                line_restock: lineRestock('repair_part', item.id),
+                return_quantity: qtyToReturn,
+                total_quantity: totalQty,
+                already_returned: returnedQty
+              });
+            }
+          }
+        }
+      });
+    }
+
+    if (overQuantity) {
+      throw routeError(400,
+        `الكمية المطلوب إرجاعها من "${overQuantity.name}" (${overQuantity.requested}) ` +
+        `أكبر من المتاح للإرجاع (${overQuantity.available})`);
+    }
+
+    if (itemsToProcess.length === 0) {
+      throw routeError(400, 'لم يتم تحديد عناصر صالحة للإرجاع');
+    }
+
+    if (totalRefund <= 0) {
+      throw routeError(400, 'مبلغ المرتجع يجب أن يكون أكبر من صفر');
+    }
+
+    // قبل المعاملة عندهم (db.js:8692): فشل المعاملة يحرق الرقم لا المفتاح.
+    const returnInvoiceNumber = nextReturnInvoiceNumberRoute(db);
+
+    const isDeferredReturn = p.is_deferred_return === true;
+    const withdrawFromSafe = numRoute(p.withdraw_from_safe, 0);
+    const adminApproved = p.admin_approved === true;
+    const approvedBy = p.approved_by || null;
+    void withdrawFromSafe; void adminApproved;
+    let walletType = p.wallet_type || 'cash';
+    let walletId = p.wallet_id ? parseInt(p.wallet_id) : null;
+
+    if (!walletId && !p.wallet_type) {
+      const methodToWallet = {
+        cash: 'cash',
+        visa: 'mobile_wallet', card: 'mobile_wallet', instapay: 'mobile_wallet', mobile_wallet: 'mobile_wallet',
+        bank: 'bank', transfer: 'bank'
+      };
+      const derived = new Set();
+      for (const it of itemsToProcess) {
+        const mapped = methodToWallet[String(it.payment_method || '').trim()];
+        if (mapped) derived.add(mapped);
+      }
+      if (derived.size === 1) {
+        walletType = [...derived][0];
+      }
+    }
+
+    if (!walletId) {
+      const defaultWallet = db.prepare(`
+          SELECT id FROM payment_wallets
+          WHERE ${ownBranchOnly(db, '')} AND type = ? AND is_default = 1 AND is_active = 1
+          LIMIT 1
+        `).get(walletType);
+      if (defaultWallet) {
+        walletId = defaultWallet.id;
+      }
+    }
+
+    const returnUserId = (actor && actor.userId) || null;
+    const returnUsername = (actor && actor.username) || null;
+
+    try {
+      const result = this._tx(() => {
+        try {
+          db.prepare(`
+            INSERT INTO return_request_keys
+              (idempotency_key, invoice_number, return_invoice_number)
+            VALUES (?, ?, ?)
+          `).run(idempotencyKey, invoiceNumber, returnInvoiceNumber);
+        } catch (keyError) {
+          if (keyError && String(keyError.code || '').startsWith('SQLITE_CONSTRAINT')) {
+            const duplicateError = new Error('duplicate_return_request');
+            duplicateError.code = 'E_DUPLICATE_RETURN_REQUEST';
+            throw duplicateError;
+          }
+          throw keyError;
+        }
+
+        let actualWithdrawFromSafe = 0;
+
+        if (!isDeferredReturn) {
+          if (walletType === 'cash') {
+            const currentBalance = drawerBalanceRoute(db, walletType, walletId);
+            if (totalRefund > currentBalance) {
+              actualWithdrawFromSafe = totalRefund - currentBalance;
+              const returnOriginalSaleId = (itemsToProcess.length === 1 && itemsToProcess[0].id) ? itemsToProcess[0].id : null;
+              db.prepare(`
+                INSERT INTO safe_transactions(type, amount, category, description, payment_method, reference_type, reference_id, created_by)
+                VALUES ('withdrawal', ?, 'سحب لمرتجع', ?, 'cash', 'return', ?, ?)
+              `).run(
+                actualWithdrawFromSafe,
+                `سحب لتغطية مرتجع فاتورة#${invoiceNumber}`,
+                returnOriginalSaleId,
+                approvedBy || 'system'
+              );
+              db.prepare(`
+                INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+                VALUES ('in', ?, 'safe_withdraw', ?, ?, ?, ?, ?)
+              `).run(
+                actualWithdrawFromSafe,
+                `سحب من الخزنة لمرتجع فاتورة#${invoiceNumber}`,
+                walletType,
+                walletId,
+                returnUserId,
+                returnUsername
+              );
+            }
+          }
+        }
+
+        let devicesReturned = 0;
+        let accessoriesReturned = 0;
+        let repairPartsReturned = 0;
+        let withdrawnFromSafe = actualWithdrawFromSafe;
+        let supRefundDue = 0;
+        let supRefundSupplierId = null;
+
+        const walletNames = {
+          'cash': 'كاش',
+          'mobile_wallet': 'محفظة إلكترونية',
+          'bank': 'بنك'
+        };
+
+        itemsToProcess.forEach(item => {
+          const restock = item.line_restock !== false;
+          {
+            let _revFraction = 1;
+            if (item.item_type !== 'device') {
+              const _tq = item.total_quantity || Math.abs(Number(item.quantity) || 1);
+              const _rq = (item.return_quantity != null)
+                ? Number(item.return_quantity)
+                : Math.max(0, _tq - (Number(item.returned_quantity) || 0));
+              _revFraction = _tq > 0 ? (_rq / _tq) : 1;
+            }
+            {
+              const src = item.item_type === 'device'
+                ? db.prepare('SELECT buyer_supplier_id, sell_price, discount, extra_fees, paid_now FROM sales WHERE id = ?').get(item.id)
+                : item.item_type === 'accessory'
+                  ? db.prepare('SELECT buyer_supplier_id, total_price, paid_amount FROM accessory_movements WHERE id = ?').get(item.id)
+                  : db.prepare('SELECT buyer_supplier_id, total_price, paid_amount FROM repair_parts_pos_sales WHERE movement_id = ? OR id = ? LIMIT 1').get(item.movement_id || item.id, item.id);
+              if (src && src.buyer_supplier_id) {
+                const lineDue = item.item_type === 'device'
+                  ? supplierDueOfSaleRowRoute(src, dp)
+                  : Math.max(0, (Number(src.total_price) || 0) - Math.max(0, Number(src.paid_amount) || 0));
+                supRefundDue += lineDue * _revFraction;
+                supRefundSupplierId = src.buyer_supplier_id;
+              }
+            }
+            reverseSalesCommission(db, {
+              saleType: item.item_type,
+              saleId: item.item_type === 'repair_part' ? (item.movement_id || item.id) : item.id,
+              fraction: _revFraction,
+              note: `عكس عمولة - مرتجع فاتورة#${invoiceNumber}`,
+              branchId: currentBranchId(db),
+            });
+            const _loyRefType = item.item_type === 'device' ? 'sale'
+              : item.item_type === 'accessory' ? 'accessory_sale' : 'repair_part_sale';
+            loyalty.reverseForSaleRef(db, {
+              refType: _loyRefType, refId: item.id, fraction: _revFraction,
+              note: `عكس نقاط - مرتجع فاتورة#${invoiceNumber}`
+            });
+          }
+
+          if (item.item_type === 'device') {
+            db.prepare(`
+              UPDATE sales SET status='returned', refund_amount=?, return_fee=?, return_reason=?,
+                     returned_at=datetime('now', 'localtime'), return_invoice_number=?
+              WHERE id=?
+            `).run(item.refund_amount, item.fee_now || 0, reason, returnInvoiceNumber, item.id);
+
+            const newDeviceStatus = restock ? 'in_stock' : 'scrapped';
+            const scrapNote = restock ? '' : ` | تالف من مرتجع فاتورة#${invoiceNumber}${reason ? ': ' + reason : ''}`;
+            db.prepare(`UPDATE devices SET status=?, updated_at=datetime('now', 'localtime'), notes = COALESCE(notes, '') || ? WHERE id=?`).run(
+              newDeviceStatus, scrapNote, item.device_id
+            );
+            if (!restock) {
+              const _dv = db.prepare(`SELECT type, model, storage, purchase_cost, warehouse_id FROM devices WHERE id = ?`).get(item.device_id);
+              if (_dv) recordReturnDamageRoute(db, {
+                itemType: 'device', itemId: item.device_id,
+                itemName: [_dv.type, _dv.model, _dv.storage].filter(Boolean).join(' ') || `جهاز #${item.device_id}`,
+                qty: 1, unitCost: Number(_dv.purchase_cost || 0),
+                reason: `مرتجع تالف - ${returnInvoiceNumber} (فاتورة#${invoiceNumber})${reason ? ': ' + reason : ''}`,
+                warehouseId: _dv.warehouse_id, user: returnUsername,
+              }, dp);
+            }
+
+            if (!isDeferredReturn) {
+              let walletName = walletNames[walletType] || walletType;
+              if (walletId) {
+                const wallet = db.prepare(`SELECT name FROM payment_wallets WHERE ${ownBranchOnly(db, '')} AND id = ?`).get(walletId);
+                if (wallet) walletName = wallet.name;
+              }
+              if (walletType === 'cash') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.type} ${item.model}`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              } else if (walletType === 'mobile_wallet' || walletType === 'bank') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.type} ${item.model} (${walletName})`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              }
+            }
+
+            logAuditRoute(db, 'SALE_RETURNED', {
+              invoice_number: invoiceNumber,
+              sale_id: item.id,
+              device_id: item.device_id,
+              refund_amount: item.refund_amount,
+              wallet_type: isDeferredReturn ? 'deferred' : walletType
+            });
+
+            devicesReturned++;
+          } else if (item.item_type === 'accessory') {
+            const totalQty = item.total_quantity || Math.abs(Number(item.quantity) || 1);
+            const qtyToReturn = item.return_quantity || totalQty;
+            const alreadyReturned = item.already_returned || 0;
+            const newReturnedTotal = alreadyReturned + qtyToReturn;
+            const isFullReturn = newReturnedTotal >= totalQty;
+
+            if (isFullReturn) {
+              db.prepare(`
+                UPDATE accessory_movements
+                SET status='returned', return_reason=?, refund_amount=COALESCE(refund_amount,0)+?,
+                    return_fee=COALESCE(return_fee,0)+?,
+                    returned_quantity=?, returned_at=datetime('now', 'localtime')
+                WHERE id=?
+              `).run(reason, item.refund_amount, item.fee_now || 0, totalQty, item.id);
+            } else {
+              db.prepare(`
+                UPDATE accessory_movements
+                SET return_reason=?, refund_amount=COALESCE(refund_amount,0)+?,
+                    return_fee=COALESCE(return_fee,0)+?,
+                    returned_quantity=?, returned_at=datetime('now', 'localtime')
+                WHERE id=?
+              `).run(reason, item.refund_amount, item.fee_now || 0, newReturnedTotal, item.id);
+            }
+
+            const accBeforeRow = db.prepare(`SELECT quantity FROM accessories WHERE id = ?`).get(item.accessory_id);
+            const qtyBefore = accBeforeRow ? accBeforeRow.quantity : 0;
+            if (restock) {
+              db.prepare(`UPDATE accessories SET quantity = quantity + ?, updated_at=datetime('now', 'localtime') WHERE id=?`).run(
+                qtyToReturn, item.accessory_id
+              );
+            }
+            const qtyAfter = restock ? qtyBefore + qtyToReturn : qtyBefore;
+            if (!restock) {
+              const _ac = db.prepare(`SELECT name, purchase_price, warehouse_id FROM accessories WHERE id = ?`).get(item.accessory_id) || {};
+              const _cs = (item.cost_at_sale !== null && item.cost_at_sale !== undefined) ? item.cost_at_sale : _ac.purchase_price;
+              recordReturnDamageRoute(db, {
+                itemType: 'accessory', itemId: item.accessory_id,
+                itemName: item.accessory_name || _ac.name || 'إكسسوار',
+                qty: qtyToReturn, unitCost: Number(_cs || 0),
+                reason: `مرتجع تالف - ${returnInvoiceNumber} (فاتورة#${invoiceNumber})${reason ? ': ' + reason : ''}`,
+                warehouseId: _ac.warehouse_id, user: returnUsername,
+              }, dp);
+            }
+
+            const damagedNote = restock ? '' : ' (تالف)';
+            const qtyNote = (qtyToReturn < totalQty ? ` (${qtyToReturn} من ${totalQty})` : '') + damagedNote;
+            const unitPriceForDisplay = item.refund_amount / qtyToReturn;
+
+            db.prepare(`
+              INSERT INTO accessory_movements (
+                accessory_id, type, quantity, quantity_before, quantity_after,
+                unit_price, total_price, paid_amount, payment_method,
+                client_id, client_name, client_phone, invoice_number, notes, reason, status
+              ) VALUES (?, 'return', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')
+            `).run(
+              item.accessory_id,
+              qtyToReturn,
+              qtyBefore,
+              qtyAfter,
+              unitPriceForDisplay,
+              -item.refund_amount,
+              -item.refund_amount,
+              isDeferredReturn ? 'deferred' : (walletType === 'cash' ? 'cash' : (walletType === 'mobile_wallet' ? 'card' : 'transfer')),
+              item.client_id || null,
+              item.client_name || null,
+              item.client_phone || null,
+              returnInvoiceNumber,
+              isDeferredReturn ? `مرتجع آجل من فاتورة#${invoiceNumber}${qtyNote}` : `مرتجع من فاتورة#${invoiceNumber}${qtyNote}`,
+              reason || 'مرتجع'
+            );
+
+            if (!isDeferredReturn) {
+              let walletName = walletNames[walletType] || walletType;
+              if (walletId) {
+                const wallet = db.prepare(`SELECT name FROM payment_wallets WHERE ${ownBranchOnly(db, '')} AND id = ?`).get(walletId);
+                if (wallet) walletName = wallet.name;
+              }
+              if (walletType === 'cash') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'accessory_return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.accessory_name}${qtyNote}`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              } else if (walletType === 'mobile_wallet' || walletType === 'bank') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'accessory_return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.accessory_name}${qtyNote} (${walletName})`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              }
+            }
+
+            logAuditRoute(db, 'ACCESSORY_RETURNED', {
+              invoice_number: invoiceNumber,
+              sale_id: item.id,
+              accessory_id: item.accessory_id,
+              quantity_returned: qtyToReturn,
+              total_quantity: totalQty,
+              is_partial: !isFullReturn,
+              refund_amount: item.refund_amount,
+              wallet_type: isDeferredReturn ? 'deferred' : walletType
+            });
+
+            accessoriesReturned++;
+          } else if (item.item_type === 'repair_part') {
+            const totalQty = item.total_quantity || Math.abs(Number(item.quantity) || 1);
+            const qtyToReturn = item.return_quantity || totalQty;
+            const alreadyReturned = item.already_returned || 0;
+            const newReturnedTotal = alreadyReturned + qtyToReturn;
+            const isFullReturn = newReturnedTotal >= totalQty;
+
+            if (isFullReturn) {
+              db.prepare(`
+                UPDATE repair_parts_pos_sales
+                SET status='returned', return_reason=?, refund_amount=COALESCE(refund_amount,0)+?,
+                    return_fee=COALESCE(return_fee,0)+?,
+                    returned_quantity=?, returned_at=datetime('now', 'localtime')
+                WHERE id=?
+              `).run(reason, item.refund_amount, item.fee_now || 0, totalQty, item.id);
+            } else {
+              db.prepare(`
+                UPDATE repair_parts_pos_sales
+                SET return_reason=?, refund_amount=COALESCE(refund_amount,0)+?,
+                    return_fee=COALESCE(return_fee,0)+?,
+                    returned_quantity=?, returned_at=datetime('now', 'localtime')
+                WHERE id=?
+              `).run(reason, item.refund_amount, item.fee_now || 0, newReturnedTotal, item.id);
+            }
+
+            if (restock) {
+              db.prepare(`UPDATE repair_parts SET qty = qty + ? WHERE id=?`).run(
+                qtyToReturn, item.part_id
+              );
+            }
+
+            if (!restock) {
+              const _rp = db.prepare(`SELECT name, unit_cost FROM repair_parts WHERE id = ?`).get(item.part_id) || {};
+              const _cs = (item.cost_price !== null && item.cost_price !== undefined) ? item.cost_price : _rp.unit_cost;
+              recordReturnDamageRoute(db, {
+                itemType: 'repair_part', itemId: item.part_id,
+                itemName: item.part_name || _rp.name || 'قطعة غيار',
+                qty: qtyToReturn, unitCost: Number(_cs || 0),
+                reason: `مرتجع تالف - ${returnInvoiceNumber} (فاتورة#${invoiceNumber})${reason ? ': ' + reason : ''}`,
+                warehouseId: null, user: returnUsername,
+              }, dp);
+            }
+
+            const qtyNote = (qtyToReturn < totalQty ? ` (${qtyToReturn} من ${totalQty})` : '') + (restock ? '' : ' (تالف)');
+
+            db.prepare(`
+              INSERT INTO repair_parts_movements (part_id, type, qty, unit_cost, note)
+              VALUES (?, 'return', ?, ?, ?)
+            `).run(
+              item.part_id,
+              qtyToReturn,
+              item.refund_amount / qtyToReturn,
+              isDeferredReturn ? `مرتجع آجل من فاتورة#${invoiceNumber}${qtyNote}` : `مرتجع من فاتورة#${invoiceNumber}${qtyNote}`
+            );
+
+            if (!isDeferredReturn) {
+              let walletName = walletNames[walletType] || walletType;
+              if (walletId) {
+                const wallet = db.prepare(`SELECT name FROM payment_wallets WHERE ${ownBranchOnly(db, '')} AND id = ?`).get(walletId);
+                if (wallet) walletName = wallet.name;
+              }
+              if (walletType === 'cash') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'repair_part_return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.part_name}${qtyNote}`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              } else if (walletType === 'mobile_wallet' || walletType === 'bank') {
+                db.prepare(`INSERT INTO cash_ledger(kind,amount,ref,note,wallet_type,wallet_id,user_id,username) VALUES ('out',?,'repair_part_return',?,?,?,?,?)`).run(
+                  item.refund_amount,
+                  `مرتجع فاتورة#${invoiceNumber} - ${item.part_name}${qtyNote} (${walletName})`,
+                  walletType,
+                  walletId,
+                  returnUserId,
+                  returnUsername
+                );
+              }
+            }
+
+            logAuditRoute(db, 'REPAIR_PART_RETURNED', {
+              invoice_number: invoiceNumber,
+              sale_id: item.id,
+              part_id: item.part_id,
+              quantity_returned: qtyToReturn,
+              total_quantity: totalQty,
+              is_partial: !isFullReturn,
+              refund_amount: item.refund_amount,
+              wallet_type: isDeferredReturn ? 'deferred' : walletType
+            });
+
+            repairPartsReturned++;
+          }
+        });
+
+        if (supRefundSupplierId && supRefundDue > 0.005) {
+          supplierSaleLedger(db, {
+            supplierId: supRefundSupplierId,
+            amount: round(supRefundDue),
+            invoiceNumber: returnInvoiceNumber,
+            refType: 'pos_sale_return', refId: null,
+            user: returnUsername, reverse: true,
+            note: 'مرتجع بيعة للمورد - فاتورة ' + invoiceNumber,
+          });
+        }
+
+        return { devicesReturned, accessoriesReturned, repairPartsReturned, withdrawnFromSafe, walletType };
+      });
+
+      if (result.withdrawnFromSafe > 0) {
+        logAuditRoute(db, 'RETURN_WITH_SAFE_WITHDRAW', {
+          invoice_number: invoiceNumber,
+          total_refund: totalRefund,
+          withdrawn_from_safe: result.withdrawnFromSafe,
+          approved_by: approvedBy
+        });
+      }
+
+      return {
+        ok: true,
+        invoice_number: invoiceNumber,
+        return_invoice_number: returnInvoiceNumber,
+        items_returned: itemsToProcess.length,
+        devices_returned: result.devicesReturned,
+        accessories_returned: result.accessoriesReturned,
+        repair_parts_returned: result.repairPartsReturned,
+        total_refund: totalRefund,
+        withdrawn_from_safe: result.withdrawnFromSafe || 0
+      };
+    } catch (txError) {
+      if (txError && txError.code === 'E_DUPLICATE_RETURN_REQUEST') {
+        throw routeError(409, 'تم تنفيذ طلب المرتجع مسبقاً');
+      }
+      throw txError;
+    }
+  }
+
 }
 
 module.exports = { ReturnBackend, RETURN_CODES, resolveRefund, openUnits };
