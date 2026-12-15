@@ -473,8 +473,8 @@ class BranchBackend {
   // ══════════════════════════════════════════════════════════════════
   /** كود الانضمام: ١٦ حرفًا على الأقل. أقل من كده = كود مقصوص بالنسخ. */
   setSyncToken(payload = {}, actor = {}) {
-    const p = payload || {};
-    const tok = String(p.token || '').trim();
+    // جسم null عندهم TypeError يخرج 500 (db.js:15082) — لا يُبتلع هنا.
+    const tok = String(payload.token || '').trim();
     if (tok.length < 16) throw new ValidationError('branches', 'token', 'الكود مش مظبوط');
 
     return this._tx(() => {
