@@ -76,7 +76,7 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
   const dir = path.dirname(destPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
-  const stamp = `${process.pid}-${Date.now()}`;
+  const stamp = `${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   const snapshot = path.join(dir, `.snapshot-${stamp}.db`);
 
   const entries = [];

@@ -45,6 +45,16 @@ const { supplierBalanceSQL } = require('../main/db-views');
 const { resolvePosSeller, recordSalesCommission } = require('./sales-ops');
 const { resolveVat } = require('./vat');
 const { supplierBuyerOr400, supplierSaleLedger, SupplierNotFoundError } = require('./supplier-ledger');
+const { heldReservedQty } = require('./held-guard');
+
+/** خطأ مسار `repairs/:id/parts/reserve` — الأصل يردّ `{error}` بحالته. */
+class ReserveError extends Error {
+  constructor(message, status = 400) {
+    super(message);
+    this.name = 'ReserveError';
+    this.status = status;
+  }
+}
 
 /** خطأ مسار `repair-part-sale` — الأصل يردّ `{error}` بحالته (لا `code`/`details`). */
 class PartSaleError extends Error {
@@ -1118,10 +1128,14 @@ class RepairBackend {
   }
 
   closingDetails(id) {
-    const closingId = posInt(id, 'معرف التقفيل غير صحيح');
+    const closingId = parseInt(id, 10);
     const closing = this.conn.prepare('SELECT * FROM repair_day_closings WHERE id = ?').get(closingId);
-    if (!closing) throw new NotFoundError('repair-day-closings', 'التقفيل غير موجود');
-    const closingDate = closing.closing_date;
+    // بوّابة الفرع: المربوط بفرع/جهاز غير رئيسي لا يفتح تقفيلة فرع آخر
+    // (الأصل يجلب بالمعرّف بلا نطاق — تسريب؛ هنا 404 كغير الموجود).
+    if (!closing || (this.views && typeof this.views.canAccessBranch === 'function'
+      && !this.views.canAccessBranch(Number(closing.branch_id) || 1))) {
+      throw new NotFoundError('repair-day-closings', 'closing', 'التقفيل غير موجود');
+    }
     const closedAt = closing.closed_at;
     const branch = Number(closing.branch_id) || 1;
 
@@ -1150,9 +1164,9 @@ class RepairBackend {
              END as effective_kind
       FROM repair_payments rp
       JOIN repair_tickets rt ON rp.ticket_id = rt.id
-      WHERE rp.created_at <= @closedAt ${sinceRp}
+      WHERE rt.branch_id = @branch AND rp.created_at <= @closedAt ${sinceRp}
       ORDER BY rp.created_at DESC
-    `).all(args);
+    `).all({ ...args, branch });
 
     const deliveredTickets = this.conn.prepare(`
       SELECT id, ticket_no, customer_name, device_model, device_brand, total_cost, delivered_at,
@@ -1195,7 +1209,6 @@ class RepairBackend {
       closing, payments, delivered_tickets: deliveredTickets,
       new_tickets: newTickets, deferred_tickets: deferredTickets,
       deferred_amount: deferredAmount, deferred_count: deferredTickets.length,
-      closing_date: closingDate,
     };
   }
 
@@ -1248,6 +1261,222 @@ class RepairBackend {
       }
     });
     return ticketParts;
+  }
+
+
+  // ═══════════════════════════════════════════════════════════════════
+  // POST /repairs/:id/parts/reserve — db.js:40840
+  // ═══════════════════════════════════════════════════════════════════
+  reservePart(id, p, actor) {
+    const a = this._actor(actor);
+    const ticketId = posInt(id, 'معرف التذكرة غير صحيح');
+    const body = p || {};
+    const partId = posInt(body.part_id, 'معرف القطعة غير صحيح');
+    const qty = num(body.qty, 0);
+    if (qty <= 0) throw new ReserveError('الكمية يجب أن تكون أكبر من صفر', 400);
+
+    const ticket = this.conn.prepare('SELECT * FROM repair_tickets WHERE id = ?').get(ticketId);
+    // 🔒 تذكرة فرع الجهاز فقط — الأصل بلا مرشّح فرع فيحجز على تذكرة فرع
+    // تاني من جهاز فرع مختلف (PARTIAL-security مقصود).
+    if (!ticket || (ticket.branch_id != null && Number(ticket.branch_id) !== this._branch())) {
+      throw new ReserveError('التذكرة غير موجودة', 404);
+    }
+    const lockError = checkRepairTicketLock(this.conn, ticket, a);
+    if (lockError) throw new ReserveError(lockError, 403);
+    if (body.add_to_total === true
+      && ['delivered', 'refunded', 'cancelled', 'canceled'].includes(ticket.status)) {
+      throw new ReserveError('التذكرة مقفولة (مُسلَّمة/مُرتجعة/ملغية) — مينفعش يتصرف عليها قطعة', 409);
+    }
+    const part = this.conn.prepare(
+      'SELECT id, qty, unit_cost, sell_price, wholesale_price, branch_id FROM repair_parts WHERE id = ?'
+    ).get(partId);
+    if (!part) throw new ReserveError('القطعة غير موجودة', 404);
+    if (part.branch_id != null && Number(part.branch_id) !== this._branch()) {
+      throw new ReserveError('القطعة دي في مخزن فرع تاني — لازم تتحول لفرعك الأول', 400);
+    }
+    if (part.qty === 0) throw new ReserveError('لا يمكن حجز هذه القطعة - الكمية غير متوفرة', 400);
+    const reservedQty = this.conn.prepare(`
+      SELECT COALESCE(SUM(qty), 0) as total FROM repair_ticket_parts
+      WHERE ${this._own('')} AND part_id = ? AND status = 'reserved'
+    `).get(partId).total || 0;
+    const availableQty = part.qty - reservedQty - heldReservedQty(this.conn, 'repair_part', partId);
+    if (qty > availableQty) {
+      throw new ReserveError(`الكمية المتاحة غير كافية. المتاح: ${availableQty.toFixed(this._dp())}`, 400);
+    }
+    const priceMode = body.price_mode === 'wholesale' ? 'wholesale' : 'retail';
+    let unitPrice = parseFloat(part.sell_price || 0) > 0 ? parseFloat(part.sell_price) : parseFloat(part.unit_cost || 0);
+    if (priceMode === 'wholesale' && parseFloat(part.wholesale_price || 0) > 0) {
+      unitPrice = parseFloat(part.wholesale_price);
+    }
+    const unitCost = parseFloat(part.unit_cost || 0);
+    const branchId = this._branch();
+    const ticketPartId = this._tx(() => {
+      const reservedNow = (this.conn.prepare(
+        "SELECT COALESCE(SUM(qty), 0) AS t FROM repair_ticket_parts WHERE part_id = ? AND status = 'reserved'"
+      ).get(partId).t || 0) + heldReservedQty(this.conn, 'repair_part', partId);
+      const fresh = this.conn.prepare('SELECT qty FROM repair_parts WHERE id = ?').get(partId);
+      const freshQty = fresh ? fresh.qty : 0;
+      if (qty > (freshQty - reservedNow) + 0.0001) {
+        throw new Error(`الكمية المتاحة غير كافية. المتاح: ${(freshQty - reservedNow).toFixed(this._dp())}`);
+      }
+      const sourceMovementId = body.source_movement_id ? parseInt(body.source_movement_id, 10) : null;
+      const info = this.conn.prepare(`
+        INSERT INTO repair_ticket_parts (ticket_id, part_id, qty, unit_cost, unit_price, status, source_movement_id, updated_at, branch_id)
+        VALUES (?, ?, ?, ?, ?, 'reserved', ?, datetime('now', 'localtime'), ?)
+      `).run(ticketId, partId, qty, unitCost, unitPrice, sourceMovementId, branchId);
+      this.conn.prepare(`
+        INSERT INTO repair_parts_movements (part_id, ticket_id, type, qty, unit_cost, note, branch_id)
+        VALUES (?, ?, 'reserve', ?, ?, ?, ?)
+      `).run(partId, ticketId, qty, part.unit_cost, `حجز لصالح تذكرة #${ticketId}`, branchId);
+      if (body.add_to_total === true) {
+        const base = Number(ticket.total_cost != null ? ticket.total_cost : ticket.package_price) || 0;
+        const newTotal = roundMoney(base + qty * unitPrice, this._dp());
+        this.conn.prepare(`
+          UPDATE repair_tickets SET total_cost = ?, updated_at = datetime('now', 'localtime'), updated_by = ?
+          WHERE id = ?
+        `).run(newTotal, a.username, ticketId);
+        this.conn.prepare(`
+          INSERT INTO repair_events (ticket_id, event_type, note, created_by, branch_id)
+          VALUES (?, 'note', ?, ?, ?)
+        `).run(ticketId, `الإجمالي زاد بسعر القطعة: ${base.toFixed(this._dp())} ← ${newTotal.toFixed(this._dp())} ج.م`, a.username, branchId);
+        this._syncRepairInvoice(ticketId);
+        this._resyncTicketCommission(ticketId, readSetting('repairCommissionTiming', this.conn));
+      }
+      return Number(info.lastInsertRowid);
+    });
+    const partName = this.conn.prepare('SELECT name FROM repair_parts WHERE id = ?').get(partId).name;
+    this.conn.prepare(`
+      INSERT INTO repair_events (ticket_id, event_type, note, created_by, branch_id)
+      VALUES (?, 'note', ?, ?, ?)
+    `).run(ticketId, `حجز قطعة: ${partName} ×${qty}${priceMode === 'wholesale' ? ' (سعر جملة)' : ''}`, a.username, branchId);
+    this._audit('REPAIR_PART_RESERVED', { ticket_id: ticketId, part_id: partId, qty, price_mode: priceMode }, a.userId);
+    return { ok: true, ticket_part_id: ticketPartId };
+  }
+
+  /** فاتورة الصيانة تمشي ورا التذكرة — db/repair-invoice-sync.js */
+  _syncRepairInvoice(ticketId) {
+    const db = this.conn;
+    const inv = db.prepare('SELECT * FROM repair_invoices WHERE ticket_id = ?').get(ticketId);
+    if (!inv) return null;
+    const ticket = db.prepare('SELECT total_cost FROM repair_tickets WHERE id = ?').get(ticketId);
+    if (!ticket) return null;
+    const r2 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
+    const unitOf = (pt) => (pt.unit_price && pt.unit_price > 0
+      ? pt.unit_price
+      : (pt.part_sell_price && pt.part_sell_price > 0 ? pt.part_sell_price : pt.unit_cost));
+    const parts = db.prepare(`
+      SELECT rtp.id, rtp.qty, rtp.unit_price, rtp.unit_cost, rp.name AS part_name, rp.sell_price AS part_sell_price
+      FROM repair_ticket_parts rtp JOIN repair_parts rp ON rtp.part_id = rp.id
+      WHERE rtp.ticket_id = ? AND rtp.status IN ('reserved', 'consumed', 'deducted')
+    `).all(ticketId);
+    const partsSubtotal = r2(parts.reduce((s, pt) => s + pt.qty * unitOf(pt), 0));
+    const laborCost = r2(Math.max(0, (ticket.total_cost || 0) - partsSubtotal));
+    const total = r2(laborCost + partsSubtotal - (inv.discount || 0) + (inv.tax || 0));
+    const payments = db.prepare(`
+      SELECT kind, amount, method, wallet_type, created_at FROM repair_payments
+      WHERE ticket_id = ? ORDER BY created_at ASC
+    `).all(ticketId);
+    const paidTotal = r2(payments.reduce((s, pm) => s + (pm.kind === 'refund' ? -pm.amount : pm.amount), 0)
+      + allocations.ticketAllocated(db, ticketId));
+    const remaining = r2(Math.max(0, total - paidTotal));
+    const same = r2(inv.subtotal_labor) === laborCost && r2(inv.subtotal_parts) === partsSubtotal
+      && r2(inv.total) === total && r2(inv.paid_total) === paidTotal && r2(inv.remaining) === remaining;
+    if (same) return false;
+    db.prepare(`
+      UPDATE repair_invoices
+      SET subtotal_labor = ?, subtotal_parts = ?, total = ?, paid_total = ?, remaining = ?, payment_summary_json = ?
+      WHERE id = ?
+    `).run(laborCost, partsSubtotal, total, paidTotal, remaining,
+      JSON.stringify(payments.map((pm) => ({
+        kind: pm.kind, amount: pm.amount, method: pm.method, wallet_type: pm.wallet_type, created_at: pm.created_at,
+      }))), inv.id);
+    db.prepare("DELETE FROM repair_invoice_items WHERE invoice_id = ? AND type IN ('labor', 'part')").run(inv.id);
+    const ins = db.prepare(`
+      INSERT INTO repair_invoice_items (invoice_id, type, ref_id, name, qty, unit_price, line_total, branch_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT branch_id FROM sync_control WHERE id = 1), 1))
+    `);
+    const itemBranch = inv.branch_id == null ? null : inv.branch_id;
+    if (laborCost > 0) ins.run(inv.id, 'labor', ticketId, 'أجرة الصيانة', 1, laborCost, laborCost, itemBranch);
+    for (const pt of parts) {
+      const up = unitOf(pt);
+      ins.run(inv.id, 'part', pt.id, pt.part_name, pt.qty, up, r2(pt.qty * up), itemBranch);
+    }
+    return true;
+  }
+
+  /** عمولة الفني تمشي ورا التذكرة — db/repair-commission-resync.js */
+  _resyncTicketCommission(ticketId, timing) {
+    const db = this.conn;
+    const ticket = db.prepare('SELECT * FROM repair_tickets WHERE id = ?').get(ticketId);
+    if (!ticket) return null;
+    const due = ticket.status === 'delivered'
+      || (timing === 'ready' && ticket.status === 'ready' && !ticket.cancel_pending);
+    if (!due) return null;
+    let emp = ticket.assigned_tech_id
+      ? db.prepare('SELECT id, name, repair_commission_pct, repair_incentive_mode, repair_target_count FROM employees WHERE id = ?').get(ticket.assigned_tech_id)
+      : null;
+    if (!emp && ticket.assigned_tech_name) {
+      emp = db.prepare(`
+        SELECT id, name, repair_commission_pct, repair_incentive_mode, repair_target_count FROM employees
+        WHERE COALESCE(branch_id, 0) = COALESCE(?, 0) AND TRIM(name) = TRIM(?) COLLATE NOCASE AND status = 'active'
+      `).get(ticket.branch_id, ticket.assigned_tech_name);
+    }
+    if (!emp) return null;
+    if ((emp.repair_incentive_mode === 'target' && (emp.repair_target_count || 0) > 0)
+      || !(emp.repair_commission_pct > 0)) return null;
+    this._syncRepairInvoice(ticketId);
+    const inv = db.prepare('SELECT subtotal_labor, subtotal_parts, discount FROM repair_invoices WHERE ticket_id = ?').get(ticket.id);
+    let laborBase = 0; let partsBase = 0;
+    const invDiscount = inv ? (inv.discount || 0) : 0;
+    if (inv) { laborBase = inv.subtotal_labor || 0; partsBase = inv.subtotal_parts || 0; } else {
+      const fb = db.prepare(`
+        SELECT rtp.qty, rtp.unit_price, rp.sell_price AS part_sell_price, rtp.unit_cost
+        FROM repair_ticket_parts rtp JOIN repair_parts rp ON rtp.part_id = rp.id
+        WHERE rtp.ticket_id = ? AND rtp.status IN ('consumed','deducted','reserved')
+      `).all(ticket.id);
+      partsBase = fb.reduce((s, pt) => {
+        const up = pt.unit_price > 0 ? pt.unit_price : (pt.part_sell_price > 0 ? pt.part_sell_price : pt.unit_cost);
+        return s + pt.qty * up;
+      }, 0);
+      laborBase = Math.max(0, (ticket.total_cost || 0) - partsBase);
+    }
+    const grossTotal = laborBase + partsBase;
+    const dv = ticket.discount_value || 0;
+    let base = laborBase;
+    if (ticket.discount_type === 'percentage' && dv > 0) base = laborBase * (1 - Math.min(dv, 100) / 100);
+    else if (ticket.discount_type === 'fixed' && dv > 0 && grossTotal > 0) {
+      base = Math.max(0, laborBase - Math.min(dv, grossTotal) * (laborBase / grossTotal));
+    }
+    if (invDiscount > 0 && grossTotal > 0) {
+      base = Math.max(0, base - Math.min(invDiscount, grossTotal) * (laborBase / grossTotal));
+    }
+    base = roundMoney(base, this._dp());
+    const amount = this._dp() === 3
+      ? Math.round(base * emp.repair_commission_pct * 10) / 1000
+      : Math.round(base * emp.repair_commission_pct) / 100;
+    const existing = db.prepare(`
+      SELECT * FROM technician_commissions
+      WHERE ticket_id = ? AND entry_type = 'commission' AND status != 'reversed' ORDER BY id LIMIT 1
+    `).get(ticketId);
+    if (!existing) {
+      if (!(amount > 0)) return false;
+      db.prepare(`
+        INSERT INTO technician_commissions (employee_id, employee_name, ticket_id, ticket_no, ticket_cost, commission_base, commission_pct, commission_amount, entry_type, status, note, branch_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'commission', 'pending', ?, COALESCE(?, (SELECT branch_id FROM sync_control WHERE id = 1), 1))
+      `).run(emp.id, emp.name, ticketId, ticket.ticket_no, ticket.total_cost || 0, base,
+        emp.repair_commission_pct, amount, 'سُجّلت بعد التسليم (التكلفة/الفني اتحددوا بعده)',
+        ticket.branch_id == null ? null : ticket.branch_id);
+      return 'inserted';
+    }
+    if (existing.status !== 'pending' || existing.applied_salary_id) return false;
+    if (existing.employee_id === emp.id && Math.abs((existing.commission_amount || 0) - amount) <= 0.005) return false;
+    db.prepare(`
+      UPDATE technician_commissions
+      SET employee_id = ?, employee_name = ?, commission_pct = ?, commission_base = ?, commission_amount = ?,
+          ticket_cost = ?, note = COALESCE(note,'') || ' | عُدِّلت بعد التسليم'
+      WHERE id = ?
+    `).run(emp.id, emp.name, emp.repair_commission_pct, base, amount, ticket.total_cost || 0, existing.id);
+    return 'updated';
   }
 
   // ═══════════════════════════════════════════════════════════════════
