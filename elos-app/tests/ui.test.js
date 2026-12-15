@@ -466,15 +466,18 @@ test('t35 — إرسال من شاشة قديمة: E_RETURN_STALE_VIEW ولا ك
     assert.strictEqual(Number(raw(dbPath, 'SELECT quantity q FROM accessories WHERE id = ?', [accessoryId]).q), 8, '7 + 1 مرة واحدة');
     assert.strictEqual(Number(raw(dbPath, "SELECT last_number n FROM invoice_counters WHERE type = 'return'").n), 1, 'لا رقم محروق');
 
-    // ── والرمز لا يُؤخذ من الطلب: الجسر يقرأه من دالة البحث نفسها ──
-    // شاشتهم لا ترسل `openQtySeen` أصلًا (db.js مرجعهم لا يعرفه)، فلو أخذناه
-    // من الجسم لكان الحارس ساقطًا بالبناء: كل طلب يحمل ما يريد ويُقبل. نقرأه
-    // في الجسر من `lookupInvoice` — نفس ما تراه الشاشة — ونمرّره. لا اشتقاق.
+    // ── والرمز لا يُؤخذ من طلب مسار الريندرر ──
+    // windows-fix: مسارا return-sale/return-invoice صارا نقلًا حرفيًا من
+    // الأصل (batch6، 18/18 MATCHED) والأصل لا يعرف `openQtySeen` أصلًا —
+    // فالجسر لا يخترع حارسًا فوق عقد الريندرر. الحارس يعيش في قناة IPC
+    // الداخلية وحدها: الشاشة ترسل ما رأته (`p.openQtySeen`) والـbackend
+    // يقارنه بالحال — وهو ما أثبته الجزء الوظيفي أعلاه (رفض + لا كتابة).
     const bridge = fs.readFileSync(path.join(ROOT, 'src', 'main', 'elos-db.js'), 'utf8');
-    assert.match(bridge, /openQtySeen:\s*found\.openQty/, 'الرمز من نتيجة البحث لا من الطلب');
-    assert.ok(!/openQtySeen:\s*(?:num|int)\(/.test(bridge), 'ولا يُقرأ من الجسم');
-    assert.strictEqual((bridge.match(/openQtySeen\s*:/g) || []).length, 3,
-      'ثلاثة مواضع: مرتجع الجهاز، ثم مرتجع الفاتورة صنفًا جهازًا وصنفًا إكسسوارًا');
+    assert.strictEqual((bridge.match(/openQtySeen/g) || []).length, 0,
+      'جسر الريندرر لا يعرف openQtySeen — عقد الأصل كما هو');
+    const ipcSrc = fs.readFileSync(path.join(ROOT, 'src', 'main', 'ipc.js'), 'utf8');
+    assert.strictEqual((ipcSrc.match(/openQtySeen:\s*p\.openQtySeen/g) || []).length, 2,
+      'موضعا IPC: مرتجع الجهاز ومرتجع الإكسسوار، والرمز مما رأته الشاشة');
   });
 });
 

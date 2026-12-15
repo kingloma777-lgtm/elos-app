@@ -84,7 +84,12 @@ test('P0.4 المسار المسجَّل ما زال يعمل كما كان', as
   const { handle } = makeHandler();
   const res = await handle(req('health'));
   assert.strictEqual(res.status, 200);
-  assert.deepStrictEqual(await res.json(), { ok: true, service: 'elos-db' });
+  // windows-fix: شكل health عند الأصل {status:'ok', timestamp} —
+  // لا {ok,service} المخترع قديمًا.
+  const body = await res.json();
+  assert.deepStrictEqual(Object.keys(body).sort(), ['status', 'timestamp']);
+  assert.strictEqual(body.status, 'ok');
+  assert.ok(Number.isFinite(body.timestamp) && body.timestamp > 0, 'timestamp رقمي');
 });
 
 test('P0.5 لا توجد قيمة محايدة في المصدر', async () => {

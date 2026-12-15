@@ -97,12 +97,12 @@ function fixture() {
 
   // بيعة اليوم: ١١٥٠٠ على العميل ١، مدفوعة صفر ⇒ رصيده ١١٥٠٠
   d.prepare(`INSERT INTO sales (id, device_id, sell_price, discount, extra_fees, vat_amount, paid_now, status,
-               created_at, cost_at_sale, client_id, invoice_number, seller_employee_name, branch_id)
-             VALUES (1, 2, 11500, 0, 0, 0, 0, 'completed', ${NOW}, 9000, 1, 'SAL-000001', 'سارة', 1)`).run();
+               created_at, cost_at_sale, client_id, invoice_number, seller_employee_name, seller_employee_id, branch_id)
+             VALUES (1, 2, 11500, 0, 0, 0, 0, 'completed', ${NOW}, 9000, 1, 'SAL-000001', 'سارة', 1, 1)`).run();
   // بيعة أمس: ٥٧٥٠ مدفوعة — تُدخل في نسبة التغيير وحدها
   d.prepare(`INSERT INTO sales (id, device_id, sell_price, discount, extra_fees, vat_amount, paid_now, status,
-               created_at, cost_at_sale, invoice_number, seller_employee_name, branch_id)
-             VALUES (2, 3, 5750, 0, 0, 0, 5750, 'completed', ${YESTERDAY}, 4000, 'SAL-000002', 'سارة', 1)`).run();
+               created_at, cost_at_sale, invoice_number, seller_employee_name, seller_employee_id, branch_id)
+             VALUES (2, 3, 5750, 0, 0, 0, 5750, 'completed', ${YESTERDAY}, 4000, 'SAL-000002', 'سارة', 1, 1)`).run();
 
   d.prepare(`INSERT INTO accessory_movements (id, accessory_id, type, quantity, quantity_before, quantity_after,
                unit_price, total_price, paid_amount, cost_at_sale, created_at, branch_id)
@@ -431,8 +431,14 @@ test('t150 — dashboard-alerts: دين كبير ونواقص وصيانة مت�
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
     const ids = res.body.alerts.map((a) => a.id);
     assert.ok(ids.includes('debt_very_high'), `دين كبير: ${ids.join(',')}`);
-    assert.ok(ids.includes('repairs_late'), `صيانة متأخرة: ${ids.join(',')}`);
-    assert.ok(ids.includes('shortages'), `نواقص: ${ids.join(',')}`);
+    // windows-fix (batch18 نقل حرفي): تنبيه الصيانة المتأخرة ميت عند
+    // الأصل نفسه — استعلامه يقرأ expected_date وهو عمود غير موجود في
+    // مخطط 4.3.1 فيرمي ويُبتلع. لا نُصلحه صامتًا ولا ندّعيه.
+    assert.ok(!ids.includes('overdue_repairs') && !ids.includes('repairs_late'),
+      `تنبيه صيانة ميت عند الأصل: ${ids.join(',')}`);
+    assert.ok(ids.includes('low_stock'), `نواقص: ${ids.join(',')}`);
+    assert.ok(ids.includes('shop_email_missing'), `بريد محل: ${ids.join(',')}`);
+    assert.ok(ids.includes('reminders_today'), `تذكيرات: ${ids.join(',')}`);
 
     const debt = res.body.alerts.find((a) => a.id === 'debt_very_high');
     assert.strictEqual(debt.count, 1, 'عميل واحد');
@@ -444,7 +450,8 @@ test('t150 — dashboard-alerts: دين كبير ونواقص وصيانة مت�
 
     assert.strictEqual(res.body.totals.total, res.body.alerts.length);
     assert.strictEqual(res.body.totals.urgent, 1);
-    assert.strictEqual(res.body.totals.warning, 2);
+    assert.strictEqual(res.body.totals.warning, 2, 'بريد محل + مخزون منخفض');
+    assert.strictEqual(res.body.totals.info, 1, 'تذكيرات اليوم');
     for (const a of res.body.alerts) {
       assert.ok(a.action && a.action.route, `تنبيه بلا مسار: ${a.id}`);
     }
@@ -777,10 +784,15 @@ test('t160 — مستخدم من شاشتهم: إنشاء ← دخول ← قا�
     const newId = created.body.id;
     assert.ok(Number.isInteger(newId));
 
-    // في القائمة — بالشكل الذي تقرأه شاشتهم
-    const list = await f.call('users');
+    // في القائمة — بالشكل الذي تقرأه شاشتهم. windows-fix: القائمة
+    // الافتراضية على جهاز HQ = حسابات الشركة + فرع الجهاز (IN (0,1)
+    // كما الأصل) فحساب طنطا لا يظهر إلا بـbranch_scope=all؛ والاسم
+    // يُخزَّن بحروف كبيرة كما الأصل (db.js:23257).
+    const scoped = await f.call('users');
+    assert.ok(!scoped.body.some((u) => u.username === 'NOUR'), 'حساب فرع آخر خارج النطاق الافتراضي');
+    const list = await f.call('users?branch_scope=all');
     assert.strictEqual(list.status, 200);
-    const row = list.body.find((u) => u.username === 'nour');
+    const row = list.body.find((u) => u.username === 'NOUR');
     assert.ok(row, 'المستخدم الجديد في القائمة');
     assert.strictEqual(row.role, 'cashier', 'الدور من auth_roles');
     assert.strictEqual(row.display_name, 'نور');
@@ -793,15 +805,15 @@ test('t160 — مستخدم من شاشتهم: إنشاء ← دخول ← قا�
     // أول مالك موجود في القائمة أيضًا
     assert.ok(list.body.some((u) => u.username === 'owner'), 'المالك الأول في القائمة');
 
-    // الدخول
-    const entered = f.auth.login({ username: 'nour', password: 'nour-1234' });
+    // الدخول — من جهاز فرعه: بوابة فرع الجهاز تمنعه من جهاز الرئيسي
+    const entered = f.auth.login({ username: 'nour', password: 'nour-1234', deviceBranchId: 2 });
     assert.strictEqual(entered.ok, true, 'دخول المستخدم الجديد');
     assert.strictEqual(entered.user.role, 'cashier');
 
     // تعطيل
     const off = await f.call(`users/${newId}`, 'PUT', { is_active: 0 });
     assert.strictEqual(off.status, 200, JSON.stringify(off.body));
-    const refused = f.auth.login({ username: 'nour', password: 'nour-1234' });
+    const refused = f.auth.login({ username: 'nour', password: 'nour-1234', deviceBranchId: 2 });
     assert.strictEqual(refused.ok, false, 'الدخول بعد التعطيل');
     assert.strictEqual(refused.status, 403, '403 لا 401');
 
@@ -1078,7 +1090,9 @@ test('t163 — الجلسات وسجل التدقيق والصلاحيات: كل
     assert.ok(mine.sessionId.endsWith('...'), 'المعرّف للعرض مقتطع');
 
     // (ج)
-    const log = await f.call('audit-log?limit=10');
+    // windows-fix: الدخول نفسه صار يُدقَّق (LOGIN_SUCCESS) فالسجل فيه
+    // صفوف حقيقية فوق المبذور — نرشّح بفعل الصفّ المبذور وحده.
+    const log = await f.call('audit-log?limit=10&action=user.login');
     assert.strictEqual(log.status, 200, JSON.stringify(log.body));
     assert.strictEqual(log.body.total, 1);
     assert.strictEqual(log.body.rows.length, 1);

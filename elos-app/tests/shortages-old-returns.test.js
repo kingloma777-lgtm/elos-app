@@ -212,13 +212,15 @@ test('t-SH-5: بضاعة فرع آخر لا تظهر في البحث', async () 
   });
 });
 
-test('t-SH-6: حجب التكلفة والمورّد عن غير صاحب purchases:read', () => {
-  // الوحدة نفسها: المفتاح يُحذف لا يُصفَّر — والفرق بينهما قرار شراء.
+test('t-SH-6: حجب التكلفة عن غير صاحب purchases:read', () => {
+  // الوحدة نفسها كما الأصل: القيم تُصفَّر والمفاتيح تبقى.
   const stripped = stripCosts([
     { kind: 'accessory', name: 'شاحن', last_cost: 12, last_cost_at: '2026-11-01', supplier: { id: 1 } },
   ]);
-  assert.deepStrictEqual(Object.keys(stripped[0]).sort(), ['kind', 'name', 'supplier']);
-  assert.strictEqual(stripped[0].last_cost, undefined, 'حُذف لا صُفِّر');
+  assert.deepStrictEqual(Object.keys(stripped[0]).sort(),
+    ['kind', 'last_cost', 'last_cost_at', 'name', 'supplier']);
+  assert.strictEqual(stripped[0].last_cost, null, 'صُفِّر لا حُذف');
+  assert.strictEqual(stripped[0].last_cost_at, null);
 });
 
 test('t-SH-7: الكاشير يبحث ويرى التكلفة — قالب دوره يمنح purchases:read', async () => {

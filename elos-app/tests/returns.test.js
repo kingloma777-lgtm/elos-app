@@ -310,9 +310,14 @@ test('t21 — بيعة مكررة بنفس رقم الفاتورة والصنف:
 test('t22 — t1..t14 ما زالت خضراء وخط الأساس لم يتغير', () => {
   // FIXTURE  لا صنف ولا بيع — تشغيل شريحة الاختبارات كعملية منفصلة + قاعدة نظيفة
   // ADDS     لا شيء: القراءة من مخرجات المشغّل ومن config/baseline.ref.json
+  // windows-fix: عملية الاختبار الأم تضع NODE_TEST_CONTEXT في البيئة؛
+  // توريثها يجعل الابن يخرج بترميز V8 الثنائي بدل TAP فيستحيل قراءته.
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
   const run = spawnSync(process.execPath, ['--test-reporter=tap', path.join(__dirname, 'slice.test.js')], {
     encoding: 'utf8',
     cwd: ROOT,
+    env,
   });
   const out = `${run.stdout || ''}\n${run.stderr || ''}`;
   const pass = /^# pass (\d+)$/m.exec(out);
@@ -324,10 +329,10 @@ test('t22 — t1..t14 ما زالت خضراء وخط الأساس لم يتغي
 
   fresh(({ app }) => {
     const s = app.status(BASELINE);
-    assert.strictEqual(s.tables, 112);
+    assert.strictEqual(s.tables, 116); // windows-fix ledger: 4.3.1 store schema M206/M207 (+4 store tables), baseline regenerated
     assert.strictEqual(s.fks, 75);
-    assert.strictEqual(s.indexes, 350);
-    assert.strictEqual(s.triggers, 514);
+    assert.strictEqual(s.indexes, 357); // +7 store indexes (baseline.ref)
+    assert.strictEqual(s.triggers, 519); // +5 store triggers (baseline.ref)
     assert.strictEqual(s.views, 2);
     assert.strictEqual(s.sqlHash, BASELINE.sqlHash, 'بصمة المخطط لم تتغير');
     assert.strictEqual(s.sqlObjects, BASELINE.sqlObjects);

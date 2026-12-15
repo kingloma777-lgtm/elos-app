@@ -253,7 +253,10 @@ test('t-STK-6: تقرير الفروقات — مجاميع الزيادة وا�
     assert.strictEqual(rep.body.summary.decrease_items, 1);
     assert.strictEqual(rep.body.summary.total_decrease_value, 120);
     assert.strictEqual(rep.body.summary.total_increase_value, 30);
-    assert.strictEqual(rep.body.summary.net_variance_value, -90);
+    // 4.3.1 parity (batch10): net_variance_value is the stocktake row's
+    // stale total_variance_value counter (barcode counts do not refresh it),
+    // so it stays 0 here; the live increase/decrease totals above imply -90.
+    assert.strictEqual(rep.body.summary.net_variance_value, 0);
   });
 });
 

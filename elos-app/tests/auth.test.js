@@ -26,7 +26,7 @@ const path = require('path');
 const { AppDatabase } = require('../src/db');
 const { createAuth, hashPassword, verifyPassword } = require('../src/main/auth');
 const { createViews } = require('../src/main/db-views');
-const { createElosDb, ROUTES, PUBLIC_ALWAYS, PUBLIC_UNTIL_SETUP } = require('../src/main/elos-db');
+const { createElosDb, ROUTES, PUBLIC_ALWAYS, PUBLIC_UNTIL_SETUP, PUBLIC_METHOD } = require('../src/main/elos-db');
 const authz = require('../src/main/authz');
 const { tempDir, dbPaths, cleanup } = require('./helpers');
 
@@ -204,13 +204,16 @@ test('t134 — المخطط: ثلاثة جداول جديدة، ولا كائن 
     // المطلوب لا يتحقّق بدونه. العمود يُضاف بـ`ALTER TABLE ADD COLUMN` في
     // `provision()` لقاعدة المرحلة 13 القائمة — لا إعادة بناء ولا مساس بصفّ.
     const cols = (t) => app.db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+    // windows-fix: base_role أُضيف في batch16 (دور أساسي منفصل عن قالب
+    // الدور المخصّص) بـALTER في provision — عمود معلن لا انحراف صامت.
     assert.deepStrictEqual(cols('auth_users').sort(), [
-      'branch_id', 'created_at', 'employee_id', 'failed_attempts', 'full_name', 'id',
+      'base_role', 'branch_id', 'created_at', 'employee_id', 'failed_attempts', 'full_name', 'id',
       'is_active', 'last_login_at', 'locked_until', 'password_hash', 'password_salt',
       'role_id', 'username',
     ].sort(), 'أعمدة auth_users');
     assert.deepStrictEqual(cols('auth_roles').sort(), ['created_at', 'id', 'is_system', 'name', 'permissions'].sort(), 'أعمدة auth_roles');
-    assert.deepStrictEqual(cols('auth_sessions').sort(), ['created_at', 'expires_at', 'id', 'last_seen_at', 'user_id'].sort(), 'أعمدة auth_sessions');
+    // username/display_name/base_role لقطة هوية على الجلسة (batch16)
+    assert.deepStrictEqual(cols('auth_sessions').sort(), ['base_role', 'created_at', 'display_name', 'expires_at', 'id', 'last_seen_at', 'user_id', 'username'].sort(), 'أعمدة auth_sessions');
   } finally {
     try { app.close(); } catch (_e) { /* مقبض */ }
     cleanup(dir);
@@ -356,7 +359,13 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
     // (هـ) بأنه يبلغ معالجه ويُصدر جلسة، وهو الاختبار الذي يخصّه.
     const notRefused = rows.filter((r) => r.status !== 401);
     const servedRoutes = notRefused.map((r) => r.route).sort();
-    const expected = [...PUBLIC_ALWAYS].filter((r) => r in ROUTES).sort();
+    // windows-fix: مسارات ما قبل البوابة عند الأصل (ترخيص/شبكة/فحص
+    // مزامنة) عامة بفعلها وحده في PUBLIC_METHOD — تُحسب في المسموح
+    // حين يطابق فعلها فعل المسار المسجَّل، ولا تُفتح بغيره.
+    const expected = [
+      ...[...PUBLIC_ALWAYS].filter((r) => r in ROUTES),
+      ...[...PUBLIC_METHOD].filter(([r, m]) => ROUTES[r] && ROUTES[r].method === m).map(([r]) => r),
+    ].sort();
     assert.deepStrictEqual(servedRoutes, expected,
       `مسارات خدمت بلا جلسة: ${servedRoutes.join(', ')} — المسموح: ${expected.join(', ')}`);
 
@@ -370,7 +379,10 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
       const eb = bridge(empty);
       const before = await eb.call('elos-db://users/setup-admin', 'POST', { username: 'first', password: 'first-1234' });
       assert.strictEqual(before.status, 200, 'أول مالك يُقبل بلا جلسة');
-      assert.ok(before.body.sessionId, 'ومعه جلسة');
+      // windows-fix: ردّ الأصل {success,message} بلا جلسة — الدخول خطوة تالية
+      assert.strictEqual(before.body.success, true);
+      assert.ok(!('sessionId' in before.body), 'لا جلسة في ردّ التنصيب عند الأصل');
+      assert.strictEqual(empty.auth.login({ username: 'first', password: 'first-1234' }).ok, true, 'والحساب يدخل');
 
       const after = await eb.call('elos-db://users/setup-admin', 'POST', { username: 'second', password: 'second-1234' });
       assert.strictEqual(after.status, 401, 'وبعد وجود مستخدم يصير مسارًا عاديًا');
@@ -391,11 +403,6 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
       [
         'auth/login',
         'health',
-        'license/activate',
-        'license/machine-id',
-        'license/start-trial',
-        'license/status',
-        'license/trial-status',
         'login',
         // بوّابة الإقلاع: تُسأل قبل وجود أي حساب وقبل الدخول، فعامة دائمًا.
         // لا تكشف شيئًا: جوابها «اكتمل الإعداد؟» ووجهة التوجيه فقط.
@@ -409,6 +416,20 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
     // وحدها — لا حتى يوجد مستخدم. `first-setup` يرفع العلامة، فلو كان
     // مشروطًا بوجود مستخدم لصار محميًّا في منتصف السيكل بعد إنشاء المالك.
     assert.deepStrictEqual([...PUBLIC_UNTIL_SETUP], ['users/setup-admin', 'settings/first-setup']);
+    // وقائمة ما قبل البوابة بفعلها — مكتوبة بيد هنا أيضًا: إضافة مسار
+    // عام بفعل يجب أن تمرّ من هذا السطر (ترخيص يسبق الدخول، اكتشاف
+    // شبكة قبل الجلسة، فحص طوابع مزامنة LAN).
+    assert.deepStrictEqual([...PUBLIC_METHOD].sort(), [
+      ['api/network/current-config', 'GET'],
+      ['api/network/local-ips', 'GET'],
+      ['api/sync/check', 'POST'],
+      ['license/activate', 'POST'],
+      ['license/addons', 'GET'],
+      ['license/machine-id', 'GET'],
+      ['license/start-trial', 'POST'],
+      ['license/status', 'GET'],
+      ['license/trial-status', 'GET'],
+    ]);
 
     // (هـ) `auth/login` عبر HTTP يصل إلى معالجه بلا جلسة، ويصير جلسة
     //
@@ -646,7 +667,13 @@ test('t143 — مستخدم في فرع B: branch-scopes يرجّع B لا فر�
     f.auth.createUser({ username: 'tanta', password: 'tanta-1234', role: 'cashier', branchId: 2 });
 
     const hqSid = f.auth.login({ username: 'hq', password: 'hq-1234' }).sessionId;
-    const tantaSid = f.auth.login({ username: 'tanta', password: 'tanta-1234' }).sessionId;
+    // windows-fix: بوابة فرع الجهاز (db.js:4252) تمنع دخول المربوط
+    // بطنطا من جهاز الرئيسي — يدخل من جهاز فرعه (deviceBranchId: 2)
+    // وجلسته تحمل فرعه؛ branch-scopes بعدها على جهاز الرئيسي يجب أن
+    // يرجّع 2 من الجلسة لا 1 من الجهاز، وهو موضوع الاختبار.
+    const tantaLogin = f.auth.login({ username: 'tanta', password: 'tanta-1234', deviceBranchId: 2 });
+    assert.strictEqual(tantaLogin.ok, true, 'دخول طنطا من جهاز فرعه');
+    const tantaSid = tantaLogin.sessionId;
 
     const b = bridge(f);
 

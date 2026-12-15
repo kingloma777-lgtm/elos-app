@@ -24,6 +24,7 @@ const assert = require('node:assert');
 const { AppDatabase } = require('../src/db');
 const { SliceBackend } = require('../src/backend/slice');
 const { DayBackend } = require('../src/backend/day');
+const { AccessoryBackend } = require('../src/backend/accessories');
 const { createViews } = require('../src/main/db-views');
 const { createAuth } = require('../src/main/auth');
 const { createElosDb } = require('../src/main/elos-db');
@@ -39,6 +40,7 @@ async function fresh(fn) {
   const slice = new SliceBackend({ db: app });
   slice.provision();
   const day = new DayBackend({ db: app });
+  const accessories = new AccessoryBackend({ db: app });
   const views = createViews({ app });
 
   const auth = createAuth({ app });
@@ -65,7 +67,7 @@ async function fresh(fn) {
     "INSERT INTO safe_transactions (type, amount, wallet_type, branch_id) VALUES ('deposit', 100000, 'cash', 1)"
   ).run();
 
-  const ctx = { app, slice, day, views, auth };
+  const ctx = { app, slice, day, accessories, views, auth };
   const sid = auth.login({ username: 'owner', password: 'owner-1234' }).sessionId;
   const vid = auth.login({ username: 'watcher', password: 'watcher-1234' }).sessionId;
 
@@ -184,15 +186,17 @@ test('t-B5a-5 التوريد الآجل بلا مورد مرفوض، ولا يُ
   assert.strictEqual(Number(one(d, 'SELECT COUNT(*) AS c FROM accessory_movements').c), 0);
 }));
 
-test('t-B5a-6 نوع حركة غير منفّذ ⇒ 501 مسمّى، ولا كتابة', () => fresh(async ({ call, d, itemId }) => {
+test('t-B5a-6 حركة بيع منفّذة: كمية وحركة ودرج وخزنة (4.3.1)', () => fresh(async ({ call, d, itemId }) => {
   const r = await call('accessory-movements', 'POST', {
     accessory_id: itemId, type: 'sale', quantity: -2, unit_price: 150, total_price: 300, paid_amount: 300,
   });
-  assert.strictEqual(r.status, 501, JSON.stringify(r.body));
-  assert.strictEqual(r.body.code, 'NOT_IMPLEMENTED');
-  assert.strictEqual(r.body.type, 'sale');
-  assert.strictEqual(Number(one(d, 'SELECT quantity FROM accessories WHERE id = ?', itemId).quantity), 10);
-  assert.strictEqual(Number(one(d, 'SELECT COUNT(*) AS c FROM accessory_movements').c), 0);
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  assert.strictEqual(r.body.success, true);
+  assert.strictEqual(r.body.new_quantity, 8);
+  assert.strictEqual(Number(one(d, 'SELECT quantity FROM accessories WHERE id = ?', itemId).quantity), 8);
+  assert.strictEqual(Number(one(d, "SELECT COUNT(*) AS c FROM accessory_movements WHERE type = 'sale'").c), 1);
+  assert.strictEqual(Number(one(d, "SELECT amount FROM cash_ledger WHERE ref = 'accessory_sale'").amount), 300);
+  assert.strictEqual(Number(one(d, "SELECT amount FROM safe_transactions WHERE reference_type = 'accessory_movement' AND type = 'sale'").amount), 300);
 }));
 
 test('t-B5a-7 دور بلا accessories.write ⇒ 403 قبل أي كتابة', () => fresh(async ({ call, d, vid, itemId }) => {

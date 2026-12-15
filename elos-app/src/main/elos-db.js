@@ -29,6 +29,7 @@ const { listLocations, KIND_TABLE } = require('../backend/item-location');
 const { svg: qrSvg, clampText: qrText } = require('../backend/qr');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
 const backupArchive = require('./backup-archive');
 const viewScope = require('../backend/view-scope');
 const { clientStatementData, dateRangeSargable } = require('../backend/client-statement');
@@ -2371,6 +2372,41 @@ const ROUTES = {
         clientMode: process.env.ELOS_CLIENT_MODE === 'true',
         isNetworkMode: process.env.ELOS_SERVER_MODE === 'network',
       });
+    },
+  },
+  // `api/network/local-ips` (الأصل db.js:3310-3333): تعداد محلي خالص
+  // بـ`os.networkInterfaces()` — كل IPv4 غير داخلي بأي نطاق (LAN/VPN/
+  // link-local/عام)، بترتيب نظام التشغيل، بلا netmask وبلا تصفية RFC1918
+  // (لا يُعاد استخدام `privateAddresses()` في net/server.js: تصفيتها
+  // وفرزها يغيّران هدف QR الاقتران على جهاز متعدد الواجهات). الرد
+  // `{ips:[{name,address}]}` بلا حقل success كما الأصل حرفيًا.
+  //
+  // انحراف أمني متعمّد عن حارس الـloopback عندهم: الأصل يقصد حصر كشف
+  // الطوبولوجيا بالجهاز نفسه (`isLoopbackRequest` وإلا 403)، لكن فحصه
+  // ميّت على مسار HTTP — كائن الطلب يُبنى بلا `socket` فيكون العنوان
+  // فارغًا، والفارغ مسموح صراحةً، فأي متصل LAN بجهاز server يقرأ
+  // واجهاته. لا نكرّر الثغرة: هنا لا مستمع HTTP على loopback أصلًا،
+  // والمسار يُخدم عبر `elos-db://` محليًا فقط (عام بـGET في
+  // PUBLIC_METHOD لاكتشاف ما قبل الدخول كما PRE_GATE عندهم)، ومدرج في
+  // HOST_ONLY (net/pairing.js) فلا يصل إليه جهاز فرعي مقترن عبر LAN.
+  // النية محفوظة، والفحص الميّت لا يُنسخ.
+  'api/network/local-ips': {
+    method: 'GET',
+    async run() {
+      try {
+        const interfaces = os.networkInterfaces();
+        const ips = [];
+        for (const name of Object.keys(interfaces)) {
+          for (const iface of interfaces[name]) {
+            if (iface.family === 'IPv4' && !iface.internal) {
+              ips.push({ name, address: iface.address });
+            }
+          }
+        }
+        return json({ ips });
+      } catch (error) {
+        return fail(error.message, 500);
+      }
     },
   },
 
@@ -5385,6 +5421,10 @@ const PUBLIC_METHOD = new Map([
   ['license/trial-status', 'GET'],
   ['license/addons', 'GET'],
   ['api/network/current-config', 'GET'],
+  // PRE_GATE عندهم (db/middleware.js:592) بلا فحص جلسة داخل المعالج،
+  // واكتشاف الشبكة قبل الدخول يناديه — عام محليًا بـGET وحده؛ الحماية
+  // من أجهزة LAN في HOST_ONLY (net/pairing.js) لا في بوابة الجلسة.
+  ['api/network/local-ips', 'GET'],
   ['api/sync/check', 'POST'],
 ]);
 
@@ -5828,7 +5868,7 @@ function createElosDb(deps) {
       }
       // Batch17: wrong method / extra segment falls to end of db.js
       // (404 Route not found) after auth+permission gates.
-      if (/^(license\/(status|machine-id|activate|start-trial|trial-status|addons)|wa-status|update-status|api\/sync\/check|api\/network\/current-config|branches\/(join-token|set-sync-token))(\/|$)/.test(route)
+      if (/^(license\/(status|machine-id|activate|start-trial|trial-status|addons)|wa-status|update-status|api\/sync\/check|api\/network\/(current-config|local-ips)|branches\/(join-token|set-sync-token))(\/|$)/.test(route)
           || ['settings', 'settings/check-setup', 'settings/first-setup',
             'create-backup', 'backup-history', 'health'].includes(route)
           || /^(settings|create-backup|backup-history|health)\//.test(route)) {

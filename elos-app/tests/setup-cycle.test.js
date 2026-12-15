@@ -84,16 +84,20 @@ test('t-CYC-2 السيكل كاملًا: إنشاء المالك ← الإعد�
   });
   assert.strictEqual(admin.status, 200, JSON.stringify(admin.body));
   assert.strictEqual(admin.body.success, true);
-  assert.ok(admin.body.sessionId, 'جلسة فورية — الشاشة تدخل بها بلا دخول ثانٍ');
+  // 4.3.1: الردّ {success,message} فقط — لا جلسة ولا user؛ الدخول خطوة تالية.
+  assert.strictEqual(admin.body.sessionId, undefined);
+  assert.strictEqual(admin.body.user, undefined);
+  assert.match(admin.body.message, /تم إنشاء حساب المدير/);
+  const adminId = d.prepare("SELECT id FROM auth_users WHERE username = 'owner'").get().id;
 
-  const row = d.prepare('SELECT username, full_name, is_active FROM auth_users WHERE id = ?').get(admin.body.user.id);
+  const row = d.prepare('SELECT username, full_name, is_active FROM auth_users WHERE id = ?').get(adminId);
   assert.strictEqual(row.username, 'owner');
   assert.strictEqual(row.full_name, 'أسامة');
   assert.strictEqual(row.is_active, 1);
   assert.strictEqual(d.prepare("SELECT COUNT(*) AS c FROM auth_roles WHERE name = 'admin'").get().c, 1);
   assert.strictEqual(
     d.prepare('SELECT r.name FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?')
-      .get(admin.body.user.id).name,
+      .get(adminId).name,
     'admin', 'الدور مدير — وإلا دخل صاحب المحل بلا صلاحيات'
   );
 
@@ -160,10 +164,13 @@ test('t-CYC-2 السيكل كاملًا: إنشاء المالك ← الإعد�
   assert.strictEqual(again.status, 401, 'بلا جلسة بعد الإعداد ⇒ 401 لا استيلاء');
   assert.strictEqual(d.prepare("SELECT COUNT(*) AS c FROM auth_users WHERE username = 'intruder'").get().c, 0);
 
+  // المدير يعيد ضبط حساب المدير الأول نفسه (4.3.1) — لا حساب ثانٍ يُنشأ.
   const asAdmin = await call('users/setup-admin', 'POST', { username: 'intruder', password: 'x1234' }, sid);
-  assert.strictEqual(asAdmin.status, 409, 'المدير لا ينشئ مالكًا ثانيًا — createFirstOwner يرفض بـ409');
-  assert.match(asAdmin.body.error, /مكتمل/);
+  assert.strictEqual(asAdmin.status, 200, JSON.stringify(asAdmin.body));
+  assert.strictEqual(asAdmin.body.success, true);
   assert.strictEqual(d.prepare('SELECT COUNT(*) AS c FROM auth_users').get().c, 1, 'حساب واحد فقط');
+  assert.strictEqual(d.prepare('SELECT username FROM auth_users').get().username, 'intruder',
+    'أُعيد ضبط الأول نفسه لا أُنشئ ثانٍ');
 }));
 
 test('t-CYC-3 المدخلات الناقصة في التسجيل تُرفض بلا حساب', () => fresh(async ({ call, d }) => {

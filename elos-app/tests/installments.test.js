@@ -430,7 +430,10 @@ test('t-INST-11: installment-create يكتب عمولة البائع على رب
       "INSERT INTO employees (name, status, sales_commission_pct, hire_date, branch_id) VALUES ('بائع', 'active', 10, '2026-01-01', 1)"
     ).run().lastInsertRowid);
     const admin = d.prepare('SELECT id FROM auth_users LIMIT 1').get();
-    d.prepare("INSERT INTO users (id, username, password_hash, role, employee_id) VALUES (?, 'legacy-owner', 'x', 'admin', ?)").run(admin.id, empId);
+    // The gateway/auth now mirrors the session user into legacy `users`
+    // (INSERT OR IGNORE), so the row may already exist: upsert the link.
+    d.prepare(`INSERT INTO users (id, username, password_hash, role, employee_id) VALUES (?, 'legacy-owner', 'x', 'admin', ?)
+      ON CONFLICT(id) DO UPDATE SET employee_id = excluded.employee_id`).run(admin.id, empId);
 
     const r = await call('installment-create', 'POST', {
       device_id: deviceId, client_id: clientId, months: 10, start_date: '2026-01-01', down_payment: 1000,
@@ -493,7 +496,10 @@ test('t-INST-13: حذف العقد — مرفوض مع تحصيل، ومقبول
       "INSERT INTO employees (name, status, sales_commission_pct, hire_date, branch_id) VALUES ('بائع', 'active', 10, '2026-01-01', 1)"
     ).run().lastInsertRowid);
     const admin = d.prepare('SELECT id FROM auth_users LIMIT 1').get();
-    d.prepare("INSERT INTO users (id, username, password_hash, role, employee_id) VALUES (?, 'legacy-owner', 'x', 'admin', ?)").run(admin.id, empId);
+    // The gateway/auth now mirrors the session user into legacy `users`
+    // (INSERT OR IGNORE), so the row may already exist: upsert the link.
+    d.prepare(`INSERT INTO users (id, username, password_hash, role, employee_id) VALUES (?, 'legacy-owner', 'x', 'admin', ?)
+      ON CONFLICT(id) DO UPDATE SET employee_id = excluded.employee_id`).run(admin.id, empId);
 
     const r = await call('installment-create', 'POST', {
       device_id: deviceId, client_id: clientId, months: 10, start_date: '2026-01-01', down_payment: 1000,

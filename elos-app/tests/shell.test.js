@@ -231,16 +231,28 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
   const ours = walk(SRC).filter((f) => !rel(f).startsWith('src/renderer/') && rel(f) !== QR_VENDOR);
   assert.ok(ours.length > 10, `ملفاتنا: ${ours.length}`);
 
+  // windows-fix: سطران https في ستور 4.3.1 ليسا نداء شبكة — تحقّق صيغة
+  // رابط يُدخله التاجر (store.js validateUrl) وبناء نصّ لينك المتابعة
+  // (store-requests trackBase، batch store MATCHED). استثناء بالسطر
+  // الحرفي وحده، وأي https آخر في الملفين يبقى مخالفة.
+  const STORE_HTTPS = new Set([
+    "src/backend/store.js — if (s.length > 300 || !/^https:\\/\\/[^\\s<>\x22']+$/i.test(s)) throw new StoreError(`${label} لازم يبدأ بـ https://`);",
+    'src/backend/store-requests.js — return slug && /^[a-z0-9-]{3,32}$/.test(slug) ? `https://${slug}.${STORE_DOMAIN}/r/` : null;',
+  ]);
+  const storeHttpsSeen = [];
   const problems = [];
   for (const file of ours) {
     const inNet = rel(file).startsWith(NET_DIR);
     fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       if (isComment(line)) return;
       if (inNet ? EXTERNAL_IN_NET.test(line) : probe(line)) {
+        const key = `${rel(file)} — ${line.trim()}`;
+        if (STORE_HTTPS.has(key)) { storeHttpsSeen.push(key); return; }
         problems.push(`${rel(file)}:${i + 1} — ${line.trim().slice(0, 100)}`);
       }
     });
   }
+  assert.strictEqual(storeHttpsSeen.length, 2, 'سطروا https الستور المعلنان فقط');
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
@@ -313,19 +325,31 @@ test('t54 — الجسر ينقل ولا يحسب: لا عملية على الم
   ];
   for (const f of files) assert.ok(fs.existsSync(f), `ملف مفقود: ${rel(f)}`);
 
+  // windows-fix: حدّ المعدل المنقول من الأصل (db.js:2373 rate limit)
+  // يحسب نصف الحدّ/النافذة وretryAfter — حساب عدّاد لا مال ولا مخزون.
+  // استثناء بثلاثة أسطر حرفية؛ أي Math أخرى في الجسر مخالفة.
+  const RATE_MATH = new Set([
+    'const actualMax = critical ? Math.floor(maxRequests / 2) : maxRequests;',
+    'const actualWindow = critical ? Math.floor(windowMs / 2) : windowMs;',
+    'const retryAfter = Math.ceil((record.resetTime - now) / 1000);',
+  ]);
+  let rateMathSeen = 0;
   const problems = [];
   for (const file of files) {
     for (const v of scan(fs.readFileSync(file, 'utf8'))) {
+      if (RATE_MATH.has(v.text)) { rateMathSeen += 1; continue; }
       problems.push(`${rel(file)}:${v.line} — ${v.why} — ${v.text}`);
     }
   }
+  assert.strictEqual(rateMathSeen, 3, 'أسطر Math حدّ المعدل الثلاثة فقط');
   assert.deepStrictEqual(problems, [], `حساب في الجسر:\n${problems.join('\n')}`);
 
-  // الصفران ليسا نتيجة حساب: شريحتنا تبيع كاش كاملًا فلا باقي، ولا تسحب من
-  // الخزنة — فالصفر هنا تصريح، ولو صار تعبيرًا لكان ادّعاءً.
+  // windows-fix: الباقي والسحب من الخزنة صارا يُحسبان في الـbackend
+  // المنقول (sell-accessory/returns) لا صفرين مخترعين في الجسر —
+  // الجسر لا يذكرهما أصلًا، فلا ادّعاء ولا حساب عنده.
   const bridge = fs.readFileSync(files[0], 'utf8');
-  assert.match(bridge, /remaining:\s*0,/, 'الباقي صفرٌ بالبناء');
-  assert.match(bridge, /withdrew_from_safe:\s*0,/, 'ولا سحب من الخزنة');
+  assert.ok(!/remaining:\s*0,/.test(bridge), 'لا باقٍ مخترع في الجسر');
+  assert.ok(!/withdrew_from_safe/.test(bridge), 'ولا سحب خزنة مخترع في الجسر');
 });
 
 // ══════════════════════════════════════════════════════════════════
@@ -485,7 +509,7 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   const raw = fs.readFileSync(path.join(ROOT, 'config', 'baseline.ref.json'));
   assert.strictEqual(
     crypto.createHash('sha256').update(raw).digest('hex'),
-    '3ad9a2f926e03b23a78e78c5f5fda80669f8486216bf54975de4561d3c3f769c',
+    '480387634ff612782587cad67a69ab778fe8f8f897c9b6670f418baaf3ef40a9', // windows-fix: baseline regenerated for 4.3.1 store schema (116 tables) via tools/sync-baseline.js
     'ملف خط الأساس تغيّر'
   );
 
@@ -623,5 +647,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١ (الجولة 19: t-FONT — تحميل الخطوط من نفس الأصل بلا CORS) = 755.
   // + ٣ (t-QR: مكتبة QR مورّدة محليًا) + ١ (تنظيف المجلدات المؤقتة) = 759.
   // + ١٨ (انحدار التكافؤ: دفعات 5..19 + E2E مقابل 4.3.1) = 777.
-  assert.strictEqual(count, 777, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٣٧ (طباعة صامتة printBridge) + ٨ (local-ips اقتران LAN) = 822 (windows-fix).
+  assert.strictEqual(count, 822, `عدد الاختبارات تغيّر: ${count}`);
 });

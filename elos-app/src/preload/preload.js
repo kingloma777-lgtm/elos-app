@@ -102,12 +102,37 @@ contextBridge.exposeInMainWorld('authBridge', {
 });
 
 // ── printBridge: 5 دوال ────────────────────────────────────────────
+// الطباعة منفّذة (main/print.js): قائمة الطابعات، الطباعة الصامتة،
+// وأخطاؤها. درج الكاش وتصدير PDF بديلان بعد — مرحلة لاحقة صريحة.
 contextBridge.exposeInMainWorld('printBridge', {
-  printSilent: stub('printBridge', 'printSilent', undefined),
-  getPrinters: stub('printBridge', 'getPrinters', Promise.resolve([])),
+  printSilent: (options = {}) => {
+    hit('printBridge', 'printSilent', 'implemented');
+    // إلحاق «قص على قد الفاتورة» وعرض الورق من الإعدادات هنا في مكان
+    // واحد بدل ما كل مسار طباعة يمرّرهما بنفسه. يطبق على الإيصالات
+    // الحرارية فقط (التي بلا pageSize صريح وبلا autoCut صريح) —
+    // الملصقات وA4 ترسل pageSize بتاعها فلا تتأثر. الريندرر يعوّض
+    // عرض الجسم على أساس نفس الفلاج، فلا بد أن يصل main كما هو.
+    try {
+      if (options.htmlContent && options.pageSize == null && options.autoCut == null) {
+        const s = JSON.parse(localStorage.getItem('appSettings') || '{}');
+        if (s.printerAutoCut) options.autoCut = true;
+        if (!options.paperWidth && s.printerPaperWidth) options.paperWidth = s.printerPaperWidth;
+      }
+    } catch (_err) { /* إعدادات غير مقروءة — main يطبّق افتراضياته */ }
+    ipcRenderer.send('print:silent', options);
+  },
+  getPrinters: () => {
+    hit('printBridge', 'getPrinters', 'implemented');
+    return ipcRenderer.invoke('print:get-printers');
+  },
   openCashDrawer: stub('printBridge', 'openCashDrawer', Promise.resolve(null)),
   exportPdf: stub('printBridge', 'exportPdf', Promise.resolve({ canceled: true })),
-  onPrintError: stub('printBridge', 'onPrintError', undefined),
+  onPrintError: (callback) => {
+    hit('printBridge', 'onPrintError', 'implemented');
+    if (typeof callback === 'function') {
+      ipcRenderer.on('print:error', (_event, data) => callback(data));
+    }
+  },
 });
 
 // ── elosHeld: 1 دالة ───────────────────────────────────────────────

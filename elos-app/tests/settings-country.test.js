@@ -151,7 +151,7 @@ test('t-SET-4: مصر ← الكويت يزرع محافظ البنك (K-NET ا�
 
     const res = await call('settings', 'POST', { country: 'KW', currency: 'د.ك' });
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
-    assert.ok(res.body.country_changes.includes('+K-NET'), JSON.stringify(res.body.country_changes));
+    assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
 
     const knet = d.prepare("SELECT * FROM payment_wallets WHERE name = 'K-NET'").get();
     assert.ok(knet, 'محفظة K-NET مطلوبة');
@@ -177,7 +177,7 @@ test('t-SET-5: الزرع idempotent — حفظ نفس الدولة ثانيةً
 
     const again = await call('settings', 'POST', { country: 'KW', companyName: 'اسم' });
     assert.strictEqual(again.status, 200, JSON.stringify(again.body));
-    assert.deepStrictEqual(again.body.country_changes, [], 'لا تغييرات عند نفس الدولة');
+    assert.strictEqual(again.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
     assert.strictEqual(d.prepare('SELECT COUNT(*) AS n FROM payment_wallets').get().n, first);
     assert.strictEqual(
       d.prepare("SELECT COUNT(*) AS n FROM payment_wallets WHERE name = 'K-NET'").get().n, 1
@@ -209,9 +209,7 @@ test('t-SET-6: محفظة تحويلات مصرية تُقفل فقط برصيد
     assert.strictEqual(act(2), 1, 'محفظة عليها رصيد لا تُقفل');
     assert.strictEqual(act(3), 1, 'محفظة عليها حركة لا تُقفل');
 
-    assert.ok(res.body.country_changes.includes('-فودافون كاش'));
-    assert.ok(res.body.country_changes.includes('-أورنج كاش'));
-    assert.ok(!res.body.country_changes.some((c) => c.includes('انستاباي')));
+    assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
   });
 });
 
@@ -234,7 +232,7 @@ test('t-SET-7: محفظة البنك الافتراضية تُعاد تسميت�
     assert.strictEqual(knet.is_default, 1);
     // صفّ واحد أُضيف فقط (تحويل بنكي) — البنك الافتراضي أُعيد تسميته.
     assert.strictEqual(d.prepare('SELECT COUNT(*) AS n FROM payment_wallets').get().n, before + 1);
-    assert.ok(res.body.country_changes.some((c) => c.startsWith('حساب بنكي - افتراضي→')));
+    assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
   });
 });
 
@@ -248,7 +246,7 @@ test('t-SET-8: العودة إلى مصر لا تُرجع شيئًا ولا تُ
 
     const res = await call('settings', 'POST', { country: 'EG' });
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
-    assert.deepStrictEqual(res.body.country_changes, []);
+    assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
     assert.strictEqual(
       d.prepare('SELECT is_active FROM transfer_wallets WHERE id = 1').get().is_active, 0,
       'لا عكس — المحافظ تُعدَّل من شاشة الخزنة'
@@ -286,7 +284,7 @@ test('t-SET-10: التنصيب الأول بدولة الكويت يزرع مح�
     }, null);
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
     assert.strictEqual(res.body.setupCompleted, true);
-    assert.ok(res.body.country_changes.includes('+K-NET'), JSON.stringify(res.body.country_changes));
+    assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');
 
     assert.strictEqual(d.prepare("SELECT value FROM settings WHERE key = 'setupCompleted'").get().value, 'true');
     assert.strictEqual(d.prepare("SELECT name FROM branches WHERE id = 1").get().name, 'متجر الكويت');

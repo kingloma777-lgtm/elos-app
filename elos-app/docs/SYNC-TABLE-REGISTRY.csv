@@ -81,6 +81,10 @@ stocktake_adjustments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع و
 stocktake_items,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 stocktake_mobile_batches,local_only,0,none,batch_id,0,0,evidence,دفعات جرد من الموبايل — حالة جهاز
 stocktakes,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+store_branch_info,local_only,0,none,branch_id,1,0,evidence,بيانات ظهور هذا الفرع في الستور العام — تخصّ فرعه وحده وتُدفع للبروكسي
+store_listing_photos,local_only,0,none,,0,0,evidence,صور منتجات الستور — مرفقات على القرص، ونقل الصف وحده يكذب
+store_listings,local_only,0,none,,0,0,evidence,نشر أصناف الستور العام لهذا الفرع — يُدفع للبروكسي السحابي، لا لمزامنة الفروع
+store_requests,local_only,0,none,id,1,0,evidence,طلبات حجز الستور الواردة لهذا الفرع من البروكسي — قرارها وحالتها محليان
 supplier_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 suppliers,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 sync_control,local_only,0,none,id,1,0,evidence,حالة هذا الجهاز: فرعه، تفعيله، مؤشره

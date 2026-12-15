@@ -51,9 +51,11 @@ test('t-REG-1 كل جدول في الاسكيما مصنَّف مرة واحدة
   assert.deepStrictEqual(v.noSinglePk, [], `جدول مزامَن بلا مفتاح واحد: ${v.noSinglePk.join(', ')}`);
   assert.deepStrictEqual(v.badExclude, [], 'عمود مستثنى غير موجود في جدوله');
 
-  // ١١٢ جدولًا حقيقيًا (بلا sqlite_%) — الرقم مُثبَّت عمدًا: تغيّره يعني
+  // ١١٦ جدولًا حقيقيًا (بلا sqlite_%) — الرقم مُثبَّت عمدًا: تغيّره يعني
   // جدولًا أُضيف أو حُذف، وهو حدث يستحق مراجعة السجل لا مروره صامتًا.
-  assert.strictEqual(v.counts.total, 112, 'عدد الجداول تغيّر — راجع السجل');
+  // windows-fix ledger: كان 112 (4.2.0)؛ +4 جداول ستور 4.3.1 (M206/M207:
+  // store_listings/photos/branch_info/requests) مصنَّفة local_only في السجل.
+  assert.strictEqual(v.counts.total, 116, 'عدد الجداول تغيّر — راجع السجل');
   assert.strictEqual(
     v.counts.branch_owned + v.counts.tenant_shared + v.counts.local_only + v.counts.excluded_sensitive,
     v.counts.total, 'مجموع الفئات لا يساوي عدد الجداول'

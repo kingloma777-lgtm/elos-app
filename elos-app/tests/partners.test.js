@@ -69,7 +69,11 @@ async function fresh(fn) {
       text: async () => (body === null ? '' : JSON.stringify(body)),
       headers: new Map([['x-session-id', sid]]),
     });
-    return { status: res.status, body: await res.json() };
+    // 4.3.1 parity: some input errors are raw text (e.g. 'name_required'),
+    // not JSON — keep them as the string body instead of throwing here.
+    const text = await res.text();
+    let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
+    return { status: res.status, body: parsed };
   };
 
   const safeOut = () => Number(d.prepare(
@@ -146,6 +150,7 @@ test('t-PRT-2: مجموع النسب لا يتجاوز ١٠٠، والنسبة �
 
     const noName = await call('partners-add', 'POST', { share_percentage: 10 });
     assert.strictEqual(noName.status, 400);
+    assert.strictEqual(noName.body, 'name_required', 'raw-text parity error, not JSON');
 
     const ok = await call('partners-add', 'POST', { name: 'ب', share_percentage: 40 });
     assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
@@ -469,7 +474,7 @@ test('t-PRT-11: دفع التوزيع يخرج الصافي فقط، ومرة و
 
     const pay = await call('partner-distribution-pay', 'POST', { id: distId });
     assert.strictEqual(pay.status, 200, JSON.stringify(pay.body));
-    assert.strictEqual(pay.body.paid_amount, 4200, 'الصافي لا النصيب');
+    assert.deepStrictEqual(pay.body, { ok: true }, '4.3.1 parity: pay returns {ok:true} only; net is in DB/safe below');
     assert.strictEqual(safeOut(), 15000, 'خرج ٤٢٠٠ فقط');
 
     const dist = d.prepare('SELECT * FROM partner_profit_distributions WHERE id = ?').get(distId);
@@ -503,8 +508,9 @@ test('t-PRT-11: دفع التوزيع يخرج الصافي فقط، ومرة و
     const before = safeOut();
     const p2 = await call('partner-distribution-pay', 'POST', { id: d2 });
     assert.strictEqual(p2.status, 200, JSON.stringify(p2.body));
-    assert.strictEqual(p2.body.paid_amount, 0);
-    assert.strictEqual(p2.body.cash_out, false);
+    assert.deepStrictEqual(p2.body, { ok: true }, '4.3.1 parity: no paid_amount/cash_out fields');
+    assert.strictEqual(
+      d.prepare('SELECT paid_amount FROM partner_profit_distributions WHERE id = ?').get(d2).paid_amount, 0);
     assert.strictEqual(safeOut(), before, 'لا كاش يخرج والمسحوبات غطّت النصيب');
   });
 });

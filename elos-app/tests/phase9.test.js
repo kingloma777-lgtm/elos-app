@@ -25,6 +25,7 @@ const { ClientBackend } = require('../src/backend/clients');
 const { InventoryBackend } = require('../src/backend/inventory');
 const { createElosDb, ROUTES } = require('../src/main/elos-db');
 const { createAuth } = require('../src/main/auth');
+const { createViews } = require('../src/main/db-views');
 const { tempDir, dbPaths, cleanup } = require('./helpers');
 const { readManifest } = require('../tools/verify-vendor');
 
@@ -82,7 +83,8 @@ test('t75 — المسارات الثمانية المنفَّذة تصل إلى
   assert.strictEqual(entered.ok, true, 'دخول المالك');
   const SID = new Map([['x-session-id', entered.sessionId]]);
 
-  const ctx = { app, slice, returns, devices, clients, inventory, auth };
+  // windows-fix: مسارات القوائم (devices/inventory) تقرأ من views الآن
+  const ctx = { app, slice, returns, devices, clients, inventory, auth, views: createViews({ app }) };
 
   const counted = [];
   const handle = createElosDb({
@@ -104,8 +106,12 @@ test('t75 — المسارات الثمانية المنفَّذة تصل إلى
     const client = clients.create({ name: 'أحمد علي', phone: '01001234567' });
 
     // (أ) بيع إكسسوار — شكل db.js:27072
+    // windows-fix: الأصل (db.js:27072، batch6 MATCHED) يقرأ unit_price/
+    // total_price/paid_amount من الطلب — غيابها = صفر عنده أيضًا. الشاشة
+    // ترسلها؛ فالفيكستشر يرسلها كما تفعل، لا كما كانت شريحتنا القديمة تحسب.
     const acc = await call('elos-db://accessory-sale', 'POST', {
       accessory_id: item.itemId, quantity: 2, payment_method: 'cash', client_id: client.clientId,
+      unit_price: 40, total_price: 80, paid_amount: 80, invoice_number: 'ACC-000001',
     });
     assert.strictEqual(acc.status, 200, JSON.stringify(acc.body));
     assert.strictEqual(acc.body.ok, true);
@@ -143,8 +149,11 @@ test('t75 — المسارات الثمانية المنفَّذة تصل إلى
     assert.strictEqual(inv.body.length, 1, '/inventory أجهزة فقط');
     assert.strictEqual(inv.body[0].model, 'iPhone 13');
 
+    // windows-fix: قائمة devices عند الأصل كل الصفوف (id DESC) لا
+    // المتاح وحده — الجهاز ظاهر بحالة sold.
     const inStock = await call('elos-db://devices');
-    assert.strictEqual(inStock.body.length, 0, 'الجهاز بيع فخرج من المتاح');
+    assert.strictEqual(inStock.body.length, 1, 'صفّ الجهاز في القائمة');
+    assert.strictEqual(inStock.body[0].status, 'sold', 'الجهاز بيع');
 
     // (ب) مرتجع الجهاز: الوسائط بلا openQtySeen — الجسر يقرأه من الـbackend
     const saleRow = app.db.prepare('SELECT id, invoice_number FROM sales ORDER BY id DESC LIMIT 1').get();

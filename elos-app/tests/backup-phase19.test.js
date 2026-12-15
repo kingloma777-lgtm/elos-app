@@ -183,8 +183,9 @@ test('t209 مسار create-backup يُنتج ملفًا حقيقيًا ويُع�
     assert.ok(spec, 'المسار مسجَّل');
     assert.equal(spec.method, 'POST');
 
+    // windows-fix: backupGuard يشترط دور admin (وفرع رئيسي/غير مربوط)
     const res = await spec.run(
-      { app: db, session: { username: 'owner' } },
+      { app: db, session: { username: 'owner', role: 'admin', branchId: 0, userId: null } },
       { text: async () => JSON.stringify({ customPath: path.join(dir, 'picked.temo') }) }
     );
 
@@ -192,10 +193,13 @@ test('t209 مسار create-backup يُنتج ملفًا حقيقيًا ويُع�
     assert.equal(body.success, true, 'الرد success');
     assert.equal(body.file, path.join(dir, 'picked.temo'), 'المسار الذي اختاره التاجر');
     assert.ok(fs.existsSync(body.file), 'الملف موجود فعلًا');
-    assert.match(body.sha256, /^[0-9a-f]{64}$/, 'بصمة الملف');
+    // windows-fix: ردّ الأصل {success,file,pathForDisplay} — البصمة في
+    // سجل النسخ لا في الردّ.
+    assert.equal(body.pathForDisplay, body.file);
+    assert.ok(!('sha256' in body), 'لا sha256 في ردّ الأصل');
 
     // السجل كُتب بجوار الملفات، ويقرأه مسار backup-history.
-    const hist = await ROUTES['backup-history'].run({ app: db, session: { username: 'owner' } });
+    const hist = await ROUTES['backup-history'].run({ app: db, session: { username: 'owner', role: 'admin', branchId: 0, userId: null } });
     const h = await hist.json();
     assert.equal(h.success, true);
     assert.ok(h.history.some((x) => x.file === body.file), 'النسخة ظهرت في السجل');

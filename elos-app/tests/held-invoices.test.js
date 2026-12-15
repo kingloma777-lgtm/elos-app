@@ -48,15 +48,18 @@ function fresh(fn) {
   auth.createUser({ username: 'cashier', password: 'cashier-1234', role: 'cashier', branchId: 1 });
 
   // أدوار مخصّصة لفحص الحارس والصلاحيات
-  const role = (name, resources, capabilities) => {
+  const role = (name, resources, capabilities, pages = ['pos.html']) => {
     d.prepare('INSERT INTO auth_roles (name, permissions, is_system) VALUES (?, ?, 0)')
-      .run(name, JSON.stringify({ homePage: 'pos.html', pages: ['pos.html'], resources, capabilities }));
+      .run(name, JSON.stringify({ homePage: pages[0] || 'pos.html', pages, resources, capabilities }));
   };
   role('noprice', { sales: { read: true, write: true, delete: false } }, { canEditPrices: false, maxDiscountPercent: 0 });
   role('disc5', { sales: { read: true, write: true, delete: false } }, { canEditPrices: true, maxDiscountPercent: 5 });
   role('settingsedit', { sales: { read: true, write: true }, settings: { read: true, write: true } }, { canEditSettings: true });
   role('settingsnoedit', { sales: { read: true, write: true }, settings: { read: true, write: true } }, {});
-  role('nosales', { settings: { read: true, write: false } }, {});
+  // pages must exclude pos.html: batch16 upgradePermissions grants read on
+  // each granted page's primary resource (pos.html -> sales), which would
+  // silently give this role the sales read h13 asserts it lacks.
+  role('nosales', { settings: { read: true, write: false } }, {}, ['settings.html']);
   auth.createUser({ username: 'noprice', password: 'pass-1234', role: 'noprice', branchId: 1 });
   auth.createUser({ username: 'disc5', password: 'pass-1234', role: 'disc5', branchId: 1 });
   auth.createUser({ username: 'settingsedit', password: 'pass-1234', role: 'settingsedit', branchId: 1 });
@@ -874,8 +877,9 @@ test('h13 — البوابة: صلاحيات sales/settings وأشكال الر�
   assert.strictEqual(e409b.status, 409);
   assert.deepStrictEqual(e409b.body, { error: 'الفاتورة اتقفلت خلاص', error_code: 'already_final', details: { status: 'cancelled' } });
 
-  // مسار غير معروف تحت held-invoices → 501 NOT_IMPLEMENTED (لا 404)
+  // مسار غير معروف تحت held-invoices → 404 Route not found (4.3.1 parity:
+  // implemented families fall through, no 501 NOT_IMPLEMENTED)
   const unk = await f.call('held-invoices/1/unknown-action', 'POST', {});
-  assert.strictEqual(unk.status, 501);
-  assert.strictEqual(unk.body.code, 'NOT_IMPLEMENTED');
+  assert.strictEqual(unk.status, 404);
+  assert.deepStrictEqual(unk.body, { error: 'Route not found: held-invoices/1/unknown-action' });
 }));

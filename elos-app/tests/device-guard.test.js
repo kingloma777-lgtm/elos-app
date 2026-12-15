@@ -185,7 +185,7 @@ test('t-GRD-7 الإضافة: IMEI قصير 400، والنشط المكرر 409�
   assert.strictEqual(again.status, 200);
 }));
 
-test('t-GRD-8 التعديل جزئي، وغير الموجود 404، والحذف حقيقي', () => fresh(async ({ call, d }) => {
+test('t-GRD-8 التعديل جزئي، وغير الموجود نجاح صامت كما الأصل، والحذف حقيقي', () => fresh(async ({ call, d }) => {
   const made = await call('blacklist', 'POST', {
     imei: '356789012345050', device_name: 'قديم', owner_name: 'صاحب', notes: 'ملاحظة',
   });
@@ -198,8 +198,11 @@ test('t-GRD-8 التعديل جزئي، وغير الموجود 404، والحذ
   assert.strictEqual(row.owner_name, 'صاحب', 'لم يُرسَل فلم يُمسّ');
   assert.strictEqual(row.notes, 'ملاحظة');
 
+  // 4.3.1: PUT بلا فحص وجود — نجاح صامت ولا صفّ يُنشأ.
   const miss = await call('blacklist/9999', 'PUT', { device_name: 'x' });
-  assert.strictEqual(miss.status, 404);
+  assert.strictEqual(miss.status, 200, JSON.stringify(miss.body));
+  assert.strictEqual(miss.body.success, true);
+  assert.strictEqual(one(d, 'SELECT id FROM device_blacklist WHERE id = 9999'), undefined);
 
   const del = await call(`blacklist/${id}`, 'DELETE');
   assert.strictEqual(del.status, 200);

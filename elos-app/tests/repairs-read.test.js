@@ -342,9 +342,13 @@ test('قراءات الصيانة: الشفت يحسب التحصيلات وال
     assert.strictEqual(invoices.body.length, 1);
     assert.strictEqual(invoices.body[0].invoice_no, 'RINV-00042');
 
+    // 4.3.1: المسار يُخفَّض حروفه كله، فلا يجد إلا رقمًا مخزَّنًا بحروف صغيرة.
+    const upperDetail = await call('repairs/invoices/RINV-00042');
+    assert.strictEqual(upperDetail.status, 404, JSON.stringify(upperDetail.body));
+    d.prepare("UPDATE repair_invoices SET invoice_no = 'rinv-00042' WHERE id = ?").run(invoiceId);
     const invDetail = await call('repairs/invoices/RINV-00042');
     assert.strictEqual(invDetail.status, 200, JSON.stringify(invDetail.body));
-    assert.strictEqual(invDetail.body.invoice.invoice_no, 'RINV-00042');
+    assert.strictEqual(invDetail.body.invoice.invoice_no, 'rinv-00042');
     assert.strictEqual(invDetail.body.items.length, 2);
 
     // ── قفل اليوم وقائمة التقفيلات وتفاصيلها ────────────────────────

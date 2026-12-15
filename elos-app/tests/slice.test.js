@@ -243,10 +243,10 @@ test('t8 — خط الأساس المرجعي لم يتغير: الأعداد + 
   // ADDS     لا شيء: القراءة من config/baseline.ref.json مباشرة
   fresh(({ app }) => {
     const s = app.status(BASELINE);
-    assert.strictEqual(s.tables, 112);
+    assert.strictEqual(s.tables, 116); // windows-fix ledger: 4.3.1 store schema M206/M207 (+4 store tables), baseline regenerated
     assert.strictEqual(s.fks, 75);
-    assert.strictEqual(s.indexes, 350);
-    assert.strictEqual(s.triggers, 514);
+    assert.strictEqual(s.indexes, 357); // +7 store indexes (baseline.ref)
+    assert.strictEqual(s.triggers, 519); // +5 store triggers (baseline.ref)
     assert.strictEqual(s.views, 2);
     assert.strictEqual(s.sqlHash, BASELINE.sqlHash, 'بصمة المخطط');
     assert.strictEqual(s.sqlObjects, BASELINE.sqlObjects);
