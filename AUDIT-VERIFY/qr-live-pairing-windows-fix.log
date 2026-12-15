@@ -1,9 +1,0 @@
-PAIRING_STATE: {
-  "tab": "connection",
-  "address": "192.168.56.1:48572",
-  "qrcodeType": "function",
-  "isImg": true,
-  "isGif": true,
-  "html": "<img src=\"data:image/gif;base64,R0lGODdhlQCVAIAAAAAAAP///ywAAAAAlQCVAAAC/4yPqcvtD6OctNqLs968+w+G4kiW5omm6sq27gvH8kzX9o3n"
-}
-QR_PAIRING_LIVE: PASS
