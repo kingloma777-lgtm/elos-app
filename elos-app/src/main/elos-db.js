@@ -243,6 +243,60 @@ const partnerDrawJson = (fn) => {
   }
 };
 
+/** Batch15 employees (master/vacations + attendance + payroll + advances):
+ *  bare {error}; input helpers raw-text 400; salary-add period-overlap
+ *  confirm is 409 {ok:false,code,...}. advanceJson: non-Backend
+ *  (null-body TypeError, CHECK/trigger 500) keeps generic path. */
+const employeeJson = (fn) => {
+  try {
+    const out = fn();
+    if (out && out.confirm) return json(out.confirm, 409);
+    return json(out);
+  } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    return fail(e && e.message ? e.message : String(e), 500);
+  }
+};
+const advanceJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    throw e;
+  }
+};
+const employeeJsonAsync = async (fn) => {
+  try { return json(await fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    return fail(e && e.message ? e.message : String(e), 500);
+  }
+};
+/** posInt للمقطع الثاني كما الأصل: parseInt، وغير الصالح نص خام 400. */
+const employeeIdParam = (ctx) => {
+  const n = parseInt(ctx.params.id, 10);
+  if (!Number.isFinite(n) || n <= 0) {
+    const e = new BackendError('E_INVALID_INPUT', 'invalid_id', { route: 'input', field: 'value' });
+    throw e;
+  }
+  return n;
+};
+
 const actorOf = (ctx) => ({
   userId: ctx.session ? ctx.session.userId : null,
   username: ctx.session ? ctx.session.username : null,
@@ -2278,8 +2332,8 @@ const ROUTES = {
 
   /** GET /employees-basic — db.js:21204 · أسماء النشطين لمودال سلفة الدرج. */
   'employees-basic': {
-    method: 'GET',
-    async run(ctx) { return json(ctx.employees.basic()); },
+    method: '*',
+    async run(ctx, _request, url) { return employeeJson(() => ctx.employees.basic(url)); },
   },
 
   /** GET /employees — db.js:21209 · `?id=` صفّ واحد، وإلا القائمة بنطاق الفرع. */
@@ -2291,81 +2345,86 @@ const ROUTES = {
   /** GET /employee-statement — db.js:21250 · كاش خارج ومستحق، لا رقم واحد. */
   'employee-statement': {
     method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.statement(url)); },
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.statement(url)); },
   },
 
   /** GET /employee-salaries — db.js:21383 · `?page=` يُرقّم، وإلا مصفوفة. */
   'employee-salaries': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.salaries(url)); },
+    method: '*',
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.salaries(url)); },
   },
 
   /** GET /employee-salary-deductions — db.js:21740 · خصومات مسمّاة على راتب. */
   'employee-salary-deductions': {
     method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.salaryDeductions(url)); },
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.salaryDeductions(url)); },
   },
 
   /** GET /employee-attendance — db.js:21813 · `include_sessions=true` يضمّ الفترات. */
   'employee-attendance': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.attendance(url)); },
+    method: '*',
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.attendance(url)); },
   },
 
   /** GET /employees-stats — db.js:22028 · الالتزام الشهري + انحراف الرواتب عن الخزينة. */
   'employees-stats': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.stats(url)); },
+    method: '*',
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.stats(url)); },
   },
 
   /** GET /employee-advances — db.js:22107. */
   'employee-advances': {
-    method: 'GET',
+    method: '*', // db.js:22146 no method check; authz derives action
     async run(ctx, request, url) { return json(ctx.employees.advances(url)); },
   },
 
   /** GET /employee-availability — db.js:22137 · كاب المسحوبات. */
   'employee-availability': {
     method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.availabilityRoute(url)); },
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.availabilityRoute(url)); },
   },
 
   /** GET /employee-deductions — db.js:22367 · `available=1` = معلّق وغير محجوز. */
   'employee-deductions': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.deductions(url)); },
+    method: '*',
+    async run(ctx, request, url) {
+      if (request.method === 'POST') return fail('Route not found: employee-deductions', 404);
+      return employeeJson(() => ctx.employees.deductions(url));
+    },
   },
 
   /** GET /employee-bonuses — db.js:22425. */
   'employee-bonuses': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.bonuses(url)); },
+    method: '*',
+    async run(ctx, request, url) {
+      if (request.method === 'POST') return fail('Route not found: employee-bonuses', 404);
+      return employeeJson(() => ctx.employees.bonuses(url));
+    },
   },
 
   /** GET /employee-vacations — db.js:22485. */
   'employee-vacations': {
-    method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.vacations(url)); },
+    method: '*',
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.vacations(url)); },
   },
 
   /** GET /employee-day-summary — db.js:22815 · تذاكر اليوم وعمولة كل تذكرة. */
   'employee-day-summary': {
     method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.daySummary(url)); },
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.daySummary(url)); },
   },
 
   /** GET /employee-sales-summary — db.js:22900 · التارجت والمبيعات. */
   'employee-sales-summary': {
     method: 'GET',
-    async run(ctx, request, url) { return json(ctx.employees.salesSummary(url)); },
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.salesSummary(url)); },
   },
 
   /** POST /employee-add — db.js:22988. */
   'employee-add': {
     method: 'POST',
     async run(ctx, request) {
-      const p = await readBody(request);
-      return json(ctx.employees.add(p, actorOf(ctx)));
+      return employeeJsonAsync(async () => ctx.employees.add(await readBody(request), actorOf(ctx)));
     },
   },
 
@@ -2374,9 +2433,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      const out = ctx.employees.salaryAdd(p, actorOf(ctx));
-      if (out && out.confirm) return json(out.confirm, 409);
-      return json(out);
+      return employeeJson(() => ctx.employees.salaryAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2385,7 +2442,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.salaryDeductionAdd(p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.salaryDeductionAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2394,7 +2451,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.clock(p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.clock(p, actorOf(ctx)));
     },
   },
 
@@ -2403,7 +2460,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.attendanceAdd(p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.attendanceAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2412,7 +2469,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.advanceAdd(p, actorOf(ctx)));
+      return advanceJson(() => ctx.employees.advanceAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2421,7 +2478,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.drawerAdvance(p, actorOf(ctx)));
+      return advanceJson(() => ctx.employees.drawerAdvance(p, actorOf(ctx)));
     },
   },
 
@@ -2430,7 +2487,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.deductionAdd(p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.deductionAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2439,7 +2496,7 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.bonusAdd(p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.bonusAdd(p, actorOf(ctx)));
     },
   },
 
@@ -2456,8 +2513,7 @@ const ROUTES = {
   'employee-vacation-add': {
     method: 'POST',
     async run(ctx, request) {
-      const p = await readBody(request);
-      return json(ctx.employees.vacationAdd(p));
+      return employeeJsonAsync(async () => ctx.employees.vacationAdd(await readBody(request)));
     },
   },
 
@@ -4132,21 +4188,21 @@ const DYNAMIC = [
   // ── الموظفون بمعرّف — db.js:21716 · 21785 · 22014 · 22306 · 22312 · 22318
   //    · 22340 · 22399 · 22457 · 22523 · 22542 · 22548 · 22557 · 22656 · 22962 ──
   //    كلها POST بمعرّف في المقطع الثاني، فالاسم هو ما يميّزها لا الفعل.
-  { re: /^employee-update\/(\d+)$/, method: 'POST', key: 'employee-update' },
-  { re: /^employee-delete\/(\d+)$/, method: 'POST', key: 'employee-delete' },
-  { re: /^employee-salary-delete\/(\d+)$/, method: 'POST', key: 'employee-salary-delete' },
-  { re: /^employee-salary-deduction-delete\/(\d+)$/, method: 'POST', key: 'employee-salary-deduction-delete' },
-  { re: /^employee-salary-pay\/(\d+)$/, method: 'POST', key: 'employee-salary-pay' },
-  { re: /^employee-attendance-delete\/(\d+)$/, method: 'POST', key: 'employee-attendance-delete' },
-  { re: /^employee-advance-approve\/(\d+)$/, method: 'POST', key: 'employee-advance-approve' },
-  { re: /^employee-advance-reject\/(\d+)$/, method: 'POST', key: 'employee-advance-reject' },
-  { re: /^employee-advance-pay\/(\d+)$/, method: 'POST', key: 'employee-advance-pay' },
-  { re: /^employee-advance-delete\/(\d+)$/, method: 'POST', key: 'employee-advance-delete' },
-  { re: /^employee-deduction-delete\/(\d+)$/, method: 'POST', key: 'employee-deduction-delete' },
-  { re: /^employee-bonus-delete\/(\d+)$/, method: 'POST', key: 'employee-bonus-delete' },
-  { re: /^employee-vacation-approve\/(\d+)$/, method: 'POST', key: 'employee-vacation-approve' },
-  { re: /^employee-vacation-reject\/(\d+)$/, method: 'POST', key: 'employee-vacation-reject' },
-  { re: /^employee-vacation-delete\/(\d+)$/, method: 'POST', key: 'employee-vacation-delete' },
+  { re: /^employee-update\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-update', raw: true },
+  { re: /^employee-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-delete', raw: true },
+  { re: /^employee-salary-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-salary-delete', raw: true },
+  { re: /^employee-salary-deduction-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-salary-deduction-delete', raw: true },
+  { re: /^employee-salary-pay\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-salary-pay', raw: true },
+  { re: /^employee-attendance-delete\/(.+)$/, method: 'POST', key: 'employee-attendance-delete', raw: true },
+  { re: /^employee-advance-approve\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-approve', raw: true }, // Batch15: prefix+posInt
+  { re: /^employee-advance-reject\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-reject', raw: true }, // Batch15: prefix+posInt
+  { re: /^employee-advance-pay\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-pay', raw: true }, // Batch15: prefix+posInt
+  { re: /^employee-advance-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-delete', raw: true }, // Batch15: prefix+posInt
+  { re: /^employee-deduction-delete\/(.+)$/, method: 'POST', key: 'employee-deduction-delete', raw: true },
+  { re: /^employee-bonus-delete\/(.+)$/, method: 'POST', key: 'employee-bonus-delete', raw: true },
+  { re: /^employee-vacation-approve\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-vacation-approve', raw: true },
+  { re: /^employee-vacation-reject\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-vacation-reject', raw: true },
+  { re: /^employee-vacation-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-vacation-delete', raw: true },
   // ── الجرد — db.js:41834-42691 ──────────────────────────────────────
   // `items/:itemId` تحمل معرّفين، فالثاني يُسمّى `itemId` صراحةً.
   { re: /^stocktakes\/(\d+)$/, method: 'GET', key: 'stocktake-detail' },
@@ -4748,29 +4804,26 @@ const DYNAMIC_ROUTES = {
   'employee-update': {
     method: 'POST',
     async run(ctx, request) {
-      const p = await readBody(request);
-      return json(ctx.employees.update(ctx.params.id, p, actorOf(ctx)));
+      return employeeJsonAsync(async () => ctx.employees.update(employeeIdParam(ctx), await readBody(request), actorOf(ctx)));
     },
   },
 
   'employee-delete': {
     method: 'POST',
-    async run(ctx) {
-      return json(ctx.employees.remove(ctx.params.id, actorOf(ctx)));
-    },
+    async run(ctx) { return employeeJson(() => ctx.employees.remove(employeeIdParam(ctx), actorOf(ctx))); },
   },
 
   'employee-salary-delete': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.employees.salaryDelete(ctx.params.id, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.salaryDelete(ctx.params.id, actorOf(ctx)));
     },
   },
 
   'employee-salary-deduction-delete': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.employees.salaryDeductionDelete(ctx.params.id));
+      return employeeJson(() => ctx.employees.salaryDeductionDelete(ctx.params.id));
     },
   },
 
@@ -4778,67 +4831,67 @@ const DYNAMIC_ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request).catch(() => ({}));
-      return json(ctx.employees.salaryPay(ctx.params.id, p, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.salaryPay(ctx.params.id, p, actorOf(ctx)));
     },
   },
 
   'employee-attendance-delete': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.employees.attendanceDelete(ctx.params.id, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.attendanceDelete(ctx.params.id, actorOf(ctx)));
     },
   },
 
   'employee-advance-approve': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.advanceApprove(ctx.params.id)); },
+    async run(ctx) { return advanceJson(() => ctx.employees.advanceApprove(ctx.params.id)); },
   },
 
   'employee-advance-reject': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.advanceReject(ctx.params.id)); },
+    async run(ctx) { return advanceJson(() => ctx.employees.advanceReject(ctx.params.id)); },
   },
 
   'employee-advance-pay': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.employees.advancePay(ctx.params.id, p));
+      return advanceJson(() => ctx.employees.advancePay(ctx.params.id, p));
     },
   },
 
   'employee-advance-delete': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.employees.advanceDelete(ctx.params.id, actorOf(ctx)));
+      return advanceJson(() => ctx.employees.advanceDelete(ctx.params.id, actorOf(ctx)));
     },
   },
 
   'employee-deduction-delete': {
     method: 'POST',
     async run(ctx) {
-      return json(ctx.employees.deductionDelete(ctx.params.id, actorOf(ctx)));
+      return employeeJson(() => ctx.employees.deductionDelete(ctx.params.id, actorOf(ctx)));
     },
   },
 
   'employee-bonus-delete': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.bonusDelete(ctx.params.id)); },
+    async run(ctx) { return employeeJson(() => ctx.employees.bonusDelete(ctx.params.id)); },
   },
 
   'employee-vacation-approve': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.vacationApprove(ctx.params.id)); },
+    async run(ctx) { return employeeJson(() => ctx.employees.vacationApprove(employeeIdParam(ctx))); },
   },
 
   'employee-vacation-reject': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.vacationReject(ctx.params.id)); },
+    async run(ctx) { return employeeJson(() => ctx.employees.vacationReject(employeeIdParam(ctx))); },
   },
 
   'employee-vacation-delete': {
     method: 'POST',
-    async run(ctx) { return json(ctx.employees.vacationDelete(ctx.params.id)); },
+    async run(ctx) { return employeeJson(() => ctx.employees.vacationDelete(employeeIdParam(ctx))); },
   },
 
   // ── الجرد بمعرّف — db.js:41834-42691 ──────────────────────────────
@@ -5386,6 +5439,13 @@ function createElosDb(deps) {
       }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
       // فيردّ `404 Route not found: <route>` (db.js:42750).
+      // Batch15 employees: wrong method / unknown employee-* -> 404 Route not found
+      if (/^employee(-|\/|$)/.test(route)
+        || ['employees-basic', 'employees-stats'].includes(route)
+        || /^drawer-employee-advance(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (/^(partners|partner-)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
