@@ -3,11 +3,7 @@
   homeHref: '/m',
   logoutHref: '/m/logout',
   who: account.shop_name,
-  nav: [
-    { href: '/m', label: 'الرئيسية' },
-    { href: '/m/history', label: 'الدفعات' },
-    { href: '/m/downloads', label: 'التحميل' }
-  ]
+  nav: navMerchant
 }) %>
 
 <div class="page-head">
@@ -24,6 +20,8 @@
   <% } %>
 </div>
 
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
 <% if (pendingCount) { %>
 <div class="alert alert-warn">
   عندك <%= pendingCount %> دفعة قيد المراجعة. هنأكدها ونمدد الترخيص، ولو استعجلت كلّم الدعم.
@@ -33,6 +31,17 @@
 <div class="stats">
   <div class="stat"><div class="k">الفروع</div><div class="v"><%= account.branch_count %></div></div>
   <div class="stat"><div class="k">فروع شغّالة</div><div class="v"><%= account.selling_branches %></div></div>
+  <div class="stat">
+    <div class="k">أقرب انتهاء</div>
+    <div class="v">
+      <% if (account.next_expiry) { %><%= helpers.dateOnly(account.next_expiry) %><% const left = daysLeft(account.next_expiry); if (left !== null) { %> <small>(باقي <%= left %> يوم)</small><% } %><% } else if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else { %>—<% } %>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="k">النسخ الاحتياطية</div>
+    <div class="v"><% if (backups === null) { %>محلية<% } else { %><%= backups.length %><% } %></div>
+    <div class="muted"><a href="/m/backups">التفاصيل</a></div>
+  </div>
   <div class="stat">
     <div class="k">أقصى انتهاء</div>
     <div class="v">
@@ -101,8 +110,9 @@
     <h2><span><%= addonPrice.label_ar %></span></h2>
     <p class="text-soft mb-0"><%= addonPrice.summary_ar %></p>
     <p class="mt-1"><strong><%= addonPrice.amount %> <%= currency %></strong> / سنة</p>
+    <a class="btn btn-sm" href="/m/renew">اشتري الإضافة</a>
     <% if (support) { %>
-    <a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">اطلب من الدعم</a>
+    <a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">اسأل الدعم</a>
     <% } %>
   </div>
   <% } %>

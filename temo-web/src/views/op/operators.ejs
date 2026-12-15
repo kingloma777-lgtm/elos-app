@@ -1,0 +1,78 @@
+<%- include('../partials/panel-head', {
+  title: 'المشغّلون',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>المشغّلون والأدوار</h1>
+    <div class="sub">المالك: كل حاجة. الدعم: قراءة وطلبات وملاحظات — من غير فلوس ولا تراخيص ولا نشر.</div>
+  </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>الاسم</th><th>الدور</th><th>الحالة</th><th>تحقق بخطوتين</th><th>آخر دخول</th><th>إجراءات</th></tr></thead>
+    <tbody>
+      <% operators.forEach(function (o) { %>
+      <tr>
+        <td class="mono"><%= o.id %></td>
+        <td><strong><%= o.username %></strong><% if (o.id === operator.id) { %> <span class="badge badge-unlicensed">إنت</span><% } %></td>
+        <td><span class="badge badge-<%= o.role === 'owner' ? 'lifetime' : 'pending' %>"><%= o.role === 'owner' ? 'مالك' : 'دعم' %></span></td>
+        <td><span class="badge badge-<%= o.disabled ? 'revoked' : 'active' %>"><%= o.disabled ? 'معطّل' : 'مفعّل' %></span></td>
+        <td><%= o.totp_on ? 'مفعّل' : 'لأ' %></td>
+        <td class="nowrap"><%= o.last_login_at ? helpers.dateTime(o.last_login_at) : '—' %></td>
+        <td>
+          <% if (o.id !== operator.id) { %>
+          <div class="actions">
+            <form class="inline-form" method="post" action="/op/operators/<%= o.id %>/role">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <select name="role">
+                <option value="owner" <%= o.role === 'owner' ? 'selected' : '' %>>مالك</option>
+                <option value="support" <%= o.role === 'support' ? 'selected' : '' %>>دعم</option>
+              </select>
+              <button class="btn btn-sm btn-ghost" type="submit">حفظ الدور</button>
+            </form>
+            <form method="post" action="/op/operators/<%= o.id %>/<%= o.disabled ? 'enable' : 'disable' %>">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <button class="btn btn-sm <%= o.disabled ? '' : 'btn-danger' %>" type="submit"><%= o.disabled ? 'تفعيل' : 'تعطيل' %></button>
+            </form>
+          </div>
+          <% } else { %><span class="text-soft">—</span><% } %>
+        </td>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
+
+<form class="section-card mt-1" method="post" action="/op/operators">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <h2><span>مشغّل جديد</span></h2>
+  <div class="grid grid-3">
+    <div class="field">
+      <label for="username">الاسم</label>
+      <input id="username" name="username" required maxlength="64" autocomplete="off" placeholder="support1" />
+    </div>
+    <div class="field">
+      <label for="role">الدور</label>
+      <select id="role" name="role">
+        <option value="support" selected>دعم</option>
+        <option value="owner">مالك</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="password">كلمة سر مؤقتة (١٢ حرف على الأقل)</label>
+      <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password" />
+      <span class="hint">سلّمها له برّه النظام، وهو يغيّرها من صفحة كلمة السر.</span>
+    </div>
+  </div>
+  <button class="btn mt-12" type="submit">إنشاء</button>
+</form>
+
+<%- include('../partials/panel-foot') %>

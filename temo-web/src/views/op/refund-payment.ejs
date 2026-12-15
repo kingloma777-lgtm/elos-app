@@ -18,6 +18,7 @@
 <div class="section-card">
   <dl class="kv">
     <dt>المبلغ</dt><dd><%= helpers.money(payment.amount_egp) %> ج.م</dd>
+    <dt>الخطة</dt><dd><%= planLabel %></dd>
     <dt>الطريقة</dt><dd><%= prices.payment_methods[payment.method] ? prices.payment_methods[payment.method].label_ar : payment.method %></dd>
     <dt>المرجع</dt><dd class="mono"><%= payment.reference %></dd>
     <dt>الاستلام</dt><dd><%= helpers.dateTime(payment.received_at) %></dd>
@@ -40,9 +41,10 @@
     <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500"
       placeholder="مثال: طلب استرداد خلال المدة، الترخيص ما اشتغلش"><%= reason %></textarea>
   </div>
+  <p class="text-soft"><small>الاسترداد بيعكس أثر الدفعة على الترخيص/الإضافة في نفس العملية (تمديد يتشال، تحويل يرجع للي قبله). لو الترخيص اتغيّر بعد الدفعة بشكل يخلي العكس مش آمن، هيتسجل الاسترداد ويتعلّم للمراجعة اليدوية.</small></p>
   <label class="check-row mt-1">
     <input type="checkbox" name="confirm" value="yes" />
-    <span>أيوه، سجّل الاسترداد.</span>
+    <span>أيوه، سجّل الاسترداد واعكس أثره.</span>
   </label>
   <div class="actions mt-12">
     <button class="btn btn-danger" type="submit" <%= eligible ? '' : 'disabled' %>>تأكيد الاسترداد</button>

@@ -3,11 +3,7 @@
   homeHref: '/m',
   logoutHref: '/m/logout',
   who: account.shop_name,
-  nav: [
-    { href: '/m', label: 'الرئيسية' },
-    { href: '/m/history', label: 'الدفعات' },
-    { href: '/m/downloads', label: 'التحميل' }
-  ]
+  nav: navMerchant
 }) %>
 
 <div class="page-head">
@@ -17,16 +13,30 @@
   </div>
 </div>
 
+<div class="toolbar">
+  <form method="get" action="/m/history">
+    <select name="state">
+      <option value="">كل الحالات</option>
+      <option value="pending" <%= state === 'pending' ? 'selected' : '' %>>قيد المراجعة</option>
+      <option value="confirmed" <%= state === 'confirmed' ? 'selected' : '' %>>مؤكدة</option>
+      <option value="refunded" <%= state === 'refunded' ? 'selected' : '' %>>مستردة</option>
+    </select>
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (state) { %><a class="btn btn-sm btn-ghost" href="/m/history">مسح</a><% } %>
+  </form>
+</div>
+
 <div class="table-wrap">
   <table>
     <thead>
-      <tr><th>#</th><th class="num">المبلغ</th><th>الطريقة</th><th>المرجع</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
+      <tr><th>#</th><th class="num">المبلغ</th><th>الخطة</th><th>الطريقة</th><th>المرجع</th><th>التاريخ</th><th>الحالة</th><th></th></tr>
     </thead>
     <tbody>
       <% payments.forEach(function (p) { %>
       <tr>
         <td class="mono"><%= p.id %></td>
         <td class="num"><%= helpers.money(p.amount_egp) %></td>
+        <td><span class="badge badge-plan"><%= planLabel(p.plan) %></span></td>
         <td class="nowrap"><%= methods[p.method] ? methods[p.method].label_ar : p.method %></td>
         <td class="mono"><%= p.reference %></td>
         <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
@@ -37,7 +47,7 @@
         </td>
       </tr>
       <% }); %>
-      <% if (!payments.length) { %><tr><td colspan="7" class="text-soft">مفيش دفعات لسه.</td></tr><% } %>
+      <% if (!payments.length) { %><tr><td colspan="8" class="text-soft">مفيش دفعات لسه.</td></tr><% } %>
     </tbody>
   </table>
 </div>

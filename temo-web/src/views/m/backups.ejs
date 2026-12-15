@@ -1,0 +1,59 @@
+<%- include('../partials/panel-head', {
+  title: 'النسخ الاحتياطية',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: navMerchant
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>النسخ الاحتياطية</h1>
+    <div class="sub">حالة نسخ فروعك — البيانات نفسها بتفضل على أجهزة المحل.</div>
+  </div>
+  <% if (support) { %><a class="btn btn-sm btn-ghost" href="<%= support %>" rel="noopener">كلّم الدعم</a><% } %>
+</div>
+
+<% if (backups === null) { %>
+<div class="alert alert-info">
+  <strong>النسخ الاحتياطية السحابية مش مفعّلة على حسابك لسه.</strong>
+  نسختك الاحتياطية الحالية محلية على جهاز المحل (من إعدادات البرنامج).
+  لو عايز تفعّل النسخ السحابي أو تستعيد نسخة، كلّم الدعم.
+</div>
+<% } else if (!backups.length) { %>
+<div class="alert alert-warn">
+  مفيش نسخ احتياطية سحابية وصلت من فروعك لحد دلوقتي. اتأكد إن البرنامج شغّال ومتصل بالإنترنت، أو كلّم الدعم.
+</div>
+<% } else { %>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>الفرع</th><th>وقت النسخة</th><th>الحالة</th><th>الحجم</th></tr></thead>
+    <tbody>
+      <% backups.forEach(function (bk) { %>
+      <tr>
+        <td><%= bk.branch_name || (bk.branch_id ? 'فرع #' + bk.branch_id : '—') %></td>
+        <td class="nowrap"><%= helpers.dateTime(bk.created_at || bk.uploaded_at || bk.at) %></td>
+        <td><span class="badge badge-<%= bk.status === 'ok' || bk.status === 'done' || bk.status === 'success' ? 'confirmed' : 'pending' %>"><%= bk.status || 'مسجلة' %></span></td>
+        <td class="num"><%= bk.size_bytes ? helpers.money(Math.round(bk.size_bytes / 1024)) + ' KB' : (bk.size ? bk.size : '—') %></td>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
+<p class="note-line"><small>دي بيانات وصفية بس (وقت وحجم وحالة). استعادة نسخة بتتم من البرنامج أو بمساعدة الدعم.</small></p>
+<% } %>
+
+<h2 class="mt-12">فروعك</h2>
+<div class="grid grid-2">
+  <% branches.forEach(function (b) { %>
+  <article class="section-card">
+    <h2><span><%= b.name %> <% if (b.is_hq) { %><span class="badge badge-unlicensed">رئيسي</span><% } %></span></h2>
+    <dl class="kv">
+      <dt>الترخيص</dt><dd><span class="badge badge-<%= b.state %>"><%= helpers.stateLabelAr(b.state) %></span></dd>
+      <dt>الجهاز</dt><dd><%= b.activated_at ? 'مربوط · ' + helpers.dateOnly(b.activated_at) : 'لسه ما اتفاعلش' %></dd>
+    </dl>
+  </article>
+  <% }); %>
+</div>
+
+<%- include('../partials/panel-foot') %>

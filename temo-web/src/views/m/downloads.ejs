@@ -3,11 +3,7 @@
   homeHref: '/m',
   logoutHref: '/m/logout',
   who: account.shop_name,
-  nav: [
-    { href: '/m', label: 'الرئيسية' },
-    { href: '/m/history', label: 'الدفعات' },
-    { href: '/m/downloads', label: 'التحميل' }
-  ]
+  nav: navMerchant
 }) %>
 
 <div class="page-head">
@@ -37,6 +33,25 @@
 </div>
 <% } else { %>
 <div class="alert alert-info">مفيش نسخة منشورة لحد دلوقتي. كلّم الدعم.</div>
+<% } %>
+
+<% if (releases && releases.length > 1) { %>
+<h2 class="mt-12">نسخ سابقة</h2>
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>النسخة</th><th>النشر</th><th>ملاحظات</th><th></th></tr></thead>
+    <tbody>
+      <% releases.slice(1).forEach(function (r) { %>
+      <tr>
+        <td class="mono"><%= r.version %></td>
+        <td class="nowrap"><%= helpers.dateOnly(r.released_at) %></td>
+        <td><%= r.notes || '—' %></td>
+        <td><a class="btn btn-sm btn-ghost" href="<%= r.url %>" rel="noopener">تحميل</a></td>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+</div>
 <% } %>
 
 <div class="alert alert-info mt-12">

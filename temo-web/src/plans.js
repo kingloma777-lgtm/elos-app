@@ -40,4 +40,30 @@ function addon(site) {
   return { ...a, amount: domain.money(charged ? charged.amount_egp : a.amount_egp) };
 }
 
-module.exports = { ORDER, cards, addon };
+// What a payment can buy, in one list for the operator record form, the
+// merchant renewal page and the payments filter. Amounts always from
+// config/prices.json (the charged price), never from published copy.
+function paymentOptions() {
+  const out = [];
+  for (const key of ['annual', 'lifetime']) {
+    const p = config.prices.plans[key];
+    if (p) out.push({ key, label_ar: p.label_ar, amount: domain.money(p.amount_egp), amountEgp: Number(p.amount_egp), days: p.days, per: p.per });
+  }
+  for (const [kind, a] of Object.entries(config.prices.addons || {})) {
+    out.push({ key: 'addon:' + kind, label_ar: a.label_ar, amount: domain.money(a.amount_egp), amountEgp: Number(a.amount_egp), days: a.days, per: 'إضافة' });
+  }
+  return out;
+}
+
+function planLabelAr(plan) {
+  if (!plan) return 'غير محددة';
+  const kind = domain.addonKindOf(plan);
+  if (kind) {
+    const a = config.prices.addons[kind];
+    return a ? a.label_ar : plan;
+  }
+  const p = config.prices.plans[plan];
+  return p ? p.label_ar : plan;
+}
+
+module.exports = { ORDER, cards, addon, paymentOptions, planLabelAr };

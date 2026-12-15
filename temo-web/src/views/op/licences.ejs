@@ -1,0 +1,88 @@
+<%- include('../partials/panel-head', {
+  title: 'التراخيص',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>التراخيص والتجارب</h1>
+    <div class="sub">
+      <%= counts.trial_active || 0 %> تجربة شغّالة ·
+      <%= counts.annual_active || 0 %> سنوي ·
+      <%= counts.lifetime_active || 0 %> مدى الحياة ·
+      <%= counts.blocked || 0 %> موقوف/ملغي
+    </div>
+  </div>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<div class="toolbar">
+  <form method="get" action="/op/licences">
+    <select name="plan">
+      <option value="">كل الخطط</option>
+      <option value="trial" <%= plan === 'trial' ? 'selected' : '' %>>تجربة</option>
+      <option value="annual" <%= plan === 'annual' ? 'selected' : '' %>>سنوي</option>
+      <option value="lifetime" <%= plan === 'lifetime' ? 'selected' : '' %>>مدى الحياة</option>
+    </select>
+    <select name="state">
+      <option value="">كل الحالات</option>
+      <option value="active" <%= state === 'active' ? 'selected' : '' %>>سارية</option>
+      <option value="expired" <%= state === 'expired' ? 'selected' : '' %>>منتهية</option>
+      <option value="suspended" <%= state === 'suspended' ? 'selected' : '' %>>موقوفة</option>
+      <option value="revoked" <%= state === 'revoked' ? 'selected' : '' %>>ملغاة</option>
+    </select>
+    <select name="expiring">
+      <option value="">الانتهاء: الكل</option>
+      <option value="7" <%= expiring === '7' ? 'selected' : '' %>>خلال ٧ أيام</option>
+      <option value="30" <%= expiring === '30' ? 'selected' : '' %>>خلال ٣٠ يوم</option>
+      <option value="90" <%= expiring === '90' ? 'selected' : '' %>>خلال ٩٠ يوم</option>
+    </select>
+    <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
+    <% if (plan || state || expiring) { %><a class="btn btn-sm btn-ghost" href="/op/licences">مسح</a><% } %>
+  </form>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>المحل / الفرع</th><th>الخطة</th><th>الحالة</th><th>بدأ</th><th>الانتهاء</th><th>الجهاز</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% licences.forEach(function (l) { const left = daysLeft(l.expires_at); %>
+      <tr>
+        <td>
+          <a href="/op/accounts/<%= l.account_id %>"><%= l.shop_name %></a>
+          <div class="muted"><%= l.branch_name %> · <span class="mono">…<%= l.licence_key_suffix %></span></div>
+        </td>
+        <td><%= prices.plans[l.plan] ? prices.plans[l.plan].label_ar : l.plan %></td>
+        <td><span class="badge badge-<%= l.status === 'active' && l.plan === 'lifetime' ? 'lifetime' : l.status %>"><%= helpers.stateLabelAr(l.status === 'active' && l.plan === 'lifetime' ? 'lifetime' : l.status) %></span></td>
+        <td class="nowrap"><%= helpers.dateOnly(l.started_at) %></td>
+        <td class="nowrap">
+          <% if (!l.expires_at) { %>مدى الحياة<% } else { %>
+            <%= helpers.dateOnly(l.expires_at) %>
+            <% if (left !== null && left >= 0 && left <= 30) { %><div class="muted">باقي <%= left %> يوم</div><% } %>
+            <% if (left !== null && left < 0) { %><div class="muted">فات من <%= -left %> يوم</div><% } %>
+          <% } %>
+        </td>
+        <td><% if (l.device_fingerprint) { %><span class="mono"><%= l.device_fingerprint.slice(0, 12) %>…</span><div class="muted"><%= helpers.dateOnly(l.activated_at) %></div><% } else { %><span class="text-soft">مش مفعّل</span><% } %></td>
+        <td><a class="btn btn-sm btn-ghost" href="/op/accounts/<%= l.account_id %>">فتح الحساب</a></td>
+      </tr>
+      <% }); %>
+      <% if (!licences.length) { %><tr><td colspan="7" class="text-soft">مفيش تراخيص مطابقة.</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<% if (pg.pages > 1) { %>
+<nav class="pagination" aria-label="الصفحات">
+  <% const qs = function (page) { const u = new URLSearchParams(); if (plan) u.set('plan', plan); if (state) u.set('state', state); if (expiring) u.set('expiring', expiring); u.set('page', page); return '/op/licences?' + u.toString(); }; %>
+  <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
+  <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
+  <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>
+</nav>
+<% } %>
+
+<%- include('../partials/panel-foot') %>

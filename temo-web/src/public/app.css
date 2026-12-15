@@ -1204,3 +1204,100 @@ td.actions-cell .inline-form select {
 .brand-thumb.is-share {
   inline-size: min(100%, 22.5rem);
 }
+
+/* ---------- dashboards (operator + merchant) ----------
+   Temo identity: ink-teal #0a1215, cream paper #f6f2ea, gold #d7a13c.
+   The panel sidebar is the ink surface; gold marks money/attention stats
+   and the active nav item, never body text (contrast). */
+.panel-side {
+  background: #0a1215;
+}
+.panel-nav a.is-active {
+  background: rgba(215, 161, 60, 0.16);
+  color: #f6f2ea;
+  box-shadow: inset 3px 0 0 #d7a13c;
+}
+.stat-gold {
+  border-color: rgba(215, 161, 60, 0.55);
+  background: linear-gradient(180deg, #fdf8ec, #fff);
+}
+.stat .muted {
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+}
+.badge-plan {
+  background: #fbf3e2;
+  color: #7a5a14;
+  border: 1px solid rgba(215, 161, 60, 0.45);
+}
+.badge-trial {
+  background: var(--warn-tint);
+  color: var(--warn);
+}
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-block-start: 1rem;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+}
+.quick-links a {
+  display: block;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #f6f2ea;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.quick-links a:hover {
+  border-color: rgba(215, 161, 60, 0.7);
+  text-decoration: none;
+}
+.stack-sm {
+  display: grid;
+  gap: 0.4rem;
+}
+.stack-sm input[name="note"] {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  min-inline-size: 10rem;
+}
+.toolbar input[type="text"] {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+}
+@media (max-width: 820px) {
+  .panel-nav {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+@media print {
+  .panel-side,
+  .page-head .actions,
+  .toolbar,
+  .pagination {
+    display: none;
+  }
+  .panel-main {
+    padding: 0;
+  }
+}

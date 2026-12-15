@@ -1,0 +1,132 @@
+<%- include('../partials/panel-head', {
+  title: 'الرئيسية',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>الرئيسية</h1>
+    <div class="sub">حالة تيمو دلوقتي: حسابات، تراخيص، دفعات مستنية، وطلبات جديدة.</div>
+  </div>
+  <% if (operator.role === 'owner') { %>
+  <a class="btn" href="/op/accounts/new">حساب جديد</a>
+  <% } %>
+</div>
+
+<% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
+
+<div class="stats">
+  <div class="stat stat-gold"><div class="k">الحسابات</div><div class="v"><%= stats.accounts %></div><div class="muted"><%= stats.branches %> فرع<%= stats.suspended_accounts ? ' · ' + stats.suspended_accounts + ' موقوف' : '' %></div></div>
+  <div class="stat"><div class="k">تراخيص سارية</div><div class="v"><%= Number(stats.annual_active) + Number(stats.lifetime_active) %></div><div class="muted"><%= stats.annual_active %> سنوي · <%= stats.lifetime_active %> مدى الحياة</div></div>
+  <div class="stat"><div class="k">تجارب شغّالة</div><div class="v"><%= stats.trial_active %></div><div class="muted"><%= stats.licences_expired %> ترخيص منتهي</div></div>
+  <div class="stat"><div class="k">بينتهي خلال ٣٠ يوم</div><div class="v"><%= stats.expiring_30 %></div><div class="muted"><a href="/op/licences?expiring=30">شوفهم</a></div></div>
+  <div class="stat stat-gold"><div class="k">إيراد مؤكد</div><div class="v"><%= helpers.money(stats.revenue_confirmed) %> <small>ج.م</small></div><div class="muted">الشهر ده: <%= helpers.money(stats.revenue_month) %> ج.م</div></div>
+  <div class="stat"><div class="k">دفعات قيد المراجعة</div><div class="v"><%= stats.payments_pending %></div><div class="muted"><a href="/op/payments?state=pending">راجعها</a></div></div>
+  <div class="stat"><div class="k">طلبات جديدة</div><div class="v"><%= stats.leads_new %></div><div class="muted">من <%= stats.leads_total %> طلب · <a href="/op/leads?state=new">افتح</a></div></div>
+  <div class="stat">
+    <div class="k">النسخ الاحتياطية السحابية</div>
+    <% if (hub.backups) { %>
+    <div class="v"><%= hub.backups.count %></div>
+    <div class="muted"><%= hub.backups.latest ? 'آخر نسخة ' + helpers.dateTime(hub.backups.latest) : '—' %><%= hub.health ? ' · ' + hub.health.branches + ' فرع متصل' : '' %></div>
+    <% } else { %>
+    <div class="v">—</div><div class="muted">الهب مش مفعّل على السيرفر ده</div>
+    <% } %>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>دفعات مستنية التأكيد</span><small><a href="/op/payments?state=pending">الكل</a></small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>المحل</th><th class="num">المبلغ</th><th>الخطة</th><th>المرجع</th><th>وصلت</th><th></th></tr></thead>
+          <tbody>
+            <% pendingPayments.forEach(function (p) { %>
+            <tr>
+              <td><a href="/op/accounts/<%= p.account_id %>"><%= p.shop_name %></a></td>
+              <td class="num"><%= helpers.money(p.amount_egp) %></td>
+              <td><%= planLabel(p.plan) %></td>
+              <td class="mono"><%= p.reference %></td>
+              <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
+              <td>
+                <% if (operator.role === 'owner') { %>
+                <form method="post" action="/op/payments/<%= p.id %>/confirm">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                  <input type="hidden" name="back" value="/op" />
+                  <button class="btn btn-sm" type="submit">تأكيد وتطبيق</button>
+                </form>
+                <% } else { %><span class="text-soft">للمالك</span><% } %>
+              </td>
+            </tr>
+            <% }); %>
+            <% if (!pendingPayments.length) { %><tr><td colspan="6" class="text-soft">مفيش دفعات مستنية.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+      <p class="note-line"><small>التأكيد بيطبّق الخطة على الترخيص في نفس العملية — مفيش تمديد يدوي بعده.</small></p>
+    </section>
+
+    <section class="section-card">
+      <h2><span>تراخيص قربت تنتهي</span><small><a href="/op/licences?expiring=30">الكل</a></small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>المحل / الفرع</th><th>الخطة</th><th>الانتهاء</th><th></th></tr></thead>
+          <tbody>
+            <% expiring.forEach(function (l) { %>
+            <tr>
+              <td><a href="/op/accounts/<%= l.account_id %>"><%= l.shop_name %></a><div class="muted"><%= l.branch_name %></div></td>
+              <td><%= prices.plans[l.plan] ? prices.plans[l.plan].label_ar : l.plan %></td>
+              <td class="nowrap"><%= helpers.dateOnly(l.expires_at) %></td>
+              <td><a class="btn btn-sm btn-ghost" href="<%= helpers.waLink(l.whatsapp, 'أهلًا ' + l.shop_name + '، ترخيص تيمو قرب ينتهي (' + helpers.dateOnly(l.expires_at) + '). تحب نجدد؟') %>" rel="noopener">واتساب</a></td>
+            </tr>
+            <% }); %>
+            <% if (!expiring.length) { %><tr><td colspan="4" class="text-soft">مفيش تراخيص بتنتهي خلال ٣٠ يوم.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>طلبات جديدة</span><small><a href="/op/leads?state=new">الكل</a></small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>المحل</th><th>الواتساب</th><th>وصل</th></tr></thead>
+          <tbody>
+            <% newLeads.forEach(function (l) { %>
+            <tr>
+              <td><%= l.shop_name %><div class="muted"><%= l.governorate || '' %></div></td>
+              <td><a class="mono" href="<%= helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو') %>" rel="noopener"><%= l.whatsapp %></a></td>
+              <td class="nowrap"><%= helpers.dateOnly(l.created_at) %></td>
+            </tr>
+            <% }); %>
+            <% if (!newLeads.length) { %><tr><td colspan="3" class="text-soft">مفيش طلبات جديدة.</td></tr><% } %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2><span>روابط سريعة</span></h2>
+      <div class="quick-links">
+        <a href="/op/accounts">الحسابات</a>
+        <a href="/op/payments">الدفعات</a>
+        <a href="/op/licences">التراخيص والتجارب</a>
+        <a href="/op/leads">الطلبات</a>
+        <a href="/op/content">تحرير الصفحة</a>
+        <a href="/op/releases">النسخ</a>
+        <% if (operator.role === 'owner') { %>
+        <a href="/op/audit">سجل الحركات</a>
+        <a href="/op/operators">المشغّلون والأدوار</a>
+        <a href="/op/diagnostics">التشخيص</a>
+        <% } %>
+      </div>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/panel-foot') %>

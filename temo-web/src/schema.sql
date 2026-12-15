@@ -128,6 +128,14 @@ CREATE TABLE IF NOT EXISTS payments (
   state       ENUM('pending','confirmed','refunded') NOT NULL DEFAULT 'pending',
   note        VARCHAR(255) NULL,
   branch_id   INT UNSIGNED NULL,
+  -- What the payment buys: 'annual' | 'lifetime' | 'addon:mobile_seat'.
+  -- Confirming applies it to the licence/addon in the same transaction
+  -- (src/domain.js applyPayment); refund reverses it. NULL only on legacy
+  -- rows recorded before the column existed (plan then parsed from note).
+  -- Live DBs: CREATE TABLE IF NOT EXISTS will not add this — migrate.js
+  -- COLUMNS needs ['payments','plan','VARCHAR(32) NULL AFTER branch_id']
+  -- (see DASHBOARD-CHECKPOINT.md); code tolerates the missing column.
+  plan        VARCHAR(32)  NULL,
   store_id    VARCHAR(64)  NULL,
   PRIMARY KEY (id),
   KEY ix_payments_account (account_id),
@@ -335,4 +343,103 @@ CREATE TABLE IF NOT EXISTS site_content_versions (
   created_at DATETIME     NOT NULL,
   PRIMARY KEY (id),
   KEY ix_versions_version (version, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Sync hub + encrypted backups (src/hub.js, src/routes/hub.js).
+--
+-- The server never holds plaintext and never holds a key: every blob is
+-- AES-256-GCM ciphertext encrypted on the desktop, and these tables are
+-- metadata only. The ciphertext itself lives on disk under
+-- data/hub/<account_id>/<branch_id>/ (config.hub.dataDir), never under a
+-- statically served directory, and `storage_name` is a server-generated
+-- basename (<uuid>.bin) — no client-supplied path segment is ever stored.
+-- iv/tag are stored base64 (canonical, validated to 12/16 bytes in hub.js);
+-- they are not secret, but without the client's key they open nothing. For
+-- self-describing TMOHUB1 chunked blobs tag is NULL (each frame carries its
+-- own tag inside the blob) and iv holds the header's base nonce.
+-- account_id is denormalised onto every row so every hub query can scope by
+-- account without a join, and cross-account ids answer 404, not 403.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS hub_backups (
+  id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id         INT UNSIGNED NOT NULL,
+  branch_id          INT UNSIGNED NOT NULL,
+  licence_id         INT UNSIGNED NOT NULL,
+  branch_label       VARCHAR(80)  NULL,
+  device_fingerprint VARCHAR(128) NOT NULL,
+  idempotency_key    VARCHAR(128) NULL,
+  enc                VARCHAR(32)  NOT NULL DEFAULT 'aes-256-gcm',
+  iv                 VARCHAR(64)  NULL,
+  tag                VARCHAR(64)  NULL,
+  sha256             CHAR(64)     NOT NULL,
+  size_bytes         BIGINT UNSIGNED NOT NULL,
+  storage_name       VARCHAR(80)  NOT NULL,
+  client_created_at  DATETIME     NULL,
+  created_at         DATETIME     NOT NULL,
+  store_id           VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_hub_backups_storage (storage_name),
+  UNIQUE KEY uq_hub_backups_branch_idem (branch_id, idempotency_key),
+  KEY ix_hub_backups_account (account_id, created_at),
+  KEY ix_hub_backups_branch (branch_id, created_at, id),
+  KEY ix_hub_backups_store (store_id),
+  CONSTRAINT fk_hub_backups_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_backups_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_backups_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- One row per encrypted change envelope a branch pushed. `seq` is monotonic
+-- per origin branch (client-assigned, server-enforced); the row id is the
+-- account-wide pull cursor. The two UNIQUE keys are the idempotency policy:
+-- a retried push with the same key (or the same seq and identical bytes) is
+-- a duplicate, never a second copy.
+CREATE TABLE IF NOT EXISTS hub_sync_envelopes (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id      INT UNSIGNED NOT NULL,
+  branch_id       INT UNSIGNED NOT NULL,
+  licence_id      INT UNSIGNED NOT NULL,
+  seq             BIGINT UNSIGNED NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  enc             VARCHAR(32)  NOT NULL DEFAULT 'aes-256-gcm',
+  iv              VARCHAR(64)  NULL,
+  tag             VARCHAR(64)  NULL,
+  sha256          CHAR(64)     NOT NULL,
+  size_bytes      BIGINT UNSIGNED NOT NULL,
+  storage_name    VARCHAR(80)  NOT NULL,
+  created_at      DATETIME     NOT NULL,
+  store_id        VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_hub_sync_branch_seq (branch_id, seq),
+  UNIQUE KEY uq_hub_sync_branch_idem (branch_id, idempotency_key),
+  UNIQUE KEY uq_hub_sync_storage (storage_name),
+  KEY ix_hub_sync_account_cursor (account_id, id),
+  KEY ix_hub_sync_store (store_id),
+  CONSTRAINT fk_hub_sync_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_sync_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_sync_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Branch health: metadata only (app version, last sync, database size).
+-- One row per branch, upserted by POST /api/hub/heartbeat. No sales data,
+-- no ciphertext, nothing a dashboard could turn into shop contents.
+CREATE TABLE IF NOT EXISTS hub_branch_health (
+  branch_id          INT UNSIGNED NOT NULL,
+  account_id         INT UNSIGNED NOT NULL,
+  licence_id         INT UNSIGNED NOT NULL,
+  branch_label       VARCHAR(80)  NULL,
+  app_version        VARCHAR(32)  NULL,
+  device_fingerprint VARCHAR(128) NULL,
+  last_sync_at       DATETIME     NULL,
+  last_sync_seq      BIGINT UNSIGNED NULL,
+  db_size_bytes      BIGINT UNSIGNED NULL,
+  last_ip            VARCHAR(64)  NULL,
+  last_seen_at       DATETIME     NOT NULL,
+  store_id           VARCHAR(64)  NULL,
+  PRIMARY KEY (branch_id),
+  KEY ix_hub_health_account (account_id, last_seen_at),
+  KEY ix_hub_health_store (store_id),
+  CONSTRAINT fk_hub_health_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_health_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_health_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

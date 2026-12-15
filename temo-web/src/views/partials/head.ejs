@@ -9,8 +9,10 @@
       content="<%= locals.description || 'تيمو: كاشير ومخزون وتقارير لمحلك. البرنامج بيشتغل من غير إنترنت، وبيانات مبيعاتك بتفضل على جهازك.' %>"
     />
     <meta name="theme-color" content="#0a1215" />
-    <% const canonicalUrl = locals.canonical || ((locals.config && locals.config.publicUrl) ? locals.config.publicUrl + '/' : 'https://inseka.net/'); %>
-    <% if (!locals.noindex) { %>
+    <%# الرابط الأساسي ييجي من الخادم (PUBLIC_URL)؛ لا نطاق مكتوب في القالب،
+        ولو لم يصل لا نختلق واحدًا. %>
+    <% const canonicalUrl = locals.canonical || ((locals.config && locals.config.publicUrl) ? locals.config.publicUrl + '/' : null); %>
+    <% if (!locals.noindex && canonicalUrl) { %>
     <link rel="canonical" href="<%= canonicalUrl %>" />
     <% } %>
     <meta property="og:type" content="website" />
@@ -18,18 +20,28 @@
     <meta property="og:locale" content="ar_EG" />
     <meta property="og:title" content="<%= locals.title || 'تيمو — كاشير ومخزون وتقارير لمحلك' %>" />
     <meta property="og:description" content="<%= locals.description || 'كاشير ومخزون وتقارير لمحلك، بيشتغل من غير إنترنت.' %>" />
+    <% if (canonicalUrl) { %>
     <meta property="og:url" content="<%= canonicalUrl %>" />
+    <% } %>
     <% if (locals.ogImage) { %>
     <meta property="og:image" content="<%= locals.ogImage %>" />
     <% if (locals.ogImageAlt) { %>
     <meta property="og:image:alt" content="<%= locals.ogImageAlt %>" />
     <% } %>
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="<%= locals.ogImage %>" />
+    <% if (locals.ogImageAlt) { %>
+    <meta name="twitter:image:alt" content="<%= locals.ogImageAlt %>" />
+    <% } %>
     <% } else { %>
     <meta name="twitter:card" content="summary" />
     <% } %>
+    <meta name="twitter:title" content="<%= locals.title || 'تيمو — كاشير ومخزون وتقارير لمحلك' %>" />
+    <meta name="twitter:description" content="<%= locals.description || 'كاشير ومخزون وتقارير لمحلك، بيشتغل من غير إنترنت.' %>" />
     <% if (locals.noindex) { %>
     <meta name="robots" content="noindex, nofollow" />
+    <% } else { %>
+    <meta name="robots" content="index, follow" />
     <% } %>
     <link rel="stylesheet" href="<%= assetUrl('app.css') %>" />
     <% (locals.styles || []).forEach(function (href) { %>

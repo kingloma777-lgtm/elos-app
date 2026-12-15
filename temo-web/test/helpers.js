@@ -10,7 +10,7 @@ process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD || '';
 process.env.APP_SECRET = 'test-secret-0123456789abcdef0123456789abcdef';
 process.env.CRON_SECRET = 'test-cron-secret';
 process.env.PUBLIC_URL = 'http://127.0.0.1:3000';
-process.env.SUPPORT_WHATSAPP = '201000000000';
+process.env.SUPPORT_WHATSAPP = '201012345678';
 // صور الرفع في الاختبارات تروح لمجلد مؤقت، مش لمجلد أصول الموقع.
 process.env.UPLOADS_DIR = require('node:path').join(__dirname, '.tmp', 'uploads');
 

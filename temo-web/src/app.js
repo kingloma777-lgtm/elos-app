@@ -50,6 +50,31 @@ app.use((req, res, next) => {
   next();
 });
 
+// Hub paths get their own body limits, and only hub paths: a raw encrypted
+// backup may be config.hub.maxBlobBytes, a hub JSON body (sync batch, small
+// JSON backup) config.hub.jsonBodyLimitBytes. Everything else keeps 64kb.
+// These parsers run first; body-parser marks the request parsed, so the
+// global parsers below skip hub requests they already handled.
+app.use(
+  '/api/hub/backup',
+  express.raw({ type: 'application/octet-stream', limit: config.hub.maxBlobBytes })
+);
+app.use('/api/hub', express.json({ limit: config.hub.jsonBodyLimitBytes }));
+// An over-limit hub body is a 413 with the hub error shape, not the generic
+// page/BAD_REQUEST the final handler would produce.
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large' && req.path.startsWith('/api/hub')) {
+    return res.status(413).set('Cache-Control', 'no-store').json({
+      kind: 'error',
+      code: 'PAYLOAD_TOO_LARGE',
+      message_ar: 'البيانات أكبر من الحد المسموح.',
+      retryable: false,
+      server_time: new Date().toISOString(),
+    });
+  }
+  return next(err);
+});
+
 app.use(express.urlencoded({ extended: false, limit: '64kb' }));
 app.use(express.json({ limit: '64kb' }));
 
@@ -99,6 +124,7 @@ app.use((req, res, next) => {
 });
 
 app.use('/', require('./routes/public'));
+app.use('/api/hub', require('./routes/hub'));
 app.use('/api', require('./routes/api'));
 app.use('/op', require('./routes/operator'));
 app.use('/m', require('./routes/merchant'));

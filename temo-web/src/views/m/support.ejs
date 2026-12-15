@@ -1,0 +1,54 @@
+<%- include('../partials/panel-head', {
+  title: 'الدعم',
+  homeHref: '/m',
+  logoutHref: '/m/logout',
+  who: account.shop_name,
+  nav: navMerchant
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>الدعم</h1>
+    <div class="sub">حساب #<%= account.id %> · <%= account.shop_name %> · <%= account.whatsapp %></div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>كلّمنا على واتساب</span></h2>
+      <% if (support) { %>
+      <p class="text-soft">الرسالة هتتفتح جاهزة برقم حسابك، فهنعرف إنت مين على طول.</p>
+      <a class="btn" href="<%= support %>" rel="noopener">فتح واتساب الدعم</a>
+      <% if (supportNumber) { %><p class="note-line"><small>أو اتصل/ابعت على <span class="mono"><%= supportNumber %></span></small></p><% } %>
+      <% } else { %>
+      <p class="text-soft mb-0">رقم دعم الواتساب مش متظبط على السيرفر ده لسه.</p>
+      <% } %>
+    </section>
+
+    <section class="section-card">
+      <h2><span>قبل ما تكلمنا</span></h2>
+      <dl class="kv">
+        <dt>حالة الحساب</dt><dd><span class="badge badge-<%= account.derived_status %>"><%= helpers.stateLabelAr(account.derived_status) %></span></dd>
+        <dt>الخطة</dt><dd><%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %></dd>
+        <dt>الفروع الشغّالة</dt><dd><%= account.selling_branches %> من <%= account.branch_count %></dd>
+        <dt>أقصى انتهاء</dt><dd><% if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else if (account.expiry) { %><%= helpers.dateOnly(account.expiry) %><% } else { %>—<% } %></dd>
+      </dl>
+      <p class="note-line"><small>لو الموضوع دفعة، اذكر رقم العملية (المرجع) ورقم الطلب من <a href="/m/history">سجل الدفعات</a>.</small></p>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="section-card">
+      <h2><span>أسئلة سريعة</span></h2>
+      <h3>دفعت والترخيص ما اتمددش؟</h3>
+      <p class="text-soft">الدفعة بتظهر «قيد المراجعة» لحد ما نطابق رقم العملية. أول ما تتأكد، التمديد بيحصل في نفس اللحظة. لو عدّى يوم شغل، كلّمنا برقم العملية.</p>
+      <h3>غيّرت جهاز الكاشير؟</h3>
+      <p class="text-soft">كلّم الدعم يعمل إعادة ربط للترخيص، وبعدها فعّل بالمفتاح على الجهاز الجديد.</p>
+      <h3>البرنامج وقف بعد انتهاء التجربة؟</h3>
+      <p class="text-soft mb-0">بياناتك زي ما هي على الجهاز. جدّد من <a href="/m/renew">صفحة التجديد</a> وكل حاجة ترجع تشتغل.</p>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/panel-foot') %>
