@@ -58,8 +58,8 @@ class ValidationError extends BackendError {
 }
 
 class NotFoundError extends BackendError {
-  constructor(route, what) {
-    super(CODES.NOT_FOUND, `غير موجود: ${what}`, { route, what });
+  constructor(route, what, message) {
+    super(CODES.NOT_FOUND, message || `غير موجود: ${what}`, { route, what });
     this.name = 'NotFoundError';
   }
 }

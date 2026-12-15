@@ -31,7 +31,7 @@
 const { BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
 const {
-  sanitizeName, sanitizePhone, sanitizeText, sanitizeNotes, sanitizeEnum, num,
+  sanitizeName, sanitizePhone, sanitizeText, sanitizeNotes, sanitizeEnum, num, reqStr, posInt, posNum,
 } = require('./text');
 const { deleteWithTombstones, queueTombstone } = require('./cloud-tombstones');
 const { brokenImportError } = require('./import-text');
@@ -152,17 +152,14 @@ class ClientBackend {
    *     (والأصل يمرّر `null` أيضًا — العمود يقبل الغياب).
    */
   _wallet(walletType, providedId) {
-    const raw = providedId === null || providedId === undefined || String(providedId).trim() === ''
-      ? null
-      : Number(providedId);
+    // db.js:13208 — `p.wallet_id ? posInt(p.wallet_id, …) : null` حرفًا:
+    // الصفر/الفارغ يعني «الافتراضية»، و`11.9` تُقرأ 11 بـparseInt.
+    const raw = providedId ? posInt(providedId, 'معرف المحفظة غير صحيح', 'wallet_id') : null;
     if (raw !== null) {
-      if (!Number.isInteger(raw) || raw <= 0) {
-        throw new ValidationError('clients', 'wallet_id', 'معرف المحفظة غير صحيح');
-      }
       const wallet = this.conn.prepare(
         `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`
       ).get(raw);
-      if (!wallet) throw new NotFoundError('clients', 'المحفظة غير موجودة أو معطلة');
+      if (!wallet) throw new NotFoundError('clients', 'wallet', 'المحفظة غير موجودة أو معطلة');
       if (wallet.type !== walletType) {
         throw new ValidationError('clients', 'wallet_type', 'نوع المحفظة لا يتطابق مع طريقة الدفع');
       }
@@ -381,6 +378,48 @@ class ClientBackend {
     return this.get(Number(res.lastInsertRowid));
   }
 
+  /**
+   * POST /clients-add — db.js:12926 حرفًا. مختلف عن `create` (عقد IPC الداخلي
+   * الأشدّ): هنا تنقية لا رفض (اسم طويل يُقصّ، فئة غلط تسقط للافتراضي، هاتف
+   * قصير/بحروف يُنقّى ويُقبل)، و`opening_balance`/`credit_limit` يُحفظان،
+   * وتكرار الهاتف يُفحص على فرع الجهاز وحده وبين كل العملاء (حتى المحذوفين
+   * ناعمًا) ويرجع PHONE_EXISTS مع العميل الموجود. الاسم الرمزي كله يصير ''
+   * ويُسجَّل كما عندهم.
+   */
+  addRoute(payload = {}, actor = {}) {
+    this._denyViewer(actor);
+    const p = payload || {};
+    const name = sanitizeName(reqStr(p.name, 'اسم العميل مطلوب'), 100);
+    const phone = sanitizePhone(p.phone);
+    if (phone) {
+      const existing = this.conn.prepare(
+        `SELECT id, name, phone, is_active FROM clients WHERE ${this._own('')} AND phone = ?`
+      ).get(phone);
+      if (existing) {
+        throw new BackendError('PHONE_EXISTS', 'رقم الهاتف مسجل لعميل آخر', {
+          existing_client: {
+            id: existing.id, name: existing.name, phone: existing.phone,
+            is_active: Number(existing.is_active) === 1 ? 1 : 0,
+          },
+        });
+      }
+    }
+    const info = this.conn.prepare(`
+      INSERT INTO clients(name, phone, address, balance, notes, credit_limit, category, opening_balance, client_type)
+      VALUES (@name, @phone, @address, 0, @notes, @credit_limit, @category, @opening_balance, @client_type)
+    `).run({
+      name,
+      phone: phone || null,
+      address: sanitizeText(p.address, 200) || null,
+      notes: sanitizeNotes(p.notes) || null,
+      credit_limit: num(p.credit_limit, 0),
+      category: sanitizeEnum(p.category, CATEGORIES, 'regular'),
+      opening_balance: num(p.opening_balance, 0),
+      client_type: sanitizeEnum(p.client_type, CLIENT_TYPES, 'sales'),
+    });
+    return { ok: true, id: Number(info.lastInsertRowid) };
+  }
+
   // ══════════════════════════════════════════════════════════════════
   // POST /clients-update — db.js:13047
   // ══════════════════════════════════════════════════════════════════
@@ -491,15 +530,13 @@ class ClientBackend {
    * تُمسح صريحًا أولًا).
    */
   remove(payload = {}, actor = {}) {
+    this._denyViewer(actor);
     const p = payload || {};
-    const id = Number(p.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new ValidationError('clients', 'id', 'معرف العميل غير صحيح');
-    }
+    const id = posInt(p.id, 'معرف العميل غير صحيح');
 
     return this._tx(() => {
       const client = this.conn.prepare('SELECT * FROM clients WHERE id = ? AND is_active = 1').get(id);
-      if (!client) throw new NotFoundError('clients', `العميل #${id}`);
+      if (!client) throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
 
       const hasSales = this.conn.prepare('SELECT COUNT(*) AS count FROM sales WHERE client_id = ?').get(id);
 
@@ -540,6 +577,7 @@ class ClientBackend {
    * استيراد آلاف سجلات سليمة.
    */
   bulkImport(payload = {}, actor = {}) {
+    this._denyViewer(actor);
     const p = payload || {};
     const rows = Array.isArray(p.clients) ? p.clients : [];
     const mode = p.mode === 'update' ? 'update' : 'add';
@@ -557,14 +595,13 @@ class ClientBackend {
     const errors = [];
 
     const insertStmt = this.conn.prepare(`
-      INSERT INTO clients(name, phone, address, balance, notes, credit_limit, category, opening_balance, client_type, branch_id)
-      VALUES (@name, @phone, @address, 0, @notes, @credit_limit, @category, @opening_balance, @client_type, 1)
+      INSERT INTO clients(name, phone, address, balance, notes, credit_limit, category, opening_balance, client_type)
+      VALUES (@name, @phone, @address, 0, @notes, @credit_limit, @category, @opening_balance, @client_type)
     `);
     const updateStmt = this.conn.prepare(`
       UPDATE clients
       SET name = @name, phone = @phone, address = @address, notes = @notes,
-          credit_limit = @credit_limit, category = @category, opening_balance = @opening_balance,
-          updated_at = datetime('now','localtime')
+          credit_limit = @credit_limit, category = @category, opening_balance = @opening_balance
       WHERE id = @id
     `);
 
@@ -635,17 +672,18 @@ class ClientBackend {
    */
   recent(query = {}) {
     const q = query || {};
-    const clientId = Number(q.id);
-    if (!Number.isInteger(clientId) || clientId <= 0) {
+    // الأصل: الغياب وحده 400؛ أي قيمة أخرى (abc/0/سالب/كسري) تبحث ولا تجد 404.
+    if (q.id === null || q.id === undefined || q.id === '') {
       throw new ValidationError('clients', 'id', 'معرف العميل مطلوب');
     }
+    const clientId = Number(q.id);
     const limit = Math.min(Number(q.limit) || 5, 20);
 
     const client = this.conn.prepare(`
       SELECT id, name, phone, credit_limit, category, last_visit, visit_count, opening_balance
       FROM clients WHERE id = ?
     `).get(clientId);
-    if (!client) throw new NotFoundError('clients', `العميل #${clientId}`);
+    if (!client) throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
 
     const balRow = this.conn.prepare(
       `SELECT ${clientBalanceSQL('c')} AS balance FROM clients c WHERE c.id = ?`
@@ -763,7 +801,7 @@ class ClientBackend {
    *
    * @param {{client_id?:string, limit?:string}} query
    */
-  loyaltyTransactions(query = {}) {
+  loyaltyTransactions(query = {}, scopeSql) {
     const q = query || {};
     const clientId = Number(q.client_id);
     if (!Number.isInteger(clientId) || clientId <= 0) {
@@ -771,8 +809,11 @@ class ClientBackend {
     }
     const limit = Math.min(500, Number(q.limit) || 100);
 
+    // db.js:13358: branchScope('', url) — الصفوف بنطاق العرض، والرصيد
+    // مجموع الدفتر كله بلا نطاق (كما في الأصل حرفًا).
+    const scope = scopeSql || `branch_id = ${this._branch()}`;
     const transactions = this.conn.prepare(`
-      SELECT * FROM loyalty_transactions WHERE client_id = ?
+      SELECT * FROM loyalty_transactions WHERE ${scope} AND client_id = ?
       ORDER BY created_at DESC, id DESC LIMIT ?
     `).all(clientId, limit);
 
@@ -811,14 +852,8 @@ class ClientBackend {
   payment(payload = {}, actor = {}) {
     this._denyViewer(actor);
     const p = payload || {};
-    const id = Number(p.client_id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new ValidationError('clients', 'client_id', 'معرف العميل غير صحيح');
-    }
-    const amount = Number(p.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new ValidationError('clients', 'amount', 'المبلغ غير صحيح');
-    }
+    const id = posInt(p.client_id, 'معرف العميل غير صحيح', 'client_id');
+    const amount = posNum(p.amount, 'المبلغ غير صحيح', 'amount');
     const paymentMethod = p.payment_method || 'cash';
     const notes = p.notes || '';
     const fromPOS = p.from_pos === true;
@@ -840,12 +875,14 @@ class ClientBackend {
 
     const out = this._tx(() => {
       const client = this.conn.prepare('SELECT * FROM clients WHERE id = ?').get(id);
-      if (!client) throw new NotFoundError('clients', `العميل #${id}`);
+      if (!client) throw new NotFoundError('clients', `العميل #${id}`, 'العميل غير موجود');
 
       const balRow = this.conn.prepare(
         `SELECT ${clientBalanceSQL('c')} AS balance FROM clients c WHERE c.id = ?`
       ).get(id);
-      const currentBalance = roundMoney(Number((balRow && balRow.balance) || 0), dp);
+      // db.js:13260 — الرصيد خام بلا تقريب: التقريب هنا كان يرفض تحصيل
+      // رصيد كسري (100.004) كاملًا ويغيّر new_balance عن الأصل.
+      const currentBalance = Number((balRow && balRow.balance) || 0);
 
       // مجموع التحصيلات السابقة — مطلوب لتوزيع نقاط الولاء FIFO
       const previousPayments = (Number(this.conn.prepare(
@@ -915,6 +952,7 @@ class ClientBackend {
       return { currentBalance, allocations };
     });
 
+    // db.js:13323 — logAudit بلا userId (NULL في السجل) حرفًا.
     this._audit('CLIENT_PAYMENT', {
       client_id: id,
       amount,
@@ -922,11 +960,11 @@ class ClientBackend {
       wallet_id: walletId,
       wallet_type: walletType,
       from_pos: fromPOS,
-    }, actor.userId);
+    }, null);
 
     return {
       ok: true,
-      new_balance: Math.max(0, roundMoney(out.currentBalance - amount, dp)),
+      new_balance: Math.max(0, out.currentBalance - amount),
       from_pos: fromPOS,
       repair_allocations: out.allocations,
     };
@@ -949,14 +987,8 @@ class ClientBackend {
   payout(payload = {}, actor = {}) {
     this._denyViewer(actor);
     const p = payload || {};
-    const id = Number(p.client_id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new ValidationError('clients', 'client_id', 'معرف العميل غير صحيح');
-    }
-    const amount = Number(p.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new ValidationError('clients', 'amount', 'المبلغ غير صحيح');
-    }
+    const id = posInt(p.client_id, 'معرف العميل غير صحيح', 'client_id');
+    const amount = posNum(p.amount, 'المبلغ غير صحيح', 'amount');
     const notes = p.notes ? sanitizeNotes(p.notes) : '';
     const walletType = p.wallet_type || 'cash';
     const walletId = this._wallet(walletType, p.wallet_id);
@@ -969,12 +1001,13 @@ class ClientBackend {
 
     const currentBalance = this._tx(() => {
       const client = this.conn.prepare('SELECT * FROM clients WHERE id = ?').get(id);
-      if (!client) throw new NotFoundError('clients', `العميل #${id}`);
+      if (!client) throw new NotFoundError('clients', `العميل #${id}`, 'العميل غير موجود');
 
       const balRow = this.conn.prepare(
         `SELECT ${clientBalanceSQL('c')} AS balance FROM clients c WHERE c.id = ?`
       ).get(id);
-      const balance = roundMoney(Number((balRow && balRow.balance) || 0), dp);
+      // db.js:13525 — خام بلا تقريب كما في التحصيل.
+      const balance = Number((balRow && balRow.balance) || 0);
 
       if (balance >= 0) {
         throw new ValidationError('clients', 'client_id', 'هذا العميل ليس لديه رصيد دائن');
@@ -1006,15 +1039,16 @@ class ClientBackend {
       return balance;
     });
 
+    // db.js:13563 — logAudit بلا userId حرفًا.
     this._audit('CLIENT_PAYOUT', {
       client_id: id,
       amount,
       previous_balance: currentBalance,
       wallet_id: walletId,
       wallet_type: walletType,
-    }, actor.userId);
+    }, null);
 
-    return { ok: true, new_balance: roundMoney(currentBalance + amount, dp) };
+    return { ok: true, new_balance: currentBalance + amount };
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -1047,8 +1081,6 @@ class ClientBackend {
     if (!invoiceNumber) throw new ValidationError('clients', 'invoice_number', 'رقم الفاتورة مطلوب');
     if (requested <= 0) throw new ValidationError('clients', 'points', 'عدد النقاط غير صحيح');
 
-    const dp = this._moneyDp();
-
     const result = this._tx(() => {
       const cfg = loyalty.getLoyaltyConfig(this.conn);
       if (!cfg.enabled) throw new ValidationError('clients', 'client_id', 'نظام نقاط الولاء غير مفعّل');
@@ -1078,7 +1110,7 @@ class ClientBackend {
       `).get(invoiceNumber).t) || 0;
 
       const netRecorded = netSales + netAcc + netParts;
-      if (netRecorded <= 0) throw new NotFoundError('clients', 'الفاتورة غير موجودة أو مرتجعة');
+      if (netRecorded <= 0) throw new BackendError(CODES.NOT_FOUND, 'الفاتورة غير موجودة أو مرتجعة', { route: 'clients' });
 
       const m = cfg.maxRedeemPct / 100;
       const maxValue = m >= 1 ? Infinity : (m * netRecorded) / (1 - m);
@@ -1121,7 +1153,7 @@ class ClientBackend {
       return {
         duplicate: false,
         points,
-        value: roundMoney(points * cfg.pointValue, dp),
+        value: points * cfg.pointValue,
         clamped: points < requested,
         balance: loyalty.getBalance(this.conn, clientId),
       };
@@ -1129,7 +1161,8 @@ class ClientBackend {
 
     this._audit('LOYALTY_REDEEM', {
       client_id: clientId, invoice_number: invoiceNumber, requested, applied: result.points,
-    }, actor.userId);
+    }, null); // الأصل: logAudit بلا userId (db.js:13450) — القيد غير منسوب
+    void actor;
 
     return Object.assign({ ok: true }, result);
   }
@@ -1153,7 +1186,7 @@ class ClientBackend {
     if (!points) throw new ValidationError('clients', 'points', 'عدد النقاط غير صحيح');
 
     const client = this.conn.prepare('SELECT id FROM clients WHERE id = ?').get(clientId);
-    if (!client) throw new NotFoundError('clients', `العميل #${clientId}`);
+    if (!client) throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود', { route: 'clients' });
 
     // داخل معاملة — insertLoyaltyTx تكتب قيدًا وتحدّث الرصيد المخزّن كخطوتين
     this._tx(() => {
@@ -1169,7 +1202,7 @@ class ClientBackend {
       });
     });
 
-    this._audit('LOYALTY_ADJUST', { client_id: clientId, points, note }, actor.userId);
+    this._audit('LOYALTY_ADJUST', { client_id: clientId, points, note }, null); // db.js:13478 بلا userId
     return { ok: true, balance: loyalty.getBalance(this.conn, clientId) };
   }
 
@@ -1200,14 +1233,8 @@ class ClientBackend {
     const p = payload || {};
     const accountType = sanitizeEnum(p.account_type, ['client', 'supplier'], null);
     if (!accountType) throw new ValidationError('clients', 'account_type', 'نوع الحساب غير صحيح');
-    const accountId = Number(p.account_id);
-    if (!Number.isInteger(accountId) || accountId <= 0) {
-      throw new ValidationError('clients', 'account_id', 'معرف الحساب غير صحيح');
-    }
-    const rawAmount = Number(p.amount);
-    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
-      throw new ValidationError('clients', 'amount', 'المبلغ غير صحيح');
-    }
+    const accountId = posInt(p.account_id, 'معرف الحساب غير صحيح', 'account_id');
+    const rawAmount = posNum(p.amount, 'المبلغ غير صحيح', 'amount');
     const effect = sanitizeEnum(p.effect, ['increase', 'decrease'], 'increase');
     const signedAmount = effect === 'increase' ? rawAmount : -rawAmount;
     const description = sanitizeNotes(p.description) || 'قيد يدوي';
@@ -1215,7 +1242,7 @@ class ClientBackend {
 
     if (accountType === 'client') {
       const client = this.conn.prepare('SELECT * FROM clients WHERE id = ? AND is_active = 1').get(accountId);
-      if (!client) throw new NotFoundError('clients', `العميل #${accountId}`);
+      if (!client) throw new NotFoundError('clients', `العميل #${accountId}`, 'العميل غير موجود');
       const info = this.conn.prepare(`
         INSERT INTO client_adjustments(client_id, amount, description, created_by)
         VALUES (?, ?, ?, ?)
@@ -1227,9 +1254,9 @@ class ClientBackend {
     // ===== المورد: قيد في الدفتر + تحديث الرصيد المخزَّن ذرّيًا =====
     const balanceAfter = this._tx(() => {
       const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(accountId);
-      if (!supplier) throw new NotFoundError('clients', `المورد #${accountId}`);
+      if (!supplier) throw new NotFoundError('clients', `المورد #${accountId}`, 'المورد غير موجود');
       const balanceBefore = Number(supplier.balance) || 0;
-      const after = this._r2(balanceBefore + signedAmount);
+      const after = balanceBefore + signedAmount; // db.js:13758 خام بلا تقريب
       this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(after, accountId);
       this.conn.prepare(`
         INSERT INTO supplier_transactions(supplier_id, type, amount, balance_before, balance_after, notes, created_by)
@@ -1263,14 +1290,11 @@ class ClientBackend {
     const p = payload || {};
     const accountType = sanitizeEnum(p.account_type, ['client', 'supplier'], null);
     if (!accountType) throw new ValidationError('clients', 'account_type', 'نوع الحساب غير صحيح');
-    const entryId = Number(p.id);
-    if (!Number.isInteger(entryId) || entryId <= 0) {
-      throw new ValidationError('clients', 'id', 'معرف القيد غير صحيح');
-    }
+    const entryId = posInt(p.id, 'معرف القيد غير صحيح', 'id');
 
     if (accountType === 'client') {
       const row = this.conn.prepare('SELECT * FROM client_adjustments WHERE id = ? AND deleted_at IS NULL').get(entryId);
-      if (!row) throw new NotFoundError('clients', `القيد #${entryId}`);
+      if (!row) throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
       // 💸 سداد تحويل آجل: مسحه من هنا كان سيرجّع الدين ويسيب الفلوس في محفظة التحويلات
       if (this._isTransferRepayAdjustment(entryId)) {
         throw new ValidationError(
@@ -1289,10 +1313,10 @@ class ClientBackend {
       const row = this.conn.prepare(
         "SELECT * FROM supplier_transactions WHERE id = ? AND type = 'adjustment' AND COALESCE(reference_type, '') <> 'safe_tx_delete'"
       ).get(entryId);
-      if (!row) throw new NotFoundError('clients', `القيد #${entryId}`);
+      if (!row) throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
       const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(row.supplier_id);
-      if (!supplier) throw new NotFoundError('clients', `المورد #${row.supplier_id}`);
-      const balanceAfter = this._r2((Number(supplier.balance) || 0) - (Number(row.amount) || 0));
+      if (!supplier) throw new NotFoundError('clients', `المورد #${row.supplier_id}`, 'المورد غير موجود');
+      const balanceAfter = (Number(supplier.balance) || 0) - (Number(row.amount) || 0); // db.js:13850 خام
       this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(balanceAfter, row.supplier_id);
       deleteWithTombstones(this.conn, 'supplier_transactions', 'id = ?', entryId);
       return { supplier_id: row.supplier_id, amount: row.amount, balanceAfter };
