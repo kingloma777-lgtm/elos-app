@@ -37,6 +37,13 @@ const { withTransaction } = require('./tx');
 const { deleteWithTombstones, queueTombstone, cloudTargetOf } = require('./cloud-tombstones');
 const { BRANCH_OWNED_TABLES } = require('../sync/id-ranges');
 const { currentBranchId, readSetting, writeSetting } = require('./settings');
+const { posInt } = require('./text');
+
+/** posInt الأصلي (context.js:99) يرمي Response نصّي خام 400 — نعلّمه raw ليترجمه الجسر. */
+function branchPosInt(v) {
+  try { return posInt(v, 'معرف الفرع غير صحيح', 'id'); }
+  catch (e) { e.details = { ...(e.details || {}), raw: true }; throw e; }
+}
 
 /**
  * الصفوف المزروعة في **أي** قاعدة طازة — الزيادة عنها هي داتا العميل.
@@ -191,20 +198,17 @@ class BranchBackend {
   // POST /branches-update — db.js:14978
   // ══════════════════════════════════════════════════════════════════
   update(payload = {}, actor = {}) {
-    const p = payload || {};
-    const id = Number(p.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new ValidationError('branches', 'id', 'معرف الفرع غير صحيح');
-    }
+    const p = payload;
+    const id = branchPosInt(p.id);
 
     return this._tx(() => {
       const branch = this._branch(id);
-      if (!branch) throw new NotFoundError('branches', `الفرع #${id}`);
+      if (!branch) throw new NotFoundError('branches', `الفرع #${id}`, 'الفرع غير موجود');
 
       // إلغاء تفعيل: ممنوع على الفرع الرئيسي وعلى فرع الجهاز نفسه.
       if (p.is_active !== undefined && Number(p.is_active) === 0) {
         if (id === 1) throw new ValidationError('branches', 'is_active', 'لا يمكن إلغاء تفعيل الفرع الرئيسي');
-        if (id === this._me()) {
+        if (id === (Number(actor.branchId) || this._me())) {
           throw new ValidationError('branches', 'is_active', 'لا يمكن إلغاء تفعيل الفرع الذي يعمل عليه هذا الجهاز');
         }
       }
@@ -225,12 +229,23 @@ class BranchBackend {
 
       fields.push("updated_at = datetime('now', 'localtime')");
       args.push(id);
-      const r = this.conn.prepare(`UPDATE branches SET ${fields.join(', ')} WHERE id = ?`).run(...args);
+      // better-sqlite3: array arg spreads as params, object = named params
+      // (missing -> 'Too few...'), bool -> bind TypeError. Mimic on node:sqlite.
+      const flat = [];
+      for (const a of args) {
+        if (Array.isArray(a)) flat.push(...a);
+        else if (a !== null && typeof a === 'object') throw new Error('Too few parameter values were provided');
+        else if (typeof a === 'boolean') throw new Error('SQLite3 can only bind numbers, strings, bigints, buffers, and null');
+        else flat.push(a);
+      }
+      if (flat.length < fields.length) throw new Error('Too few parameter values were provided');
+      const r = this.conn.prepare(`UPDATE branches SET ${fields.join(', ')} WHERE id = ?`)
+        .run(...flat.slice(0, fields.length));
 
       // العدّادات ممكن تكون ناقصة لو الفرع اتعمل قبل ما الراوت ده يوجد.
       try { provisionBranchCounters(this.conn, id); } catch (_) { /* لا يمنع التعديل */ }
 
-      this._audit('BRANCH_UPDATED', { id, fields: Object.keys(p) }, actor.userId);
+      // الأصل لا يدقّق التعديل (BRANCH_DELETED وحده مدقّق) — لا نخترع سجلًا.
       return { success: true, changed: r.changes };
     });
   }
@@ -244,18 +259,15 @@ class BranchBackend {
    * والسحابة، ويُكتب في `sync_outbox` يدويًا لأن `applying` يُسكِت المُشغِّل.
    */
   remove(payload = {}, actor = {}) {
-    const p = payload || {};
-    const id = Number(p.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new ValidationError('branches', 'id', 'معرف الفرع غير صحيح');
-    }
+    const p = payload;
+    const id = branchPosInt(p.id);
 
     const branch = this._branch(id);
-    if (!branch) throw new NotFoundError('branches', `الفرع #${id}`);
+    if (!branch) throw new NotFoundError('branches', `الفرع #${id}`, 'الفرع غير موجود');
     if (id === 1 || Number(branch.is_hq) === 1) {
       throw new ValidationError('branches', 'id', 'لا يمكن حذف الفرع الرئيسي');
     }
-    if (id === this._me()) {
+    if (id === (Number(actor.branchId) || this._me())) {
       throw new ValidationError('branches', 'id', 'ده فرع الجهاز اللي شغّال عليه — مايتحذفش');
     }
 
@@ -366,7 +378,8 @@ class BranchBackend {
     const type = String((query && query.type) || 'all');
     if (q.length < 2) return { items: [], branches: [] };
 
-    const me = this._me();
+    // فرع المستخدم المربوط يتقدّم على فرع الجهاز (نموذج العزل عندنا)؛ بلا ربط = الجهاز كالأصل.
+    const me = Number(actor.branchId) || this._me();
     const like = `%${q}%`;
     const isAdmin = String(actor.role || '') === 'admin' || String(actor.role || '') === 'manager';
     const cost = (col) => (isAdmin ? col : 'NULL');
@@ -510,6 +523,23 @@ const ITEM_TABLE = Object.freeze({
   repair_part: 'repair_parts',
 });
 
+/**
+ * خطأ طلب فرع بشكل الأصل حرفًا (db.js:16051-16146): `err()` يردّ
+ * `{error}` فقط، و`posInt` (db/context.js:99) يرمي Response نصًّا خامًا
+ * 400 — لا code/details. `raw` يميّز الثاني.
+ */
+class BranchRequestError extends Error {
+  constructor(message, status = 400, raw = false) {
+    super(message); this.name = 'BranchRequestError';
+    this.status = status; this.raw = raw;
+  }
+}
+const birPosInt = (v, msg) => {
+  const n = parseInt(v, 10);
+  if (!Number.isFinite(n) || n <= 0) throw new BranchRequestError(msg, 400, true);
+  return n;
+};
+
 class BranchRequestBackend {
   constructor({ db } = {}) {
     if (!db) throw new Error('قاعدة البيانات مطلوبة لشريحة طلبات الفروع');
@@ -538,47 +568,36 @@ class BranchRequestBackend {
 
   /** POST /branch-requests/create — db.js:16020 */
   create(payload = {}, actor = {}) {
-    const p = payload || {};
+    const p = payload;
+    // جسم null عندهم يسقط TypeError فيردّ 500 بنصّ V8 (db.js:16054)
+    if (p === null) throw new BranchRequestError("Cannot read properties of null (reading 'item_type')", 500);
     const me = this._me();
     const itemType = String(p.item_type || '');
-    if (!ITEM_TABLE[itemType]) {
-      throw new ValidationError('branch-requests', 'item_type', 'نوع الصنف غير مدعوم');
-    }
-    const itemId = Number(p.item_id);
-    if (!Number.isInteger(itemId) || itemId <= 0) {
-      throw new ValidationError('branch-requests', 'item_id', 'الصنف مطلوب');
-    }
+    if (!ITEM_TABLE[itemType]) throw new BranchRequestError('نوع الصنف غير مدعوم', 400);
+    const itemId = birPosInt(p.item_id, 'الصنف مطلوب');
     const qty = Math.max(1, Number(p.quantity) || 1);
 
     return this._tx(() => {
       // الصنف من النسخة المحلية لفرع تاني — الفرع المطلوب منه = صاحب الصف
       const tbl = ITEM_TABLE[itemType];
       const it = this.conn.prepare(`SELECT * FROM ${tbl} WHERE id = ?`).get(itemId);
-      if (!it) throw new NotFoundError('branch-requests', `الصنف #${itemId}`);
-      if (it.branch_id === me) {
-        throw new ValidationError('branch-requests', 'item_id', 'الصنف ده في فرعك أصلاً');
-      }
+      if (!it) throw new BranchRequestError('الصنف غير موجود', 404);
+      if (it.branch_id === me) throw new BranchRequestError('الصنف ده في فرعك أصلاً', 400);
       const toBranch = this.conn.prepare('SELECT * FROM branches WHERE id = ?').get(it.branch_id);
-      if (!toBranch) throw new NotFoundError('branch-requests', `فرع الصنف #${it.branch_id}`);
-      if (!toBranch.is_active) {
-        throw new ValidationError('branch-requests', 'to_branch_id', 'الفرع صاحب الصنف موقوف');
-      }
-      if (itemType === 'device' && it.status !== 'in_stock') {
-        throw new ConflictError('branch-requests', 'الجهاز مش متاح عند الفرع التاني (حسب آخر مزامنة)');
-      }
+      if (!toBranch) throw new BranchRequestError('فرع الصنف غير معروف', 404);
+      if (!toBranch.is_active) throw new BranchRequestError('الفرع صاحب الصنف موقوف', 400);
+      if (itemType === 'device' && it.status !== 'in_stock') throw new BranchRequestError('الجهاز مش متاح عند الفرع التاني (حسب آخر مزامنة)', 409);
       const avail = itemType === 'device'
         ? 1
         : Number(itemType === 'accessory' ? it.quantity : it.qty) || 0;
-      if (avail < qty) {
-        throw new ConflictError('branch-requests', `المتاح عند الفرع التاني ${avail} فقط (حسب آخر مزامنة)`);
-      }
+      if (avail < qty) throw new BranchRequestError(`المتاح عند الفرع التاني ${avail} فقط (حسب آخر مزامنة)`, 409);
 
       const dup = this.conn.prepare(`
         SELECT r.id FROM branch_item_requests r
         LEFT JOIN branch_item_request_replies rr ON rr.request_id = r.id
         WHERE r.from_branch_id = ? AND r.item_type = ? AND r.item_id = ? AND r.status = 'open' AND rr.id IS NULL
       `).get(me, itemType, itemId);
-      if (dup) throw new ConflictError('branch-requests', 'عندك طلب مفتوح على الصنف ده بالفعل');
+      if (dup) throw new BranchRequestError('عندك طلب مفتوح على الصنف ده بالفعل', 409);
 
       const itemName = itemType === 'device'
         ? `${it.type || ''} ${it.model || ''}`.trim()
@@ -636,18 +655,15 @@ class BranchRequestBackend {
   /** POST /branch-requests/:id/cancel — db.js:16084 · الطالب وحده يلغي */
   cancel(id, actor = {}) {
     const me = this._me();
-    const num = Number(id);
-    if (!Number.isInteger(num) || num <= 0) {
-      throw new ValidationError('branch-requests', 'id', 'رقم الطلب غير صحيح');
-    }
+    const num = birPosInt(id, 'رقم الطلب غير صحيح');
 
     return this._tx(() => {
       const rq = this._request(num);
-      if (!rq) throw new NotFoundError('branch-requests', `الطلب #${num}`);
-      if (rq.from_branch_id !== me) throw new ForbiddenError('branch-requests', 'الطلب ده مش بتاع فرعك');
-      if (rq.status !== 'open') throw new ConflictError('branch-requests', 'الطلب ملغي بالفعل');
+      if (!rq) throw new BranchRequestError('الطلب غير موجود', 404);
+      if (rq.from_branch_id !== me) throw new BranchRequestError('الطلب ده مش بتاع فرعك', 403);
+      if (rq.status !== 'open') throw new BranchRequestError('الطلب ملغي بالفعل', 409);
       if (this.conn.prepare('SELECT id FROM branch_item_request_replies WHERE request_id = ?').get(num)) {
-        throw new ConflictError('branch-requests', 'الطلب اتردّ عليه — مينفعش يتلغي');
+        throw new BranchRequestError('الطلب اتردّ عليه — مينفعش يتلغي', 409);
       }
 
       this.conn.prepare(
@@ -661,21 +677,20 @@ class BranchRequestBackend {
   /** POST /branch-requests/:id/decline — db.js:16097 · الفرع المطلوب منه وحده */
   decline(id, payload = {}, actor = {}) {
     const me = this._me();
-    const num = Number(id);
-    if (!Number.isInteger(num) || num <= 0) {
-      throw new ValidationError('branch-requests', 'id', 'رقم الطلب غير صحيح');
-    }
-    const p = payload || {};
+    const num = birPosInt(id, 'رقم الطلب غير صحيح');
+    const p = payload;
 
     return this._tx(() => {
       const rq = this._request(num);
-      if (!rq) throw new NotFoundError('branch-requests', `الطلب #${num}`);
-      if (rq.to_branch_id !== me) throw new ForbiddenError('branch-requests', 'الطلب ده مش موجّه لفرعك');
-      if (rq.status !== 'open') throw new ConflictError('branch-requests', 'الطلب ملغي من الفرع الطالب');
+      if (!rq) throw new BranchRequestError('الطلب غير موجود', 404);
+      if (rq.to_branch_id !== me) throw new BranchRequestError('الطلب ده مش موجّه لفرعك', 403);
+      if (rq.status !== 'open') throw new BranchRequestError('الطلب ملغي من الفرع الطالب', 409);
       if (this.conn.prepare('SELECT id FROM branch_item_request_replies WHERE request_id = ?').get(num)) {
-        throw new ConflictError('branch-requests', 'الطلب ده اتردّ عليه بالفعل');
+        throw new BranchRequestError('الطلب ده اتردّ عليه بالفعل', 409);
       }
 
+      // جسم null لا يسقط إلا هنا عند قراءة reason (db.js:16141) — بعد فحوص 404/403/409
+      if (p === null) throw new BranchRequestError("Cannot read properties of null (reading 'reason')", 500);
       this.conn.prepare(`
         INSERT INTO branch_item_request_replies (request_id, reply, reason, replied_by, branch_id)
         VALUES (?, 'declined', ?, ?, ?)
@@ -690,6 +705,7 @@ class BranchRequestBackend {
 module.exports = {
   BranchBackend,
   BranchRequestBackend,
+  BranchRequestError,
   BIR_STATUS_SQL,
   BIR_SELECT,
   ITEM_TABLE,

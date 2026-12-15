@@ -160,7 +160,7 @@ class BranchTransferBackend {
   // POST /branch-transfers/send — db.js:15841
   // ══════════════════════════════════════════════════════════════════
   send(payload = {}, actor = {}) {
-    const p = payload || {};
+    const p = payload;
     const me = this._me();
 
     const fromWarehouseId = posInt(p.from_warehouse_id, 'مخزن المصدر مطلوب', 'from_warehouse_id');
@@ -283,7 +283,7 @@ class BranchTransferBackend {
   // أجهزة بالصنف: أقدم N جهاز (FIFO) وشحنة لكل جهاز — الكل أو لا شيء.
   // ══════════════════════════════════════════════════════════════════
   sendSku(payload = {}, actor = {}) {
-    const p = payload || {};
+    const p = payload;
     const me = this._me();
 
     const fromWarehouseId = posInt(p.from_warehouse_id, 'مخزن المصدر مطلوب', 'from_warehouse_id');
@@ -348,7 +348,7 @@ class BranchTransferBackend {
   // الاستلام: البضاعة تدخل مخزني + إيصال أملكه أنا.
   // ══════════════════════════════════════════════════════════════════
   receive(transferId, payload = {}, actor = {}) {
-    const p = payload || {};
+    const p = payload;
     const me = this._me();
     const id = posInt(transferId, 'رقم الشحنة غير صحيح', 'id');
 
