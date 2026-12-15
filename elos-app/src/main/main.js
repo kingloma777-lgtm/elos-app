@@ -844,7 +844,7 @@ app.whenReady().then(() => {
   // دائمًا. هنا فقط يُقرَّر إن كان الطلب يُخدَم محليًا أو يُمرَّر إلى
   // المضيف. لا تعديل على الشجرة المنسوخة، والبوابة تبقى مغلقة عليها.
   lanClient = createLanClient({ dataDir: dataDir() });
-  protocol.handle('elos-db', async (request) => {
+  const serveElosDb = async (request) => {
     if (deviceModeState().is('client')) return lanClient.proxy(request);
     const response = await elosDbHandler(request);
     // S5: قبول/رفض طلب حجز ناجح محليًا يحدّث شارة الشل فورًا.
@@ -863,6 +863,36 @@ app.whenReady().then(() => {
       }
     } catch (_err) { /* الشارة تُحدَّث بالاستطلاع أيضًا */ }
     return response;
+  };
+  protocol.handle('elos-db', serveElosDb);
+
+  // S5 gate fix: واجهتنا المملوكة لا تستخدم fetch (بوابة الشبكة تمنعه
+  // خارج net/) — IPC بقائمة مسارات صريحة إلى نفس المعالج الداخلي.
+  const STORE_API_ROUTES = new Set([
+    'current-user-role', 'store/settings', 'store/summary', 'store/items',
+    'store/listing', 'store/listings-bulk', 'store/photos',
+    'store-requests', 'store-requests/count', 'store-requests/candidates',
+    'store-requests/accept', 'store-requests/reject',
+  ]);
+  ipcMain.handle('store:api', async (_e, payload) => {
+    const raw = String((payload && payload.path) || '');
+    const route = raw.split('?')[0];
+    if (!STORE_API_ROUTES.has(route)) return { ok: false, status: 404, data: { ok: false, error: 'route not allowed' } };
+    const method = payload.method === 'POST' ? 'POST' : 'GET';
+    const headers = { 'content-type': 'application/json' };
+    if (payload.sessionId) headers['x-session-id'] = String(payload.sessionId);
+    const request = new Request(`elos-db://${raw}`, {
+      method, headers, body: method === 'POST' ? (payload.body || '{}') : undefined,
+    });
+    const response = await serveElosDb(request);
+    const data = await response.clone().json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, data };
+  });
+  ipcMain.handle('store:open-whatsapp', async (_e, payload) => {
+    const phone = String((payload && payload.phone) || '').replace(/\D/g, '');
+    if (!/^\d{8,15}$/.test(phone)) return { ok: false };
+    await shell.openExternal(`https://wa.me/${phone}`);
+    return { ok: true };
   });
 
   // ── الشبكة المحلية: في وضع المضيف وحده ──

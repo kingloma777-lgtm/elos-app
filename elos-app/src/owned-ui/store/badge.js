@@ -18,13 +18,13 @@
     return;
   }
 
-  const sid = () => localStorage.getItem('sessionId');
+  // بوابة الشبكة تمنع أي fetch خارج net/ — حتى elos-db:// الداخلي.
+  // القناة المسموحة: IPC عبر storeBridge، وmain ينفذ نفس معالج elos-db.
   async function api(path) {
-    const headers = {};
-    if (sid()) headers['x-session-id'] = sid();
-    const res = await fetch(`elos-db://${path}`, { headers });
+    if (!window.storeBridge || !window.storeBridge.api) throw new Error('storeBridge unavailable');
+    const res = await window.storeBridge.api(path, { sessionId: localStorage.getItem('sessionId') });
     if (!res.ok) { const e = new Error(String(res.status)); e.status = res.status; throw e; }
-    return res.json();
+    return res.data;
   }
 
   let badgeEl = null;

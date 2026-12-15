@@ -135,8 +135,17 @@ contextBridge.exposeInMainWorld('printBridge', {
   },
 });
 
-// ── storeBridge: 1 دالة (S5، واجهتنا المملوكة) ──
+// ── storeBridge: 3 دوال (S5، واجهتنا المملوكة) ──
 contextBridge.exposeInMainWorld('storeBridge', {
+  // بديل fetch المحظور ببوابة الشبكة: main يتحقق من المسار وينفذ داخليًا.
+  api: (path, opts) => {
+    hit('storeBridge', 'api', 'implemented');
+    return ipcRenderer.invoke('store:api', { path, ...(opts || {}) });
+  },
+  openWhatsApp: (phone) => {
+    hit('storeBridge', 'openWhatsApp', 'implemented');
+    return ipcRenderer.invoke('store:open-whatsapp', { phone });
+  },
   onRequestsChanged: (callback) => {
     hit('storeBridge', 'onRequestsChanged', 'implemented');
     if (typeof callback === 'function') {
