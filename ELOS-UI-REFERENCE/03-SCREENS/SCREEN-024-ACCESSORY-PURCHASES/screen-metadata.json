@@ -1,0 +1,180 @@
+{
+  "screenId": "SCREEN-024",
+  "originalSourceFilename": "item-purchases.html",
+  "originalSourcePath": "D:/elos-full/renderer/item-purchases.html",
+  "visibleScreenTitle": "توريدات الإكسسوارات",
+  "navigationPath": "Sidebar → مشتريات الإكسسوارات",
+  "parentModule": "purchases",
+  "availableTabs": [
+    {
+      "id": "all",
+      "text": "كل التوريدات"
+    },
+    {
+      "id": "invoices",
+      "text": "الفواتير"
+    },
+    {
+      "id": "quick",
+      "text": "التوريد السريع"
+    },
+    {
+      "id": "returns",
+      "text": "المرتجعات"
+    }
+  ],
+  "mainUiComponents": {
+    "headings": [
+      "توريدات الإكسسوارات"
+    ],
+    "forms": [],
+    "tableRows": [
+      0
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "searchAll",
+      "type": "text",
+      "placeholder": "بحث برقم الفاتورة، اسم إكسسوار، أو المورد...",
+      "name": ""
+    },
+    {
+      "id": "fPeriod",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "filterSupplier",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "التاريخ",
+      "النوع",
+      "الصنف / الفاتورة",
+      "الكمية",
+      "سعر الوحدة",
+      "المورد",
+      "الإجمالي",
+      "الحالة",
+      "الإجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "صنف واحد",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "",
+      "text": "أصناف مختلفة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "مرتجع",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "تحديث",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "التوريدات 0",
+      "cls": "kpi-chip wh-kpi"
+    },
+    {
+      "id": "",
+      "text": "الفواتير 0",
+      "cls": "kpi-chip wh-kpi"
+    },
+    {
+      "id": "",
+      "text": "التكلفة 0 ج.م",
+      "cls": "kpi-chip wh-kpi kpi-chip--revenue"
+    },
+    {
+      "id": "",
+      "text": "هذا الشهر 0 ج.م",
+      "cls": "kpi-chip wh-kpi"
+    },
+    {
+      "id": "",
+      "text": "المرتجعات 0 ج.م",
+      "cls": "kpi-chip wh-kpi"
+    },
+    {
+      "id": "",
+      "text": "كل التوريدات",
+      "cls": "led-tab is-active"
+    },
+    {
+      "id": "",
+      "text": "الفواتير",
+      "cls": "led-tab"
+    },
+    {
+      "id": "",
+      "text": "التوريد السريع",
+      "cls": "led-tab"
+    },
+    {
+      "id": "",
+      "text": "المرتجعات",
+      "cls": "led-tab"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": "btn btn-secondary btn-sm"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "002-tab-كل-التوريدات.png",
+    "003-tab-الفواتير.png",
+    "004-tab-التوريد-السريع.png",
+    "005-tab-المرتجعات.png",
+    "010-modal-هذا-الشهر-0-ج-م.png",
+    "010-modal-هذا-الشهر-0-ج-م.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "tabs",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "purchases"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/item-purchases.html?type=accessories&spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "accessory-purchases",
+    "routeConfig": {
+      "route": "accessory-purchases",
+      "title": "مشتريات الإكسسوارات",
+      "target": "./item-purchases.html?type=accessories",
+      "mode": "iframe",
+      "permissions": [
+        "purchases"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

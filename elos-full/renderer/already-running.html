@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>البرنامج مفتوح بالفعل</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Tajawal", "Cairo", system-ui, sans-serif;
+      background: transparent;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-app-region: drag;
+    }
+    .dialog {
+      width: 380px;
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      overflow: hidden;
+      animation: popIn 0.3s ease;
+      -webkit-app-region: no-drag;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .dialog-body {
+      padding: 32px 28px 20px;
+      text-align: center;
+    }
+    .icon-circle {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: rgba(245,158,11,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+    .icon-circle svg {
+      width: 32px; height: 32px;
+    }
+    h2 {
+      color: #f1f5f9;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 6px;
+    }
+    .hint {
+      color: #64748b;
+      font-size: 12px;
+      margin-top: 12px;
+    }
+
+    .dialog-footer {
+      padding: 16px 28px 24px;
+      text-align: center;
+    }
+    .btn {
+      padding: 11px 40px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+      font-family: inherit;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(59,130,246,0.4);
+    }
+    .btn:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="dialog">
+    <div class="dialog-body">
+      <div class="icon-circle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </div>
+      <h2>البرنامج مفتوح بالفعل</h2>
+      <p>لا يمكن فتح أكثر من نسخة في نفس الوقت</p>
+      <p class="hint">تحقق من شريط المهام أو أغلق البرنامج من Task Manager</p>
+    </div>
+    <div class="dialog-footer">
+      <button class="btn" id="btnOk">حسناً</button>
+    </div>
+  </div>
+  <script>
+    document.getElementById('btnOk').onclick = () => {
+      if (window.dialogBridge && window.dialogBridge.notifyClosed) {
+        window.dialogBridge.notifyClosed();
+      }
+      window.close();
+    };
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,224 @@
+{
+  "screenId": "SCREEN-020",
+  "originalSourceFilename": "settings.html",
+  "originalSourcePath": "D:/elos-full/renderer/settings.html",
+  "visibleScreenTitle": "معلومات الشركة",
+  "navigationPath": "Sidebar → الإعدادات",
+  "parentModule": "settings",
+  "availableTabs": [
+    {
+      "id": "general",
+      "text": "🏢 عام"
+    },
+    {
+      "id": "printing",
+      "text": "🖨️ الطباعة"
+    },
+    {
+      "id": "invoices",
+      "text": "🧾 الفواتير"
+    },
+    {
+      "id": "wallets",
+      "text": "💳 المحافظ والحسابات"
+    },
+    {
+      "id": "operations",
+      "text": "⚙️ سياسات التشغيل"
+    },
+    {
+      "id": "whatsapp",
+      "text": "💬 واتساب"
+    },
+    {
+      "id": "connection",
+      "text": "🌐 الاتصال والأجهزة"
+    },
+    {
+      "id": "data",
+      "text": "💾 البيانات"
+    },
+    {
+      "id": "license",
+      "text": "🔑 الترخيص والبرنامج"
+    }
+  ],
+  "mainUiComponents": {
+    "headings": [
+      "معلومات الشركة",
+      "الثيم (المظهر)",
+      "حجم الخط"
+    ],
+    "forms": [],
+    "tableRows": []
+  },
+  "formsAndFields": [
+    {
+      "id": "settingsSearch",
+      "type": "text",
+      "placeholder": "ابحث في الإعدادات...",
+      "name": ""
+    },
+    {
+      "id": "companyName",
+      "type": "text",
+      "placeholder": "أدخل اسم الشركة",
+      "name": ""
+    },
+    {
+      "id": "country",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "currency",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "dateFormat",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "industry",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "businessType",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "branchMode",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "wholesaleEnabled",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "posGroupDevices",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "posSellerPick",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "deviceQtyMode",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "companyLogoFile",
+      "type": "file",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "اختيار شعار",
+      "cls": "btn btn-secondary logo-pick-btn"
+    },
+    {
+      "id": "",
+      "text": "💾 حفظ",
+      "cls": "btn btn-success"
+    },
+    {
+      "id": "",
+      "text": "🔄 إزالة الشعار",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "themeBtnDark",
+      "text": "غامق",
+      "cls": "theme-choice active"
+    },
+    {
+      "id": "themeBtnLight",
+      "text": "فاتح",
+      "cls": "theme-choice"
+    },
+    {
+      "id": "fontScaleDecrease",
+      "text": "",
+      "cls": "font-scale-step"
+    },
+    {
+      "id": "fontScaleIncrease",
+      "text": "",
+      "cls": "font-scale-step"
+    },
+    {
+      "id": "fontScaleReset",
+      "text": "افتراضي",
+      "cls": "font-scale-reset"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "040-section-اختيار-شعار.png",
+    "041-section-غامق.png",
+    "042-section-فاتح.png",
+    "043-section-افتراضي.png",
+    "040-section-عام.png",
+    "041-section-الطباعة.png",
+    "042-section-الفواتير.png",
+    "043-section-المحافظ-والحسابات.png",
+    "044-section-سياسات-التشغيل.png",
+    "045-section-واتساب.png",
+    "046-section-الاتصال-والأجهزة.png",
+    "047-section-البيانات.png",
+    "048-section-الترخيص-والبرنامج.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "sections",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "settings"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/settings.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "settings",
+    "routeConfig": {
+      "route": "settings",
+      "title": "الإعدادات",
+      "target": "./settings.html",
+      "mode": "iframe",
+      "permissions": [
+        "settings"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

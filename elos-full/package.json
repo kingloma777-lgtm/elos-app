@@ -1,0 +1,26 @@
+{
+  "name": "elos-accounting",
+  "version": "4.2.0",
+  "description": "ELOS Accounting System - Ù†Ø¸Ø§Ù… Ù…Ø­Ø§Ø³Ø¨ÙŠ Ù…ØªÙƒØ§Ù…Ù„ Ù„Ù…Ø­Ù„Ø§Øª Ø§Ù„Ù…ÙˆØ¨Ø§ÙŠÙ„Ø§Øª",
+  "main": "main.js",
+  "author": {
+    "name": "ELOS Development Team",
+    "email": "support@elos-system.com"
+  },
+  "homepage": "https://www.elos-system.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elos-system/elos-accounting"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.99.3",
+    "@whiskeysockets/baileys": "^7.0.0-rc13",
+    "baileys-antiban": "^4.10.0",
+    "better-sqlite3": "^11.7.0",
+    "docx": "^9.6.1",
+    "jsbarcode": "^3.12.1",
+    "pino": "^10.3.1",
+    "qrcode": "^1.5.4"
+  }
+}

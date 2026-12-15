@@ -1,0 +1,1974 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>توريدات الأصناف | ELOS</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+  </script>
+  <!-- 🔐 SESSION INJECTION - MUST BE FIRST! -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/auto-price.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- إشعار نقطة البيع والخزينة بتغيّر المخزون/المحافظ -->
+  <script src="js/wh-sync.js"></script>
+  <!-- ⌨️ Enter في مودالات التوريد ينقل للخانة اللي بعدها بدل ما يحفظ (السكانر) -->
+  <script src="js/form-flow.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- 🔘 القالب الموحّد — نفس عائلة المخازن -->
+  <link rel="stylesheet" href="styles/warehouse-unified.css">
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <!-- ⚠️ ledger.css متحمّل عشان .led-tabs/.led-pager/.led-state/.led-bd بس.
+       عقد فتح/قفل المودال جواه **مقيّد بـbody[data-ledger-modals]**، والصفحة
+       دي **مش** بتعلنه عن قصد: هنا `.modal-overlay` هي الغلاف و`.modal` هي
+       صندوق الحوار نفسه — اتفاقية معكوسة عن صفحات المبيعات. من غير التقييد
+       ده كل مودالات الصفحة كانت هتتكسر وماتظهرش أبداً. -->
+  <link rel="stylesheet" href="styles/ledger.css">
+  <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <!-- 📒 مودال «سجل الصنف» المشترك -->
+  <script src="js/item-ledger.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════════════════
+       الصفحة على قالب المخازن:
+         warehouse.css  → wh-wrap/wh-head/wh-toolbar/wh-table/
+                          wh-row-actions/wh-menu/wh-empty/wh-badge
+         kpi-strip.css  → شريط المؤشرات
+         ledger.css     → التبويبات + الترقيم + شرايح الحالة + جدول التفكيك
+
+       اللي هنا هو **بس** جوّه المودالات (اللي القالب مابيغطّيهاش):
+       صندوق الحوار، حقول الفورم، البحث المنسدل، سطور الفاتورة،
+       ومودال المرتجع.
+       ═══════════════════════════════════════════════════════ */
+
+    .wh-wrap { padding: 14px 18px 24px; }
+
+    /* ── الترقيم — ظاهر دايمًا ── */
+    .led-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--bg-secondary, var(--card));
+      border: 1px solid var(--border, var(--line));
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .led-pager-info { color: var(--text-secondary, var(--muted)); font-variant-numeric: tabular-nums; }
+    .led-pager-controls { display: flex; align-items: center; gap: 6px; }
+    .led-pager select { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+
+    /* ═══════════════ غلاف المودال وصندوقه ═══════════════
+       ⚠️ .modal-overlay = الغلاف · .modal = صندوق الحوار
+          (اتفاقية صفحات المشتريات — معكوسة عن المبيعات). */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      z-index: 9999;
+      overflow-y: auto;
+      padding: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show, .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+      border-radius: 16px 16px 0 0;
+      flex-shrink: 0;
+    }
+    .modal-title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: var(--accent); }
+    .modal-header .modal-title-block { display: flex; flex-direction: column; gap: 4px; }
+    .modal-subtitle { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+
+    .modal-close {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(239,68,68,0.3);
+      background: rgba(239,68,68,0.1);
+      color: var(--danger);
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .modal-close:hover { background: var(--danger); color: white; }
+
+    .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+
+    .modal-footer {
+      display: flex; gap: 12px; justify-content: flex-end;
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      border-radius: 0 0 16px 16px;
+      flex-shrink: 0;
+    }
+
+    .btn-modal {
+      padding: 12px 24px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 700; cursor: pointer; transition: var(--transition);
+    }
+    .btn-modal.btn-cancel { background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-modal.btn-cancel:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+    .btn-modal.btn-submit { background: linear-gradient(135deg, var(--success) 0%, #059669 100%); color: white; }
+    .btn-modal.btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── أنماط خاصة بالصفحة دي (بديل الـinline styles) ── */
+    .ip-mark { background: rgba(139,92,246,0.3); color: inherit; padding: 0 2px; border-radius: 2px; }
+    .ip-dd-sep { border-bottom: 1px solid var(--border); padding: 10px 14px; opacity: 0.75; }
+    .ip-add-new { background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(16,185,129,0.15)); padding: 14px; border-radius: 0 0 10px 10px; }
+    .ip-add-new-body { display: flex; align-items: center; gap: 10px; width: 100%; }
+    .ip-add-new-body svg { width: 22px; height: 22px; color: var(--success); flex-shrink: 0; }
+    .ip-add-new-title { color: var(--success); font-weight: 700; font-size: 14px; }
+    .ip-add-new-sub { color: var(--text-secondary); font-size: 11px; margin-top: 2px; }
+    .ip-line-total { background: var(--bg-tertiary) !important; }
+    .ip-detail-id { margin-inline-start: auto; }
+    .ip-return-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .ip-return-num { font-weight: 600; color: var(--text-primary); }
+    .ip-qty-warn { color: var(--warning); font-size: 11px; }
+    .ip-strong-accent { font-weight: 700; color: var(--accent); }
+    .ip-hint { color: var(--text-secondary); font-size: 11px; }
+    .ip-note { color: var(--text-secondary); font-size: 11px; display: block; margin-top: 4px; }
+    .ip-inline-row { display: flex; gap: 8px; }
+    .ip-inline-row .form-input:first-child { flex: 2; }
+    .ip-inline-row .form-input:last-child { flex: 1; }
+    .ip-readonly-center { text-align: center; background: var(--bg-secondary); }
+    .ip-remaining { text-align: center; color: var(--warning); font-weight: bold; background: var(--bg-secondary); }
+    .ip-fees-box { margin-top: 8px; padding: 8px 12px; background: var(--success-light); border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; font-size: 13px; }
+    .ip-fees-box b { color: var(--success); font-size: 15px; }
+    .ip-fee-per-unit { display: none; margin-right: 12px; color: var(--info); font-size: 12px; }
+    .ip-fees-modes { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+    .ip-fees-modes label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .ip-avg-preview { display: none; margin-top: 6px; padding: 8px 12px; background: var(--info-light); border: 1px solid rgba(59,130,246,0.3); border-radius: 8px; font-size: 12px; color: var(--info); }
+    .ip-balance-info { display: none; margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--warning-light); border: 1px solid rgba(245,158,11,0.4); font-size: 13px; color: var(--warning); font-weight: 600; }
+    .ip-settlement-box { display: none; margin: 10px 0; padding: 12px 16px; border-radius: 10px; background: var(--success-light); border: 1px solid rgba(16,185,129,0.4); }
+    .ip-settlement-box .ip-sb-title { font-size: 14px; font-weight: 700; color: var(--success); margin-bottom: 8px; }
+    .ip-settlement-box .ip-sb-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; color: var(--text-primary); }
+    .ip-settlement-box .ip-sb-row--total { border-top: 1px dashed rgba(16,185,129,0.5); margin-top: 6px; padding-top: 6px; font-weight: 700; color: var(--success); }
+    .ip-add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .required { color: var(--danger); }
+
+    .weighted-avg-toggle { display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none; }
+    .weighted-avg-toggle input[type="checkbox"] { display:none; }
+    .weighted-avg-toggle .toggle-track { width:36px;height:20px;background:var(--border);border-radius:10px;position:relative;display:inline-block;transition:background 0.3s;flex-shrink:0; }
+    .weighted-avg-toggle .toggle-track::after { content:'';width:16px;height:16px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform 0.3s; }
+    .weighted-avg-toggle input:checked + .toggle-track { background:var(--info); }
+    .weighted-avg-toggle input:checked + .toggle-track::after { transform:translateX(16px); }
+
+    .return-purchases-list {
+      max-height: 400px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-secondary);
+    }
+
+    .return-purchase-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .return-purchase-item:last-child { border-bottom: none; }
+
+    .return-purchase-item:hover {
+      background: var(--bg-card);
+    }
+
+    .return-purchase-item .purchase-info {
+      flex: 1;
+    }
+
+    .return-purchase-item .purchase-type {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 10px;
+    }
+
+    .return-purchase-item .type-invoice {
+      background: rgba(139, 92, 246, 0.2);
+      color: var(--accent);
+    }
+
+    .return-purchase-item .type-quick {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--success);
+    }
+
+    .return-purchase-item .purchase-date {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .return-purchase-item .purchase-amount {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .btn-back {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 14px;
+      cursor: pointer;
+      padding: 8px 0;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: var(--transition);
+    }
+
+    .btn-back:hover {
+      color: var(--text-primary);
+    }
+
+    .return-purchase-info {
+      background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-tertiary) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .return-purchase-info .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .return-purchase-info .info-row:last-child { border-bottom: none; }
+
+    .return-items-section .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .return-items-list {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .return-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-secondary);
+      transition: var(--transition);
+    }
+
+    .return-item:last-child { border-bottom: none; }
+
+    .return-item.selected {
+      background: rgba(139, 92, 246, 0.1);
+      border-right: 3px solid var(--accent);
+    }
+
+    .return-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    .return-item .item-info {
+      flex: 1;
+    }
+
+    .return-item .item-name {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .return-item .item-details {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .return-item .item-quantity {
+      width: 70px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      text-align: center;
+      font-weight: 600;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+
+    .return-item .item-total {
+      font-weight: 700;
+      color: var(--warning);
+      min-width: 100px;
+      text-align: left;
+    }
+
+    .return-summary {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 20px 0;
+    }
+
+    .return-summary .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+    }
+
+    .return-summary .summary-row.total {
+      border-top: 2px solid var(--border);
+      margin-top: 8px;
+      padding-top: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--warning);
+    }
+
+    /* Balance Settlement Section */
+    .balance-settlement-section {
+      margin: 20px 0;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .settlement-alert {
+      display: flex;
+      gap: 16px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(245, 158, 11, 0.05) 100%);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .settlement-alert .alert-icon {
+      font-size: 32px;
+      line-height: 1;
+    }
+
+    .settlement-alert .alert-content {
+      flex: 1;
+    }
+
+    .settlement-alert .alert-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--warning);
+      margin-bottom: 12px;
+    }
+
+    .settlement-alert .alert-details {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .settlement-alert .detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+    }
+
+    .settlement-alert .detail-row.highlight {
+      background: rgba(16, 185, 129, 0.1);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+
+    .settlement-alert .amount {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .settlement-alert .amount.debt {
+      color: var(--danger);
+    }
+
+    .settlement-alert .amount.success {
+      color: var(--success);
+      font-size: 18px;
+    }
+
+    .settlement-options {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-secondary);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .radio-option:hover {
+      border-color: var(--accent);
+      background: rgba(139, 92, 246, 0.05);
+    }
+
+    .radio-option input[type="radio"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .radio-option input[type="radio"]:checked + .radio-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .radio-option:has(input:checked) {
+      border-color: var(--accent);
+      background: rgba(139, 92, 246, 0.1);
+    }
+
+    .radio-label {
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    /* Form Elements */
+
+    .form-group { margin-bottom: 20px; }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: var(--transition);
+    }
+
+    .form-input:focus, .form-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.15);
+    }
+
+    .form-input::placeholder { color: var(--text-secondary); }
+
+    .form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+
+    /* Info Card */
+    .info-card {
+      background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-card) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .info-card.show { display: block; animation: slideIn 0.3s ease; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .info-card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .info-card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 16px;
+    }
+
+    .info-item { display: flex; flex-direction: column; gap: 4px; }
+    .info-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; }
+    .info-value { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+    .info-value.success { color: var(--success); }
+
+    .price-warning {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--warning-light);
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 10px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--warning);
+    }
+
+    .price-warning.show { display: flex; }
+
+    .summary-box {
+      background: linear-gradient(135deg, rgba(139,92,246,0.1) 0%, rgba(168,85,247,0.05) 100%);
+      border: 2px solid rgba(139,92,246,0.3);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 20px;
+      display: none;
+    }
+
+    .summary-box.show { display: block; }
+
+    .summary-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .summary-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+
+    .summary-label { font-size: 12px; color: var(--text-secondary); }
+    .summary-value { font-size: 14px; font-weight: 700; }
+
+    .summary-total {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      background: var(--accent);
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+
+    .summary-total-label { font-size: 14px; font-weight: 700; color: white; }
+    .summary-total-value { font-size: 24px; font-weight: 900; color: white; }
+
+    .invoice-items-list {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      overflow: visible;
+    }
+
+    .invoice-item-row {
+      display: grid;
+      /* عمود «المخزن» لكل سطر — الفواتير المختلطة (شواحن + كابلات...) لمخازن الفئات */
+      grid-template-columns: 2fr 0.8fr 0.9fr 0.9fr 0.9fr 1.1fr 1fr 0.9fr 36px;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+      position: relative;
+    }
+
+    .invoice-item-row:last-child { border-bottom: none; }
+
+    .invoice-item-row.header {
+      background: var(--bg-tertiary);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .invoice-item-row input,
+    .invoice-item-row select {
+      padding: 10px 12px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+      width: 100%;
+    }
+
+    .invoice-item-row input:focus {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    /* ✅ تعطيل الحقول حتى اختيار الإكسسوار */
+    .invoice-item-row input:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      background: var(--bg-tertiary);
+    }
+
+    .btn-remove-item {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: var(--danger-light);
+      color: var(--danger);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-remove-item:hover {
+      background: var(--danger);
+      color: white;
+    }
+
+    .btn-add-item {
+      width: 100%;
+      padding: 12px;
+      background: transparent;
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+
+    .btn-add-item:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(139,92,246,0.05);
+    }
+
+    /* Details Modal */
+    .details-modal {
+      max-width: 650px;
+    }
+
+    .details-modal .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      max-height: 70vh;
+    }
+
+    .details-section {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .details-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .details-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .details-header svg { width: 18px; height: 18px; flex: 0 0 auto; }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .detail-box {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-box.highlight {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, rgba(139,92,246,0.1) 0%, rgba(168,85,247,0.05) 100%);
+      border-color: rgba(139,92,246,0.3);
+    }
+
+    .detail-box.success-box {
+      background: var(--success-light);
+      border-color: rgba(16,185,129,0.3);
+    }
+
+    .detail-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .detail-value.large {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .text-accent { color: var(--accent); }
+    .text-success { color: var(--success); }
+
+    .detail-notes {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .detail-notes .detail-label {
+      color: var(--text-primary);
+      margin-left: 6px;
+    }
+
+    .detail-items-list {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .detail-item-row {
+      display: grid;
+      grid-template-columns: 40px 2fr 1fr 1fr 1fr;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      align-items: center;
+    }
+
+    .detail-item-row:last-child {
+      border-bottom: none;
+    }
+
+    .detail-item-row.header {
+      background: var(--bg-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .details-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 700;
+      color: white;
+    }
+
+
+    .searchable-select {
+      position: relative;
+      width: 100%;
+    }
+
+    .searchable-select-input {
+      width: 100%;
+      padding: 12px 40px 12px 40px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: var(--transition);
+      cursor: text;
+    }
+
+    .searchable-select-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.15);
+    }
+
+    .searchable-select-input::placeholder { color: var(--text-secondary); }
+
+    .searchable-select-icon {
+      position: absolute;
+      right: 12px;
+      left: auto;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-secondary);
+      pointer-events: none;
+      font-size: 16px;
+    }
+
+    .searchable-select-clear {
+      position: absolute;
+      left: 12px;
+      right: auto;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: var(--danger-light);
+      color: var(--danger);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: var(--transition);
+    }
+
+    .searchable-select-clear:hover {
+      background: var(--danger);
+      color: white;
+    }
+
+    .searchable-select.has-value .searchable-select-clear { display: flex; }
+
+    .searchable-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-height: 280px;
+      overflow-y: auto;
+      z-index: 1001;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: none;
+    }
+
+    .searchable-dropdown.show { display: block; }
+
+    .searchable-dropdown-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .searchable-dropdown-item:last-child { border-bottom: none; }
+
+    .searchable-dropdown-item:hover,
+    .searchable-dropdown-item.highlighted {
+      background: rgba(139,92,246,0.15);
+    }
+
+    .searchable-dropdown-item.selected {
+      background: var(--accent);
+      color: white;
+    }
+
+    .searchable-item-name {
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .searchable-item-details {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .searchable-dropdown-item.selected .searchable-item-details {
+      color: rgba(255,255,255,0.8);
+    }
+
+    .searchable-item-stock {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 12px;
+      background: var(--success-light);
+      color: var(--success);
+    }
+
+    .searchable-item-stock.low {
+      background: var(--warning-light);
+      color: var(--warning);
+    }
+
+    .searchable-item-stock.out {
+      background: var(--danger-light);
+      color: var(--danger);
+    }
+
+    .searchable-dropdown-empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* Invoice Item Searchable - تصميم محسن */
+    .invoice-item-row .searchable-select {
+      width: 100%;
+      position: relative;
+    }
+
+    .invoice-item-row .searchable-select-input {
+      padding: 10px 12px;
+      padding-right: 36px;
+      font-size: 13px;
+      border-radius: 8px;
+      background: var(--bg-secondary);
+      width: 100%;
+    }
+
+    .invoice-item-row .searchable-select-icon {
+      right: 12px;
+      left: auto;
+      font-size: 14px;
+    }
+
+    .invoice-item-row .searchable-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 9999;
+      max-height: 200px;
+      margin-top: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+    }
+
+    .invoice-item-row .searchable-dropdown-item {
+      padding: 10px 12px;
+    }
+    /* ═══════════════════════════════════════════════════════
+       🎨 تخطيط مودالات التوريد (صنف واحد · فاتورة · صنف جديد)
+       ───────────────────────────────────────────────────────
+       المشكلة مش قاعدة غلط زي صفحة الأجهزة — هنا أغلب الخانات
+       مكتوبة كـ`.form-group` مباشرة تحت الفورم، والـ.form-group
+       عنصر block بعرض كامل + margin-bottom:20px. النتيجة عمود
+       واحد و٢٠px بين كل خانة والتانية، فتسجيل صنف بيتحوّل لتلات
+       شاشات نزول.
+
+       الحل من غير ما نلمس تركيب الـHTML: الفورم نفسه بقى شبكة،
+       فالخانات بتترص جنب بعض لوحدها. واللي محتاج الصف كله
+       (البحث عن الصنف، قايمة أصناف الفاتورة، الملخص…) بيتحدد
+       بـ:has بدل ما نعدّ IDs.
+       ═══════════════════════════════════════════════════════ */
+
+    .modal-body { padding: 18px 20px; }
+    .modal-header { position: sticky; top: 0; z-index: 3; }
+    .modal-footer { position: sticky; bottom: 0; z-index: 3; }
+
+    /* المودال السريع كان ٦٤٠px — ضيّق على عمودين مريحين */
+    #quickPurchaseModal .modal { max-width: 820px; }
+
+    .modal-body > form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px 14px;
+      align-items: start;
+    }
+
+    /* المسافات بقت من gap الشبكة — الهوامش القديمة بتتضاعف معاها */
+    .modal-body .form-group { margin-bottom: 0; }
+
+    .form-row   { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .form-row-3 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .ip-add-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+
+    /* العناصر اللي بتاخد الصف كله */
+    .modal-body > form > .form-row,
+    .modal-body > form > .form-row-3,
+    .modal-body > form > .ip-add-grid,
+    .modal-body > form > .info-card,
+    .modal-body > form > .summary-box,
+    .modal-body > form > .price-warning,
+    .modal-body > form > .radio-group,
+    .modal-body > form > .ip-settlement-box,
+    .modal-body > form > .ip-balance-info,
+    .modal-body > form > .form-group:has(.searchable-select),
+    .modal-body > form > .form-group:has(.invoice-items-list),
+    .modal-body > form > .form-group:has(.ip-fees-modes),
+    .modal-body > form > .form-group:has(.weighted-avg-toggle),
+    .modal-body > form > .form-group:has(.ip-inline-row),
+    .modal-body > form > .form-group:has(textarea) {
+      grid-column: 1 / -1;
+    }
+
+    /* مودال «صنف جديد» ضيّق (٥٢٠px) — الخانات المفردة فيه أوضح بعرض كامل
+       (الاسم والباركود)، والشبكة بتفضل لـ.ip-add-grid جوّاه */
+    #addItemFromPurchaseForm > .form-group { grid-column: 1 / -1; }
+
+    .form-label {
+      font-size: calc(12px * var(--font-scale, 1));
+      margin-bottom: 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .form-input, .form-select {
+      border-radius: 9px;
+      font-size: calc(13.5px * var(--font-scale, 1));
+    }
+
+    /* الملخص: كارت واحد متلاصق بدل مربعات متفرقة */
+    .summary-box { overflow: hidden; }
+    .summary-grid {
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 1px;
+      background: var(--border);
+    }
+    .summary-item { background: var(--bg-tertiary); padding: 10px 12px; margin: 0; }
+    .summary-total { padding: 12px 15px; }
+    .summary-total-value { font-size: calc(20px * var(--font-scale, 1)); }
+
+    .info-card { padding: 14px 16px; margin-bottom: 0; }
+    .info-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; }
+
+    .modal-body::-webkit-scrollbar { width: 8px; }
+    .modal-body::-webkit-scrollbar-track { background: transparent; }
+    .modal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .modal-body::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+    @media (max-width: 760px) {
+      .modal-body > form,
+      .form-row, .form-row-3, .ip-add-grid { grid-template-columns: 1fr; }
+      .modal-body { padding: 14px; }
+      /* صف صنف الفاتورة شبكة ثابتة بسبعة أعمدة — بيطلع برّه الشاشة الضيقة */
+      .invoice-item-row { grid-template-columns: 1fr 1fr; }
+      .invoice-item-row.header { display: none; }
+    }
+
+  </style>
+</head>
+<!-- ⚠️ من غير data-ledger-modals عن قصد — شوف التعليق فوق عند تحميل ledger.css -->
+<body>
+  <!-- ═══════════════════════════════════════════════════════════
+       الهيدر القديم والساعة والكروت المكررة اتشالوا: كانوا جوّه
+       `<header class="header">` اللي spa-mode.js بيخفيه — فالأرقام كانت
+       بتتحسب وتتكتب في عناصر **مش بتظهر أصلاً**.
+       ═══════════════════════════════════════════════════════════ -->
+  <div class="wh-wrap">
+    <div class="wh-head">
+      <div>
+        <h1 class="wh-title">
+          <span class="wh-ico" id="pageIcon"><i data-lucide="package"></i></span>
+          <span id="pageTitle">توريدات الأصناف</span>
+        </h1>
+        <div class="wh-sub" id="pageSub">سجل التوريدات والمرتجعات</div>
+      </div>
+
+      <div class="wh-head-actions">
+        <button class="btn btn-primary" onclick="openQuickPurchaseModal()" title="توريد صنف واحد">
+          <i data-lucide="zap"></i><span>صنف واحد</span>
+        </button>
+        <button class="btn btn-secondary" onclick="openInvoiceModal()" title="فاتورة توريد بعدة أصناف">
+          <i data-lucide="clipboard-list"></i><span>أصناف مختلفة</span>
+        </button>
+        <button class="btn btn-secondary" onclick="openReturnModal()" title="تسجيل مرتجع توريد">
+          <i data-lucide="rotate-ccw"></i><span>مرتجع</span>
+        </button>
+        <button class="btn btn-secondary" onclick="loadInitialData()" title="تحديث البيانات">
+          <i data-lucide="refresh-cw"></i><span>تحديث</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط المؤشرات — كل شريحة بتفتح «الرقم جه منين» بالمورد -->
+    <div class="kpi-strip">
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('count')" title="اعرف الرقم جه منين">
+        <i data-lucide="package"></i>
+        <span>التوريدات</span>
+        <strong id="totalPurchases">—</strong>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('invoices')" title="اعرف الرقم جه منين">
+        <i data-lucide="file-text"></i>
+        <span>الفواتير</span>
+        <strong id="totalInvoices">—</strong>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi kpi-chip--revenue" onclick="showKpiBreakdown('cost')" title="اعرف الرقم جه منين">
+        <i data-lucide="wallet"></i>
+        <span>التكلفة</span>
+        <strong id="totalCost">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('month')" title="اعرف الرقم جه منين">
+        <i data-lucide="calendar"></i>
+        <span>هذا الشهر</span>
+        <strong id="monthCost">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi" onclick="switchViewTab('returns')" title="افتح سجل المرتجعات">
+        <i data-lucide="rotate-ccw"></i>
+        <span>المرتجعات</span>
+        <strong id="returnsAmount">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </button>
+    </div>
+
+    <!-- التبويبات — كل تبويب بيعرض شكل صفوف مختلف فمش مجرد فلتر -->
+    <div class="led-tabs" id="viewTabs">
+      <button class="led-tab is-active" onclick="switchViewTab('all')" data-tab="all">
+        <i data-lucide="list"></i><span>كل التوريدات</span>
+      </button>
+      <button class="led-tab" onclick="switchViewTab('invoices')" data-tab="invoices">
+        <i data-lucide="file-text"></i><span>الفواتير</span>
+      </button>
+      <button class="led-tab" onclick="switchViewTab('quick')" data-tab="quick">
+        <i data-lucide="zap"></i><span>التوريد السريع</span>
+      </button>
+      <button class="led-tab" onclick="switchViewTab('returns')" data-tab="returns">
+        <i data-lucide="rotate-ccw"></i><span>المرتجعات</span>
+        <span class="led-tab-count" id="returnsCount" style="display:none;">0</span>
+      </button>
+    </div>
+
+    <!-- شريط الأدوات — **بحث واحد** بدل أربع خانات كانت كل واحدة بتفلتر
+         جدول لوحده فتديك نتايج مختلفة حسب التبويب المفتوح. -->
+    <div class="wh-toolbar">
+      <div class="wh-search">
+        <span class="wh-search-ico"><i data-lucide="search"></i></span>
+        <input type="text" id="searchAll" placeholder="بحث برقم الفاتورة، اسم الصنف، أو المورد..." autocomplete="off">
+      </div>
+
+      <select id="fPeriod" title="الفترة">
+        <option value="today">اليوم</option>
+        <option value="week">آخر أسبوع</option>
+        <option value="month">هذا الشهر</option>
+        <option value="30days">آخر 30 يوم</option>
+        <option value="all" selected>كل الفترات</option>
+        <option value="custom">فترة مخصصة…</option>
+      </select>
+
+      <input type="date" id="filterDateFrom" title="من تاريخ" style="display:none;">
+      <input type="date" id="filterDateTo" title="إلى تاريخ" style="display:none;">
+
+      <select id="filterSupplier" title="المورد">
+        <option value="">كل الموردين</option>
+      </select>
+
+      <button class="btn btn-secondary btn-sm" onclick="clearFilters()" title="مسح الفلاتر">
+        <i data-lucide="rotate-ccw"></i>
+      </button>
+
+      <span class="wh-count">النتائج: <strong id="resCount">—</strong></span>
+    </div>
+
+    <!-- ═══ كل التوريدات ═══ -->
+    <div class="tab-content is-active" id="allTab">
+      <div class="wh-table-wrap">
+        <table class="wh-table">
+          <thead>
+            <tr>
+              <th style="width:170px">التاريخ</th>
+              <th style="width:86px">النوع</th>
+              <th>الصنف / الفاتورة</th>
+              <th class="num" style="width:80px">الكمية</th>
+              <th class="num" style="width:110px">سعر الوحدة</th>
+              <th style="width:150px">المورد</th>
+              <th class="num" style="width:120px">الإجمالي</th>
+              <th style="width:96px">الحالة</th>
+              <th class="wh-col-actions" style="width:132px">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="allTableBody"></tbody>
+        </table>
+      </div>
+      <div class="led-pager" id="paginationAll"></div>
+    </div>
+
+    <!-- ═══ الفواتير ═══ -->
+    <div class="tab-content" id="invoicesTab" style="display:none;">
+      <div class="wh-table-wrap">
+        <table class="wh-table">
+          <thead>
+            <tr>
+              <th style="width:150px">رقم الفاتورة</th>
+              <th style="width:150px">التاريخ</th>
+              <th>المورد</th>
+              <th class="num" style="width:100px">الأصناف</th>
+              <th class="num" style="width:120px">الإجمالي</th>
+              <th style="width:96px">الحالة</th>
+              <th class="wh-col-actions" style="width:132px">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="invoicesTableBody"></tbody>
+        </table>
+      </div>
+      <div class="led-pager" id="paginationInvoices"></div>
+    </div>
+
+    <!-- ═══ التوريد السريع ═══ -->
+    <div class="tab-content" id="quickTab" style="display:none;">
+      <div class="wh-table-wrap">
+        <table class="wh-table">
+          <thead>
+            <tr>
+              <th style="width:170px">التاريخ</th>
+              <th>الصنف</th>
+              <th style="width:140px">الفئة</th>
+              <th class="num" style="width:80px">الكمية</th>
+              <th class="num" style="width:110px">سعر الوحدة</th>
+              <th style="width:150px">المورد</th>
+              <th class="num" style="width:120px">الإجمالي</th>
+              <th style="width:96px">الحالة</th>
+              <th class="wh-col-actions" style="width:132px">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="quickTableBody"></tbody>
+        </table>
+      </div>
+      <div class="led-pager" id="paginationQuick"></div>
+    </div>
+
+    <!-- ═══ المرتجعات ═══ -->
+    <div class="tab-content" id="returnsTab" style="display:none;">
+      <div class="wh-toolbar" style="margin-bottom:10px;">
+        <span class="wh-count">إجمالي المسترد: <strong id="returnsTotal">—</strong></span>
+      </div>
+      <div class="wh-table-wrap">
+        <table class="wh-table">
+          <thead>
+            <tr>
+              <th style="width:150px">التاريخ</th>
+              <th>الصنف</th>
+              <th style="width:150px">المورد</th>
+              <th class="num" style="width:80px">الكمية</th>
+              <th class="num" style="width:120px">المسترد</th>
+              <th>السبب</th>
+              <th style="width:130px">التسوية</th>
+            </tr>
+          </thead>
+          <tbody id="returnsTableBody"></tbody>
+        </table>
+      </div>
+      <div class="led-pager" id="paginationReturns"></div>
+    </div>
+
+    <div class="wh-empty" id="empty" style="display:none;">
+      <div class="wh-empty-ico"><i data-lucide="package-open"></i></div>
+      <div class="wh-empty-title">مفيش توريدات مطابقة</div>
+      <div class="wh-empty-hint">جرّب توسّع الفترة أو امسح الفلاتر.</div>
+    </div>
+  </div>
+
+  <!-- تفكيك الرقم — «الرقم جه منين» -->
+  <div id="kpiBreakdownModal" class="modal-overlay" onclick="if(event.target===this) closeKpiBreakdown()">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title" id="kpiBreakdownTitle">تفكيك الرقم</div>
+        </div>
+        <button class="modal-close" onclick="closeKpiBreakdown()" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="kpiBreakdownBody"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       ⚡ مودال التوريد السريع
+       ═══════════════════════════════════════ -->
+  <div class="modal-overlay" id="quickPurchaseModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title">صنف واحد</div>
+          <div class="modal-subtitle">توريد صنف بمفرده — ابحث أو أضف صنف جديد</div>
+        </div>
+        <button class="modal-close" onclick="closeQuickPurchaseModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="quickPurchaseForm" onsubmit="handleQuickPurchase(event)">
+          <div class="form-group">
+            <label class="form-label"><span data-item-word>الصنف</span> <span class="required">*</span></label>
+            <div class="searchable-select" id="quickItemSelect">
+              <span class="searchable-select-icon"><i data-lucide="search"></i></span>
+              <input type="text" class="searchable-select-input" id="quickItemSearch" placeholder="اكتب للبحث أو انقر مرتين..." autocomplete="off">
+              <button type="button" class="searchable-select-clear" onclick="clearQuickItem()">✕</button>
+              <input type="hidden" id="quickItemId" required>
+              <div class="searchable-dropdown" id="quickItemDropdown"></div>
+            </div>
+          </div>
+
+          <div class="info-card" id="quickItemInfo">
+            <div class="info-card-header">
+              <i data-lucide="info"></i>
+              <span class="info-card-title">معلومات <span data-item-word>الصنف</span></span>
+            </div>
+            <div class="info-grid">
+              <div class="info-item"><span class="info-label">المخزون</span><span class="info-value" id="quickCurrentStock">0</span></div>
+              <div class="info-item"><span class="info-label">سعر الشراء</span><span class="info-value" id="quickLastPrice">-</span></div>
+              <div class="info-item"><span class="info-label">سعر البيع</span><span class="info-value success" id="quickSalePrice">-</span></div>
+              <div class="info-item"><span class="info-label">الفئة</span><span class="info-value" id="quickCategory">-</span></div>
+              <div class="info-item"><span class="info-label" id="quickExtra1Label">—</span><span class="info-value" id="quickExtra1">-</span></div>
+              <div class="info-item"><span class="info-label" id="quickExtra2Label">—</span><span class="info-value" id="quickExtra2">-</span></div>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label">الكمية <span class="required">*</span></label>
+              <input type="number" class="form-input" id="quickQuantity" min="1" value="1" required oninput="calculateQuickTotal()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">سعر التكلفة <span class="required">*</span></label>
+              <input type="number" class="form-input" id="quickUnitPrice" min="0" step="0.01" required oninput="calculateQuickTotal()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">سعر البيع</label>
+              <input type="number" class="form-input" id="quickNewSellPrice" min="0" step="0.01" placeholder="سعر البيع الجديد" oninput="calculateQuickTotal()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">سعر الجملة</label>
+              <input type="number" class="form-input" id="quickNewWholesalePrice" min="0" step="0.01" placeholder="سعر الجملة الجديد">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">الإجمالي</label>
+            <input type="text" class="form-input ip-line-total" id="quickTotalDisplay" readonly>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">رسوم إضافية <span class="ip-hint">(شحن / نقل / جمارك)</span></label>
+            <input type="number" class="form-input" id="quickAdditionalFees" min="0" step="0.01" value="0" placeholder="0.00" oninput="calculateQuickTotal()">
+          </div>
+          <div class="form-group" id="quickFeesOptionsRow" style="display:none;">
+            <div class="ip-fees-modes">
+              <label><input type="radio" name="quickFeesMode" value="total" checked onchange="calculateQuickTotal()"> إضافة على الإجمالي فقط</label>
+              <label><input type="radio" name="quickFeesMode" value="distribute" onchange="calculateQuickTotal()"> توزيع على سعر الوحدة</label>
+            </div>
+            <div class="ip-fees-box">
+              <span>الإجمالي بعد الرسوم: <b id="quickGrandTotal">0.00</b> ج.م</span>
+              <span id="quickFeePerUnit" class="ip-fee-per-unit"></span>
+            </div>
+          </div>
+
+          <div class="form-group" id="quickWeightedAvgRow" style="display:none;">
+            <label class="weighted-avg-toggle">
+              <input type="checkbox" id="quickUseWeightedAvg" onchange="updateWeightedAvgPreview()">
+              <span class="toggle-track"></span>
+              <span style="font-size:13px;">توزيع التكلفة (متوسط مرجح)</span>
+            </label>
+            <div id="quickWeightedAvgPreview" class="ip-avg-preview">
+              <span id="quickWeightedAvgText"></span>
+            </div>
+          </div>
+
+          <div class="price-warning" id="quickPriceWarning">
+            <i data-lucide="alert-triangle"></i>
+            <span id="quickPriceWarningText"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">المخزن <span class="ip-hint">(اختياري)</span></label>
+            <select class="form-select" id="quickWarehouseId">
+              <option value="">-- اختر المخزن --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">📍 المكان في المحل (اختياري)</label>
+            <input type="text" class="form-input" id="quickLocation" maxlength="100" placeholder="مثال: رف 3" list="quickLocationList" autocomplete="off">
+            <datalist id="quickLocationList"></datalist>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">المورد</label>
+            <select class="form-select" id="quickSupplierId" onchange="onQuickSupplierChange()">
+              <option value="">بدون مورد</option>
+            </select>
+          </div>
+
+          <div class="form-group" id="quickNewSupplierRow" style="display:none;">
+            <div class="ip-inline-row">
+              <input type="text" class="form-input" id="quickNewSupplierName" placeholder="اسم المورد الجديد *">
+              <input type="tel" class="form-input" id="quickNewSupplierPhone" placeholder="التليفون (اختياري)" dir="ltr">
+            </div>
+            <small class="ip-note">🆕 هيتسجل في قائمة الموردين تلقائياً مع حفظ التوريد</small>
+          </div>
+
+          <div class="form-group" id="quickSupplierBalanceRow" style="display:none;">
+            <label class="form-label">رصيد المورد</label>
+            <input type="text" class="form-input ip-readonly-center" id="quickSupplierBalance" readonly>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">المبلغ المدفوع</label>
+              <input type="number" class="form-input" id="quickPaidAmount" min="0" step="0.01" placeholder="0.00" oninput="calculateQuickPayment()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">طريقة الدفع</label>
+              <select class="form-select" id="quickPaymentMethod" onchange="updatePaymentWalletsList('quick')">
+                <option value="cash">💵 كاش سائل</option>
+                <option value="mobile_wallet">📱 محفظة إلكترونية</option>
+                <option value="bank">🏦 حساب بنكي</option>
+                <option value="deferred">⏳ آجل</option>
+              </select>
+              <div class="form-group" id="quickWalletSelectGroup" style="margin-top:8px; display:none;">
+                <label class="form-label">اختر المحفظة المحددة</label>
+                <select class="form-select" id="quickWalletSelect">
+                  <option value="">-- اختر المحفظة --</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" id="quickRemainingRow" style="display:none;">
+            <label class="form-label">المبلغ المتبقي (دين للمورد)</label>
+            <input type="text" class="form-input ip-remaining" id="quickRemainingAmount" readonly>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ملاحظات</label>
+            <input type="text" class="form-input" id="quickNotes" placeholder="ملاحظات إضافية...">
+          </div>
+
+          <div class="summary-box" id="quickSummaryBox">
+            <div class="summary-header"><i data-lucide="clipboard-check"></i><span>ملخص التوريد</span></div>
+            <div class="summary-grid">
+              <div class="summary-item"><span class="summary-label">الصنف</span><span class="summary-value" id="summaryName">-</span></div>
+              <div class="summary-item"><span class="summary-label">الفئة</span><span class="summary-value" id="summaryCategory">-</span></div>
+              <div class="summary-item"><span class="summary-label">الكمية</span><span class="summary-value" id="summaryQuantity">0</span></div>
+              <div class="summary-item"><span class="summary-label">المخزون الجديد</span><span class="summary-value" id="summaryNewStock">0</span></div>
+              <div class="summary-total">
+                <span class="summary-total-label">إجمالي التوريد</span>
+                <span class="summary-total-value" id="summaryTotal">0</span>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal btn-cancel" onclick="closeQuickPurchaseModal()">إلغاء</button>
+        <button type="submit" form="quickPurchaseForm" class="btn-modal btn-submit">✓ تأكيد التوريد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       📄 مودال الفاتورة
+       ═══════════════════════════════════════ -->
+  <div class="modal-overlay" id="invoiceModal">
+    <div class="modal" style="max-width: 900px;">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title" id="invoiceModalTitle">أصناف مختلفة</div>
+          <div class="modal-subtitle">فاتورة توريد — عدة أصناف، كل واحد بكميته وسعره</div>
+        </div>
+        <button class="modal-close" onclick="closeInvoiceModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="invoiceForm" onsubmit="handleInvoiceSubmit(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">رقم الفاتورة</label>
+              <input type="text" class="form-input" id="invoiceNumber" placeholder="تلقائي">
+            </div>
+            <div class="form-group">
+              <label class="form-label">التاريخ</label>
+              <input type="date" class="form-input" id="invoiceDate">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">المورد</label>
+            <select class="form-select" id="invoiceSupplierId" onchange="onInvoiceSupplierChange()">
+              <option value="">بدون مورد</option>
+            </select>
+            <div id="supplierBalanceInfo" class="ip-balance-info">
+              💰 رصيد سابق: <span id="supplierBalanceAmount">0</span> ج.م
+            </div>
+            <div id="invoiceNewSupplierRow" style="display:none; margin-top:8px;">
+              <div class="ip-inline-row">
+                <input type="text" class="form-input" id="invoiceNewSupplierName" placeholder="اسم المورد الجديد *">
+                <input type="tel" class="form-input" id="invoiceNewSupplierPhone" placeholder="التليفون (اختياري)" dir="ltr">
+              </div>
+              <small class="ip-note">🆕 هيتسجل في قائمة الموردين تلقائياً مع حفظ الفاتورة</small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">المخزن <span class="ip-hint">(اختياري)</span></label>
+            <select class="form-select" id="invoiceWarehouseId">
+              <option value="">-- اختر المخزن --</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">الأصناف</label>
+            <div class="invoice-items-list" id="invoiceItemsList"></div>
+            <datalist id="invoiceLocationList"></datalist>
+            <button type="button" class="btn-add-item" onclick="addInvoiceItem()">+ إضافة صنف</button>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">رسوم إضافية <span class="ip-hint">(شحن / نقل / جمارك)</span></label>
+            <input type="number" class="form-input" id="invoiceAdditionalFees" min="0" step="0.01" value="0" placeholder="0.00" oninput="calculateInvoiceFees()">
+          </div>
+          <div class="form-group" id="invoiceFeesOptionsRow" style="display:none;">
+            <div class="ip-fees-modes">
+              <label><input type="radio" name="invoiceFeesMode" value="total" checked onchange="calculateInvoiceFees()"> إضافة على الإجمالي فقط</label>
+              <label><input type="radio" name="invoiceFeesMode" value="distribute" onchange="calculateInvoiceFees()"> توزيع على سعر الوحدة</label>
+            </div>
+            <div class="ip-fees-box">
+              <span>الإجمالي بعد الرسوم: <b id="invoiceFeesGrandTotal">0.00</b> ج.م</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="weighted-avg-toggle">
+              <input type="checkbox" id="invoiceUseWeightedAvg">
+              <span class="toggle-track"></span>
+              <span style="font-size:13px;">توزيع التكلفة (متوسط مرجح) لكل الأصناف</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ملاحظات</label>
+            <input type="text" class="form-input" id="invoiceNotes" placeholder="ملاحظات...">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">المبلغ المدفوع</label>
+              <input type="number" class="form-input" id="invoicePaidAmount" min="0" step="0.01" placeholder="0.00" oninput="calculateInvoicePayment()">
+            </div>
+            <div class="form-group">
+              <label class="form-label">طريقة الدفع</label>
+              <select class="form-select" id="invoicePaymentMethod" onchange="updatePaymentWalletsList('invoice')">
+                <option value="cash">💵 كاش سائل</option>
+                <option value="mobile_wallet">📱 محفظة إلكترونية</option>
+                <option value="bank">🏦 حساب بنكي</option>
+                <option value="deferred">⏳ آجل</option>
+              </select>
+              <div class="form-group" id="invoiceWalletSelectGroup" style="margin-top:8px; display:none;">
+                <label class="form-label">اختر المحفظة المحددة</label>
+                <select class="form-select" id="invoiceWalletSelect">
+                  <option value="">-- اختر المحفظة --</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" id="invoiceRemainingRow" style="display:none;">
+            <label class="form-label">المبلغ المتبقي (دين للمورد)</label>
+            <input type="text" class="form-input ip-remaining" id="invoiceRemainingAmount" readonly>
+          </div>
+
+          <div id="settlementBox" class="ip-settlement-box">
+            <div class="ip-sb-title">💰 تفاصيل الدفع والتسوية</div>
+            <div class="ip-sb-row"><span>سداد الفاتورة:</span><span id="settlementInvoicePay">0</span></div>
+            <div class="ip-sb-row"><span>تسوية رصيد سابق:</span><span id="settlementOldDebt">0</span></div>
+            <div class="ip-sb-row ip-sb-row--total"><span>إجمالي الدفع:</span><span id="settlementTotalPay">0</span></div>
+            <div class="ip-sb-row"><span>الرصيد بعد التسوية:</span><span id="settlementRemainingBalance">0</span></div>
+          </div>
+
+          <div class="summary-box show">
+            <div class="summary-header"><i data-lucide="clipboard-check"></i><span>ملخص الفاتورة</span></div>
+            <div class="summary-grid">
+              <div class="summary-item"><span class="summary-label">الأصناف</span><span class="summary-value" id="invoiceItemsCount">0</span></div>
+              <div class="summary-item"><span class="summary-label">الكميات</span><span class="summary-value" id="invoiceTotalQuantity">0</span></div>
+              <div class="summary-total">
+                <span class="summary-total-label">الإجمالي</span>
+                <span class="summary-total-value" id="invoiceGrandTotal">0</span>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal btn-cancel" onclick="closeInvoiceModal()">إلغاء</button>
+        <button type="submit" form="invoiceForm" class="btn-modal btn-submit">✓ حفظ الفاتورة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ➕ إضافة صنف جديد من داخل التوريد -->
+  <div class="modal-overlay" id="addItemFromPurchaseModal" style="z-index: 10010;">
+    <div class="modal" style="max-width: 520px;">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title">صنف جديد — بكل التفاصيل</div>
+          <div class="modal-subtitle">هيتسجل في المخزن ويتختار في التوريد فوراً</div>
+        </div>
+        <button class="modal-close" onclick="closeAddItemFromPurchaseModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="addItemFromPurchaseForm" onsubmit="submitAddItemFromPurchase(event)">
+          <div class="form-group">
+            <label class="form-label">اسم الصنف <span class="required">*</span></label>
+            <input type="text" class="form-input" id="addItemName" required placeholder="اسم الصنف">
+          </div>
+          <div class="ip-add-grid">
+            <div class="form-group">
+              <label class="form-label">الفئة</label>
+              <input type="text" class="form-input" id="addItemCategory" placeholder="الفئة" list="addItemCategorySuggestions">
+              <datalist id="addItemCategorySuggestions"></datalist>
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="addItemExtraLabel">البراند</label>
+              <input type="text" class="form-input" id="addItemExtra" placeholder="اختياري">
+            </div>
+            <div class="form-group">
+              <label class="form-label">💰 سعر الشراء</label>
+              <input type="number" min="0" step="0.01" class="form-input" id="addItemCost" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">💵 سعر البيع (قطاعي)</label>
+              <input type="number" min="0" step="0.01" class="form-input" id="addItemSell" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label">🏷️ سعر الجملة</label>
+              <input type="number" min="0" step="0.01" class="form-input" id="addItemWholesale" placeholder="0 = القطاعي">
+            </div>
+            <div class="form-group">
+              <label class="form-label">⚠️ الحد الأدنى للمخزون</label>
+              <input type="number" min="0" step="1" class="form-input" id="addItemMin" placeholder="5">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">📊 الباركود <span class="ip-hint">(سيبه فاضي = تلقائي)</span></label>
+            <input type="text" class="form-input" id="addItemBarcode" placeholder="امسح الباركود أو اتركه فارغاً">
+          </div>
+          <div class="form-group">
+            <label class="form-label">📍 المكان في المحل (اختياري)</label>
+            <input type="text" class="form-input" id="addItemLocation" maxlength="100" placeholder="مثال: رف 3" list="addItemLocationList" autocomplete="off">
+            <datalist id="addItemLocationList"></datalist>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal btn-cancel" onclick="closeAddItemFromPurchaseModal()">إلغاء</button>
+        <button type="submit" form="addItemFromPurchaseForm" class="btn-modal btn-submit">✓ إضافة ثم اختيار</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ↩️ مودال المرتجع — **الفلو الوحيد** (المتعدد) للفواتير والتوريد السريع -->
+  <div class="modal-overlay" id="returnModal">
+    <div class="modal" style="max-width: 900px;">
+      <div class="modal-header">
+        <div class="modal-title-block">
+          <div class="modal-title">مرتجع توريد</div>
+          <div class="modal-subtitle">اختار الفاتورة أو التوريد، وحدد الأصناف والكميات</div>
+        </div>
+        <button class="modal-close" onclick="closeReturnModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="returnSearchSection">
+          <div class="form-group">
+            <label class="form-label">🔍 ابحث عن فاتورة أو توريد سريع</label>
+            <input type="text" class="form-input" id="returnSearchInput"
+                   placeholder="ابحث برقم الفاتورة أو اسم الصنف أو المورد..."
+                   oninput="searchPurchasesForReturn(this.value)">
+          </div>
+          <div class="return-purchases-list" id="returnPurchasesList"></div>
+        </div>
+
+        <div id="returnDetailsSection" style="display: none;">
+          <button type="button" class="btn-back" onclick="backToReturnList()">
+            <i data-lucide="arrow-right"></i><span>رجوع للقائمة</span>
+          </button>
+
+          <div class="return-purchase-info" id="returnPurchaseInfo"></div>
+
+          <div class="return-items-section">
+            <div class="section-header">
+              <span>📦 أصناف التوريد</span>
+              <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+                <input type="checkbox" id="selectAllReturnItems" onchange="toggleSelectAllReturnItems(this.checked)">
+                <span>تحديد الكل</span>
+              </label>
+            </div>
+            <div class="return-items-list" id="returnItemsList"></div>
+          </div>
+
+          <div class="return-summary" id="returnSummary">
+            <div class="summary-row"><span>الأصناف المختارة:</span><span id="selectedItemsCount">0</span></div>
+            <div class="summary-row"><span>الكمية الإجمالية:</span><span id="selectedItemsQuantity">0</span></div>
+            <div class="summary-row total"><span>إجمالي المرتجع:</span><span id="returnTotalAmount">0</span></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">سبب الإرجاع</label>
+            <select class="form-select" id="returnReason">
+              <option value="defective">منتج معيب</option>
+              <option value="wrong_item">صنف خاطئ</option>
+              <option value="excess">كمية زائدة</option>
+              <option value="quality">جودة غير مقبولة</option>
+              <option value="other">سبب آخر</option>
+            </select>
+          </div>
+
+          <!-- المرتجع كله يخصم من آجل الفاتورة → يخصم من حساب المورد، مفيش فلوس بترجع للخزنة.
+               (قبل كده «استرداد للخزنة» كان بيفتح متعلّم دايماً حتى للفاتورة الآجل) -->
+          <div id="returnDebtOnlySection" class="balance-settlement-section" style="display: none;">
+            <div class="settlement-alert" style="background: linear-gradient(135deg, rgba(16,185,129,.15) 0%, rgba(16,185,129,.05) 100%); border-color: rgba(16,185,129,.4);">
+              <div class="alert-icon">🧾</div>
+              <div class="alert-content">
+                <div class="alert-title" style="color: var(--success);">المرتجع هيتخصم من حساب المورد</div>
+                <div class="alert-details">
+                  <div class="detail-row"><span>المدفوع على الفاتورة:</span><span id="debtOnlyPaid" class="amount">0</span></div>
+                  <div class="detail-row"><span>المتبقي عليها للمورد (آجل):</span><span id="debtOnlyUnpaid" class="amount debt">0</span></div>
+                  <div class="detail-row highlight"><span>يُخصم من حساب المورد:</span><span id="debtOnlyOffset" class="amount success">0</span></div>
+                </div>
+                <div style="margin-top:8px; font-size:12px; color: var(--text-muted);">مفيش فلوس بترجع للخزنة — الآجل المتبقي على الفاتورة بيغطّي قيمة المرتجع.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- جزء من المرتجع كان مدفوع فعلاً → المستخدم يختار: خصم من حساب المورد ولا استرداد -->
+          <div id="balanceSettlementSection" class="balance-settlement-section" style="display: none;">
+            <div class="settlement-alert">
+              <div class="alert-icon">💵</div>
+              <div class="alert-content">
+                <div class="alert-title">جزء من المرتجع مدفوع فعلاً للمورد</div>
+                <div class="alert-details">
+                  <div class="detail-row"><span>المدفوع على الفاتورة:</span><span id="settlePaid" class="amount">0</span></div>
+                  <div class="detail-row"><span>يُخصم من آجل الفاتورة:</span><span id="settleDebtPart" class="amount debt">0</span></div>
+                  <div class="detail-row highlight"><span>مبلغ مدفوع يُسترد من المورد:</span><span id="settleCashPart" class="amount success">0</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settlement-options">
+              <label class="form-label">المبلغ المدفوع ده يتسوّى إزاي؟</label>
+              <div class="radio-group">
+                <label class="radio-option">
+                  <input type="radio" name="settlementOption" value="keep_credit" onchange="updateSettlementWalletsList()">
+                  <span class="radio-label">📋 خصم من حساب المورد (رصيد دائن يُخصم من الفاتورة القادمة)</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="settlementOption" value="refund_cash" checked onchange="updateSettlementWalletsList()">
+                  <span class="radio-label">💵 استرداد نقدي (إضافة للكاش)</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="settlementOption" value="refund_wallet" onchange="updateSettlementWalletsList()">
+                  <span class="radio-label">📱 استرداد على المحفظة الإلكترونية</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="settlementOption" value="refund_bank" onchange="updateSettlementWalletsList()">
+                  <span class="radio-label">🏦 استرداد على الحساب البنكي</span>
+                </label>
+              </div>
+              <div class="form-group" id="settlementWalletSelectGroup" style="margin-top:8px; display:none;">
+                <label class="form-label">اختر المحفظة المحددة</label>
+                <select class="form-select" id="settlementWalletSelect">
+                  <option value="">-- اختر المحفظة --</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- الاسترداد العادي — شراء نقدي من غير مورد بس: المبلغ كله كاش، يرجع للخزنة ولا لأ -->
+          <div id="normalRefundSection">
+            <div class="form-group" style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+              <input type="checkbox" id="refundToWallet" checked onchange="toggleWalletSelection()">
+              <label class="form-label" style="margin:0;">استرداد المبلغ للخزنة</label>
+            </div>
+            <div id="walletSelectionSection" class="form-group" style="margin-right:24px;">
+              <label class="form-label">اختر نوع المحفظة</label>
+              <div class="radio-group">
+                <label class="radio-option">
+                  <input type="radio" name="refundWalletType" value="cash" checked onchange="updateRefundWalletsList()">
+                  <span class="radio-label">💵 كاش سائل</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="refundWalletType" value="mobile_wallet" onchange="updateRefundWalletsList()">
+                  <span class="radio-label">📱 محفظة إلكترونية</span>
+                </label>
+                <label class="radio-option">
+                  <input type="radio" name="refundWalletType" value="bank" onchange="updateRefundWalletsList()">
+                  <span class="radio-label">🏦 حساب بنكي</span>
+                </label>
+              </div>
+              <div class="form-group" id="refundWalletSelectGroup" style="margin-top:8px; display:none;">
+                <label class="form-label">اختر المحفظة المحددة</label>
+                <select class="form-select" id="refundWalletSelect">
+                  <option value="">-- اختر المحفظة --</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">ملاحظات إضافية</label>
+            <input type="text" class="form-input" id="returnNotes" placeholder="ملاحظات...">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal btn-cancel" onclick="closeReturnModal()">إلغاء</button>
+        <button type="button" class="btn-modal btn-submit" id="confirmReturnBtn" onclick="confirmPurchaseReturn()" disabled>
+          ↩️ تأكيد المرتجع
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JsBarcode -->
+  <script src="jsbarcode.min.js"></script>
+  <script src="barcode-service.js"></script>
+  <script src="barcode-generator.js"></script>
+  <script src="receipt-builder.js"></script>
+  <script src="js/post-purchase-actions.js"></script>
+  <!-- أدوات مشتركة -->
+  <script src="js/sales-constants.js"></script>
+  <script src="js/sales-shared.js"></script>
+  <script src="js/sales-error-handler.js"></script>
+  <!-- 🏢 اختيار المورد وتسجيله — منطق واحد بدل تلات نسخ -->
+  <script src="js/supplier-picker.js"></script>
+  <!-- 🔁 مُحوِّل نوع الصنف — كل الفروق بين الإكسسوارات وقطع الغيار متغلّفة فيه -->
+  <script src="js/item-location.js"></script>
+  <script src="js/item-purchases-adapter.js"></script>
+  <script>
+    // ⚠️ warehouse-handler بيقرا `data-page-type` من **document.currentScript**
+    //    وقت تنفيذه، والصفحة دي بتخدم نوعين. من غير الحقن ده الصفحة هتقع على
+    //    مفتاح 'sales' — يعني فتحها بـ?warehouse_id=N يغيّر فلتر **صفحة
+    //    مبيعات الأجهزة** (نفس الباج اللي اتصلح في Phase 0).
+    //    document.write هنا مقصود: بيضمن الترتيب التزامني مع باقي السكربتات.
+    (function () {
+      var t = new URLSearchParams(location.search).get('type');
+      var pageType = (t === 'repair_parts') ? 'repair_parts_purchases' : 'accessory_purchases';
+      document.write('<scr' + 'ipt src="js/warehouse-handler.js" data-page-type="' + pageType + '"><\/scr' + 'ipt>');
+    })();
+  </script>
+  <script src="./js/field-memory.js"></script>
+  <script src="./js/form-draft.js"></script>
+  <script src="item-purchases.js"></script>
+</body>
+</html>
+

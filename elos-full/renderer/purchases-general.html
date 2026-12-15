@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>المشتريات العامة • ElOs Accounting</title>
+  <script>
+    // ⚡ تطبيق فوري للثيم - يمنع الوميض
+    (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+  </script>
+  <!-- 🔐 SESSION INJECTION - MUST BE FIRST! -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- 🔘 القالب الموحّد — نفس عائلة المخازن -->
+  <link rel="stylesheet" href="styles/warehouse-unified.css">
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <!-- ⚠️ ledger.css متحمّل عشان .led-pager/.led-state/.led-bd/.led-sub بس.
+       الصفحة **ماتعلنش** data-ledger-modals: مودال التفاصيل بتاعها اسمه
+       `.pg-modal-overlay` مش `.modal` أصلاً، فمفيش تصادم اتفاقيات من أساسه. -->
+  <link rel="stylesheet" href="styles/ledger.css">
+  <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════════════════
+       الصفحة على قالب المخازن:
+         warehouse.css  → wh-wrap/wh-head/wh-toolbar/wh-table/wh-empty
+         kpi-strip.css  → شريط المؤشرات
+         ledger.css     → الترقيم + شرايح الحالة + جدول التفكيك
+
+       اللي فضل هنا هو **بس** مودال تفاصيل الصف (اللي اتنفذ في Phase 5
+       بدل الـTODO stub) — القالب مابيغطّيهوش.
+       ═══════════════════════════════════════════════════════ */
+
+    .wh-wrap { padding: 14px 18px 24px; }
+
+    /* ── الترقيم — ظاهر دايمًا ── */
+    .led-pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding: 8px 12px;
+      background: var(--bg-secondary, var(--card));
+      border: 1px solid var(--border, var(--line));
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .led-pager-info { color: var(--text-secondary, var(--muted)); font-variant-numeric: tabular-nums; }
+    .led-pager-controls { display: flex; align-items: center; gap: 6px; }
+
+    /* ── صف الجدول: الصنف + تفصيلته تحته ── */
+    .pg-row-title { font-weight: 600; color: var(--text-primary); }
+    .pg-clickable { cursor: pointer; }
+
+    /* ── مودال تفاصيل الصف ── */
+    .pg-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pg-modal-overlay.is-open { display: flex; }
+    .pg-modal {
+      background: var(--bg-card, var(--bg-secondary));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    .pg-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .pg-modal-title { font-size: 16px; font-weight: 700; color: var(--accent); }
+    .pg-modal-close {
+      width: 32px; height: 32px;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--danger);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .pg-modal-close:hover { background: var(--danger); color: #fff; }
+    .pg-modal-body { padding: 20px; overflow-y: auto; }
+    .pg-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .pg-detail {
+      background: var(--bg-primary, var(--bg-tertiary));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pg-detail-label { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+    .pg-detail-value { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .pg-detail-notes {
+      margin-top: 14px;
+      padding: 12px;
+      background: var(--bg-primary, var(--bg-tertiary));
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <!-- ═══════════════════════════════════════════════════════════
+       الهيدر القديم اتشال: كان `<header class="header">` اللي
+       spa-mode.js بيخفيه — وزرار التحديث الوحيد في الصفحة كان **جواه**،
+       يعني المستخدم في الـSPA ماكانش يقدر يوصله أصلاً. والفلاتر كانت في
+       عمود جانبي واخد عرض من الجدول؛ بقت شريط أفقي زي باقي الصفحات.
+       ═══════════════════════════════════════════════════════════ -->
+  <div class="wh-wrap">
+    <div class="wh-head">
+      <div>
+        <h1 class="wh-title">
+          <span class="wh-ico"><i data-lucide="layers"></i></span>
+          <span>المشتريات العامة</span>
+        </h1>
+        <div class="wh-sub">كل التوريدات في سجل واحد — أجهزة وإكسسوارات وقطع غيار</div>
+      </div>
+
+      <div class="wh-head-actions">
+        <button class="btn btn-secondary" id="refreshBtn" title="تحديث البيانات">
+          <i data-lucide="refresh-cw"></i><span>تحديث</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط المؤشرات — الصفحة كانت **صفر KPIs** خالص -->
+    <div class="kpi-strip">
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('count')" title="اعرف الرقم جه منين">
+        <i data-lucide="package"></i>
+        <span>العمليات</span>
+        <strong id="kCount">—</strong>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('qty')" title="اعرف الرقم جه منين">
+        <i data-lucide="boxes"></i>
+        <span>القطع</span>
+        <strong id="kQty">—</strong>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi kpi-chip--revenue" onclick="showKpiBreakdown('total')" title="اعرف الرقم جه منين">
+        <i data-lucide="wallet"></i>
+        <span>الإجمالي</span>
+        <strong id="kTotal">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </button>
+      <span class="kpi-sep"></span>
+      <button class="kpi-chip wh-kpi" onclick="showKpiBreakdown('paid')" title="اعرف الرقم جه منين">
+        <i data-lucide="banknote"></i>
+        <span>المدفوع</span>
+        <strong id="kPaid">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </button>
+      <span class="kpi-sep"></span>
+      <span class="kpi-chip" id="kpiRemainingChip">
+        <i data-lucide="clock"></i>
+        <span>المتبقي</span>
+        <strong id="kRemaining">—</strong>
+        <span class="kpi-cur">ج.م</span>
+      </span>
+    </div>
+
+    <!-- شريط الأدوات الأفقي — بدل العمود الجانبي -->
+    <div class="wh-toolbar">
+      <div class="wh-search">
+        <span class="wh-search-ico"><i data-lucide="search"></i></span>
+        <input type="text" id="searchInput" placeholder="اسم المنتج، المورد، أو التفاصيل..." autocomplete="off">
+      </div>
+
+      <select id="fPeriod" title="الفترة">
+        <option value="today">اليوم</option>
+        <option value="week">آخر أسبوع</option>
+        <option value="month">هذا الشهر</option>
+        <option value="year">هذه السنة</option>
+        <option value="6months" selected>آخر 6 شهور</option>
+        <option value="all">كل الفترات</option>
+        <option value="custom">فترة مخصصة…</option>
+      </select>
+
+      <input type="date" id="from" title="من تاريخ" style="display:none;">
+      <input type="date" id="to" title="إلى تاريخ" style="display:none;">
+
+      <select id="typeFilter" title="نوع المشتريات">
+        <option value="all">كل الأنواع</option>
+        <option value="device">أجهزة</option>
+        <option value="accessory">إكسسوارات</option>
+        <option value="repair_part">قطع صيانة</option>
+      </select>
+
+      <button class="btn btn-secondary btn-sm" onclick="clearFilters()" title="مسح الفلاتر">
+        <i data-lucide="rotate-ccw"></i>
+      </button>
+
+      <span class="wh-count">النتائج: <strong id="resCount">—</strong></span>
+    </div>
+
+    <div class="wh-table-wrap">
+      <table class="wh-table">
+        <thead>
+          <tr>
+            <th style="width:150px">التاريخ</th>
+            <th style="width:96px">النوع</th>
+            <th>المنتج</th>
+            <th style="width:150px">المورد</th>
+            <th class="num" style="width:80px">الكمية</th>
+            <th class="num" style="width:110px">سعر الوحدة</th>
+            <th class="num" style="width:120px">الإجمالي</th>
+            <th class="num" style="width:110px">المدفوع</th>
+            <th class="num" style="width:110px">المتبقي</th>
+            <th style="width:96px">الحالة</th>
+          </tr>
+        </thead>
+        <tbody id="purchasesBody"></tbody>
+      </table>
+    </div>
+
+    <div class="led-pager" id="pager">
+      <span class="led-pager-info" id="paginationInfo">—</span>
+      <div class="led-pager-controls">
+        <button class="btn btn-secondary btn-sm" id="prevPage" title="السابق"><i data-lucide="chevron-right"></i></button>
+        <span class="led-pager-info" id="pageNumbers"></span>
+        <button class="btn btn-secondary btn-sm" id="nextPage" title="التالي"><i data-lucide="chevron-left"></i></button>
+      </div>
+    </div>
+
+    <div class="wh-empty" id="empty" style="display:none;">
+      <div class="wh-empty-ico"><i data-lucide="package-open"></i></div>
+      <div class="wh-empty-title">مفيش مشتريات مطابقة</div>
+      <div class="wh-empty-hint">جرّب توسّع الفترة أو امسح الفلاتر.</div>
+    </div>
+  </div>
+
+  <!-- تفكيك الرقم — «الرقم جه منين» -->
+  <div id="kpiBreakdownModal" class="pg-modal-overlay" onclick="if(event.target===this) closeKpiBreakdown()">
+    <div class="pg-modal" style="max-width:560px;">
+      <div class="pg-modal-header">
+        <div class="pg-modal-title" id="kpiBreakdownTitle">تفكيك الرقم</div>
+        <button class="pg-modal-close" onclick="closeKpiBreakdown()" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="pg-modal-body" id="kpiBreakdownBody"></div>
+    </div>
+  </div>
+
+  <script src="js/sales-constants.js"></script>
+  <script src="js/sales-shared.js"></script>
+  <script src="js/sales-error-handler.js"></script>
+  <script src="js/warehouse-handler.js" data-page-type="purchases_general"></script>
+  <script src="purchases-general.js"></script>
+</body>
+</html>
+

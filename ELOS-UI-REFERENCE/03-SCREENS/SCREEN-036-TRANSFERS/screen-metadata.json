@@ -1,0 +1,270 @@
+{
+  "screenId": "SCREEN-036",
+  "originalSourceFilename": "transfers.html",
+  "originalSourcePath": "D:/elos-full/renderer/transfers.html",
+  "visibleScreenTitle": "التحويلات",
+  "navigationPath": "Sidebar → التحويلات",
+  "parentModule": "transfers",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [],
+    "forms": [],
+    "tableRows": []
+  },
+  "formsAndFields": [
+    {
+      "id": "twServiceWallet",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "twType",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "twAmount",
+      "type": "number",
+      "placeholder": "0",
+      "name": ""
+    },
+    {
+      "id": "twCommission",
+      "type": "number",
+      "placeholder": "0",
+      "name": ""
+    },
+    {
+      "id": "twCommFromAmount",
+      "type": "checkbox",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "twCustName",
+      "type": "text",
+      "placeholder": "اسم العميل",
+      "name": ""
+    },
+    {
+      "id": "twCustPhone",
+      "type": "text",
+      "placeholder": "01xxxxxxxxx",
+      "name": ""
+    },
+    {
+      "id": "twDeferred",
+      "type": "checkbox",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "twNotes",
+      "type": "text",
+      "placeholder": "ملاحظات (اختياري)",
+      "name": ""
+    },
+    {
+      "id": "lgSearch",
+      "type": "text",
+      "placeholder": "🔍 بحث بالاسم / الرقم / رقم العملية…",
+      "name": ""
+    },
+    {
+      "id": "lgType",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "lgDir",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "lgFrom",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "lgTo",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "إجمالي الأرصدة 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--bal tw-kpi"
+    },
+    {
+      "id": "",
+      "text": "عمولة اليوم 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--comm tw-kpi"
+    },
+    {
+      "id": "",
+      "text": "إيداعات اليوم 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--dep tw-kpi"
+    },
+    {
+      "id": "",
+      "text": "سحوبات اليوم 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--wd tw-kpi"
+    },
+    {
+      "id": "",
+      "text": "عمليات اليوم 0",
+      "cls": "kpi-chip kpi-chip--cnt tw-kpi"
+    },
+    {
+      "id": "twDefBtn",
+      "text": "سداد آجل",
+      "cls": "tw-top-btn"
+    },
+    {
+      "id": "twRepBtn",
+      "text": "تقرير اليومية",
+      "cls": "tw-top-btn"
+    },
+    {
+      "id": "twCloseBtn",
+      "text": "تقفيل اليومية",
+      "cls": "tw-top-btn close"
+    },
+    {
+      "id": "",
+      "text": "+ محفظة",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "+ شحن",
+      "cls": "in"
+    },
+    {
+      "id": "",
+      "text": "− سحب",
+      "cls": "out"
+    },
+    {
+      "id": "dirDeposit",
+      "text": "إيداع",
+      "cls": "active"
+    },
+    {
+      "id": "dirWithdraw",
+      "text": "سحب",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "50",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "100",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "200",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "500",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "1000",
+      "cls": ""
+    },
+    {
+      "id": "twSubmit",
+      "text": "تسجيل التحويل",
+      "cls": "tw-submit"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "؟",
+      "cls": "tw-help-btn"
+    },
+    {
+      "id": "lgpToday",
+      "text": "اليوم",
+      "cls": ""
+    },
+    {
+      "id": "lgpYest",
+      "text": "أمس",
+      "cls": ""
+    },
+    {
+      "id": "lgpWeek",
+      "text": "7 أيام",
+      "cls": "active"
+    },
+    {
+      "id": "lgpMonth",
+      "text": "الشهر",
+      "cls": ""
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-عمولة-اليوم-0-00-ج-م.png",
+    "011-modal-إيداعات-اليوم-0-00-ج-م.png",
+    "012-modal-سحوبات-اليوم-0-00-ج-م.png",
+    "013-modal-عمليات-اليوم-0.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "transfers"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/transfers.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "transfers",
+    "routeConfig": {
+      "route": "transfers",
+      "title": "التحويلات",
+      "target": "./transfers.html",
+      "mode": "iframe",
+      "permissions": [
+        "transfers"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

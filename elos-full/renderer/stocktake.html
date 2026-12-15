@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>الجرد - ELOS Accounting</title>
+
+  <!-- Theme Flash Prevention -->
+  <script>
+    (function(){
+      var t = localStorage.getItem('elos-theme') || localStorage.getItem('elos_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+
+  <!-- Session Injection - MUST BE FIRST -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- إشعار نقطة البيع بتغيّر المخزون (ترحيل تسويات الجرد) -->
+  <script src="js/wh-sync.js"></script>
+  <!-- Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+
+  <!-- Design System Tokens -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- Design System Components -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- Theme Governance -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- Font Sizes -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <link rel="stylesheet" href="styles/warehouse-unified.css">
+  <!-- 📊 شريط المؤشرات — نفس اللي في باقي صفحات المخازن -->
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <!-- 🏭 القالب الموحّد للمخازن (يتحمّل بعد الكل عشان يكسب) -->
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+
+  <style>
+    /* ========================================
+       STOCKTAKE PAGE - REDESIGNED
+       ======================================== */
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0; padding: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    /* ═══ SPA Mode Fixes ═══ */
+    .st-spa-wrapper {
+      height: 100%;
+      overflow-y: auto !important;
+      overflow-x: hidden;
+    }
+    .list-view > header.st-header,
+    .counting-view > header.st-header {
+      display: flex !important;
+      visibility: visible !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+    /* جوه الشل: شريط التطبيق فيه «رجوع» والعنوان أصلاً — تكرارهم في هيدر
+       الصفحة بيبان سطرين متشابهين فوق بعض. بنسيب الأزرار بس.
+       الـ counting-view مستثناة: «رجوع للقائمة» تنقّل داخلي مش تكرار،
+       وعنوانها اسم المخزن اللي بيتجرد. */
+    body.spa-mode .list-view > header.st-header > .st-back-btn,
+    body.spa-mode .list-view > header.st-header > .st-title {
+      display: none !important;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: var(--ds-bg, #0a0e14);
+      color: var(--ds-text, #f1f5f9);
+    }
+
+    /* ═══ Loading ═══ */
+    .st-loading {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; align-items: center; justify-content: center; gap: 1rem;
+      background: var(--ds-bg, #0a0e14);
+      font-size: 1rem; color: var(--ds-text-secondary);
+    }
+    .st-loading.hidden { display: none; }
+    .st-spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--ds-border-light); border-top-color: var(--ds-brand);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ═══ Header ═══ */
+    .st-header {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--ds-bg-secondary); border-bottom: 1px solid var(--ds-border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .st-back-btn {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 0.75rem; background: var(--ds-bg-tertiary);
+      border: 1px solid var(--ds-border); border-radius: 8px;
+      color: var(--ds-text); text-decoration: none; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .st-back-btn:hover { background: var(--ds-bg-hover); border-color: var(--ds-brand); }
+    .st-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1.3rem; font-weight: 600; margin: 0; }
+    .st-spacer { flex: 1; }
+    .st-header-actions { display: flex; gap: 0.5rem; }
+
+    /* ═══ Buttons ═══ */
+    .st-btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 1rem; border-radius: 8px;
+      border: 1px solid var(--ds-border); cursor: pointer;
+      font-size: 0.85rem; font-weight: 500; transition: all 0.2s;
+      background: var(--ds-bg-tertiary); color: var(--ds-text);
+    }
+    .st-btn:hover { background: var(--ds-bg-hover); }
+    .st-btn-primary { background: var(--ds-brand); border-color: var(--ds-brand); color: #fff; }
+    .st-btn-primary:hover { background: var(--ds-brand-hover); }
+    .st-btn-success { background: var(--ds-success); border-color: var(--ds-success); color: #fff; }
+    .st-btn-success:hover { background: var(--ds-success-hover); }
+    .st-btn-danger { background: var(--ds-danger); border-color: var(--ds-danger); color: #fff; }
+    .st-btn-danger:hover { background: var(--ds-danger-hover); }
+    .st-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ═══ Main Content ═══ */
+    .st-main { padding: 1.25rem 1.5rem; }
+
+    /* ═══ Stats Cards ═══ */
+    .st-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem; margin-bottom: 1.25rem;
+    }
+    .st-stat {
+      background: var(--ds-bg-secondary); border: 1px solid var(--ds-border);
+      border-radius: 12px; padding: 1rem; text-align: center;
+    }
+    .st-stat-value { font-size: 1.75rem; font-weight: 700; color: var(--ds-brand); }
+    .st-stat-label { font-size: 0.8rem; color: var(--ds-text-secondary); margin-top: 0.2rem; }
+
+    /* ═══ Filters ═══ */
+    .st-filters {
+      display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;
+      margin-bottom: 1.25rem; padding: 0.75rem 1rem;
+      background: var(--ds-bg-secondary); border-radius: 12px; border: 1px solid var(--ds-border);
+    }
+    .st-search-wrap { position: relative; flex: 1; min-width: 220px; }
+    .st-search-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); opacity: 0.5; }
+    .st-search {
+      width: 100%; padding: 0.6rem 2.2rem 0.6rem 0.75rem;
+      background: var(--ds-bg-tertiary); border: 1px solid var(--ds-border);
+      border-radius: 8px; color: var(--ds-text); font-size: 0.9rem;
+    }
+    .st-search:focus { outline: none; border-color: var(--ds-brand); }
+    .st-select {
+      padding: 0.6rem 0.75rem; background: var(--ds-bg-tertiary);
+      border: 1px solid var(--ds-border); border-radius: 8px;
+      color: var(--ds-text); font-size: 0.85rem; min-width: 140px;
+    }
+
+    /* ═══ Table ═══ */
+    .st-table-wrap {
+      background: var(--ds-bg-secondary); border-radius: 12px;
+      border: 1px solid var(--ds-border); overflow: hidden;
+    }
+    .st-table { width: 100%; border-collapse: collapse; }
+    .st-table th, .st-table td {
+      padding: 0.75rem 1rem; text-align: right;
+      border-bottom: 1px solid var(--ds-border);
+    }
+    .st-table th {
+      background: var(--ds-bg-tertiary); font-weight: 600;
+      font-size: 0.8rem; color: var(--ds-text-secondary);
+    }
+    .st-table tr:hover { background: var(--ds-bg-hover); }
+    .st-table tr:last-child td { border-bottom: none; }
+
+    /* ═══ Progress Column ═══ */
+    .st-progress-mini {
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .st-progress-mini-bar {
+      flex: 1; height: 6px; background: var(--ds-bg-tertiary);
+      border-radius: 3px; overflow: hidden; min-width: 60px;
+    }
+    .st-progress-mini-fill {
+      height: 100%; background: var(--ds-brand); border-radius: 3px;
+      transition: width 0.3s;
+    }
+    .st-progress-mini-text { font-size: 0.8rem; color: var(--ds-text-secondary); white-space: nowrap; }
+
+    /* ═══ Status Badges ═══ */
+    .st-badge {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      padding: 0.25rem 0.65rem; border-radius: 20px; font-size: 0.75rem; font-weight: 500;
+    }
+    .st-badge-progress { background: var(--ds-info-bg, rgba(6,182,212,0.15)); color: var(--ds-info, #06b6d4); }
+    .st-badge-completed { background: var(--ds-success-bg); color: var(--ds-success); }
+    .st-badge-cancelled { background: var(--ds-danger-bg); color: var(--ds-danger); }
+
+    /* ═══ Action Buttons ═══ */
+    .st-action-btn {
+      padding: 0.35rem 0.6rem; border: none; border-radius: 6px;
+      cursor: pointer; font-size: 0.8rem; transition: all 0.2s;
+    }
+    .st-action-continue { background: var(--ds-brand-light); color: var(--ds-brand); }
+    .st-action-continue:hover { background: var(--ds-brand); color: #fff; }
+    .st-action-view { background: var(--ds-success-bg); color: var(--ds-success); }
+    .st-action-view:hover { background: var(--ds-success); color: #fff; }
+    .st-action-delete { background: var(--ds-danger-bg); color: var(--ds-danger); }
+    .st-action-delete:hover { background: var(--ds-danger); color: #fff; }
+
+    /* ═══ Empty State ═══ */
+    .st-empty {
+      text-align: center; padding: 3rem; color: var(--ds-text-secondary);
+    }
+    .st-empty-icon { font-size: 3rem; margin-bottom: 0.75rem; }
+    .st-empty-text { font-size: 1rem; margin-bottom: 1rem; }
+
+    /* ═══════════════════════════════════════
+       COUNTING VIEW
+       ═══════════════════════════════════════ */
+    .list-view { display: block; }
+    .counting-view { display: none; }
+
+    /* Progress Section */
+    .st-count-progress {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 0.75rem 1.5rem; background: var(--ds-bg-secondary);
+      border-bottom: 1px solid var(--ds-border);
+    }
+    .st-progress-bar {
+      flex: 1; height: 10px; background: var(--ds-bg-tertiary);
+      border-radius: 5px; overflow: hidden;
+    }
+    .st-progress-fill {
+      height: 100%; background: var(--ds-brand); border-radius: 5px;
+      transition: width 0.4s ease;
+    }
+    .st-progress-fill.low { background: var(--ds-danger); }
+    .st-progress-fill.mid { background: var(--ds-warning); }
+    .st-progress-fill.high { background: var(--ds-success); }
+    .st-progress-text { font-size: 0.95rem; font-weight: 600; white-space: nowrap; }
+    .st-progress-pct { font-size: 0.8rem; color: var(--ds-text-secondary); }
+
+    /* Barcode Section */
+    .st-barcode {
+      margin: 1rem 1.5rem; padding: 1.25rem;
+      background: var(--ds-bg-secondary); border-radius: 12px;
+      border: 2px dashed var(--ds-brand-light);
+    }
+    .st-barcode-input {
+      width: 100%; padding: 0.85rem 1.25rem; font-size: 1.2rem;
+      background: var(--ds-bg-tertiary); border: 1px solid var(--ds-border);
+      border-radius: 8px; color: var(--ds-text); text-align: center;
+    }
+    .st-barcode-input:focus { outline: none; border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-brand-light); }
+    .st-barcode-hint { text-align: center; margin-top: 0.5rem; font-size: 0.8rem; color: var(--ds-text-muted); }
+    .st-save-indicator {
+      text-align: center; font-size: 0.75rem; margin-top: 0.5rem;
+      color: var(--ds-success); opacity: 0; transition: opacity 0.3s;
+    }
+    .st-save-indicator.visible { opacity: 1; }
+
+    /* Filter Toggles */
+    .st-count-filters {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+      margin: 0 1.5rem 1rem; padding: 0.75rem 1rem;
+      background: var(--ds-bg-secondary); border-radius: 12px; border: 1px solid var(--ds-border);
+    }
+    .st-filter-toggle {
+      padding: 0.4rem 0.85rem; border-radius: 20px; border: 1px solid var(--ds-border);
+      background: var(--ds-bg-tertiary); color: var(--ds-text-secondary);
+      cursor: pointer; font-size: 0.8rem; transition: all 0.2s;
+    }
+    .st-filter-toggle:hover { border-color: var(--ds-brand); color: var(--ds-text); }
+    .st-filter-toggle.active { background: var(--ds-brand-light); border-color: var(--ds-brand); color: var(--ds-brand); font-weight: 600; }
+    .st-filter-count { font-size: 0.75rem; color: var(--ds-text-muted); margin-right: auto; }
+    .st-count-search {
+      padding: 0.4rem 0.75rem; background: var(--ds-bg-tertiary);
+      border: 1px solid var(--ds-border); border-radius: 8px;
+      color: var(--ds-text); font-size: 0.8rem; min-width: 180px;
+    }
+    .st-count-search:focus { outline: none; border-color: var(--ds-brand); }
+
+    /* ═══ Cards Grid ═══ */
+    .st-cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 0.75rem; padding: 0 1.5rem; padding-bottom: 120px;
+      min-height: 200px;
+    }
+
+    .st-card {
+      background: var(--ds-bg-secondary); border: 1px solid var(--ds-border);
+      border-radius: 12px; padding: 1rem;
+      border-right: 4px solid transparent;
+      transition: all 0.3s ease;
+    }
+    .st-card-matched { border-right-color: var(--ds-success); }
+    .st-card-surplus { border-right-color: var(--ds-success); }
+    .st-card-deficit { border-right-color: var(--ds-danger); }
+    /* الكارت المجرود بياخد لون حالته كله، مش الحافة بس */
+    .st-card-matched, .st-card-surplus { background: var(--ds-success-bg); border-color: var(--ds-success); }
+    .st-card-deficit { background: var(--ds-danger-bg); border-color: var(--ds-danger); }
+    /* آخر كارت اتمسح بالسكانر: أول الشبكة وعليه إطار البراند */
+    .st-card.st-card-last { position: relative; box-shadow: 0 0 0 2px var(--ds-brand), 0 0 0 6px var(--ds-brand-light); }
+    .st-card.st-card-last::before {
+      content: 'آخر مسح'; position: absolute; top: -0.6rem; left: 1rem;
+      background: var(--ds-brand); color: #fff; font-size: 0.65rem; font-weight: 700;
+      padding: 0.1rem 0.5rem; border-radius: 8px;
+    }
+
+    .st-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.6rem; }
+    .st-card-name { font-weight: 600; font-size: 0.9rem; line-height: 1.3; }
+    .st-card-barcode { font-size: 0.7rem; color: var(--ds-text-muted); font-family: monospace; margin-top: 0.15rem; }
+
+    .st-variance-badge {
+      padding: 0.15rem 0.5rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600;
+      white-space: nowrap;
+    }
+    .st-variance-badge.surplus { background: var(--ds-success-bg); color: var(--ds-success); }
+    .st-variance-badge.deficit { background: var(--ds-danger-bg); color: var(--ds-danger); }
+    .st-variance-badge.matched { background: var(--ds-bg-tertiary); color: var(--ds-text-muted); }
+
+    .st-card-body { display: flex; align-items: center; gap: 1rem; }
+    .st-card-system {
+      text-align: center; flex: 1;
+    }
+    .st-card-system-label { font-size: 0.7rem; color: var(--ds-text-muted); }
+    .st-card-system-value { font-size: 1.5rem; font-weight: 700; color: var(--ds-text-secondary); }
+
+    .st-card-arrow { font-size: 1.2rem; color: var(--ds-text-muted); }
+
+    .st-card-actual { text-align: center; flex: 1; }
+    .st-card-actual-label { font-size: 0.7rem; color: var(--ds-text-muted); }
+    .st-card-actual-input {
+      width: 80px; padding: 0.5rem; text-align: center; font-size: 1.2rem; font-weight: 600;
+      background: var(--ds-bg-tertiary); border: 1px solid var(--ds-border);
+      border-radius: 8px; color: var(--ds-text);
+    }
+    .st-card-actual-input:focus { outline: none; border-color: var(--ds-brand); box-shadow: 0 0 0 3px var(--ds-brand-light); }
+    .st-card-actual-input.counted { border-color: var(--ds-success); background: var(--ds-success-light); }
+
+    /* Flash animation */
+    .st-card.flash { animation: cardFlash 0.8s ease; }
+    @keyframes cardFlash {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0.1); transform: scale(1.01); }
+      100% { box-shadow: none; transform: scale(1); }
+    }
+
+    /* ═══ Floating Summary Bar ═══ */
+    .st-float-summary {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--ds-bg-secondary); border-top: 1px solid var(--ds-border);
+      padding: 0.65rem 1.5rem;
+      display: flex; justify-content: space-around; align-items: center;
+      z-index: 50; backdrop-filter: blur(10px);
+    }
+    .st-float-item { text-align: center; }
+    .st-float-value { font-size: 1rem; font-weight: 700; }
+    .st-float-label { font-size: 0.7rem; color: var(--ds-text-secondary); }
+
+    /* ═══ Modals ═══ */
+    .st-modal-overlay {
+      position: fixed; inset: 0; z-index: 9000;
+      background: rgba(0,0,0,0.7); display: none;
+      align-items: center; justify-content: center;
+    }
+    .st-modal-overlay.active { display: flex; }
+    .st-modal {
+      background: var(--ds-bg-card); border-radius: 16px;
+      border: 1px solid var(--ds-border);
+      max-width: 500px; width: 95%; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .st-modal-lg { max-width: 800px; }
+    .st-modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--ds-border);
+    }
+    .st-modal-header h2 { margin: 0; font-size: 1.1rem; }
+    .st-modal-close {
+      background: none; border: none; font-size: 1.5rem;
+      color: var(--ds-text-secondary); cursor: pointer;
+    }
+    .st-modal-body { padding: 1.25rem 1.5rem; }
+    .st-modal-footer {
+      display: flex; justify-content: flex-end; gap: 0.5rem;
+      padding: 1rem 1.5rem; border-top: 1px solid var(--ds-border);
+    }
+
+    /* ═══ Form Controls ═══ */
+    .st-form-group { margin-bottom: 1rem; }
+    .st-form-label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 0.4rem; color: var(--ds-text-secondary); }
+    .st-form-select, .st-form-textarea {
+      width: 100%; padding: 0.65rem 0.75rem;
+      background: var(--ds-bg-tertiary); border: 1px solid var(--ds-border);
+      border-radius: 8px; color: var(--ds-text); font-size: 0.9rem;
+    }
+    .st-form-select:focus, .st-form-textarea:focus { outline: none; border-color: var(--ds-brand); }
+    .st-form-textarea { resize: vertical; min-height: 80px; }
+
+    /* ═══ Completion Report ═══ */
+    .st-report-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 0.5rem; margin-bottom: 1.25rem;
+    }
+    .st-report-stat {
+      text-align: center; padding: 0.75rem; border-radius: 8px;
+      background: var(--ds-bg-tertiary);
+    }
+    .st-report-stat-value { font-size: 1.25rem; font-weight: 700; }
+    .st-report-stat-label { font-size: 0.7rem; color: var(--ds-text-secondary); }
+
+    .st-report-section { margin-bottom: 1rem; }
+    .st-report-section-header {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.9rem; font-weight: 600; margin-bottom: 0.5rem;
+      padding: 0.5rem 0.75rem; border-radius: 8px;
+    }
+    .st-report-section-header.deficit { background: var(--ds-danger-bg); color: var(--ds-danger); }
+    .st-report-section-header.surplus { background: var(--ds-success-bg); color: var(--ds-success); }
+    .st-report-section-header.matched { background: var(--ds-bg-tertiary); color: var(--ds-text-secondary); }
+
+    .st-report-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .st-report-table th, .st-report-table td {
+      padding: 0.5rem 0.75rem; text-align: right;
+      border-bottom: 1px solid var(--ds-border);
+    }
+    .st-report-table th { font-weight: 600; color: var(--ds-text-secondary); }
+
+    .st-warning-banner {
+      display: flex; align-items: center; gap: 0.5rem;
+      padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem;
+      background: var(--ds-warning-bg); color: var(--ds-warning);
+      font-size: 0.85rem;
+    }
+
+    /* ═══ Responsive ═══ */
+    @media (max-width: 768px) {
+      .st-header { flex-wrap: wrap; }
+      .st-stats { grid-template-columns: 1fr 1fr; }
+      .st-cards-grid { grid-template-columns: 1fr; }
+      .st-float-summary { flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1rem; }
+    }
+
+    /* ═══ Print ═══ */
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      body { background: #fff !important; color: #000 !important; }
+      .st-header, .st-barcode, .st-count-filters, .st-float-summary,
+      .st-modal-footer, .st-back-btn, .st-btn, .st-action-btn { display: none !important; }
+      .st-modal-overlay { position: static !important; background: none !important; display: block !important; }
+      .st-modal { max-width: 100% !important; box-shadow: none !important; border: none !important; }
+      .st-report-table th, .st-report-table td { border-color: #ccc !important; color: #000 !important; }
+      .st-modal-body { padding: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading -->
+  <div class="st-loading" id="loadingOverlay">
+    <div class="st-spinner"></div>
+    <span>جاري التحميل...</span>
+  </div>
+
+  <!-- SPA Scroll Wrapper -->
+  <div class="st-spa-wrapper" id="stSpaWrapper">
+
+  <!-- ════════════════════════════════════════
+       LIST VIEW
+       ════════════════════════════════════════ -->
+  <div class="list-view" id="listView">
+    <!-- الهيدر اتشال: شريط التطبيق فيه «رجوع» والعنوان أصلاً، وكان بيتكرر
+         سطرين فوق بعض. شاشة العدّ محتفظة بهيدرها لأن «رجوع للقائمة»
+         فيها تنقّل داخلي حقيقي مش تكرار. -->
+    <div class="wh-wrap">
+      <div class="wh-head">
+        <div>
+          <h1 class="wh-title">
+            <span class="wh-ico"><i data-lucide="clipboard-list"></i></span>
+            <span>إدارة الجرد</span>
+          </h1>
+          <div class="wh-sub">مطابقة الرصيد الفعلي بالمسجّل — الفرق بيترحّل للمخزون والعجز بيتسجّل هالك.</div>
+        </div>
+        <div class="wh-head-actions">
+          <button class="btn btn-primary" id="btnNewStocktake">
+            <i data-lucide="plus"></i><span>جرد جديد</span>
+          </button>
+          <button class="btn btn-secondary" id="btnRefresh" title="تحديث">
+            <i data-lucide="refresh-cw"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <span class="kpi-chip kpi-chip--open">
+          <i data-lucide="loader"></i>
+          <span>جاري الجرد</span>
+          <strong id="statInProgress">0</strong>
+        </span>
+        <span class="kpi-sep"></span>
+        <span class="kpi-chip kpi-chip--ready">
+          <i data-lucide="check-circle"></i>
+          <span>مكتمل</span>
+          <strong id="statCompleted">0</strong>
+        </span>
+      </div>
+
+      <div class="wh-toolbar">
+        <div class="wh-search">
+          <span class="wh-search-ico"><i data-lucide="search"></i></span>
+          <input type="text" id="searchInput" placeholder="بحث برقم الجرد أو المخزن...">
+        </div>
+        <select id="filterStatus" title="الحالة">
+          <option value="">كل الحالات</option>
+          <option value="in_progress">جاري الجرد</option>
+          <option value="completed">مكتمل</option>
+          <option value="cancelled">ملغي</option>
+        </select>
+        <select id="filterWarehouse" title="المخزن">
+          <option value="">كل المخازن</option>
+        </select>
+      </div>
+
+      <!-- Table -->
+      <div class="st-table-wrap">
+        <table class="st-table" id="stocktakeTable">
+          <thead>
+            <tr>
+              <th>رقم الجرد</th>
+              <th>المخزن</th>
+              <th>الحالة</th>
+              <th>التقدم</th>
+              <th>التاريخ</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="stocktakeTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="wh-empty" id="emptyState" style="display: none;">
+        <div class="wh-empty-ico"><i data-lucide="clipboard-list"></i></div>
+        <div class="wh-empty-title">مافيش عمليات جرد لسه</div>
+        <div class="wh-empty-hint">
+          الجرد بيقارن الرصيد الفعلي في المخزن بالمسجّل في السيستم. الزيادة بتترحّل
+          للمخزون والعجز بيتسجّل هالك تلقائيًا — فتقدر تعرف الفرق بالظبط وقيمته.
+        </div>
+        <button class="btn btn-primary" id="btnNewStocktakeEmpty">
+          <i data-lucide="plus"></i><span>ابدأ أول جرد</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════
+       COUNTING VIEW
+       ════════════════════════════════════════ -->
+  <div class="counting-view" id="countingView">
+    <header class="st-header">
+      <button class="st-back-btn" id="btnBackToList">
+        <span>→</span>
+        <span>رجوع للقائمة</span>
+      </button>
+      <h1 class="st-title">
+        <span>📦</span>
+        <span id="countingTitle">جرد المخزن</span>
+      </h1>
+      <span class="st-badge st-badge-progress" id="countingStocktakeNo" style="margin-right: auto; margin-left: 0.5rem;">---</span>
+      <div class="st-spacer"></div>
+      <div class="st-header-actions">
+        <button class="st-btn st-btn-danger" id="btnCancelStocktake" title="إلغاء الجرد">✕ إلغاء</button>
+        <button class="st-btn" id="btnCommitCounted" title="ترحيل المعدود حتى الآن إلى المخزن (بدون إنهاء الجرد)" style="background:#16a34a;color:#fff;border-color:#16a34a;">📤 ترحيل المعدود</button>
+        <button class="st-btn st-btn-success" id="btnCompleteCounting" title="إنهاء الجرد">✅ إنهاء الجرد</button>
+      </div>
+    </header>
+
+    <!-- Progress -->
+    <div class="st-count-progress">
+      <div class="st-progress-bar">
+        <div class="st-progress-fill" id="progressFill" style="width: 0%"></div>
+      </div>
+      <span class="st-progress-text" id="progressText">0 / 0</span>
+      <span class="st-progress-pct" id="progressPct">(0%)</span>
+    </div>
+
+    <!-- Barcode Scanner -->
+    <div class="st-barcode">
+      <input type="text" id="barcodeInput" class="st-barcode-input" placeholder="امسح الباركود أو أدخله يدوياً..." autocomplete="off">
+      <div class="st-barcode-hint">امسح الباركود بالقارئ أو أدخله يدوياً واضغط Enter</div>
+      <div class="st-save-indicator" id="saveIndicator">✓ تم الحفظ</div>
+    </div>
+
+    <!-- Filter Toggles -->
+    <div class="st-count-filters">
+      <button class="st-filter-toggle active" data-filter="uncounted">لم يتم جردها</button>
+      <button class="st-filter-toggle" data-filter="counted">تم جردها</button>
+      <button class="st-filter-toggle" data-filter="variance">فروقات</button>
+      <button class="st-filter-toggle" data-filter="all">الكل</button>
+      <span class="st-filter-count" id="filterCount">0 صنف</span>
+      <input type="text" class="st-count-search" id="countSearchInput" placeholder="بحث بالاسم...">
+    </div>
+
+    <!-- Cards Grid -->
+    <div class="st-cards-grid" id="cardsGrid">
+      <!-- Cards rendered by JS -->
+    </div>
+
+    <!-- Floating Summary -->
+    <div class="st-float-summary" id="floatSummary">
+      <div class="st-float-item">
+        <div class="st-float-value" id="floatCounted" style="color: var(--ds-brand);">0 / 0</div>
+        <div class="st-float-label">تم الجرد</div>
+      </div>
+      <div class="st-float-item">
+        <div class="st-float-value" id="floatSurplus" style="color: var(--ds-success);">0</div>
+        <div class="st-float-label">زيادة</div>
+      </div>
+      <div class="st-float-item">
+        <div class="st-float-value" id="floatDeficit" style="color: var(--ds-danger);">0</div>
+        <div class="st-float-label">نقص</div>
+      </div>
+      <div class="st-float-item">
+        <div class="st-float-value" id="floatVarianceValue">0 ج.م</div>
+        <div class="st-float-label">قيمة الفروقات</div>
+      </div>
+    </div>
+  </div>
+
+  </div><!-- /st-spa-wrapper -->
+
+  <!-- ════════════════════════════════════════
+       MODALS
+       ════════════════════════════════════════ -->
+
+  <!-- New Stocktake Modal -->
+  <div class="st-modal-overlay" id="newStocktakeModal">
+    <div class="st-modal">
+      <div class="st-modal-header">
+        <h2>➕ جرد جديد</h2>
+        <button class="st-modal-close" data-close="newStocktakeModal">×</button>
+      </div>
+      <div class="st-modal-body">
+        <div class="st-form-group">
+          <label class="st-form-label">اختر المخزن *</label>
+          <select id="newWarehouse" class="st-form-select" required>
+            <option value="">-- اختر المخزن --</option>
+          </select>
+        </div>
+      </div>
+      <div class="st-modal-footer">
+        <button class="st-btn" data-close="newStocktakeModal">إلغاء</button>
+        <button class="st-btn st-btn-primary" id="btnCreateStocktake">ابدأ الجرد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete/Cancel Confirmation Modal -->
+  <div class="st-modal-overlay" id="confirmModal">
+    <div class="st-modal">
+      <div class="st-modal-header">
+        <h2 id="confirmTitle">تأكيد</h2>
+        <button class="st-modal-close" data-close="confirmModal">×</button>
+      </div>
+      <div class="st-modal-body">
+        <p id="confirmMessage">هل أنت متأكد؟</p>
+      </div>
+      <div class="st-modal-footer">
+        <button class="st-btn" data-close="confirmModal">إلغاء</button>
+        <button class="st-btn st-btn-danger" id="btnConfirmAction">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Partial Commit Modal (ترحيل المعدود فقط) -->
+  <div class="st-modal-overlay" id="commitCountedModal">
+    <div class="st-modal">
+      <div class="st-modal-header">
+        <h2>📤 ترحيل الأصناف المعدوده</h2>
+        <button class="st-modal-close" data-close="commitCountedModal">×</button>
+      </div>
+      <div class="st-modal-body" id="commitCountedModalBody">
+        <!-- Populated by JS -->
+      </div>
+      <div class="st-modal-footer">
+        <button class="st-btn" data-close="commitCountedModal">إلغاء</button>
+        <button class="st-btn st-btn-success" id="btnConfirmCommitCounted">✅ تأكيد الترحيل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completion Report Modal -->
+  <div class="st-modal-overlay" id="completeModal">
+    <div class="st-modal st-modal-lg">
+      <div class="st-modal-header">
+        <h2>📊 تقرير الجرد والفروقات</h2>
+        <button class="st-modal-close" data-close="completeModal">×</button>
+      </div>
+      <div class="st-modal-body" id="completeModalBody">
+        <!-- Populated by JS -->
+      </div>
+      <div class="st-modal-footer">
+        <button class="st-btn" onclick="window.print()">🖨️ طباعة</button>
+        <button class="st-btn" data-close="completeModal">إلغاء</button>
+        <button class="st-btn st-btn-success" id="btnConfirmComplete">✅ تأكيد وترحيل</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="stocktake.js"></script>
+</body>
+</html>
+

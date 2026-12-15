@@ -1,0 +1,144 @@
+{
+  "screenId": "SCREEN-004",
+  "originalSourceFilename": "warehouse-accessories.html",
+  "originalSourcePath": "D:/elos-full/renderer/warehouse-accessories.html",
+  "visibleScreenTitle": "الإكسسوارات",
+  "navigationPath": "Sidebar → الإكسسوارات",
+  "parentModule": "accessories",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "الإكسسوارات"
+    ],
+    "forms": [],
+    "tableRows": [
+      1
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "qSearch",
+      "type": "text",
+      "placeholder": "بحث بالاسم أو الباركود...",
+      "name": ""
+    },
+    {
+      "id": "fCategory",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fCondition",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fQuantity",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "selectAll",
+      "type": "checkbox",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "rowsPerPage",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "",
+      "الباركود",
+      "اسم الصنف",
+      "التصنيف",
+      "سعر الشراء",
+      "سعر البيع",
+      "الكمية",
+      "المخزن",
+      "آخر تحديث",
+      "إجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "btnAccBulkAdd",
+      "text": "أصناف متعددة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnAddAccessory2",
+      "text": "إضافة صنف",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "btnAddQuantity2",
+      "text": "إضافة كمية",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": "wh-row-btn"
+    },
+    {
+      "id": "btnClearSearch",
+      "text": "",
+      "cls": "btn btn-secondary btn-sm"
+    },
+    {
+      "id": "btnPrevPage",
+      "text": "السابق",
+      "cls": "elos-acc-page-btn"
+    },
+    {
+      "id": "btnNextPage",
+      "text": "التالي",
+      "cls": "elos-acc-page-btn"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-إضافة-صنف.png",
+    "011-modal-إضافة-كمية.png",
+    "010-modal-إضافة-صنف.png",
+    "011-modal-إضافة-كمية.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "accessories"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/warehouse-accessories.html?warehouse_id=2&spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "accessories",
+    "routeConfig": {
+      "route": "accessories",
+      "title": "الإكسسوارات",
+      "target": "./warehouse-accessories.html?warehouse_id=2",
+      "mode": "iframe",
+      "permissions": [
+        "accessories"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

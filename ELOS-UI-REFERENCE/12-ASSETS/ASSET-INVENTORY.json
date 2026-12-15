@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2026-12-15T06:56:22.066Z",
+  "source": "D:/elos-full/renderer",
+  "note": "Original reusable assets copied byte-for-byte. No icon was substituted.",
+  "fonts": {
+    "localFontFilesFound": 0,
+    "primaryFont": "Tajawal (Google Fonts CSS2, weights 400/500/700/800/900)",
+    "fallbacks": [
+      "Cairo",
+      "Segoe UI",
+      "system-ui"
+    ],
+    "sourceReference": "D:/elos-full/renderer/app.html"
+  },
+  "items": [
+    {
+      "originalPath": "D:/elos-full/renderer/assets/elos-icon-128.png",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/elos-icon-128.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "png"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/elos-icon-96.png",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/elos-icon-96.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "png"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/elos-icon.png",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/elos-icon.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "png"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/elos-icon.svg",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/elos-icon.svg",
+      "bytes": 3160,
+      "sha256": "360a9a19a771d4e084e64721b747439f2ead308efc10c4fc288465dc7753566e",
+      "kind": "svg"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/icon-48.png",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/icon-48.png",
+      "bytes": 4986,
+      "sha256": "76c7aafc1a3b4586e04d686bbb7a5f2afec7d5450a20c91aab193651554661e9",
+      "kind": "png"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/logo.ico",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/logo.ico",
+      "bytes": 82936,
+      "sha256": "48d901972affb0af47e80a70d3d999c4d3cba91d4ae6a70fc7d7afcaaf43af9d",
+      "kind": "ico"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/assets/logo.png",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/assets/logo.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "png"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/icons/lucide.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/icons/lucide.min.js",
+      "bytes": 358107,
+      "sha256": "18fa985dc4129e0624e4bea95130a925372db666faa3cb430f7b53b573e7acc6",
+      "kind": "js"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/libs/chart.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/libs/chart.min.js",
+      "bytes": 205223,
+      "sha256": "cbc875a6577c27c5d707dbfa829f104e616a7fe3746f6aa31fed554fe6f72f9b",
+      "kind": "js"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/libs/html2canvas.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/libs/html2canvas.min.js",
+      "bytes": 198690,
+      "sha256": "669b68b0b6828272e5298a36f20a646b027b2cdf5b524ec05b2410009e75063e",
+      "kind": "js"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/libs/html2pdf.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/libs/html2pdf.min.js",
+      "bytes": 905957,
+      "sha256": "c95300a61ac3e76267f3ca1535dc3bfadfae1cdb23ae9c1e142fa7f2ce6a9ea4",
+      "kind": "js"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/libs/jspdf.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/libs/jspdf.min.js",
+      "bytes": 364464,
+      "sha256": "91bcc5b2ac0d5dc66a6cc1ec1255136473c991d607f37f3362c0088962cb6090",
+      "kind": "js"
+    },
+    {
+      "originalPath": "D:/elos-full/renderer/libs/xlsx.full.min.js",
+      "copiedTo": "D:/ELOS-UI-REFERENCE/12-ASSETS/libs/xlsx.full.min.js",
+      "bytes": 951905,
+      "sha256": "b315047c382f0f4033305ad72f2204747daef391784ee6138289efc0831b63d0",
+      "kind": "js"
+    }
+  ]
+}

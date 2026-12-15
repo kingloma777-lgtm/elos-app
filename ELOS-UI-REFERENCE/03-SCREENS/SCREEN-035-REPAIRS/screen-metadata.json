@@ -1,0 +1,159 @@
+{
+  "screenId": "SCREEN-035",
+  "originalSourceFilename": "repairs.html",
+  "originalSourcePath": "D:/elos-full/renderer/repairs.html",
+  "visibleScreenTitle": "قائمة تذاكر الصيانة",
+  "navigationPath": "Sidebar → الصيانة",
+  "parentModule": "repairs",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "قائمة تذاكر الصيانة"
+    ],
+    "forms": [],
+    "tableRows": [
+      0
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "adjustmentsFilter",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "repairsQuickSearch",
+      "type": "text",
+      "placeholder": "بحث سريع: رقم التذكرة / اسم العميل / نوع الجهاز / موديل / رقم موبايل…",
+      "name": ""
+    },
+    {
+      "id": "statusFilter",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "technicianFilter",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "رقم التذكرة",
+      "اسم العميل",
+      "رقم الموبايل",
+      "الجهاز",
+      "العطل / المشكلة",
+      "الحالة",
+      "الفني",
+      "تاريخ الاستلام",
+      "المتبقي",
+      "الإجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "kpiToggleBtn",
+      "text": "",
+      "cls": "kpi-toggle"
+    },
+    {
+      "id": "btnReceiveClientRepair",
+      "text": "استلام دفعة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnShiftExpense",
+      "text": "مصروف صيانة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnShiftSupplierPay",
+      "text": "دفع لمورد",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnPayTechCommission",
+      "text": "عمولة فني",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnShiftDetails",
+      "text": "تفاصيل الشفت",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnRepairDayReport",
+      "text": "تقرير الصيانة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnClosingDay",
+      "text": "تقفيل اليومية",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnNewTicket",
+      "text": "استلام جديد",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "repairsQuickSearchClear",
+      "text": "✕",
+      "cls": "btn-clear"
+    },
+    {
+      "id": "btnTableView",
+      "text": "",
+      "cls": "view-toggle-btn active"
+    },
+    {
+      "id": "btnKanbanView",
+      "text": "",
+      "cls": "view-toggle-btn"
+    },
+    {
+      "id": "repairsShortcutsBtn",
+      "text": "؟",
+      "cls": "btn-light"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-تفاصيل-الشفت.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "repairs"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/repairs.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "repairs",
+    "routeConfig": {
+      "route": "repairs",
+      "title": "الصيانة",
+      "target": "./repairs.html",
+      "mode": "iframe",
+      "permissions": [
+        "repairs"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

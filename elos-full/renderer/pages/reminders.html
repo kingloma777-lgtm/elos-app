@@ -1,0 +1,1544 @@
+<!-- reminders.html - SPA Fragment Page -->
+<!-- المسارات من جذر renderer — الـfragment بيتحقن في app.html
+     فأي مسار بمستوى أعلى بيدي 404 على file:// وبيعدّي على HTTP. -->
+<link rel="stylesheet" href="styles/kpi-strip.css">
+<link rel="stylesheet" href="styles/warehouse.css">
+
+<!-- ملاحظة: كروت الرأس هنا **فلاتر بتتضغط** (`switchTab`) مش شريط
+     KPI ساكن. تحويلها لـ`kpi-chip` كان هيضيّع إنها قابلة للضغط،
+     فاتسابت كروت واستفادت من التوكنات والخطوط الموحدة بس. -->
+
+<style>
+  .tools-cap { margin: 8px 2px 4px; color: var(--text-secondary); font-size: 12px; }
+
+  :root, [data-theme="dark"] {
+    --bg-primary: #0a0e14;
+    --bg-secondary: #151921;
+    --bg-tertiary: #1a1f29;
+    --card: #151921;
+    --text-primary: #e6e8ee;
+    --text-secondary: #8b93a6;
+    --muted: #6b7280;
+    --border: #1e2530;
+    --line: #1e2530;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+    --orange: #f97316;
+    --radius: 12px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+
+  [data-theme="light"] {
+    --bg-primary: #f8fafc;
+    --bg-secondary: #f1f5f9;
+    --bg-tertiary: #e2e8f0;
+    --card: #ffffff;
+    --text-primary: #1e293b;
+    --text-secondary: #64748b;
+    --muted: #94a3b8;
+    --border: #e2e8f0;
+    --line: #e2e8f0;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+    --orange: #f97316;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+
+  /* ═══════════════════════════════════════
+     📊 CONTAINER
+     ═══════════════════════════════════════ */
+  .reminders-page-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 20px 28px;
+  }
+
+  /* ═══════════════════════════════════════
+     📑 TABS
+     ═══════════════════════════════════════ */
+  .reminders-page-container .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  .reminders-page-container .tab {
+    padding: 12px 22px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .reminders-page-container .tab:hover { border-color: rgba(0,188,212,0.4); color: #00BCD4; }
+  .reminders-page-container .tab.active {
+    background: linear-gradient(135deg, #00BCD4 0%, #0097A7 100%);
+    color: white;
+    border-color: #00BCD4;
+  }
+
+  .reminders-page-container .tab .badge-count {
+    background: rgba(255,255,255,0.2);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+
+  .reminders-page-container .tab.active .badge-count {
+    background: rgba(255,255,255,0.3);
+  }
+
+  /* ═══════════════════════════════════════
+     📦 PANELS
+     ═══════════════════════════════════════ */
+  .reminders-page-container .panel { display: none; animation: remindersPageFadeIn 0.3s ease; }
+  .reminders-page-container .panel.active { display: block; }
+
+  @keyframes remindersPageFadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ═══════════════════════════════════════
+     🎯 SECTION HEADER
+     ═══════════════════════════════════════ */
+  .reminders-page-container .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .reminders-page-container .section-title {
+    font-size: 22px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .reminders-page-container .section-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  /* ═══════════════════════════════════════
+     🔘 BUTTONS
+     ═══════════════════════════════════════ */
+  .reminders-page-container .btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: inherit;
+  }
+
+  .reminders-page-container .btn-primary, .modal .btn-primary {
+    background: linear-gradient(135deg, var(--accent) 0%, #2563eb 100%);
+    color: white;
+  }
+  .reminders-page-container .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,188,212,0.4); }
+
+  .reminders-page-container .btn-success {
+    background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+    color: white;
+  }
+  .reminders-page-container .btn-success:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(16,185,129,0.4); }
+
+  .reminders-page-container .btn-warning {
+    background: linear-gradient(135deg, var(--warning) 0%, #d97706 100%);
+    color: white;
+  }
+
+  .reminders-page-container .btn-danger {
+    background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+    color: white;
+  }
+
+  .reminders-page-container .btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .reminders-page-container .btn-secondary:hover { border-color: var(--accent); }
+
+  .reminders-page-container .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* ═══════════════════════════════════════
+     📅 FILTERS
+     ═══════════════════════════════════════ */
+  .reminders-page-container .filters {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .reminders-page-container .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .reminders-page-container .filter-group label {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .reminders-page-container .filter-group select,
+  .reminders-page-container .filter-group input {
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+
+  /* ═══════════════════════════════════════
+     📦 REMINDERS GRID
+     ═══════════════════════════════════════ */
+  .reminders-page-container .reminders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 16px;
+  }
+
+  /* ═══════════════════════════════════════
+     📋 REMINDER CARD
+     ═══════════════════════════════════════ */
+  .reminders-page-container .reminder-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .reminders-page-container .reminder-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--accent);
+  }
+
+  .reminders-page-container .reminder-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow);
+    border-color: var(--accent);
+  }
+
+  .reminders-page-container .reminder-card.urgent::before { background: var(--danger); }
+  .reminders-page-container .reminder-card.high::before { background: var(--warning); }
+  .reminders-page-container .reminder-card.medium::before { background: var(--accent); }
+  .reminders-page-container .reminder-card.low::before { background: var(--success); }
+  .reminders-page-container .reminder-card.completed { opacity: 0.6; }
+  .reminders-page-container .reminder-card.completed::before { background: var(--success); }
+  .reminders-page-container .reminder-card.overdue::before { background: var(--danger); animation: remindersPulse 1s infinite; }
+
+  @keyframes remindersPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .reminders-page-container .reminder-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .reminders-page-container .reminder-icon { font-size: 32px; flex-shrink: 0; }
+  .reminders-page-container .reminder-content { flex: 1; min-width: 0; }
+  .reminders-page-container .reminder-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .reminders-page-container .reminder-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5; }
+
+  .reminders-page-container .reminder-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+
+  .reminders-page-container .reminder-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    background: var(--bg-tertiary);
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .reminders-page-container .reminder-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ═══════════════════════════════════════
+     🏷 BADGES
+     ═══════════════════════════════════════ */
+  .reminders-page-container .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .reminders-page-container .badge-urgent { background: rgba(239,68,68,0.15); color: var(--danger); }
+  .reminders-page-container .badge-high { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .reminders-page-container .badge-medium { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .reminders-page-container .badge-low { background: rgba(16,185,129,0.15); color: var(--success); }
+  .reminders-page-container .badge-completed { background: rgba(16,185,129,0.15); color: var(--success); }
+  .reminders-page-container .badge-pending { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .reminders-page-container .badge-overdue { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+  .reminders-page-container .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-secondary);
+  }
+  .reminders-page-container .empty-state-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+
+  /* ═══════════════════════════════════════
+     📅 CALENDAR VIEW
+     ═══════════════════════════════════════ */
+  .reminders-page-container .calendar-container {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  .reminders-page-container .calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .reminders-page-container .calendar-title { font-size: 18px; font-weight: 700; }
+
+  .reminders-page-container .calendar-nav {
+    display: flex;
+    gap: 8px;
+  }
+
+  .reminders-page-container .calendar-nav button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.2s;
+  }
+
+  .reminders-page-container .calendar-nav button:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .reminders-page-container .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+
+  .reminders-page-container .calendar-day-header {
+    text-align: center;
+    padding: 10px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .reminders-page-container .calendar-day {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .reminders-page-container .calendar-day:hover { background: var(--bg-tertiary); }
+  .reminders-page-container .calendar-day.today { background: var(--accent); color: white; font-weight: 700; }
+  .reminders-page-container .calendar-day.other-month { opacity: 0.3; }
+  .reminders-page-container .calendar-day.has-reminders::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    width: 6px;
+    height: 6px;
+    background: var(--danger);
+    border-radius: 50%;
+  }
+
+  /* ═══════════════════════════════════════
+     🪟 MODAL
+     ═══════════════════════════════════════ */
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal.active { display: flex; }
+
+  .modal .modal-content, .modal > div:first-child {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 550px;
+    max-height: 90vh;
+    overflow: hidden;
+    animation: remindersModalIn 0.3s ease;
+  }
+
+  @keyframes remindersModalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(-20px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-tertiary);
+  }
+
+  .modal .modal-title {
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .reminders-page-container .close-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: rgba(239,68,68,0.1);
+    color: var(--danger);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .reminders-page-container .close-btn:hover { background: var(--danger); color: white; }
+
+  .modal .modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    max-height: calc(90vh - 140px);
+  }
+
+  .modal .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-tertiary);
+  }
+  .modal .modal-footer .btn,
+  .modal .modal-footer button {
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+  }
+  .modal .modal-footer .btn:hover,
+  .modal .modal-footer button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+  .modal .modal-footer .btn-secondary,
+  .modal .modal-footer button[style*="bg-tertiary"] {
+    background: var(--bg-tertiary, #1a1f29);
+    color: var(--text-secondary, #94a3b8);
+    border: 1px solid var(--border, #2a3441);
+  }
+  .modal .modal-footer .btn-primary,
+  .modal .modal-footer .btn-success {
+    background: linear-gradient(135deg, #00BCD4 0%, #0097A7 100%);
+    color: white;
+    box-shadow: 0 2px 8px rgba(0,188,212,0.3);
+  }
+
+  /* ═══════════════════════════════════════
+     📝 FORMS
+     ═══════════════════════════════════════ */
+  .modal .form-group { margin-bottom: 16px; }
+
+  .modal .form-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .modal .form-label.required::after {
+    content: ' *';
+    color: var(--danger);
+  }
+
+  .modal .form-input,
+  .modal .form-select,
+  .modal .form-textarea,
+  .modal input,
+  .modal select,
+  .modal textarea {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--ds-bg-input, var(--bg-primary));
+    border: 1px solid var(--ds-border, var(--border));
+    border-radius: 10px;
+    color: var(--ds-text, var(--text-primary));
+    font-size: 15px;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  html[data-theme="light"] .modal input,
+  html[data-theme="light"] .modal select,
+  html[data-theme="light"] .modal textarea {
+    background: #ffffff;
+    border-color: #d1d5db;
+    color: #1f2937;
+    color-scheme: light;
+  }
+
+  .modal .form-input:focus,
+  .modal .form-select:focus,
+  .modal .form-textarea:focus,
+  .modal input:focus,
+  .modal select:focus,
+  .modal textarea:focus {
+    outline: none;
+    border-color: #00BCD4;
+    box-shadow: 0 0 0 3px rgba(0,188,212,0.15);
+  }
+
+  .modal .form-textarea, .modal textarea { min-height: 80px; resize: vertical; }
+
+  .modal .form-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  /* ═══════════════════════════════════════
+     🔔 TOAST
+     ═══════════════════════════════════════ */
+  .reminders-toast {
+    position: fixed;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 24px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    z-index: 2000;
+    animation: remindersToastIn 0.3s ease;
+  }
+
+  .reminders-toast.success { background: var(--success); color: white; }
+  .reminders-toast.error { background: var(--danger); color: white; }
+  .reminders-toast.warning { background: var(--warning); color: white; }
+
+  @keyframes remindersToastIn {
+    from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  /* Header cards for stats */
+  .reminders-page-container .header-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .reminders-page-container .header-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 20px 16px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+
+  .reminders-page-container .header-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(0,188,212,0.15);
+    border-color: #00BCD4;
+  }
+
+  .reminders-page-container .header-card.blue { border-top: 3px solid #00BCD4; }
+  .reminders-page-container .header-card.green { border-top: 3px solid var(--success); }
+  .reminders-page-container .header-card.orange { border-top: 3px solid var(--warning); }
+  .reminders-page-container .header-card.red { border-top: 3px solid var(--danger); }
+  .reminders-page-container .header-card.purple { border-top: 3px solid var(--purple); }
+
+  .reminders-page-container .header-card-icon { font-size: 28px; }
+  .reminders-page-container .header-card-value {
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--text-primary);
+  }
+  .reminders-page-container .header-card-label { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+
+  /* ═══════════════════════════════════════
+     📱 RESPONSIVE
+     ═══════════════════════════════════════ */
+  @media (max-width: 768px) {
+    .reminders-page-container { padding: 16px; }
+    .reminders-page-container .header-cards { display: none; }
+    .reminders-page-container .form-row { grid-template-columns: 1fr; }
+    .reminders-page-container .reminders-grid { grid-template-columns: 1fr; }
+    .reminders-page-container .tabs { overflow-x: auto; flex-wrap: nowrap; }
+    .reminders-page-container .tab { white-space: nowrap; }
+  }
+</style>
+
+<div class="reminders-page-container">
+  <!-- Stats Cards -->
+  <div class="header-cards">
+    <div class="header-card blue" onclick="switchTab('all')">
+      <span class="header-card-icon">📋</span>
+      <span class="header-card-value" id="statTotal">0</span>
+      <span class="header-card-label">الكل</span>
+    </div>
+    <div class="header-card orange" onclick="switchTab('pending')">
+      <span class="header-card-icon">⏳</span>
+      <span class="header-card-value" id="statPending">0</span>
+      <span class="header-card-label">قيد الانتظار</span>
+    </div>
+    <div class="header-card red" onclick="switchTab('today')">
+      <span class="header-card-icon">📅</span>
+      <span class="header-card-value" id="statToday">0</span>
+      <span class="header-card-label">اليوم</span>
+    </div>
+    <div class="header-card purple" onclick="switchTab('urgent')">
+      <span class="header-card-icon">🔥</span>
+      <span class="header-card-value" id="statUrgent">0</span>
+      <span class="header-card-label">عاجل</span>
+    </div>
+    <div class="header-card green" onclick="switchTab('completed')">
+      <span class="header-card-icon">✅</span>
+      <span class="header-card-value" id="statCompleted">0</span>
+      <span class="header-card-label">مكتمل</span>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" data-tab="all" onclick="switchTab('all')">
+      📋 كل التذكيرات <span class="badge-count" id="tabAll">0</span>
+    </div>
+    <div class="tab" data-tab="pending" onclick="switchTab('pending')">
+      ⏳ قيد الانتظار <span class="badge-count" id="tabPending">0</span>
+    </div>
+    <div class="tab" data-tab="today" onclick="switchTab('today')">
+      📅 اليوم <span class="badge-count" id="tabToday">0</span>
+    </div>
+    <div class="tab" data-tab="urgent" onclick="switchTab('urgent')">
+      🔥 عاجل <span class="badge-count" id="tabUrgent">0</span>
+    </div>
+    <div class="tab" data-tab="overdue" onclick="switchTab('overdue')">
+      ⚠️ متأخر <span class="badge-count" id="tabOverdue">0</span>
+    </div>
+    <div class="tab" data-tab="completed" onclick="switchTab('completed')">
+      ✅ مكتمل <span class="badge-count" id="tabCompleted">0</span>
+    </div>
+    <div class="tab" data-tab="calendar" onclick="switchTab('calendar')">
+      📆 التقويم
+    </div>
+  </div>
+
+  <!-- REMINDERS PANEL -->
+  <div id="remindersPanel" class="panel active">
+    <div class="section-header">
+      <h2 class="section-title">⏰ <span id="panelTitle">كل التذكيرات</span></h2>
+      <div class="section-actions">
+        <button class="btn btn-primary" onclick="openReminderModal()">
+          ➕ إضافة تذكير
+        </button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="filter-group">
+        <label>البحث:</label>
+        <input type="text" id="searchReminder" placeholder="عنوان التذكير..." oninput="filterReminders()">
+      </div>
+      <div class="filter-group">
+        <label>التصنيف:</label>
+        <select id="filterCategory" onchange="filterReminders()">
+          <option value="">الكل</option>
+          <option value="payment">💰 دفعة</option>
+          <option value="meeting">🤝 اجتماع</option>
+          <option value="followup">📞 متابعة</option>
+          <option value="maintenance">🔧 صيانة</option>
+          <option value="task">📝 مهمة</option>
+          <option value="other">📌 أخرى</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>الأولوية:</label>
+        <select id="filterPriority" onchange="filterReminders()">
+          <option value="">الكل</option>
+          <option value="urgent">🔥 عاجل</option>
+          <option value="high">⚠️ عالية</option>
+          <option value="medium">ℹ️ متوسطة</option>
+          <option value="low">✅ منخفضة</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="remindersCap" class="tools-cap" style="display:none;"></div>
+    <div class="reminders-grid" id="remindersList">
+      <div class="empty-state">
+        <div class="empty-state-icon">⏰</div>
+        <div>جاري التحميل...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALENDAR PANEL -->
+  <div id="calendarPanel" class="panel">
+    <div class="section-header">
+      <h2 class="section-title">📆 عرض التقويم</h2>
+      <div class="section-actions">
+        <button class="btn btn-primary" onclick="openReminderModal()">
+          ➕ إضافة تذكير
+        </button>
+      </div>
+    </div>
+
+    <div class="calendar-container">
+      <div class="calendar-header">
+        <h3 class="calendar-title" id="calendarTitle">نوفمبر 2025</h3>
+        <div class="calendar-nav">
+          <button onclick="prevMonth()">←</button>
+          <button onclick="goToToday()">اليوم</button>
+          <button onclick="nextMonth()">→</button>
+        </div>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+
+    <div style="margin-top:20px">
+      <h4 style="margin-bottom:12px">📋 تذكيرات اليوم المحدد:</h4>
+      <div id="selectedDateReminders" class="reminders-grid">
+        <div class="empty-state">
+          <div class="empty-state-icon">📅</div>
+          <div>اختر يوماً من التقويم</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REMINDER MODAL -->
+<div id="reminderModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:550px;max-height:90vh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(100,116,139,0.3) transparent;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(0,188,212,0.1),rgba(0,151,167,0.05));">
+      <h3 class="modal-title" style="font-size:16px;font-weight:700;display:flex;align-items:center;gap:10px;">⏰ <span id="reminderModalTitle">إضافة تذكير جديد</span></h3>
+      <button class="close-btn" onclick="closeReminderModal()" style="width:32px;height:32px;border:none;background:rgba(239,68,68,0.1);color:var(--danger);border-radius:8px;cursor:pointer;font-size:20px;">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:20px;overflow-y:auto;max-height:calc(90vh - 140px);">
+      <form id="reminderForm" onsubmit="handleReminderSubmit(event)">
+        <input type="hidden" id="reminderId">
+
+        <div class="form-group">
+          <label class="form-label required">العنوان</label>
+          <input type="text" id="reminderTitle" class="form-input" required placeholder="عنوان التذكير">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">الوصف</label>
+          <textarea id="reminderDescription" class="form-textarea" placeholder="وصف تفصيلي (اختياري)"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label required">التاريخ</label>
+            <input type="date" id="reminderDate" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الوقت</label>
+            <input type="time" id="reminderTime" class="form-input">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">التصنيف</label>
+            <select id="reminderCategory" class="form-select">
+              <option value="task">📝 مهمة</option>
+              <option value="payment">💰 دفعة</option>
+              <option value="meeting">🤝 اجتماع</option>
+              <option value="followup">📞 متابعة</option>
+              <option value="maintenance">🔧 صيانة</option>
+              <option value="other">📌 أخرى</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الأولوية</label>
+            <select id="reminderPriority" class="form-select">
+              <option value="urgent">🔥 عاجل</option>
+              <option value="high">⚠️ عالية</option>
+              <option value="medium" selected>ℹ️ متوسطة</option>
+              <option value="low">✅ منخفضة</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">ملاحظات</label>
+          <textarea id="reminderNotes" class="form-textarea" placeholder="ملاحظات إضافية..."></textarea>
+        </div>
+
+        <div class="modal-footer" style="margin: -20px; margin-top: 20px; padding: 16px 20px; background: var(--bg-tertiary); border-top: 1px solid var(--border); display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-secondary" onclick="closeReminderModal()">إلغاء</button>
+          <button type="submit" class="btn btn-success">💾 حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+window.init_reminders = async function(params) {
+  // Fallbacks if utils.js not loaded yet
+  if (!window.Logger) window.Logger = { log: () => {}, warn: () => {}, error: console.error, debug: () => {}, info: () => {} };
+  if (!window.fmt) window.fmt = (n, decimals = 2) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  if (!window.escapeHtml) window.escapeHtml = (text) => { if (text === null || text === undefined) return ''; const div = document.createElement('div'); div.textContent = String(text); return div.innerHTML; };
+  const fmt = window.fmt;
+  const escapeHtml = window.escapeHtml;
+
+  let reminders = [];
+  let currentTab = 'all';
+  let currentEditingId = null;
+  let currentMonth = new Date().getMonth();
+  let currentYear = new Date().getFullYear();
+  let selectedDate = null;
+
+  // ═══════════════════════════════════════
+  // HEADER CLOCK
+  // ═══════════════════════════════════════
+  function initHeaderClock() {
+    // No header clock in SPA fragment (app.html provides it)
+  }
+
+  // ═══════════════════════════════════════
+  // LOAD DATA
+  // ═══════════════════════════════════════
+  async function loadReminders() {
+    try {
+      const response = await fetch('elos-db://reminders');
+      if (!response.ok) throw new Error(await response.text());
+      reminders = await response.json();
+
+      updateStats();
+      renderReminders();
+
+      Logger.log('Reminders loaded:', reminders.length);
+    } catch (error) {
+      Logger.error('Error loading reminders:', error);
+      showToast('خطأ في تحميل التذكيرات', 'error');
+    }
+  }
+
+  // ═══════════════════════════════════════
+  // UPDATE STATISTICS
+  // ═══════════════════════════════════════
+  function updateStats() {
+    const today = new Date().toISOString().split('T')[0];
+
+    const total = reminders.length;
+    const pending = reminders.filter(r => r.status === 'pending').length;
+    const completed = reminders.filter(r => r.status === 'completed').length;
+    const urgent = reminders.filter(r => r.priority === 'urgent' && r.status === 'pending').length;
+    const todayCount = reminders.filter(r => r.reminder_date === today && r.status === 'pending').length;
+    const overdue = reminders.filter(r => r.reminder_date < today && r.status === 'pending').length;
+
+    // Header cards
+    const el = (id) => document.getElementById(id);
+    if (el('statTotal')) el('statTotal').textContent = total;
+    if (el('statPending')) el('statPending').textContent = pending;
+    if (el('statToday')) el('statToday').textContent = todayCount;
+    if (el('statUrgent')) el('statUrgent').textContent = urgent;
+    if (el('statCompleted')) el('statCompleted').textContent = completed;
+
+    // Tab badges
+    if (el('tabAll')) el('tabAll').textContent = total;
+    if (el('tabPending')) el('tabPending').textContent = pending;
+    if (el('tabToday')) el('tabToday').textContent = todayCount;
+    if (el('tabUrgent')) el('tabUrgent').textContent = urgent;
+    if (el('tabOverdue')) el('tabOverdue').textContent = overdue;
+    if (el('tabCompleted')) el('tabCompleted').textContent = completed;
+  }
+
+  // ═══════════════════════════════════════
+  // TAB SWITCHING
+  // ═══════════════════════════════════════
+  window.switchTab = function(tabName) {
+    currentTab = tabName;
+
+    document.querySelectorAll('.reminders-page-container .tab').forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.tab === tabName);
+    });
+
+    document.querySelectorAll('.reminders-page-container .panel').forEach(panel => {
+      panel.classList.remove('active');
+    });
+
+    if (tabName === 'calendar') {
+      document.getElementById('calendarPanel').classList.add('active');
+      renderCalendar();
+    } else {
+      document.getElementById('remindersPanel').classList.add('active');
+      updatePanelTitle();
+      renderReminders();
+    }
+  };
+
+  function updatePanelTitle() {
+    const titles = {
+      'all': 'كل التذكيرات',
+      'pending': 'التذكيرات قيد الانتظار',
+      'today': 'تذكيرات اليوم',
+      'urgent': 'التذكيرات العاجلة',
+      'overdue': 'التذكيرات المتأخرة',
+      'completed': 'التذكيرات المكتملة'
+    };
+    const el = document.getElementById('panelTitle');
+    if (el) el.textContent = titles[currentTab] || 'التذكيرات';
+  }
+
+  // ═══════════════════════════════════════
+  // RENDER REMINDERS
+  // ═══════════════════════════════════════
+  function renderReminders() {
+    const container = document.getElementById('remindersList');
+    let filtered = getFilteredReminders();
+
+    const search = document.getElementById('searchReminder')?.value?.toLowerCase() || '';
+    const category = document.getElementById('filterCategory')?.value || '';
+    const priority = document.getElementById('filterPriority')?.value || '';
+
+    if (search) filtered = filtered.filter(r => r.title?.toLowerCase().includes(search));
+    if (category) filtered = filtered.filter(r => r.category === category);
+    if (priority) filtered = filtered.filter(r => r.priority === priority);
+
+    filtered.sort((a, b) => {
+      const dateA = new Date(a.reminder_date + ' ' + (a.reminder_time || '00:00'));
+      const dateB = new Date(b.reminder_date + ' ' + (b.reminder_time || '00:00'));
+      return dateA - dateB;
+    });
+
+    // سقف معلَن: التبويبات والفلاتر بتقلّل القايمة بصمت، فالمستخدم لازم
+    // يعرف إنه بيبص على جزء مش الكل. نفس نمط `#activityCap` في المستخدمين.
+    // بيتحدّث **قبل** الخروج المبكر بتاع الحالة الفاضية عشان يبان كمان
+    // لما الفلتر يرجّع صفر نتيجة.
+    const capEl = document.getElementById('remindersCap');
+    if (capEl) {
+      const total = Array.isArray(reminders) ? reminders.length : 0;
+      if (filtered.length < total) {
+        capEl.textContent = `معروض ${filtered.length} من إجمالي ${total}`;
+        capEl.style.display = 'block';
+      } else {
+        capEl.style.display = 'none';
+      }
+    }
+
+    if (!filtered.length) {
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-state-icon">⏰</div>
+          <div>لا توجد تذكيرات ${getFilterLabel()}</div>
+        </div>
+      `;
+      return;
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+
+    container.innerHTML = filtered.map(r => {
+      const isOverdue = r.reminder_date < today && r.status === 'pending';
+      const cardClass = r.status === 'completed' ? 'completed' :
+                        isOverdue ? 'overdue' : r.priority;
+
+      return `
+        <div class="reminder-card ${cardClass}">
+          <div class="reminder-header">
+            <div class="reminder-icon">${getCategoryIcon(r.category)}</div>
+            <div class="reminder-content">
+              <div class="reminder-title">${escapeHtml(r.title)}</div>
+              ${r.description ? `<div class="reminder-desc">${escapeHtml(r.description)}</div>` : ''}
+              <div class="reminder-meta">
+                <div class="reminder-meta-item">
+                  <span>📅</span>
+                  <span>${formatDate(r.reminder_date)}</span>
+                </div>
+                ${r.reminder_time ? `
+                  <div class="reminder-meta-item">
+                    <span>🕐</span>
+                    <span>${r.reminder_time}</span>
+                  </div>
+                ` : ''}
+                <span class="badge badge-${r.priority}">${getPriorityLabel(r.priority)}</span>
+                ${r.status === 'completed' ? '<span class="badge badge-completed">✅ مكتمل</span>' : ''}
+                ${isOverdue ? '<span class="badge badge-overdue">⚠️ متأخر</span>' : ''}
+              </div>
+            </div>
+          </div>
+          <div class="reminder-actions">
+            ${r.status === 'pending' ? `
+              <button class="btn btn-sm btn-success" onclick="completeReminder(${r.id})" title="إنجاز">
+                ✓ إنجاز
+              </button>
+            ` : `
+              <button class="btn btn-sm btn-warning" onclick="reopenReminder(${r.id})" title="إعادة فتح">
+                ↩️ إعادة
+              </button>
+            `}
+            <button class="btn btn-sm btn-primary" onclick="editReminder(${r.id})" title="تعديل">
+              ✏️ تعديل
+            </button>
+            <button class="btn btn-sm btn-danger" onclick="deleteReminder(${r.id})" title="حذف">
+              🗑️
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function getFilteredReminders() {
+    const today = new Date().toISOString().split('T')[0];
+
+    switch(currentTab) {
+      case 'pending':
+        return reminders.filter(r => r.status === 'pending');
+      case 'completed':
+        return reminders.filter(r => r.status === 'completed');
+      case 'today':
+        return reminders.filter(r => r.reminder_date === today && r.status === 'pending');
+      case 'urgent':
+        return reminders.filter(r => r.priority === 'urgent' && r.status === 'pending');
+      case 'overdue':
+        return reminders.filter(r => r.reminder_date < today && r.status === 'pending');
+      default:
+        return [...reminders];
+    }
+  }
+
+  function getFilterLabel() {
+    const labels = {
+      'all': '', 'pending': 'قيد الانتظار', 'completed': 'مكتملة',
+      'today': 'اليوم', 'urgent': 'عاجلة', 'overdue': 'متأخرة'
+    };
+    return labels[currentTab] || '';
+  }
+
+  window.filterReminders = function() { renderReminders(); };
+
+  // ═══════════════════════════════════════
+  // CALENDAR
+  // ═══════════════════════════════════════
+  function renderCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const title = document.getElementById('calendarTitle');
+
+    const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+                    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+    title.textContent = `${months[currentMonth]} ${currentYear}`;
+
+    const firstDay = new Date(currentYear, currentMonth, 1);
+    const lastDay = new Date(currentYear, currentMonth + 1, 0);
+    const startDay = firstDay.getDay();
+    const daysInMonth = lastDay.getDate();
+
+    const prevMonthLastDay = new Date(currentYear, currentMonth, 0).getDate();
+
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+
+    const reminderDates = new Set();
+    reminders.forEach(r => {
+      if (r.reminder_date && r.status === 'pending') {
+        const d = new Date(r.reminder_date);
+        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+          reminderDates.add(d.getDate());
+        }
+      }
+    });
+
+    let html = '';
+
+    const dayNames = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
+    dayNames.forEach(day => {
+      html += `<div class="calendar-day-header">${day}</div>`;
+    });
+
+    for (let i = startDay - 1; i >= 0; i--) {
+      html += `<div class="calendar-day other-month">${prevMonthLastDay - i}</div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const isToday = dateStr === todayStr;
+      const hasReminders = reminderDates.has(day);
+      const isSelected = selectedDate === dateStr;
+
+      html += `
+        <div class="calendar-day ${isToday ? 'today' : ''} ${hasReminders ? 'has-reminders' : ''} ${isSelected ? 'selected' : ''}"
+             onclick="selectDate('${dateStr}')"
+             style="${isSelected ? 'background:var(--purple);color:white;' : ''}">
+          ${day}
+        </div>
+      `;
+    }
+
+    const totalCells = startDay + daysInMonth;
+    const remainingCells = 42 - totalCells;
+    for (let i = 1; i <= remainingCells && totalCells + i <= 42; i++) {
+      html += `<div class="calendar-day other-month">${i}</div>`;
+    }
+
+    grid.innerHTML = html;
+  }
+
+  window.prevMonth = function() {
+    currentMonth--;
+    if (currentMonth < 0) {
+      currentMonth = 11;
+      currentYear--;
+    }
+    renderCalendar();
+  };
+
+  window.nextMonth = function() {
+    currentMonth++;
+    if (currentMonth > 11) {
+      currentMonth = 0;
+      currentYear++;
+    }
+    renderCalendar();
+  };
+
+  window.goToToday = function() {
+    const today = new Date();
+    currentMonth = today.getMonth();
+    currentYear = today.getFullYear();
+    renderCalendar();
+  };
+
+  window.selectDate = function(dateStr) {
+    selectedDate = dateStr;
+    renderCalendar();
+    showDateReminders(dateStr);
+  };
+
+  function showDateReminders(dateStr) {
+    const container = document.getElementById('selectedDateReminders');
+    const dateReminders = reminders.filter(r => r.reminder_date === dateStr);
+
+    if (!dateReminders.length) {
+      container.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-state-icon">📅</div>
+          <div>لا توجد تذكيرات في ${formatDate(dateStr)}</div>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="openReminderModalWithDate('${dateStr}')">
+            ➕ إضافة تذكير
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = dateReminders.map(r => `
+      <div class="reminder-card ${r.status === 'completed' ? 'completed' : r.priority}">
+        <div class="reminder-header">
+          <div class="reminder-icon">${getCategoryIcon(r.category)}</div>
+          <div class="reminder-content">
+            <div class="reminder-title">${escapeHtml(r.title)}</div>
+            <div class="reminder-meta">
+              ${r.reminder_time ? `<div class="reminder-meta-item"><span>🕐</span><span>${r.reminder_time}</span></div>` : ''}
+              <span class="badge badge-${r.priority}">${getPriorityLabel(r.priority)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="reminder-actions">
+          ${r.status === 'pending' ? `
+            <button class="btn btn-sm btn-success" onclick="completeReminder(${r.id})">✓</button>
+          ` : ''}
+          <button class="btn btn-sm btn-primary" onclick="editReminder(${r.id})">✏️</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteReminder(${r.id})">🗑️</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ═══════════════════════════════════════
+  // REMINDER MODAL
+  // ═══════════════════════════════════════
+  window.openReminderModal = function() {
+    document.getElementById('reminderModalTitle').textContent = 'إضافة تذكير جديد';
+    document.getElementById('reminderForm').reset();
+    document.getElementById('reminderId').value = '';
+    document.getElementById('reminderDate').value = new Date().toISOString().split('T')[0];
+    currentEditingId = null;
+    document.getElementById('reminderModal').classList.add('active');
+    document.getElementById('reminderModal').style.display = 'flex';
+  };
+
+  window.openReminderModalWithDate = function(dateStr) {
+    openReminderModal();
+    document.getElementById('reminderDate').value = dateStr;
+  };
+
+  window.closeReminderModal = function() {
+    document.getElementById('reminderModal').classList.remove('active');
+    document.getElementById('reminderModal').style.display = 'none';
+    currentEditingId = null;
+  };
+
+  window.editReminder = function(id) {
+    const reminder = reminders.find(r => r.id === id);
+    if (!reminder) return;
+
+    currentEditingId = id;
+    document.getElementById('reminderModalTitle').textContent = 'تعديل التذكير';
+    document.getElementById('reminderId').value = reminder.id;
+    document.getElementById('reminderTitle').value = reminder.title || '';
+    document.getElementById('reminderDescription').value = reminder.description || '';
+    document.getElementById('reminderDate').value = reminder.reminder_date || '';
+    document.getElementById('reminderTime').value = reminder.reminder_time || '';
+    document.getElementById('reminderCategory').value = reminder.category || 'task';
+    document.getElementById('reminderPriority').value = reminder.priority || 'medium';
+    document.getElementById('reminderNotes').value = reminder.notes || '';
+
+    document.getElementById('reminderModal').classList.add('active');
+    document.getElementById('reminderModal').style.display = 'flex';
+  };
+
+  window.handleReminderSubmit = async function(event) {
+    event.preventDefault();
+
+    const data = {
+      title: document.getElementById('reminderTitle').value.trim(),
+      description: document.getElementById('reminderDescription').value.trim(),
+      reminder_date: document.getElementById('reminderDate').value,
+      reminder_time: document.getElementById('reminderTime').value || null,
+      category: document.getElementById('reminderCategory').value,
+      priority: document.getElementById('reminderPriority').value,
+      notes: document.getElementById('reminderNotes').value.trim()
+    };
+
+    if (!data.title || !data.reminder_date) {
+      showToast('العنوان والتاريخ مطلوبان', 'error');
+      return;
+    }
+
+    try {
+      let endpoint;
+      if (currentEditingId) {
+        endpoint = 'elos-db://reminders-update';
+        data.id = currentEditingId;
+      } else {
+        endpoint = 'elos-db://reminders-add';
+      }
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+
+      showToast(currentEditingId ? 'تم تحديث التذكير' : 'تم إضافة التذكير', 'success');
+      closeReminderModal();
+      await loadReminders();
+
+      if (currentTab === 'calendar') renderCalendar();
+    } catch (error) {
+      Logger.error('Error saving reminder:', error);
+      showToast('حدث خطأ أثناء الحفظ', 'error');
+    }
+  };
+
+  // ═══════════════════════════════════════
+  // COMPLETE / REOPEN REMINDER
+  // ═══════════════════════════════════════
+  window.completeReminder = async function(id) {
+    try {
+      const response = await fetch('elos-db://reminders-complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+
+      showToast('تم إنجاز التذكير ✅', 'success');
+      await loadReminders();
+      if (currentTab === 'calendar' && selectedDate) showDateReminders(selectedDate);
+    } catch (error) {
+      Logger.error('Error completing reminder:', error);
+      showToast('حدث خطأ', 'error');
+    }
+  };
+
+  window.reopenReminder = async function(id) {
+    try {
+      const response = await fetch('elos-db://reminders-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: 'pending' })
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+
+      showToast('تم إعادة فتح التذكير', 'success');
+      await loadReminders();
+    } catch (error) {
+      Logger.error('Error reopening reminder:', error);
+      showToast('حدث خطأ', 'error');
+    }
+  };
+
+  // ═══════════════════════════════════════
+  // DELETE REMINDER
+  // ═══════════════════════════════════════
+  window.deleteReminder = async function(id) {
+    const reminder = reminders.find(r => r.id === id);
+    if (!reminder) return;
+
+    const confirmed = await showConfirm(`هل أنت متأكد من حذف "${reminder.title}"؟`, 'حذف', 'إلغاء', 'danger');
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch('elos-db://reminders-delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+
+      if (!response.ok) throw new Error(await response.text());
+
+      showToast('تم حذف التذكير', 'success');
+      await loadReminders();
+      if (currentTab === 'calendar' && selectedDate) showDateReminders(selectedDate);
+    } catch (error) {
+      Logger.error('Error deleting reminder:', error);
+      showToast('حدث خطأ أثناء الحذف', 'error');
+    }
+  };
+
+  // ═══════════════════════════════════════
+  // UTILITY FUNCTIONS
+  // ═══════════════════════════════════════
+  function getCategoryIcon(category) {
+    const icons = {
+      task: '📝', payment: '💰', meeting: '🤝',
+      followup: '📞', maintenance: '🔧', other: '📌'
+    };
+    return icons[category] || '📌';
+  }
+
+  function getPriorityLabel(priority) {
+    const labels = {
+      urgent: '🔥 عاجل', high: '⚠️ عالية',
+      medium: 'ℹ️ متوسطة', low: '✅ منخفضة'
+    };
+    return labels[priority] || 'متوسطة';
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleDateString('ar-EG-u-nu-latn', {
+      weekday: 'short', month: 'short', day: 'numeric'
+    });
+  }
+
+  function showToast(message, type = 'success') {
+    document.querySelectorAll('.reminders-toast').forEach(t => t.remove());
+
+    const toast = document.createElement('div');
+    toast.className = `reminders-toast ${type}`;
+    toast.innerHTML = `<span>${type === 'success' ? '✓' : type === 'error' ? '✕' : '⚠'}</span> ${message}`;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.animation = 'remindersToastIn 0.3s reverse';
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+  // ═══════════════════════════════════════
+  // EVENT LISTENERS
+  // ═══════════════════════════════════════
+  function onModalClick(e) {
+    if (e.target.id === 'reminderModal') closeReminderModal();
+  }
+
+  function onKeyDown(e) {
+    if (e.key === 'Escape') closeReminderModal();
+    if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+      e.preventDefault();
+      openReminderModal();
+    }
+  }
+
+  document.getElementById('reminderModal')?.addEventListener('click', onModalClick);
+  document.addEventListener('keydown', onKeyDown);
+
+  // Store cleanup references
+  window._reminders_cleanup_refs = {
+    onModalClick,
+    onKeyDown
+  };
+
+  // ═══════════════════════════════════════
+  // INITIALIZATION
+  // ═══════════════════════════════════════
+  Logger.log('Reminders System v2.1 - Initializing (SPA mode)...');
+
+  await loadReminders();
+
+  // Check for overdue reminders
+  const today = new Date().toISOString().split('T')[0];
+  const overdueCount = reminders.filter(r => r.reminder_date < today && r.status === 'pending').length;
+  if (overdueCount > 0) {
+    showToast(`لديك ${overdueCount} تذكير متأخر!`, 'warning');
+  }
+
+  Logger.log('Reminders System Ready! (SPA mode)');
+};
+
+window.cleanup_reminders = function() {
+  // Clear intervals
+  if (window.IntervalManager) {
+    window.IntervalManager.clear('reminders-clock');
+  }
+  if (window._remindersClockInterval) {
+    clearInterval(window._remindersClockInterval);
+    window._remindersClockInterval = null;
+  }
+
+  // Remove event listeners
+  if (window._reminders_cleanup_refs) {
+    const modal = document.getElementById('reminderModal');
+    if (modal) modal.removeEventListener('click', window._reminders_cleanup_refs.onModalClick);
+    document.removeEventListener('keydown', window._reminders_cleanup_refs.onKeyDown);
+    delete window._reminders_cleanup_refs;
+  }
+
+  // Remove toasts
+  document.querySelectorAll('.reminders-toast').forEach(t => t.remove());
+
+  // Clean up window functions
+  delete window.switchTab;
+  delete window.filterReminders;
+  delete window.prevMonth;
+  delete window.nextMonth;
+  delete window.goToToday;
+  delete window.selectDate;
+  delete window.openReminderModal;
+  delete window.openReminderModalWithDate;
+  delete window.closeReminderModal;
+  delete window.editReminder;
+  delete window.handleReminderSubmit;
+  delete window.completeReminder;
+  delete window.reopenReminder;
+  delete window.deleteReminder;
+};
+</script>
+

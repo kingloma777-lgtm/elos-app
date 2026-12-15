@@ -1,0 +1,713 @@
+<!-- blacklist.html - SPA Fragment Page -->
+<!-- ⚠️ الـfragment بيتحقن في renderer/app.html فالمسارات بتتحل من
+     مكانه هو. أي `../` هنا بتطلع برّه renderer وتدي 404 على file://
+     وهي بتعدّي على HTTP — الفخ ده كسر صفحة الشركاء فعلًا. -->
+<link rel="stylesheet" href="styles/kpi-strip.css">
+<link rel="stylesheet" href="styles/warehouse.css">
+<script src="js/wh-row-menu.js"></script>
+
+<style>
+  .tools-cap { margin: 8px 2px 4px; color: var(--text-secondary); font-size: 12px; }
+
+  .blacklist-page-container {
+    padding: 24px;
+  }
+
+  /* Header */
+  .blacklist-page-container .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .blacklist-page-container .page-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .blacklist-page-container .page-title h1 {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--danger);
+  }
+
+  .blacklist-page-container .page-title .icon {
+    font-size: 28px;
+  }
+
+  .blacklist-page-container .page-stats {
+    display: flex;
+    gap: 16px;
+  }
+
+  .blacklist-page-container .stat-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    padding: 12px 20px;
+    text-align: center;
+  }
+
+  .blacklist-page-container .stat-card .value {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--danger);
+  }
+
+  .blacklist-page-container .stat-card .label {
+    font-size: 11px;
+    color: var(--text-muted, var(--text-secondary));
+  }
+
+  /* Actions Bar */
+  .blacklist-page-container .actions-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .blacklist-page-container .search-box {
+    flex: 1;
+    min-width: 250px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    padding: 10px 16px;
+  }
+
+  .blacklist-page-container .search-box input {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text-primary);
+    font-size: 14px;
+    outline: none;
+  }
+
+  .blacklist-page-container .search-box input::placeholder {
+    color: var(--text-muted, var(--text-secondary));
+  }
+
+  .blacklist-page-container .btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: var(--radius, 12px);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+  }
+
+  .blacklist-page-container .btn-primary {
+    background: var(--danger);
+    color: white;
+  }
+
+  .blacklist-page-container .btn-primary:hover {
+    background: #dc2626;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(239,68,68,0.3);
+  }
+
+  .blacklist-page-container .btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    border-color: var(--border);
+  }
+
+  .blacklist-page-container .btn-secondary:hover {
+    background: var(--bg-secondary);
+    border-color: var(--accent);
+  }
+
+  /* Table */
+  .blacklist-page-container .table-container {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    overflow: hidden;
+  }
+
+  .blacklist-page-container table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .blacklist-page-container th, .blacklist-page-container td {
+    padding: 14px 16px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .blacklist-page-container th {
+    background: var(--bg-tertiary);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .blacklist-page-container td {
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  .blacklist-page-container tr:hover td {
+    background: rgba(255,255,255,0.02);
+  }
+
+  .blacklist-page-container .imei-cell {
+    font-family: 'Courier New', monospace;
+    font-weight: 600;
+    color: var(--danger);
+    letter-spacing: 1px;
+  }
+
+  .blacklist-page-container .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .blacklist-page-container .status-active {
+    background: rgba(239,68,68,0.15);
+    color: var(--danger);
+  }
+
+  .blacklist-page-container .status-recovered {
+    background: rgba(16,185,129,0.15);
+    color: var(--success);
+  }
+
+  .blacklist-page-container .action-btns {
+    display: flex;
+    gap: 6px;
+  }
+
+  .blacklist-page-container .action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border);
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+  }
+
+  .blacklist-page-container .action-btn:hover {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .blacklist-page-container .action-btn.delete:hover {
+    background: var(--danger);
+    border-color: var(--danger);
+  }
+
+  /* Empty State */
+  .blacklist-page-container .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted, var(--text-secondary));
+  }
+
+  .blacklist-page-container .empty-state .icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+    opacity: 0.5;
+  }
+
+  .blacklist-page-container .empty-state h3 {
+    font-size: 18px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+
+  /* Modal */
+  .blacklist-page-container .bl-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+  }
+
+  .blacklist-page-container .bl-modal.active {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .blacklist-page-container .modal-content {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    width: 90%;
+    max-width: 500px;
+    padding: 24px;
+  }
+
+  .blacklist-page-container .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .blacklist-page-container .modal-header h2 {
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .blacklist-page-container .modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: none;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  .blacklist-page-container .modal-close:hover {
+    background: var(--danger);
+    color: white;
+  }
+
+  .blacklist-page-container .form-group {
+    margin-bottom: 16px;
+  }
+
+  .blacklist-page-container .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  .blacklist-page-container .form-group input,
+  .blacklist-page-container .form-group textarea,
+  .blacklist-page-container .form-group select {
+    width: 100%;
+    padding: 12px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm, 8px);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+  }
+
+  .blacklist-page-container .form-group input:focus,
+  .blacklist-page-container .form-group textarea:focus,
+  .blacklist-page-container .form-group select:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .blacklist-page-container .form-group textarea {
+    min-height: 80px;
+    resize: vertical;
+  }
+
+  .blacklist-page-container .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .blacklist-page-container .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+
+<div class="blacklist-page-container">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-title">
+      <span class="icon">🚫</span>
+      <h1>البلاك ليست - الأجهزة المسروقة</h1>
+    </div>
+    <div class="page-stats">
+      <div class="stat-card">
+        <div class="value" id="totalCount">0</div>
+        <div class="label">إجمالي المسجل</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" id="activeCount">0</div>
+        <div class="label">نشط</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions Bar -->
+  <div class="actions-bar">
+    <div class="search-box">
+      <span>🔍</span>
+      <input type="text" id="searchInput" placeholder="بحث بالـ IMEI أو اسم الجهاز أو المالك..." oninput="searchBlacklist()">
+    </div>
+    <button class="btn btn-primary" onclick="openAddModal()">
+      <span>➕</span>
+      <span>إضافة جهاز</span>
+    </button>
+    <button class="btn btn-secondary" onclick="loadBlacklist()">
+      <span>🔄</span>
+      <span>تحديث</span>
+    </button>
+  </div>
+
+  <!-- Table -->
+  <div class="table-container wh-table-wrap">
+    <table class="wh-table">
+      <thead>
+        <tr>
+          <th>IMEI</th>
+          <th>الجهاز</th>
+          <th>المالك</th>
+          <th>الهاتف</th>
+          <th>السبب</th>
+          <th>تاريخ البلاغ</th>
+          <th>الحالة</th>
+          <th>إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="blacklistTable">
+      </tbody>
+    </table>
+    <!-- سقف معلَن: البحث بيفلتر الجدول بصمت، فالمستخدم لازم يعرف
+         إنه بيبص على جزء مش الكل. نفس نمط `#activityCap` في users. -->
+    <div id="blacklistCap" class="tools-cap" style="display:none;"></div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <div class="icon">🚫</div>
+      <h3>لا توجد أجهزة في البلاك ليست</h3>
+      <p>أضف أجهزة مسروقة للتتبع والتحذير</p>
+    </div>
+  </div>
+
+  <!-- Add/Edit Modal -->
+  <div class="bl-modal" id="addModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2><span>🚫</span> إضافة جهاز للبلاك ليست</h2>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <form id="blacklistForm" onsubmit="saveBlacklist(event)">
+        <input type="hidden" id="editId">
+
+        <div class="form-group">
+          <label>رقم IMEI *</label>
+          <input type="text" id="imei" required placeholder="أدخل رقم IMEI (15 رقم)">
+        </div>
+
+        <div class="form-group">
+          <label>اسم الجهاز</label>
+          <input type="text" id="deviceName" placeholder="مثال: iPhone 15 Pro Max">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>اسم المالك</label>
+            <input type="text" id="ownerName" placeholder="اسم صاحب الجهاز">
+          </div>
+          <div class="form-group">
+            <label>هاتف المالك</label>
+            <input type="text" id="ownerPhone" placeholder="رقم هاتف للتواصل">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>سبب البلاغ</label>
+          <select id="reason">
+            <option value="مسروق">مسروق</option>
+            <option value="مفقود">مفقود</option>
+            <option value="منهوب">منهوب</option>
+            <option value="نصب">نصب</option>
+            <option value="آخر">آخر</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>تاريخ البلاغ</label>
+          <input type="date" id="reportedDate">
+        </div>
+
+        <div class="form-group">
+          <label>ملاحظات</label>
+          <textarea id="notes" placeholder="أي ملاحظات إضافية..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-primary">
+            <span>💾</span>
+            <span>حفظ</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+window.init_blacklist = async function(params) {
+  let blacklistData = [];
+
+  async function loadBlacklist() {
+    try {
+      // 🔴 الراوت افتراضيًا بيرجّع **النشط بس** (`status || 'active'` في
+      //    db.js)، والصفحة كانت بتناديه بلا بارامتر. النتيجة: بادچ
+      //    «🟢 تم الاسترداد» مستحيل يظهر، وعدّاد «الإجمالي» بيساوي
+      //    «النشط» دايمًا. مقيس: 9 صفوف في القاعدة و**7 بس** بتوصل.
+      //    الراوت بيدعم `?status=all` أصلاً — نفس نمط إصلاح الأرشيف.
+      const res = await fetch('elos-db://blacklist?status=all');
+      if (!res.ok) throw new Error('فشل تحميل البيانات');
+
+      const data = await res.json();
+      blacklistData = data.blacklist || [];
+
+      renderTable(blacklistData);
+      updateStats();
+    } catch (error) {
+      console.error('Error loading blacklist:', error);
+      if (window.showToast) showToast('فشل تحميل البلاك ليست', 'error');
+    }
+  }
+
+  function updateBlacklistCap(shown) {
+    const cap = document.getElementById('blacklistCap');
+    if (!cap) return;
+    const total = blacklistData.length;
+    if (shown < total) {
+      cap.textContent = `معروض ${shown} من إجمالي ${total}`;
+      cap.style.display = 'block';
+    } else {
+      cap.style.display = 'none';
+    }
+  }
+
+  function renderTable(data) {
+    const tbody = document.getElementById('blacklistTable');
+    const emptyState = document.getElementById('emptyState');
+    updateBlacklistCap((data || []).length);
+
+    if (!data || data.length === 0) {
+      tbody.innerHTML = '';
+      emptyState.style.display = 'block';
+      return;
+    }
+
+    emptyState.style.display = 'none';
+
+    tbody.innerHTML = data.map(item => `
+      <tr>
+        <td class="imei-cell">${item.imei || '--'}</td>
+        <td>${item.device_name || '--'}</td>
+        <td>${item.owner_name || '--'}</td>
+        <td>${item.owner_phone || '--'}</td>
+        <td>${item.reason || '--'}</td>
+        <td>${item.reported_date ? new Date(item.reported_date).toLocaleDateString('ar-EG-u-nu-latn') : '--'}</td>
+        <td>
+          <span class="status-badge ${item.status === 'active' ? 'status-active' : 'status-recovered'}">
+            ${item.status === 'active' ? '🔴 نشط' : '🟢 تم الاسترداد'}
+          </span>
+        </td>
+        <td>
+          <div class="wh-menu">
+            <button class="wh-menu-btn" onclick="toggleWhRowMenu(event, this)" aria-label="إجراءات">⋯</button>
+            <div class="wh-menu-list">
+              <button onclick="closeWhRowMenus(); editItem(${item.id})">تعديل</button>
+              <button class="danger" onclick="closeWhRowMenus(); deleteItem(${item.id})">حذف</button>
+            </div>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function updateStats() {
+    const totalEl = document.getElementById('totalCount');
+    const activeEl = document.getElementById('activeCount');
+    if (totalEl) totalEl.textContent = blacklistData.length;
+    if (activeEl) activeEl.textContent = blacklistData.filter(x => x.status === 'active').length;
+  }
+
+  window.searchBlacklist = function() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+
+    if (!query) {
+      renderTable(blacklistData);
+      return;
+    }
+
+    const filtered = blacklistData.filter(item =>
+      (item.imei && item.imei.toLowerCase().includes(query)) ||
+      (item.device_name && item.device_name.toLowerCase().includes(query)) ||
+      (item.owner_name && item.owner_name.toLowerCase().includes(query)) ||
+      (item.owner_phone && item.owner_phone.includes(query))
+    );
+
+    renderTable(filtered);
+  };
+
+  window.openAddModal = function() {
+    document.getElementById('editId').value = '';
+    document.getElementById('blacklistForm').reset();
+    document.getElementById('reportedDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('addModal').classList.add('active');
+  };
+
+  window.closeModal = function() {
+    document.getElementById('addModal').classList.remove('active');
+  };
+
+  window.editItem = function(id) {
+    const item = blacklistData.find(x => x.id === id);
+    if (!item) return;
+
+    document.getElementById('editId').value = id;
+    document.getElementById('imei').value = item.imei || '';
+    document.getElementById('deviceName').value = item.device_name || '';
+    document.getElementById('ownerName').value = item.owner_name || '';
+    document.getElementById('ownerPhone').value = item.owner_phone || '';
+    document.getElementById('reason').value = item.reason || 'مسروق';
+    document.getElementById('reportedDate').value = item.reported_date ? item.reported_date.split('T')[0] : '';
+    document.getElementById('notes').value = item.notes || '';
+
+    document.getElementById('addModal').classList.add('active');
+  };
+
+  window.saveBlacklist = async function(e) {
+    e.preventDefault();
+
+    const editId = document.getElementById('editId').value;
+    const payload = {
+      imei: document.getElementById('imei').value.trim(),
+      device_name: document.getElementById('deviceName').value.trim(),
+      owner_name: document.getElementById('ownerName').value.trim(),
+      owner_phone: document.getElementById('ownerPhone').value.trim(),
+      reason: document.getElementById('reason').value,
+      reported_date: document.getElementById('reportedDate').value,
+      notes: document.getElementById('notes').value.trim()
+    };
+
+    if (!payload.imei) {
+      if (window.showToast) showToast('رقم IMEI مطلوب', 'error');
+      return;
+    }
+
+    try {
+      const url = editId ? `elos-db://blacklist/${editId}` : 'elos-db://blacklist';
+      const method = editId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'فشل الحفظ');
+      }
+
+      if (window.showToast) showToast(editId ? 'تم تحديث السجل بنجاح' : 'تم إضافة الجهاز للبلاك ليست', 'success');
+      closeModal();
+      loadBlacklist();
+    } catch (error) {
+      console.error('Save error:', error);
+      if (window.showToast) showToast(error.message, 'error');
+    }
+  };
+
+  window.deleteItem = async function(id) {
+    const confirmed = window.showConfirm
+      ? await showConfirm('هل أنت متأكد من حذف هذا السجل؟', 'حذف', 'إلغاء', 'danger')
+      : confirm('هل أنت متأكد من حذف هذا السجل؟');
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`elos-db://blacklist/${id}`, { method: 'DELETE' });
+
+      if (!res.ok) throw new Error('فشل الحذف');
+
+      if (window.showToast) showToast('تم حذف السجل بنجاح', 'success');
+      loadBlacklist();
+    } catch (error) {
+      console.error('Delete error:', error);
+      if (window.showToast) showToast('فشل حذف السجل', 'error');
+    }
+  };
+
+  window.loadBlacklist = loadBlacklist;
+
+  // Modal close on outside click
+  function onModalOutsideClick(e) {
+    if (e.target === document.getElementById('addModal')) closeModal();
+  }
+  document.getElementById('addModal')?.addEventListener('click', onModalOutsideClick);
+
+  // Store cleanup ref
+  window._blacklist_cleanup_refs = { onModalOutsideClick };
+
+  // Load data
+  await loadBlacklist();
+};
+
+window.cleanup_blacklist = function() {
+  // Remove event listener
+  if (window._blacklist_cleanup_refs) {
+    const modal = document.getElementById('addModal');
+    if (modal) modal.removeEventListener('click', window._blacklist_cleanup_refs.onModalOutsideClick);
+    delete window._blacklist_cleanup_refs;
+  }
+
+  // Clean up window functions
+  delete window.searchBlacklist;
+  delete window.openAddModal;
+  delete window.closeModal;
+  delete window.editItem;
+  delete window.saveBlacklist;
+  delete window.deleteItem;
+  delete window.loadBlacklist;
+};
+</script>
+

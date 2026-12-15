@@ -1,0 +1,151 @@
+{
+  "screenId": "SCREEN-015",
+  "originalSourceFilename": "expenses.html",
+  "originalSourcePath": "D:/elos-full/renderer/expenses.html",
+  "visibleScreenTitle": "قائمة المصروفات",
+  "navigationPath": "Sidebar → المصروفات",
+  "parentModule": "cash_ledger",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "قائمة المصروفات",
+      "التوزيع حسب الفئة"
+    ],
+    "forms": [],
+    "tableRows": [
+      0
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "fromDate",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "toDate",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "filterCategory",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "filterKind",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "searchInput",
+      "type": "text",
+      "placeholder": "وصف / فئة / مبلغ...",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "التاريخ",
+      "الفئة",
+      "النوع",
+      "الوصف",
+      "المبلغ",
+      "المحفظة",
+      "بواسطة",
+      "إجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "إضافة مصروف",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "",
+      "text": "المتكررة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "إدارة الرواتب",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "الفئات",
+      "cls": "btn btn-ghost"
+    },
+    {
+      "id": "",
+      "text": "Excel",
+      "cls": "btn btn-ghost"
+    },
+    {
+      "id": "",
+      "text": "PDF",
+      "cls": "btn btn-ghost"
+    },
+    {
+      "id": "",
+      "text": "اليوم",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "هذا الشهر",
+      "cls": "active"
+    },
+    {
+      "id": "",
+      "text": "الكل",
+      "cls": ""
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-إضافة-مصروف.png",
+    "011-modal-اليوم.png",
+    "012-modal-هذا-الشهر.png",
+    "013-modal-الكل.png",
+    "010-modal-إضافة-مصروف.png",
+    "011-modal-اليوم.png",
+    "012-modal-هذا-الشهر.png",
+    "013-modal-الكل.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "cash_ledger"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/expenses.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "expenses",
+    "routeConfig": {
+      "route": "expenses",
+      "title": "المصروفات",
+      "target": "./expenses.html",
+      "mode": "iframe",
+      "permissions": [
+        "cash_ledger"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

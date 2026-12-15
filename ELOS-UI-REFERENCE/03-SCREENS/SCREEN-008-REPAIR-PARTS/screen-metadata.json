@@ -1,0 +1,131 @@
+{
+  "screenId": "SCREEN-008",
+  "originalSourceFilename": "repair-parts.html",
+  "originalSourcePath": "D:/elos-full/renderer/repair-parts.html",
+  "visibleScreenTitle": "مخزن قطع الغيار",
+  "navigationPath": "Sidebar → مخزن قطع الغيار",
+  "parentModule": "inventory",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "مخزن قطع الغيار"
+    ],
+    "forms": [],
+    "tableRows": [
+      0
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "searchInput",
+      "type": "text",
+      "placeholder": "بحث بالاسم، الفئة، اللون، أو SKU...",
+      "name": ""
+    },
+    {
+      "id": "fCategory",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fBrand",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fColor",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fStock",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "selectAll",
+      "type": "checkbox",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "",
+      "الاسم ⇅",
+      "الفئة ⇅",
+      "الماركة ⇅",
+      "اللون ⇅",
+      "SKU ⇅",
+      "سعر التكلفة ⇅",
+      "سعر البيع ⇅",
+      "الكمية ⇅",
+      "الحد الأدنى ⇅",
+      "الحالة",
+      "الإجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "btnRpBulkAdd",
+      "text": "أصناف متعددة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "btnAddPart",
+      "text": "إضافة قطعة",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": "wh-row-btn"
+    },
+    {
+      "id": "btnResetFilters",
+      "text": "",
+      "cls": "btn btn-secondary btn-sm"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-إضافة-قطعة.png",
+    "010-modal-إضافة-جهاز.png",
+    "011-modal-إضافة-متعددة.png",
+    "012-modal-عرض-الكل.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "inventory"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/repair-parts.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "repair-parts",
+    "routeConfig": {
+      "route": "repair-parts",
+      "title": "مخزن قطع الغيار",
+      "target": "./repair-parts.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

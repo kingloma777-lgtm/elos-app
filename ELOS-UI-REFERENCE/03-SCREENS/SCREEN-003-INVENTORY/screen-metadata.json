@@ -1,0 +1,161 @@
+{
+  "screenId": "SCREEN-003",
+  "originalSourceFilename": "inventory.html",
+  "originalSourcePath": "D:/elos-full/renderer/inventory.html",
+  "visibleScreenTitle": "مخزون الأجهزة",
+  "navigationPath": "Sidebar → مخزون الأجهزة",
+  "parentModule": "inventory",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "مخزون الأجهزة"
+    ],
+    "forms": [],
+    "tableRows": [
+      0
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "qText",
+      "type": "text",
+      "placeholder": "بحث سريع (موديل، سعة، IMEI، باركود، نوع)...",
+      "name": ""
+    },
+    {
+      "id": "qImei",
+      "type": "text",
+      "placeholder": "بحث بالـIMEI...",
+      "name": ""
+    },
+    {
+      "id": "fType",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fRam",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fCondition",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "fStatus",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "selectAllDevices",
+      "type": "checkbox",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "",
+      "#",
+      "النوع",
+      "الموديل",
+      "السعة",
+      "الرام",
+      "اللون",
+      "🏷️ الباركود",
+      "IMEI",
+      "الحالة",
+      "التكلفة",
+      "سعر البيع",
+      "المخزون",
+      "إجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "openAddModal",
+      "text": "إضافة جهاز",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "",
+      "text": "إضافة متعددة",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": "wh-row-btn"
+    },
+    {
+      "id": "btnFilter",
+      "text": "تطبيق",
+      "cls": "btn btn-primary btn-sm"
+    },
+    {
+      "id": "btnReset",
+      "text": "",
+      "cls": "btn btn-secondary btn-sm"
+    },
+    {
+      "id": "btnShowAll",
+      "text": "عرض الكل",
+      "cls": "btn btn-secondary btn-sm"
+    },
+    {
+      "id": "",
+      "text": "📋 تفصيلي",
+      "cls": "active"
+    },
+    {
+      "id": "",
+      "text": "📦 مجمّع بالصنف",
+      "cls": ""
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-إضافة-جهاز.png",
+    "011-modal-إضافة-متعددة.png",
+    "012-modal-عرض-الكل.png",
+    "010-modal-إضافة-جهاز.png",
+    "011-modal-إضافة-متعددة.png",
+    "012-modal-عرض-الكل.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "inventory"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/inventory.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "inventory",
+    "routeConfig": {
+      "route": "inventory",
+      "title": "مخزون الأجهزة",
+      "target": "./inventory.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

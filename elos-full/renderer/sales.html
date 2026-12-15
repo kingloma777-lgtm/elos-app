@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>مبيعات الأجهزة • ElOs Accounting</title>
+    <script>
+      // ⚡ تطبيق فوري للثيم - يمنع الوميض
+      (function(){var p=new URLSearchParams(location.search),t=p.get('theme')||localStorage.getItem('elos_theme')||localStorage.getItem('elos-theme')||'dark',h=document.documentElement;h.setAttribute('data-theme',t==='light'?'light':'dark');})();
+    </script>
+  <!-- 🔐 SESSION INJECTION - MUST BE FIRST! -->
+  <script src="session-inject.js"></script>
+  <script src="js/white-label.js"></script>
+  <script src="js/country.js"></script>
+  <script src="js/industry.js"></script>
+  <!-- 📱 SPA Mode Detection -->
+  <script src="spa-mode.js"></script>
+  <!-- 🌙 Theme Sync -->
+  <script src="theme-sync.js"></script>
+  <!-- 🔤 Font Scale Manager -->
+  <script src="js/font-scale-manager.js"></script>
+  <!-- 🔊 Shared Sound & Toast System -->
+  <script src="shared.js"></script>
+  <!-- إشعار نقطة البيع والخزينة بتغيّر المخزون/المحافظ (حذف بيعة/أرشفة جهاز) -->
+  <script src="js/wh-sync.js"></script>
+  <!-- 🎨 Design System Tokens (theme colors - MUST BE FIRST) -->
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/tokens-alias.css">
+  <!-- 🎨 Design System (component styles) -->
+  <link rel="stylesheet" href="styles/design-system.css">
+  <!-- 🎨 Theme Governance Layer (load LAST to override legacy styles) -->
+  <link rel="stylesheet" href="styles/theme-fixes.css">
+  <!-- 📏 Font Sizes - تحسين أحجام الخطوط -->
+  <link rel="stylesheet" href="styles/font-sizes.css">
+  <!-- شارة الفرع المشتركة (المخازن + الصيانة + المبيعات) -->
+  <link rel="stylesheet" href="styles/branch-chip.css">
+  <!-- 🔘 القالب الموحّد — نفس عائلة المخازن بالظبط -->
+  <link rel="stylesheet" href="styles/warehouse-unified.css">
+  <link rel="stylesheet" href="styles/kpi-strip.css">
+  <link rel="stylesheet" href="styles/warehouse.css">
+  <!-- امتداد صغير للسجلات (حالة العملية، صف المرتجع، الكارت المطوي) -->
+  <link rel="stylesheet" href="styles/ledger.css">
+  <!-- 🎯 أيقونات lucide (لوكال — مفيش CDN) -->
+  <script src="icons/lucide.min.js"></script>
+  <script src="js/lucide-init.js"></script>
+  <!-- 📒 مودال «سجل الصنف» المشترك (بيحقن ماركبه في body لوحده) -->
+  <script src="js/item-ledger.js"></script>
+
+    <style>
+      /* ═══════════════════════════════════════════════════════
+         الصفحة بقت على قالب المخازن (Phase 2):
+           warehouse.css      → wh-wrap/wh-head/wh-toolbar/wh-table/
+                                wh-row-actions/wh-menu/wh-empty + المودالات
+           kpi-strip.css      → شريط المؤشرات
+           ledger.css         → حالة العملية + صف المرتجع + الكارت المطوي
+
+         اللي فضل هنا هو **بس** اللي مالوش مقابل في القالب:
+         تفاصيل مودال البيعة (الرندرر في sales.js بيولّد .detail-*)،
+         القائمة السياقية، والأنيميشن اللي الصفوف والمودال بيستخدموه.
+         اتشال ~1150 سطر كانوا بيعيدوا تعريف الهيدر والشريط الجانبي
+         والجدول والأزرار والبادچات — كلهم في القالب دلوقتي.
+         ═══════════════════════════════════════════════════════ */
+
+      /* ═══════════════════════════════════════
+         📋 SALE DETAILS STYLING
+         ═══════════════════════════════════════ */
+      .detail-section {
+        margin-bottom: 16px;
+      }
+
+      .detail-section-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .detail-item {
+        background: var(--bg-primary);
+        border-radius: 8px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+      }
+
+      .detail-item.full-width {
+        grid-column: 1 / -1;
+      }
+
+      .detail-item-label {
+        font-size: 9px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+
+      .detail-item-value {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+
+      .detail-item-value.large {
+        font-size: 18px;
+        font-weight: 800;
+      }
+
+      .detail-item-value.success {
+        color: var(--success);
+      }
+
+      .detail-item-value.warning {
+        color: var(--warning);
+      }
+
+      .detail-item-value.danger {
+        color: var(--danger);
+      }
+
+      .detail-item-value.mono {
+        font-family: ui-monospace, 'SF Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+      }
+
+      .detail-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 12px 0;
+      }
+
+      .detail-header {
+        text-align: center;
+        padding: 12px;
+        background: linear-gradient(135deg, rgba(59,130,246,0.1) 0%, rgba(168,85,247,0.1) 100%);
+        border-radius: 10px;
+        margin-bottom: 16px;
+        border: 1px solid rgba(59,130,246,0.2);
+      }
+
+      .detail-header-number {
+        font-size: 28px;
+        font-weight: 900;
+        background: linear-gradient(135deg, var(--accent) 0%, var(--purple) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      .btn-danger {
+        background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+        border: none;
+        border-radius: 8px;
+        padding: 10px 16px;
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .btn-danger:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(239,68,68,0.4);
+      }
+
+      /* Checkbox styling */
+      input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+        accent-color: var(--accent);
+      }
+
+      /* ═══════════════════════════════════════
+         🖱️ CONTEXT MENU
+         ═══════════════════════════════════════ */
+      .context-menu {
+        display: none;
+        position: fixed;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        z-index: 10000;
+        min-width: 150px;
+      }
+
+      .context-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        cursor: pointer;
+        border-radius: 6px;
+        font-size: 13px;
+        color: var(--text-primary);
+        transition: all 0.2s ease;
+      }
+
+      .context-menu-item:hover {
+        background: var(--accent);
+        color: white;
+      }
+
+      .context-menu-item .icon {
+        font-size: 16px;
+      }
+
+      /* ═══════════════════════════════════════
+         🎬 ANIMATIONS
+         ═══════════════════════════════════════ */
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+
+      @keyframes slideUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+
+      /* 🪟 عقد فتح/قفل المودال اتنقل لـ styles/ledger.css في Phase 3 —
+         نفس الفخ ظهر تاني في صفحة الإكسسوارات، فبقى في ملف واحد
+         تاخده الأربع صفحات بدل ما يتكرر. */
+
+      /* ═══════════════════════════════════════
+         📄 هامش الصفحة داخل الـSPA
+         ═══════════════════════════════════════ */
+      .wh-wrap { padding: 14px 18px 24px; }
+
+      /* شريط الترقيم تحت الجدول — ظاهر دايمًا (مش بيستخبى لحد سكرول 40%) */
+      .led-pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+        padding: 8px 12px;
+        background: var(--bg-secondary, var(--card));
+        border: 1px solid var(--border, var(--line));
+        border-radius: 10px;
+        font-size: 12px;
+      }
+      .led-pager-info { color: var(--text-secondary, var(--muted)); font-variant-numeric: tabular-nums; }
+      .led-pager-controls { display: flex; align-items: center; gap: 6px; }
+      .led-pager select { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+  </head>
+  <body data-ledger-modals>
+    <!-- ═══════════════════════════════════════════════════════════
+         الهيدر القديم اتشال (Phase 2): كان جوّه `.header` اللي
+         spa-mode.js بيخفيه بـdisplay:none، يعني الـKPIs الأربعة كانت
+         بتتحسب وتتكتب في عناصر **مش بتظهر أصلاً**. نزلت جسم الصفحة
+         كـkpi-strip، ومعاها زرار الرجوع اللي كان بينقل من غير ?spa=1.
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="wh-wrap">
+      <div class="wh-head">
+        <div>
+          <h1 class="wh-title">
+            <span class="wh-ico"><i data-lucide="receipt"></i></span>
+            <span>مبيعات الأجهزة</span>
+          </h1>
+          <div class="wh-sub" id="pageSub">سجل عمليات بيع الأجهزة</div>
+        </div>
+
+        <div class="wh-head-actions">
+          <button class="btn btn-secondary" id="btnRefresh" title="تحديث البيانات">
+            <i data-lucide="refresh-cw"></i><span>تحديث</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- شريط المؤشرات — كل شريحة زرار بيفتح «الرقم جه منين».
+           المرتجعات شريحة مستقلة بتفلتر بالضغط (نفس نمط «تحت الحد الأدنى»
+           في المخازن) — كانت مدفونة في لوحة جانبية اسمها «إحصائيات سريعة». -->
+      <div class="kpi-strip">
+        <button class="kpi-chip wh-kpi" id="kpiCountChip" onclick="showKpiBreakdown('count')" title="اعرف الرقم جه منين">
+          <i data-lucide="list"></i>
+          <span>العمليات</span>
+          <strong id="kCount">—</strong>
+        </button>
+        <span class="kpi-sep"></span>
+        <button class="kpi-chip wh-kpi kpi-chip--revenue" id="kpiTotalChip" onclick="showKpiBreakdown('total')" title="اعرف الرقم جه منين">
+          <i data-lucide="wallet"></i>
+          <span>الإجمالي</span>
+          <strong id="kTotal">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </button>
+        <span class="kpi-sep"></span>
+        <button class="kpi-chip wh-kpi kpi-chip--profit" id="kpiProfitChip" onclick="showKpiBreakdown('profit')" title="اعرف الرقم جه منين">
+          <i data-lucide="trending-up"></i>
+          <span>صافي الربح</span>
+          <strong id="kProfit">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </button>
+        <span class="kpi-sep"></span>
+        <button class="kpi-chip wh-kpi" id="kpiAvgChip" onclick="showKpiBreakdown('avg')" title="اعرف الرقم جه منين">
+          <i data-lucide="divide"></i>
+          <span>متوسط البيعة</span>
+          <strong id="kAvg">—</strong>
+          <span class="kpi-cur">ج.م</span>
+        </button>
+        <span class="kpi-sep" id="kpiReturnsSep" style="display:none;"></span>
+        <button class="kpi-chip kpi-chip--alert wh-kpi is-empty" id="kpiReturnsChip"
+                onclick="filterReturnedOnly()" title="اعرض المرتجعات بس">
+          <i data-lucide="rotate-ccw"></i>
+          <span>مرتجعات</span>
+          <strong id="kReturns">0</strong>
+        </button>
+      </div>
+
+      <!-- شريط الأدوات — **بحث واحد** بدل الاتنين اللي كانوا في الصفحة
+           (خانة في الشريط الجانبي بتفلتر server-side، وخانة فوق الجدول
+           بتفلتر في الكلاينت — المستخدم ماكانش يعرف أنهي واحدة بتعمل إيه).
+           الفلاتر بقت أفقية جنبها بدل لوحة جانبية. -->
+      <div class="wh-toolbar">
+        <div class="wh-search">
+          <span class="wh-search-ico"><i data-lucide="search"></i></span>
+          <input type="text" id="q" placeholder="بحث بالموديل، النوع، العميل، IMEI، أو رقم البيعة..." autocomplete="off">
+        </div>
+
+        <select id="fPeriod" title="الفترة">
+          <option value="today">اليوم</option>
+          <option value="week">آخر أسبوع</option>
+          <option value="month" selected>هذا الشهر</option>
+          <option value="30days">آخر 30 يوم</option>
+          <option value="custom">فترة مخصصة…</option>
+        </select>
+
+        <input type="date" id="from" title="من تاريخ" style="display:none;">
+        <input type="date" id="to" title="إلى تاريخ" style="display:none;">
+
+        <select id="fType" title="نوع الجهاز">
+          <option value="">كل الأنواع</option>
+        </select>
+
+        <select id="fStatus" title="حالة العملية">
+          <option value="">كل الحالات</option>
+          <option value="completed">مكتمل</option>
+          <option value="returned">مرتجع</option>
+        </select>
+
+        <button class="btn btn-secondary btn-sm" id="btnResetFilters" title="مسح الفلاتر">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+
+        <span class="wh-count">النتائج: <strong id="resCount">—</strong></span>
+      </div>
+
+      <div class="wh-table-wrap">
+        <table class="wh-table" id="salesTable">
+          <thead>
+            <tr>
+              <th style="width:64px">#بيع</th>
+              <th>الجهاز</th>
+              <th>السعة</th>
+              <th style="width:80px">الرام</th>
+              <th class="num" style="width:120px">الصافي</th>
+              <th>العميل</th>
+              <th style="width:150px">التاريخ</th>
+              <th style="width:96px">الحالة</th>
+              <th class="wh-col-actions" style="width:132px">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="wh-empty" id="empty" style="display:none;">
+        <div class="wh-empty-ico"><i data-lucide="receipt"></i></div>
+        <div class="wh-empty-title">مفيش مبيعات مطابقة</div>
+        <div class="wh-empty-hint">جرّب توسّع الفترة أو امسح الفلاتر.</div>
+      </div>
+
+      <!-- الترقيم — ظاهر دايمًا. قبل كده كان بيستخبى لحد ما تعمل سكرول 40%. -->
+      <div class="led-pager" id="pager" style="display:none;">
+        <span class="led-pager-info" id="pagerInfo">—</span>
+        <div class="led-pager-controls">
+          <button class="btn btn-secondary btn-sm" id="pagerPrev" title="السابق">
+            <i data-lucide="chevron-right"></i>
+          </button>
+          <span class="led-pager-info" id="pagerPage">—</span>
+          <button class="btn btn-secondary btn-sm" id="pagerNext" title="التالي">
+            <i data-lucide="chevron-left"></i>
+          </button>
+          <select id="pagerSize" title="عدد الصفوف في الصفحة">
+            <option value="25">25</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- «الأكثر مبيعًا» — كانت لوحة دايمة في الشريط الجانبي بتاخد عرض من
+           الجدول. قرار Phase 2: تفضل في الصفحة بس مطوية (التقارير مافيهاش
+           بديل ليها، فحذفها كان هيضيّع معلومة على المستخدم). -->
+      <details class="led-fold" id="bestSellersFold">
+        <summary>
+          <i data-lucide="flame"></i>
+          <span>الأكثر مبيعًا في الفترة</span>
+        </summary>
+        <div class="led-fold-body" id="bestSellers">
+          <div class="led-rank"><span class="led-rank-name">—</span></div>
+        </div>
+      </details>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         📄 SALE DETAILS MODAL
+         ───────────────────────────────────────
+         الهيكل اتظبط على اللي warehouse.css بيتوقعه
+         (modal-header / modal-body / modal-actions). قبل كده كان
+         .modal-content بيحتوي المحتوى مباشرة، والقاعدة
+         `.modal > .modal-content { padding: 0 !important }` كانت
+         هتلزق التفاصيل في حافة الصندوق.
+         ═══════════════════════════════════════ -->
+    <div id="saleModal" class="modal">
+      <div class="modal-content" id="printArea">
+        <div class="modal-header">
+          <h2 class="modal-title">
+            <i data-lucide="receipt"></i>
+            <span>تفاصيل عملية البيع</span>
+          </h2>
+          <button class="close-btn" id="btnClose" title="إغلاق" aria-label="إغلاق">×</button>
+        </div>
+        <div class="modal-body">
+          <div id="saleFields"></div>
+        </div>
+        <div class="modal-actions" id="saleModalActions">
+          <button class="btn btn-primary" id="btnPrint">
+            <i data-lucide="printer"></i><span>طباعة</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- تفكيك الرقم — «الرقم جه منين». برّه .wh-wrap عشان الـposition:fixed
+         ما يتأثرش بأي stacking context جوّه. -->
+    <div id="kpiBreakdownModal" class="modal" onclick="if(event.target===this) closeKpiBreakdown()">
+      <div class="modal-content" style="max-width:560px;">
+        <div class="modal-header">
+          <h2 class="modal-title" id="kpiBreakdownTitle">تفكيك الرقم</h2>
+          <button class="close-btn" onclick="closeKpiBreakdown()" title="إغلاق" aria-label="إغلاق">×</button>
+        </div>
+        <div class="modal-body" id="kpiBreakdownBody"></div>
+      </div>
+    </div>
+
+    <!-- 🔄 مودال المرتجع القديم اتشال (Phase 1): المسار الحي هو المكوّن الموحّد
+         js/inline-return.js عبر openSaleReturn() — بيدعم اختيار المحفظة
+         والتفرقة بين «راجع للمخزون» و«تالف»، واللي هنا ماكانش بيدعمهم. -->
+
+    <!-- Context Menu (Right Click) -->
+    <div id="contextMenu" class="context-menu">
+      <div class="context-menu-item" data-action="copy">
+        <span class="icon">📋</span>
+        <span>نسخ</span>
+      </div>
+      <div class="context-menu-item" data-action="cut" style="display: none;">
+        <span class="icon">✂️</span>
+        <span>قص</span>
+      </div>
+      <div class="context-menu-item" data-action="paste" style="display: none;">
+        <span class="icon">📄</span>
+        <span>لصق</span>
+      </div>
+    </div>
+
+    <script>
+      // ═══════════════════════════════════════
+      // 🖱️ CONTEXT MENU
+      // ═══════════════════════════════════════
+      const contextMenu = document.getElementById('contextMenu');
+      const copyItem = contextMenu.querySelector('[data-action="copy"]');
+      const cutItem = contextMenu.querySelector('[data-action="cut"]');
+      const pasteItem = contextMenu.querySelector('[data-action="paste"]');
+      let selectedInput = null;
+
+      document.addEventListener('contextmenu', (e) => {
+        const inputTarget = e.target.closest('input, textarea');
+        
+        if (inputTarget && inputTarget.type !== 'checkbox') {
+          e.preventDefault();
+          selectedInput = inputTarget;
+          
+          copyItem.style.display = 'flex';
+          cutItem.style.display = 'flex';
+          pasteItem.style.display = 'flex';
+          
+          contextMenu.style.display = 'block';
+          contextMenu.style.left = e.pageX + 'px';
+          contextMenu.style.top = e.pageY + 'px';
+        }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!contextMenu.contains(e.target)) {
+          contextMenu.style.display = 'none';
+          selectedInput = null;
+        }
+      });
+
+      copyItem?.addEventListener('click', async () => {
+        if (selectedInput) {
+          let textToCopy = '';
+          if (selectedInput.selectionStart !== selectedInput.selectionEnd) {
+            textToCopy = selectedInput.value.substring(selectedInput.selectionStart, selectedInput.selectionEnd);
+          } else {
+            textToCopy = selectedInput.value;
+          }
+          
+          if (textToCopy) {
+            try {
+              await navigator.clipboard.writeText(textToCopy);
+            } catch (err) {
+              console.error('Failed to copy:', err);
+            }
+          }
+        }
+        contextMenu.style.display = 'none';
+        selectedInput = null;
+      });
+
+      cutItem?.addEventListener('click', async () => {
+        if (selectedInput) {
+          let textToCut = '';
+          
+          if (selectedInput.selectionStart !== selectedInput.selectionEnd) {
+            textToCut = selectedInput.value.substring(selectedInput.selectionStart, selectedInput.selectionEnd);
+            selectedInput.value = selectedInput.value.substring(0, selectedInput.selectionStart) + 
+                                 selectedInput.value.substring(selectedInput.selectionEnd);
+          } else {
+            textToCut = selectedInput.value;
+            selectedInput.value = '';
+          }
+          
+          if (textToCut) {
+            try {
+              await navigator.clipboard.writeText(textToCut);
+            } catch (err) {
+              console.error('Failed to cut:', err);
+            }
+          }
+        }
+        contextMenu.style.display = 'none';
+        selectedInput = null;
+      });
+
+      pasteItem?.addEventListener('click', async () => {
+        if (selectedInput) {
+          try {
+            const text = await navigator.clipboard.readText();
+            
+            if (selectedInput.selectionStart !== selectedInput.selectionEnd) {
+              selectedInput.value = selectedInput.value.substring(0, selectedInput.selectionStart) + 
+                                   text + 
+                                   selectedInput.value.substring(selectedInput.selectionEnd);
+            } else {
+              const cursorPos = selectedInput.selectionStart;
+              selectedInput.value = selectedInput.value.substring(0, cursorPos) + 
+                                   text + 
+                                   selectedInput.value.substring(cursorPos);
+            }
+          } catch (err) {
+            console.error('Failed to paste:', err);
+          }
+        }
+        contextMenu.style.display = 'none';
+        selectedInput = null;
+      });
+
+      // ═══════════════════════════════════════
+      // 🔊 SOUND SYSTEM
+      // ═══════════════════════════════════════
+      const sounds = {
+        click: () => {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const oscillator = audioCtx.createOscillator();
+          const gainNode = audioCtx.createGain();
+          
+          oscillator.connect(gainNode);
+          gainNode.connect(audioCtx.destination);
+          
+          oscillator.frequency.value = 800;
+          oscillator.type = 'sine';
+          
+          gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+          
+          oscillator.start(audioCtx.currentTime);
+          oscillator.stop(audioCtx.currentTime + 0.1);
+        }
+      };
+
+      function playSound(type) {
+        if (localStorage.getItem('elos_sounds') === 'off') return;
+        try {
+          sounds[type]?.();
+        } catch (e) {
+          console.log('Sound disabled');
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const observer = new MutationObserver(() => {
+          document.querySelectorAll('.btn, .btn-ghost, .action-btn, .quick-filter-btn').forEach(el => {
+            if (!el.hasAttribute('data-sound-added')) {
+              el.setAttribute('data-sound-added', 'true');
+              el.addEventListener('click', () => playSound('click'));
+            }
+          });
+        });
+        
+        observer.observe(document.body, { childList: true, subtree: true });
+        
+        document.querySelectorAll('.btn, .btn-ghost, .quick-filter-btn').forEach(el => {
+          el.setAttribute('data-sound-added', 'true');
+          el.addEventListener('click', () => playSound('click'));
+        });
+      });
+    </script>
+
+    <!-- ═══════════════════════════════════════
+         📊 SALES SHARED UTILITIES
+         ═══════════════════════════════════════ -->
+    <script src="js/sales-constants.js"></script>
+    <script src="js/sales-shared.js"></script>
+    <script src="js/sales-error-handler.js"></script>
+    <script src="js/warehouse-handler.js" data-page-type="sales"></script>
+    <script src="./receipt-builder.js"></script>
+    <script src="js/inline-return.js"></script>
+    <script type="module" src="./sales.js"></script>
+  
+    
+  
+    <!-- ═══════════════════════════════════════
+         🏢 Company Name & Logo Update Script
+         ═══════════════════════════════════════ -->
+    <script>
+      // ⚡ تحديث العنوان فوراً
+      document.title = 'مبيعات الأجهزة • ElOs Accounting';
+      
+      (function() {
+        // متغيرات اسم الشركة واللوجو
+        let companyName = 'ELOS ACC SYSTEM';
+        let companyLogo = null;
+
+        // جلب البيانات من localStorage
+        async function loadCompanyData() {
+          try {
+            const saved = localStorage.getItem('appSettings');
+            if (saved) {
+              const settings = JSON.parse(saved);
+              
+              if (settings.companyName) {
+                companyName = settings.companyName;
+              }
+              if (settings.companyLogo) {
+                companyLogo = settings.companyLogo;
+              }
+              
+              updateHeaderLogo();
+            }
+          } catch (error) {
+            console.warn('[HEADER] Failed to load company data:', error);
+          }
+        }
+
+        // التحقق من النص العربي
+        function isArabic(text) {
+          return /[؀-ۿ]/.test(text);
+        }
+
+        // تحديث اللوجو والاسم في الهيدر
+        function updateHeaderLogo() {
+          // محاولة العثور على اللوجو - عدة احتمالات
+          const logoSvg = document.querySelector('.logo') || 
+                         document.querySelector('.hdr .logo') || 
+                         document.querySelector('header .logo') ||
+                         document.querySelector('.header .logo');
+          
+          // محاولة العثور على الاسم - عدة احتمالات
+          const companyNameEl = document.querySelector('.brand') || 
+                               document.querySelector('.hdr .brand') ||
+                               document.querySelector('.logo-text') ||
+                               document.querySelector('.header h1') ||
+                               document.querySelector('header h1');
+          
+          // تحديث اللوجو
+          if (logoSvg && companyLogo) {
+            const img = document.createElement('img');
+            img.src = companyLogo;
+            img.alt = companyName;
+            img.className = logoSvg.className;
+            img.style.width = '40px';
+            img.style.height = '40px';
+            img.style.objectFit = 'contain';
+            img.style.borderRadius = '8px';
+            img.style.filter = 'drop-shadow(0 2px 8px rgba(255, 255, 255, 0.15))';
+            logoSvg.replaceWith(img);
+          }
+          
+          // تحديث الاسم
+          if (companyNameEl) {
+            companyNameEl.textContent = companyName;
+            
+            // تطبيق خط عربي إذا لزم الأمر
+            if (isArabic(companyName)) {
+              companyNameEl.style.fontFamily = '"Tajawal", "Cairo", "Dubai", "Segoe UI", system-ui, sans-serif';
+              companyNameEl.style.letterSpacing = '0';
+            }
+          }
+        }
+
+        // الاستماع للتغييرات
+        window.addEventListener('storage', async (e) => {
+          if (e.key === 'appSettings') {
+            await loadCompanyData();
+          }
+        });
+
+        // تحميل البيانات عند بدء الصفحة
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', loadCompanyData);
+        } else {
+          loadCompanyData();
+        }
+      })();
+    </script>
+
+    <!-- ═══════════════════════════════════════
+         🔗 WAREHOUSE ID HANDLER (Now using unified handler)
+         ═══════════════════════════════════════ -->
+    <!-- Handled by warehouse-handler.js -->
+
+    <!-- 🏢 النسخة التانية من سكربت اللوجو اتشالت (Phase 1) — كانت بتعمل نفس
+         شغل السكربت اللي فوق بالحرف على نفس العناصر (#headerLogo/#headerCompanyName).
+         النسخة الباقية بتتحدث كمان لما الإعدادات تتغير (حدث storage).
+         بتتشال خالص مع الهيدر نفسه في مرحلة القالب. -->
+
+    <!-- ═══════════════════════════════════════
+         📄 FOOTER
+         ═══════════════════════════════════════ -->
+    <footer class="footer">
+      <span>Developed by ElOs | 4Accounting System © 2025</span>
+      <span class="arabic-text">نسخة محسّنة • واجهة حديثة</span>
+    </footer>
+  </body>
+</html>

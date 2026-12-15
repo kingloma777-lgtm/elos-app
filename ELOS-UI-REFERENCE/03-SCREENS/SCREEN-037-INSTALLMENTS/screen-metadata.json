@@ -1,0 +1,145 @@
+{
+  "screenId": "SCREEN-037",
+  "originalSourceFilename": "installments.html",
+  "originalSourcePath": "D:/elos-full/renderer/installments.html",
+  "visibleScreenTitle": "الأقساط",
+  "navigationPath": "Sidebar → الأقساط",
+  "parentModule": "sales",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [],
+    "forms": [],
+    "tableRows": []
+  },
+  "formsAndFields": [
+    {
+      "id": "dueSearch",
+      "type": "text",
+      "placeholder": "بحث بالاسم / الموبايل / الجهاز…",
+      "name": ""
+    }
+  ],
+  "tableColumns": [],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "متأخرات 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--overdue inst-kpi"
+    },
+    {
+      "id": "",
+      "text": "مستحق اليوم 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--today inst-kpi"
+    },
+    {
+      "id": "",
+      "text": "محصّل الشهر 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--collected inst-kpi"
+    },
+    {
+      "id": "",
+      "text": "المتبقي على العملاء 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--outstanding inst-kpi"
+    },
+    {
+      "id": "",
+      "text": "أرباح الفوايد 0.00 ج.م",
+      "cls": "kpi-chip kpi-chip--interest inst-kpi"
+    },
+    {
+      "id": "",
+      "text": "عقود نشطة 0",
+      "cls": "kpi-chip kpi-chip--active inst-kpi"
+    },
+    {
+      "id": "tabDue",
+      "text": "التحصيل",
+      "cls": "active"
+    },
+    {
+      "id": "tabList",
+      "text": "العقود",
+      "cls": ""
+    },
+    {
+      "id": "tabNew",
+      "text": "عقد جديد",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "؟",
+      "cls": "inst-help-btn"
+    },
+    {
+      "id": "",
+      "text": "",
+      "cls": "inst-icon-btn"
+    },
+    {
+      "id": "",
+      "text": "متأخر 0",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "مستحق اليوم 0",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "الأسبوع الجاي 0",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "الشهر الجاي 0",
+      "cls": ""
+    },
+    {
+      "id": "",
+      "text": "الكل 0",
+      "cls": "active"
+    },
+    {
+      "id": "",
+      "text": "✕",
+      "cls": "btn-clear"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-مستحق-اليوم-0-00-ج-م.png",
+    "011-modal-محصّل-الشهر-0-00-ج-م.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "sales"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/installments.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "installments",
+    "routeConfig": {
+      "route": "installments",
+      "title": "الأقساط",
+      "target": "./installments.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

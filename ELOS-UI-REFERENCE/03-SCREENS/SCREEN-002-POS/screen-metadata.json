@@ -1,0 +1,189 @@
+{
+  "screenId": "SCREEN-002",
+  "originalSourceFilename": "pos.html",
+  "originalSourcePath": "D:/elos-full/renderer/pos.html",
+  "visibleScreenTitle": "سلة المشتريات 0",
+  "navigationPath": "Sidebar → نقطة البيع",
+  "parentModule": "sales",
+  "availableTabs": [],
+  "mainUiComponents": {
+    "headings": [
+      "سلة المشتريات 0"
+    ],
+    "forms": [],
+    "tableRows": []
+  },
+  "formsAndFields": [
+    {
+      "id": "q",
+      "type": "text",
+      "placeholder": "ابحث بالموديل أو IMEI...",
+      "name": ""
+    },
+    {
+      "id": "cond",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [],
+  "buttonsAndActions": [
+    {
+      "id": "tabDevices",
+      "text": "الأجهزة 0",
+      "cls": "inventory-tab active"
+    },
+    {
+      "id": "tabAccessories",
+      "text": "الإكسسوارات 0",
+      "cls": "inventory-tab accessories"
+    },
+    {
+      "id": "tabRepairParts",
+      "text": "قطع الغيار 0",
+      "cls": "inventory-tab repair-parts"
+    },
+    {
+      "id": "priceModeToggle",
+      "text": "التسعير: قطاعي",
+      "cls": "price-mode-toggle"
+    },
+    {
+      "id": "",
+      "text": "الكل",
+      "cls": "filter-btn active"
+    },
+    {
+      "id": "",
+      "text": "Apple",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Samsung",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Oppo",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Xiaomi",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Realme",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Vivo",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Huawei",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "Nokia",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "",
+      "text": "أخرى",
+      "cls": "filter-btn"
+    },
+    {
+      "id": "btnProfitToggle",
+      "text": "الأرباح",
+      "cls": "profit-toggle-btn"
+    },
+    {
+      "id": "btnHold",
+      "text": "تعليق",
+      "cls": "quick-btn"
+    },
+    {
+      "id": "btnLoadHeld",
+      "text": "معلقة",
+      "cls": "quick-btn"
+    },
+    {
+      "id": "btnQuickReturn",
+      "text": "مرتجع",
+      "cls": "quick-btn"
+    },
+    {
+      "id": "btnHelp",
+      "text": "مساعدة",
+      "cls": "quick-btn"
+    },
+    {
+      "id": "btnClear",
+      "text": "مسح",
+      "cls": "quick-btn quick-btn--danger"
+    },
+    {
+      "id": "btnOpenCart",
+      "text": "إتمام البيع 0.00 ج.م",
+      "cls": "btn-checkout-main"
+    },
+    {
+      "id": "btnOpenCashDrawer",
+      "text": "درج الكاش 0 عملية • 0.00 ج.م",
+      "cls": "cart-footer-btn drawer"
+    },
+    {
+      "id": "btnOpenPosInvoices",
+      "text": "الفواتير آخر الفواتير",
+      "cls": "cart-footer-btn invoices"
+    }
+  ],
+  "modalsAndDialogs": [
+    {
+      "id": "btnOpenCashDrawer",
+      "cls": "cart-footer-btn drawer",
+      "text": "درج الكاش 0 عملية • 0.00 ج.م"
+    }
+  ],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "010-modal-تفاصيل-الشفت.png",
+    "010-modal-تفاصيل-الشفت.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "sales"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/pos.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "pos",
+    "routeConfig": {
+      "route": "pos",
+      "title": "نقطة البيع",
+      "target": "./pos.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

@@ -1,0 +1,657 @@
+<!-- branch-transfers.html - SPA Fragment Page -->
+<style>
+  .bxf-page { width: 100%; padding: 20px 28px; color: var(--text-primary); direction: rtl; }
+  .bxf-page * { box-sizing: border-box; }
+  .bxf-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .bxf-title { margin: 0; font-size: 25px; font-weight: 900; }
+  .bxf-sub { margin: 5px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .bxf-btn { border: 0; border-radius: 10px; padding: 10px 15px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; transition: .2s; }
+  .bxf-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+  .bxf-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .bxf-btn-primary { color: #fff; background: linear-gradient(135deg, var(--accent), #2563eb); }
+  .bxf-btn-secondary { color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); }
+  .bxf-btn-success { color: #fff; background: #059669; }
+  .bxf-btn-sm { padding: 7px 11px; font-size: 12px; }
+  .bxf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 1100px) { .bxf-grid { grid-template-columns: 1fr; } }
+  .bxf-panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .bxf-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 15px 18px; border-bottom: 1px solid var(--border); font-weight: 900; }
+  .bxf-count { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--bg-tertiary); color: var(--text-secondary); }
+  .bxf-count.warn { background: rgba(245,158,11,.18); color: #b45309; }
+  .bxf-list { max-height: 460px; overflow-y: auto; }
+  .bxf-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--border); }
+  .bxf-item:last-child { border-bottom: 0; }
+  .bxf-item-name { font-weight: 800; }
+  .bxf-item-meta { margin-top: 3px; color: var(--text-secondary); font-size: 12px; }
+  .bxf-empty { padding: 45px 20px; text-align: center; color: var(--text-secondary); }
+  .bxf-err { display: none; margin-bottom: 14px; padding: 12px 15px; border: 1px solid rgba(239,68,68,.4); border-radius: 10px; color: #ef4444; background: rgba(239,68,68,.1); font-weight: 700; }
+  .bxf-err.show { display: block; }
+  .bxf-note { position: fixed; z-index: 2100; left: 24px; bottom: 24px; max-width: 420px; padding: 13px 17px; border-radius: 12px; color: #fff; opacity: 0; transform: translateY(15px); pointer-events: none; transition: .22s; box-shadow: 0 12px 35px rgba(0,0,0,.35); }
+  .bxf-note.show { opacity: 1; transform: translateY(0); }
+  .bxf-note.success { background: #047857; }
+  .bxf-note.error { background: #b91c1c; }
+  .bxf-note.warning { background: #b45309; }
+  .bxf-modal { display: none; position: fixed; inset: 0; z-index: 2000; padding: 20px; align-items: center; justify-content: center; background: rgba(0,0,0,.72); backdrop-filter: blur(7px); direction: rtl; }
+  .bxf-modal.show { display: flex; }
+  .bxf-card { width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: 22px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 16px; }
+  .bxf-field { margin-bottom: 14px; }
+  .bxf-field label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 12px; font-weight: 800; }
+  .bxf-field select, .bxf-field input {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px;
+    background: var(--bg-tertiary); color: var(--text-primary); font: inherit; font-size: 13px;
+  }
+  .bxf-actions { display: flex; gap: 9px; margin-top: 18px; }
+  .bxf-search { position: relative; margin-bottom: 8px; }
+  .bxf-field .bxf-search input { padding-left: 74px; }
+  .bxf-search span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 800; color: var(--text-secondary); pointer-events: none; }
+  .bxf-btn-danger { color: #ef4444; background: transparent; border: 1px solid #ef4444; }
+  .bxf-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
+  .bxf-pill.open { background: rgba(245,158,11,.18); color: #b45309; }
+  .bxf-pill.sent { background: rgba(59,130,246,.18); color: #1d4ed8; }
+  .bxf-pill.received { background: rgba(16,185,129,.18); color: #047857; }
+  .bxf-pill.declined, .bxf-pill.unavailable { background: rgba(239,68,68,.15); color: #b91c1c; }
+  .bxf-pill.cancelled { background: var(--bg-tertiary); color: var(--text-secondary); }
+  .bxf-row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .bxf-grid + .bxf-grid { margin-top: 18px; }
+</style>
+
+<div class="bxf-page" id="bxfPage">
+  <div class="bxf-head">
+    <div>
+      <h1 class="bxf-title">تحويلات الفروع</h1>
+      <p class="bxf-sub">إرسال بضاعة لفرع تاني، واستلام الوارد لفرعك</p>
+    </div>
+    <button class="bxf-btn bxf-btn-primary admin-only" id="bxfSendBtn" type="button">📦 إرسال شحنة</button>
+  </div>
+
+  <div class="bxf-err" id="bxfErr"></div>
+
+  <div class="bxf-grid">
+    <section class="bxf-panel">
+      <div class="bxf-panel-head">
+        <span>وارد لفرعك</span><span class="bxf-count" id="bxfInCount">—</span>
+        <button class="bxf-btn bxf-btn-success bxf-btn-sm" id="bxfRecvAll" type="button" style="display:none; margin-inline-start:auto;">استلام الكل</button>
+      </div>
+      <div class="bxf-list" id="bxfIn"><div class="bxf-empty">جاري التحميل…</div></div>
+    </section>
+
+    <section class="bxf-panel">
+      <div class="bxf-panel-head">
+        <span>في الطريق (بعتها ولسه ما اتستلمتش)</span><span class="bxf-count" id="bxfOutCount">—</span>
+      </div>
+      <div class="bxf-list" id="bxfOut"><div class="bxf-empty">جاري التحميل…</div></div>
+    </section>
+  </div>
+
+  <!-- 🔎 طلبات البضاعة بين الفروع (2026-09-21): فرع طلب صنف من عندك / طلبات فرعك -->
+  <div class="bxf-grid">
+    <section class="bxf-panel">
+      <div class="bxf-panel-head">
+        <span>📨 طلبات من فروع تانية (مستنية ردك)</span><span class="bxf-count" id="bxfReqInCount">—</span>
+      </div>
+      <div class="bxf-list" id="bxfReqIn"><div class="bxf-empty">جاري التحميل…</div></div>
+    </section>
+
+    <section class="bxf-panel">
+      <div class="bxf-panel-head">
+        <span>طلبات فرعك من الفروع التانية</span>
+        <span style="display:flex;gap:8px;align-items:center">
+          <button class="bxf-btn bxf-btn-secondary bxf-btn-sm" id="bxfReqSearchBtn" type="button">🔍 ابحث واطلب</button>
+          <span class="bxf-count" id="bxfReqOutCount">—</span>
+        </span>
+      </div>
+      <div class="bxf-list" id="bxfReqOut"><div class="bxf-empty">جاري التحميل…</div></div>
+    </section>
+  </div>
+</div>
+
+<div class="bxf-modal" id="bxfDeclineModal" aria-hidden="true">
+  <div class="bxf-card" role="dialog" aria-modal="true">
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:900">اعتذار عن طلب</h2>
+    <p style="margin:0 0 16px;color:var(--text-secondary);font-size:12.5px" id="bxfDeclineDesc"></p>
+    <div class="bxf-err" id="bxfDeclineErr"></div>
+    <div class="bxf-field">
+      <label for="bxfDeclineReason">السبب (هيظهر للفرع الطالب)</label><input type="text" id="bxfDeclineReason" placeholder="مثلاً: اتباع / محجوز لعميل">
+    </div>
+    <div class="bxf-actions">
+      <button class="bxf-btn bxf-btn-danger" id="bxfDeclineGo" type="button">تأكيد الاعتذار</button>
+      <button class="bxf-btn bxf-btn-secondary" id="bxfDeclineCancel" type="button">رجوع</button>
+    </div>
+  </div>
+</div>
+
+<div class="bxf-modal" id="bxfSendModal" aria-hidden="true">
+  <div class="bxf-card" role="dialog" aria-modal="true">
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:900">إرسال شحنة لفرع</h2>
+    <p style="margin:0 0 16px;color:var(--text-secondary);font-size:12.5px">
+      البضاعة هتخرج من مخزنك <b>فوراً</b> وتفضل مسؤوليتك لحد ما الفرع التاني يستلمها.
+    </p>
+    <div class="bxf-err" id="bxfSendErr"></div>
+    <!-- وضع تلبية طلب: الصنف والوجهة من الطلب نفسه — بيتحدد المخزن والكمية بس -->
+    <input type="hidden" id="bxfReqId" value="">
+    <div class="bxf-field" id="bxfReqDescField" style="display:none">
+      <label>الطلب</label>
+      <div id="bxfReqDesc" style="padding:10px 12px;border:1px dashed var(--border);border-radius:9px;font-size:13px;font-weight:700"></div>
+    </div>
+    <div class="bxf-field">
+      <label for="bxfWh">من مخزن</label><select id="bxfWh"></select>
+    </div>
+    <div class="bxf-field bxf-free-only">
+      <label for="bxfType">نوع الصنف</label>
+      <select id="bxfType">
+        <option value="accessory">إكسسوار</option>
+        <option value="device">جهاز</option>
+        <option value="device_sku">أجهزة بالصنف (عدد)</option>
+        <option value="repair_part">قطعة غيار</option>
+      </select>
+    </div>
+    <div class="bxf-field bxf-free-only">
+      <label for="bxfItem">الصنف</label>
+      <div class="bxf-search">
+        <input type="text" id="bxfItemSearch" autocomplete="off" placeholder="🔍 ابحث بالاسم أو الموديل أو الباركود أو الـIMEI…">
+        <span id="bxfItemCount"></span>
+      </div>
+      <select id="bxfItem"><option value="">اختار المخزن الأول…</option></select>
+    </div>
+    <div class="bxf-field">
+      <label for="bxfQty">الكمية</label><input type="number" id="bxfQty" min="1" value="1">
+    </div>
+    <div class="bxf-field bxf-free-only">
+      <label for="bxfBranch">للفرع</label><select id="bxfBranch"></select>
+    </div>
+    <div class="bxf-field">
+      <label for="bxfNotes">ملاحظات (اختياري)</label><input type="text" id="bxfNotes">
+    </div>
+    <div class="bxf-actions">
+      <button class="bxf-btn bxf-btn-primary" id="bxfSendGo" type="button">إرسال</button>
+      <button class="bxf-btn bxf-btn-secondary" id="bxfSendCancel" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="bxf-modal" id="bxfRecvModal" aria-hidden="true">
+  <div class="bxf-card" role="dialog" aria-modal="true">
+    <h2 style="margin:0 0 4px;font-size:18px;font-weight:900">استلام شحنة</h2>
+    <p style="margin:0 0 16px;color:var(--text-secondary);font-size:12.5px" id="bxfRecvDesc"></p>
+    <div class="bxf-err" id="bxfRecvErr"></div>
+    <div class="bxf-field">
+      <label for="bxfRecvWh">استلام في مخزن</label><select id="bxfRecvWh"></select>
+    </div>
+    <div class="bxf-actions">
+      <button class="bxf-btn bxf-btn-success" id="bxfRecvGo" type="button">تأكيد الاستلام</button>
+      <button class="bxf-btn bxf-btn-secondary" id="bxfRecvCancel" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div class="bxf-note" id="bxfNote"></div>
+
+<script>
+// ⚠️ اسم الراوت فيه شرطة (`branch-transfers`) وأسماء دوال JS مافيهاش شرطات،
+// فالتعيين بالأقواس المربعة. من غير كده الصفحة بتتحمّل و**مابتشتغلش** —
+// وده بالظبط اللي مسكه `scripts/verify-spa-pages.js`.
+window['init_branch-transfers'] = async function () {
+  const byId = (id) => document.getElementById(id);
+  const esc = (s) => window.escapeHtml ? window.escapeHtml(String(s ?? '')) : String(s ?? '');
+  const isAdmin = !!(window.currentUser && window.currentUser.role === 'admin');
+  let myBranch = null, warehouses = [], recvId = null;
+  // 📦 الشحنات الواردة الحالية — لـ«استلام الكل» (م6: أجهزة بالصنف = شحنة لكل جهاز)
+  let inRowsCache = [];
+
+  document.querySelectorAll('#bxfPage .admin-only').forEach(el => { el.style.display = isAdmin ? '' : 'none'; });
+
+  function note(msg, type, ms) {
+    const n = byId('bxfNote');
+    n.textContent = msg; n.className = 'bxf-note ' + (type || 'success') + ' show';
+    clearTimeout(window.__bxfNoteT);
+    window.__bxfNoteT = setTimeout(() => n.classList.remove('show'), ms || 4200);
+  }
+  // 🏷️ الباركود بيتنقل مع البضاعة — لو اضطر يتغير (الكود مستخدم في فرعنا) لازم ملصق جديد
+  const codeChangeLine = (name, r) => r && r.code_changed
+    ? `${name}: ${r.code && r.code.old_code ? r.code.old_code + ' ← ' : ''}${(r.code && r.code.new_code) || 'كود جديد'}` : null;
+  function err(el, msg) { el.textContent = msg || ''; el.classList.toggle('show', !!msg); }
+  function modal(id, open) { byId(id).classList.toggle('show', !!open); }
+
+  async function req(route, options) {
+    const res = await fetch(`elos-db://${route}`, Object.assign(
+      { headers: { 'Content-Type': 'application/json' } }, options || {}));
+    const raw = await res.text();
+    let data = null; try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
+    if (!res.ok) throw new Error((data && (data.error || data.message)) || `تعذّر الاتصال (${res.status})`);
+    return data;
+  }
+
+  const money = (v) => (Number(v) || 0).toLocaleString('ar-EG');
+  const TYPE_LABEL = { device: 'جهاز', accessory: 'إكسسوار', repair_part: 'قطعة غيار' };
+  const REQ_STATUS = {
+    open: 'مستني الرد', sent: 'اتبعت — في الطريق', received: 'اتستلمت', declined: 'اعتذروا',
+    cancelled: 'ملغي', unavailable: 'الصنف مش متاح',
+  };
+  let reqInRows = [], reqOutRows = [], declineId = null;
+  const reqLine = (r) => `${esc(r.item_name)}${r.item_details ? ' — ' + esc(r.item_details) : ''} × ${Number(r.quantity) || 1}`;
+
+  // ── 📨 طلبات من فروع تانية (مستنية ردنا) ────────────────────────
+  function renderReqIn(rows) {
+    reqInRows = rows;
+    byId('bxfReqInCount').textContent = rows.length;
+    byId('bxfReqInCount').className = 'bxf-count' + (rows.length ? ' warn' : '');
+    if (!rows.length) { byId('bxfReqIn').innerHTML = '<div class="bxf-empty">مفيش طلبات مستنية ردك</div>'; return; }
+    byId('bxfReqIn').innerHTML = rows.map(r => `
+      <div class="bxf-item">
+        <div>
+          <div class="bxf-item-name">${reqLine(r)}</div>
+          <div class="bxf-item-meta">من ${esc(r.from_branch_name || 'فرع')} · ${esc(r.requested_by || '')} · ${esc(r.created_at || '')}${r.notes ? ' · «' + esc(r.notes) + '»' : ''}</div>
+          ${r.effective_status === 'unavailable' ? '<div class="bxf-item-meta" style="color:#b91c1c;font-weight:800">⚠️ الصنف خرج من المخزن — اعتذر أو ابعت بديل يدوي</div>' : ''}
+        </div>
+        <div class="bxf-row-actions admin-only">
+          ${r.effective_status === 'open' ? `<button class="bxf-btn bxf-btn-success bxf-btn-sm" data-send-req="${r.id}" type="button">📦 ابعت</button>` : ''}
+          <button class="bxf-btn bxf-btn-danger bxf-btn-sm" data-decline-req="${r.id}" type="button">اعتذر</button>
+        </div>
+      </div>`).join('');
+    document.querySelectorAll('#bxfReqIn .admin-only').forEach(el => { el.style.display = isAdmin ? '' : 'none'; });
+  }
+
+  // ── طلبات فرعنا ──────────────────────────────────────────────────
+  function renderReqOut(rows) {
+    reqOutRows = rows;
+    const active = rows.filter(r => r.effective_status === 'open' || r.effective_status === 'sent');
+    byId('bxfReqOutCount').textContent = active.length;
+    byId('bxfReqOutCount').className = 'bxf-count' + (active.length ? ' warn' : '');
+    if (!rows.length) { byId('bxfReqOut').innerHTML = '<div class="bxf-empty">مفيش طلبات من فرعك — دوّر على صنف واطلبه</div>'; return; }
+    byId('bxfReqOut').innerHTML = rows.slice(0, 60).map(r => `
+      <div class="bxf-item">
+        <div>
+          <div class="bxf-item-name">${reqLine(r)}</div>
+          <div class="bxf-item-meta">من فرع ${esc(r.to_branch_name || 'فرع')} · ${esc(r.created_at || '')}${r.effective_status === 'declined' && r.reply_reason ? ' · السبب: ' + esc(r.reply_reason) : ''}</div>
+        </div>
+        <div class="bxf-row-actions">
+          <span class="bxf-pill ${esc(r.effective_status)}">${REQ_STATUS[r.effective_status] || esc(r.effective_status)}</span>
+          ${(r.effective_status === 'open' || r.effective_status === 'unavailable') ? `<button class="bxf-btn bxf-btn-danger bxf-btn-sm" data-cancel-req="${r.id}" type="button">إلغاء</button>` : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  async function loadRequests() {
+    try {
+      const [inc, out] = await Promise.all([req('branch-requests/incoming'), req('branch-requests/outgoing')]);
+      renderReqIn(Array.isArray(inc) ? inc : []);
+      renderReqOut(Array.isArray(out) ? out : []);
+    } catch (e) {
+      byId('bxfReqIn').innerHTML = `<div class="bxf-empty">${esc(e.message)}</div>`;
+    }
+    try { if (window.BranchReqBadge) window.BranchReqBadge.refresh(); } catch (_) {}
+  }
+
+  // وضع مودال الإرسال: حر (كل الخانات) / تلبية طلب (المخزن والكمية بس)
+  function setSendMode(request) {
+    byId('bxfReqId').value = request ? request.id : '';
+    byId('bxfReqDescField').style.display = request ? '' : 'none';
+    document.querySelectorAll('#bxfSendModal .bxf-free-only').forEach(el => { el.style.display = request ? 'none' : ''; });
+    if (request) {
+      byId('bxfReqDesc').textContent = `${TYPE_LABEL[request.item_type] || ''}: ${request.item_name}${request.item_details ? ' — ' + request.item_details : ''} · لفرع ${request.from_branch_name || ''}`;
+      byId('bxfQty').value = Number(request.quantity) || 1;
+      byId('bxfQty').readOnly = request.item_type === 'device';
+      byId('bxfNotes').value = '';
+    } else {
+      byId('bxfQty').readOnly = false;
+    }
+  }
+
+  // ── الوارد ────────────────────────────────────────────────────────
+  function renderIn(rows) {
+    inRowsCache = rows;
+    const allBtn = byId('bxfRecvAll');
+    if (allBtn) allBtn.style.display = (isAdmin && rows.length > 1) ? '' : 'none';
+    byId('bxfInCount').textContent = rows.length;
+    byId('bxfInCount').className = 'bxf-count' + (rows.length ? ' warn' : '');
+    if (!rows.length) { byId('bxfIn').innerHTML = '<div class="bxf-empty">مفيش شحنات مستنية استلام</div>'; return; }
+    byId('bxfIn').innerHTML = rows.map(r => `
+      <div class="bxf-item">
+        <div>
+          <div class="bxf-item-name">${esc(r.item_name)} × ${Number(r.quantity) || 1}</div>
+          <div class="bxf-item-meta">من ${esc(r.from_branch_name || 'فرع')} · ${esc(r.created_at || '')}</div>
+        </div>
+        <button class="bxf-btn bxf-btn-success bxf-btn-sm admin-only" data-recv="${r.id}"
+                data-name="${esc(r.item_name)}" type="button">استلام</button>
+      </div>`).join('');
+    document.querySelectorAll('#bxfIn .admin-only').forEach(el => { el.style.display = isAdmin ? '' : 'none'; });
+  }
+
+  // ── في الطريق ─────────────────────────────────────────────────────
+  function renderOut(d) {
+    const rows = (d && d.rows) || [];
+    byId('bxfOutCount').textContent = rows.length;
+    byId('bxfOutCount').className = 'bxf-count' + (rows.length ? ' warn' : '');
+    if (!rows.length) { byId('bxfOut').innerHTML = '<div class="bxf-empty">مفيش شحنات في الطريق</div>'; return; }
+    // القيمة الإجمالية مهمة: دي بضاعة خرجت من مخزنك ولسه مسؤوليتك
+    byId('bxfOut').innerHTML =
+      `<div class="bxf-item" style="background:var(--bg-tertiary)">
+         <div class="bxf-item-name">إجمالي قيمة اللي في الطريق</div>
+         <div class="bxf-item-name">${money(d.value)}</div>
+       </div>` +
+      rows.map(r => `
+      <div class="bxf-item">
+        <div>
+          <div class="bxf-item-name">${esc(r.item_name)} × ${Number(r.quantity) || 1}</div>
+          <div class="bxf-item-meta">إلى ${esc(r.to_branch_name || 'فرع')} · ${esc(r.created_at || '')}</div>
+        </div>
+        <div class="bxf-item-name">${money(r.total_value)}</div>
+      </div>`).join('');
+  }
+
+  async function loadAll() {
+    err(byId('bxfErr'), '');
+    try {
+      const [cur, inc, out, whs, brs] = await Promise.all([
+        req('branches/current'), req('branch-transfers/incoming'),
+        // 🔒 `branch_scope=me` صراحةً: التحويل والاستلام عمليات **فيزيائية
+        //    في مخازن فرع الجهاز** — مبدّل نطاق العرض («كل الفروع») مالوش
+        //    دعوة بيها. من غيرها مودال الاستلام كان بيعرض مخازن كل الفروع
+        //    والمدير يقدر «يستلم» في مخزن فرع تاني بالغلط.
+        req('branch-transfers/in-transit'), req('warehouses?branch_scope=me'), req('branches'),
+      ]);
+      myBranch = cur && Number(cur.branchId);
+      // ⚠️ الراوت بيرجّع `{ warehouses: [...] }` مش مصفوفة مباشرة. كنت بدوّر
+      //    على `data` بس، فالقايمة كانت بتطلع فاضية والشاشة تقول «مفيش مخازن»
+      //    والمخازن موجودة. الاستخراج هنا بيغطي الأشكال التلاتة.
+      warehouses = Array.isArray(whs) ? whs
+        : ((whs && (whs.warehouses || whs.data)) || []);
+      renderIn(Array.isArray(inc) ? inc : []);
+      renderOut(out);
+      await loadRequests();
+
+      byId('bxfWh').innerHTML = warehouses.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('')
+        || '<option value="">مفيش مخازن لفرعك</option>';
+      byId('bxfRecvWh').innerHTML = byId('bxfWh').innerHTML;
+      byId('bxfBranch').innerHTML = (Array.isArray(brs) ? brs : [])
+        .filter(b => Number(b.id) !== myBranch && Number(b.is_active) === 1)
+        .map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')
+        || '<option value="">مفيش فروع تانية</option>';
+    } catch (e) {
+      err(byId('bxfErr'), e.message);
+    }
+  }
+
+  // ── تحميل أصناف المخزن المختار ────────────────────────────────────
+  async function loadItems() {
+    const wh = byId('bxfWh').value, type = byId('bxfType').value;
+    const sel = byId('bxfItem');
+    if (!wh) { sel.innerHTML = '<option value="">مفيش مخزن</option>'; return; }
+    sel.innerHTML = '<option value="">جاري التحميل…</option>';
+    try {
+      let items = [];
+      if (type === 'device_sku') {
+        // 📦 الصنف (الشركة+الموديل+المساحة+الرام+الحالة) — الأقدم دخولاً بيتبعت الأول
+        const r = await req(`inventory-groups?warehouse_id=${wh}`);
+        items = (Array.isArray(r) ? r : [])
+          .map(g => ({ id: g.sku_key, label: `${g.type || ''} ${g.model || ''} ${g.storage || ''}${g.ram ? ' / ' + g.ram : ''} (متاح ${g.count})`.trim(),
+            extra: [g.condition, g.sku_code, g.code], codes: [g.sku_code, g.code] }));
+      } else if (type === 'device') {
+        // 🔎 كل أجهزة المخزن (مش أول 200) عشان البحث يلاقي أي جهاز
+        const r = await req(`inventory?warehouse_id=${wh}&status=in_stock&limit=100000`);
+        items = ((r && (r.data || r.items || r.rows)) || r || [])
+          .map(d => ({ id: d.id, label: `${d.type || ''} ${d.model || ''} ${d.storage || ''}${d.color ? ' · ' + d.color : ''}${d.imei1 ? ' · ' + d.imei1 : ''}`.trim(),
+            extra: [d.ram, d.condition, d.short_code, d.barcode, d.imei2], codes: [d.imei1, d.imei2, d.short_code, d.barcode] }));
+      } else if (type === 'accessory') {
+        // 🔎 من غير limit: الراوت بالـlimit بيقف عند 200 صنف فالقديم مايبانش في البحث
+        // 🏬 الراوت ده مابيفلترش بـwarehouse_id خالص (كان بيعرض إكسسوار من «مخزن
+        //    الأجهزة») — الفلترة هنا: الصنف في المخزن المختار، واللي من غير مخزن
+        //    (NULL) تبع مخزن الإكسسوار الرئيسي — نفس قاعدة mainWarehouseCond.
+        const w = warehouses.find(x => String(x.id) === String(wh));
+        const isMainAcc = !!w && w.type === 'accessories' && !Number(w.is_storage_only);
+        const r = await req(`accessories?warehouse_id=${wh}`);
+        items = ((r && (r.data || r.items || r.accessories)) || r || [])
+          .filter(a => (Number(a.quantity) || 0) > 0)
+          .filter(a => a.warehouse_id != null ? String(a.warehouse_id) === String(wh) : isMainAcc)
+          .map(a => ({ id: a.id, label: `${a.name} (متاح ${a.quantity})`,
+            extra: [a.brand, a.category, a.model, a.color, a.sku, a.short_code, a.barcode], codes: [a.barcode, a.short_code, a.sku] }));
+      } else {
+        // 🏬 من غير all=true: الراوت بيفلتر بالمخزن نفسه (والـNULL للمخزن الرئيسي)
+        const r = await req(`repair-parts?warehouse_id=${wh}`);
+        items = ((r && (r.data || r.items || r.parts)) || r || [])
+          .filter(p => (Number(p.qty) || 0) > 0)
+          .map(p => ({ id: p.id, label: `${p.name} (متاح ${p.qty})`,
+            extra: [p.category, p.compatible_models, p.sku, p.barcode, p.short_code], codes: [p.barcode, p.sku, p.short_code] }));
+      }
+      sendItems = items.map(i => ({ ...i, hay: normSearch([i.label].concat(i.extra || []).filter(Boolean).join(' ')),
+        codes: (i.codes || []).filter(Boolean).map(c => normSearch(c)) }));
+      renderItemOptions();
+    } catch (e) {
+      sendItems = [];
+      sel.innerHTML = '<option value="">تعذّر التحميل</option>';
+      byId('bxfItemCount').textContent = '';
+    }
+  }
+
+  // ── 🔎 البحث الذكي في أصناف الشحنة ─────────────────────────────────
+  //    كلمات متعددة بأي ترتيب (كلها لازم تتطابق)، أ/إ/آ = ا، ة = ه، ى = ي،
+  //    أرقام عربي = لاتيني، والكود/الباركود/الـIMEI المطابق بالظبط بييجي الأول
+  //    (السكانر بيكتب الكود ويدوس Enter → الصنف بيتختار والمؤشر يروح للكمية).
+  let sendItems = [];
+  function normSearch(v) {
+    return String(v ?? '').toLowerCase()
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+      .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/\s+/g, ' ').trim();
+  }
+  function filteredItems() {
+    const q = normSearch(byId('bxfItemSearch').value);
+    if (!q) return sendItems;
+    const tokens = q.split(' ');
+    const exact = [], rest = [];
+    sendItems.forEach(i => {
+      if (i.codes.includes(q)) exact.push(i);
+      else if (tokens.every(t => i.hay.includes(t))) rest.push(i);
+    });
+    return exact.concat(rest);
+  }
+  function renderItemOptions() {
+    const sel = byId('bxfItem'), prev = sel.value;
+    const q = byId('bxfItemSearch').value.trim();
+    const list = filteredItems();
+    sel.innerHTML = list.length
+      ? list.map(i => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join('')
+      : `<option value="">${q ? 'مفيش نتايج للبحث' : 'مفيش أصناف متاحة'}</option>`;
+    if (list.some(i => String(i.id) === prev)) sel.value = prev;
+    byId('bxfItemCount').textContent = q ? `${list.length} / ${sendItems.length}` : (sendItems.length ? String(sendItems.length) : '');
+  }
+  byId('bxfItemSearch').addEventListener('input', () => {
+    // أول نتيجة بتتختار تلقائي — اللي فوق هو الأقرب (المطابق بالكود الأول)
+    renderItemOptions();
+    const sel = byId('bxfItem');
+    if (byId('bxfItemSearch').value.trim() && sel.options.length) sel.selectedIndex = 0;
+  });
+  byId('bxfItemSearch').addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    if (byId('bxfItem').value) { byId('bxfQty').focus(); byId('bxfQty').select(); }
+  });
+
+  byId('bxfSendBtn').addEventListener('click', async () => {
+    if (!isAdmin) return;
+    err(byId('bxfSendErr'), '');
+    setSendMode(null);
+    byId('bxfItemSearch').value = '';
+    modal('bxfSendModal', true);
+    await loadItems();
+    byId('bxfItemSearch').focus();
+  });
+
+  // 📨 ابعت / اعتذر على طلب فرع تاني
+  byId('bxfReqIn').addEventListener('click', (ev) => {
+    const sendB = ev.target.closest('[data-send-req]');
+    const decB = ev.target.closest('[data-decline-req]');
+    if (!isAdmin || (!sendB && !decB)) return;
+    if (sendB) {
+      const r = reqInRows.find(x => String(x.id) === sendB.dataset.sendReq);
+      if (!r) return;
+      err(byId('bxfSendErr'), '');
+      setSendMode(r);
+      modal('bxfSendModal', true);
+      return;
+    }
+    const r = reqInRows.find(x => String(x.id) === decB.dataset.declineReq);
+    if (!r) return;
+    declineId = r.id;
+    byId('bxfDeclineDesc').textContent = `${r.item_name} — طلب من ${r.from_branch_name || 'فرع'}`;
+    byId('bxfDeclineReason').value = r.effective_status === 'unavailable' ? 'الصنف اتباع' : '';
+    err(byId('bxfDeclineErr'), '');
+    modal('bxfDeclineModal', true);
+  });
+  byId('bxfDeclineCancel').addEventListener('click', () => { declineId = null; modal('bxfDeclineModal', false); });
+  byId('bxfDeclineGo').addEventListener('click', async () => {
+    const btn = byId('bxfDeclineGo');
+    if (!declineId) return;
+    btn.disabled = true;
+    try {
+      await req(`branch-requests/${declineId}/decline`, { method: 'POST', body: JSON.stringify({ reason: byId('bxfDeclineReason').value.trim() || null }) });
+      modal('bxfDeclineModal', false); declineId = null;
+      note('اتبعت الاعتذار للفرع الطالب', 'success');
+      await loadRequests();
+    } catch (e) { err(byId('bxfDeclineErr'), e.message); }
+    finally { btn.disabled = false; }
+  });
+
+  // إلغاء طلب فرعنا
+  byId('bxfReqOut').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-cancel-req]');
+    if (!b) return;
+    const ok = typeof showConfirm === 'function' ? await showConfirm('إلغاء الطلب ده؟', 'إلغاء الطلب', 'رجوع', 'warning') : confirm('إلغاء الطلب؟');
+    if (!ok) return;
+    try {
+      await req(`branch-requests/${b.dataset.cancelReq}/cancel`, { method: 'POST', body: '{}' });
+      note('اتلغى الطلب', 'success');
+      await loadRequests();
+    } catch (e) { note(e.message, 'error'); }
+  });
+  byId('bxfReqSearchBtn').addEventListener('click', () => {
+    if (window.BranchSearch) window.BranchSearch.open({ tab: 'search' });
+    else note('مودال البحث مش محمّل — افتحه من المخزون أو نقطة البيع', 'error');
+  });
+  byId('bxfWh').addEventListener('change', loadItems);
+  byId('bxfType').addEventListener('change', () => { byId('bxfItemSearch').value = ''; loadItems(); });
+  byId('bxfSendCancel').addEventListener('click', () => modal('bxfSendModal', false));
+
+  byId('bxfSendGo').addEventListener('click', async () => {
+    const btn = byId('bxfSendGo');
+    err(byId('bxfSendErr'), '');
+    const reqId = Number(byId('bxfReqId').value) || null;
+    const body = reqId ? {
+      // 📨 تلبية طلب: الوجهة والصنف من الطلب (السيرفر بيقراهم من الطلب نفسه)
+      from_warehouse_id: Number(byId('bxfWh').value),
+      request_id: reqId,
+      quantity: Math.max(1, Number(byId('bxfQty').value) || 1),
+      notes: byId('bxfNotes').value.trim() || null,
+    } : {
+      from_warehouse_id: Number(byId('bxfWh').value),
+      to_branch_id: Number(byId('bxfBranch').value),
+      item_type: byId('bxfType').value,
+      item_id: Number(byId('bxfItem').value),
+      quantity: Math.max(1, Number(byId('bxfQty').value) || 1),
+      notes: byId('bxfNotes').value.trim() || null,
+    };
+    // 📦 أجهزة بالصنف: عدد من الصنف في طلب واحد (شحنة لكل جهاز، الكل مرة واحدة)
+    if (!reqId && byId('bxfType').value === 'device_sku') {
+      const skuBody = {
+        from_warehouse_id: Number(byId('bxfWh').value),
+        to_branch_id: Number(byId('bxfBranch').value),
+        sku_key: byId('bxfItem').value,
+        quantity: Math.max(1, Number(byId('bxfQty').value) || 1),
+        notes: byId('bxfNotes').value.trim() || null,
+      };
+      if (!skuBody.from_warehouse_id || !skuBody.to_branch_id || !skuBody.sku_key) { err(byId('bxfSendErr'), 'كمّل الخانات الأول'); return; }
+      btn.disabled = true;
+      try {
+        const r = await req('branch-transfers/send-sku', { method: 'POST', body: JSON.stringify(skuBody) });
+        modal('bxfSendModal', false);
+        note(`اتبعت ${r.count} × ${r.itemName || ''} — خرجوا من مخزنك وبقوا «في الطريق»`, 'success');
+        await loadAll();
+      } catch (e) { err(byId('bxfSendErr'), e.message); }
+      finally { btn.disabled = false; }
+      return;
+    }
+    if (!body.from_warehouse_id || (!reqId && (!body.to_branch_id || !body.item_id))) {
+      err(byId('bxfSendErr'), 'كمّل الخانات الأول'); return;
+    }
+    btn.disabled = true;
+    try {
+      const r = await req('branch-transfers/send', { method: 'POST', body: JSON.stringify(body) });
+      modal('bxfSendModal', false);
+      note(reqId
+        ? `اتبعت «${r.itemName || ''}» تلبيةً للطلب — الفرع الطالب هيشوفها «في الطريق»`
+        : `اتبعت: ${r.itemName || ''} — البضاعة خرجت من مخزنك وبقت «في الطريق»`, 'success');
+      await loadAll();
+    } catch (e) { err(byId('bxfSendErr'), e.message); }
+    finally { btn.disabled = false; }
+  });
+
+  byId('bxfIn').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-recv]');
+    if (!b || !isAdmin) return;
+    recvId = Number(b.dataset.recv);
+    byId('bxfRecvDesc').textContent = `${b.dataset.name} — هتدخل مخزن فرعك وتتشال من «في الطريق» عند الفرع اللي بعتها.`;
+    err(byId('bxfRecvErr'), '');
+    modal('bxfRecvModal', true);
+  });
+  byId('bxfRecvCancel').addEventListener('click', () => { recvId = null; modal('bxfRecvModal', false); });
+
+  // 📦 استلام الكل — كل الشحنات الواردة في نفس المخزن (كل شحنة بطلبها المعتاد)
+  byId('bxfRecvAll').addEventListener('click', () => {
+    if (!isAdmin || !inRowsCache.length) return;
+    recvId = 'ALL';
+    byId('bxfRecvDesc').textContent = `${inRowsCache.length} شحنة — هتدخل مخزن فرعك وتتشال من «في الطريق» عند الفروع اللي بعتتها.`;
+    err(byId('bxfRecvErr'), '');
+    modal('bxfRecvModal', true);
+  });
+
+  byId('bxfRecvGo').addEventListener('click', async () => {
+    const btn = byId('bxfRecvGo');
+    err(byId('bxfRecvErr'), '');
+    const wh = Number(byId('bxfRecvWh').value);
+    if (!recvId || !wh) { err(byId('bxfRecvErr'), 'اختار مخزن الاستلام'); return; }
+    btn.disabled = true;
+    // 📦 استلام الكل: شحنة شحنة — اللي فشل بيفضل في الوارد ويتقال عليه
+    if (recvId === 'ALL') {
+      let ok = 0; const fails = [], changed = [];
+      for (const r of inRowsCache.slice()) {
+        try {
+          const res = await req(`branch-transfers/${r.id}/receive`, { method: 'POST', body: JSON.stringify({ to_warehouse_id: wh }) });
+          ok++;
+          const line = codeChangeLine(r.item_name, res);
+          if (line) changed.push(line);
+        }
+        catch (e) { fails.push(`${r.item_name}: ${e.message}`); }
+      }
+      btn.disabled = false;
+      if (fails.length) err(byId('bxfRecvErr'), `اتستلم ${ok} — وفشل ${fails.length}: ${fails.slice(0, 3).join(' · ')}`);
+      else if (changed.length) { modal('bxfRecvModal', false); note(`تم استلام ${ok} شحنة. 🏷️ ${changed.length} باركود اتغيّر (الكود مستخدم عندك) — اطبعلهم ملصق جديد: ${changed.slice(0, 4).join(' · ')}${changed.length > 4 ? ' …' : ''}`, 'warning', 15000); }
+      else { modal('bxfRecvModal', false); note(`تم استلام ${ok} شحنة — دخلت مخزنك بنفس الباركود`, 'success'); }
+      recvId = null;
+      await loadAll();
+      return;
+    }
+    try {
+      const res = await req(`branch-transfers/${recvId}/receive`, { method: 'POST', body: JSON.stringify({ to_warehouse_id: wh }) });
+      const rowName = (inRowsCache.find(x => String(x.id) === String(recvId)) || {}).item_name || 'الصنف';
+      modal('bxfRecvModal', false);
+      recvId = null;
+      const line = codeChangeLine(rowName, res);
+      if (line) note(`تم الاستلام. 🏷️ الباركود اتغيّر لأن الكود مستخدم عندك — اطبع ملصق جديد (${line})`, 'warning', 15000);
+      else note('تم الاستلام — البضاعة دخلت مخزنك بنفس الباركود', 'success');
+      await loadAll();
+    } catch (e) { err(byId('bxfRecvErr'), e.message); }
+    finally { btn.disabled = false; }
+  });
+
+  await loadAll();
+  // تحديث دوري خفيف — الشحنات بتوصل من فرع تاني عبر المزامنة
+  window.__bxfTimer = setInterval(loadAll, 30000);
+};
+
+window['cleanup_branch-transfers'] = function () {
+  if (window.__bxfTimer) { clearInterval(window.__bxfTimer); window.__bxfTimer = null; }
+  clearTimeout(window.__bxfNoteT);
+};
+</script>
+

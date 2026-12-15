@@ -1,0 +1,1888 @@
+<!-- partners.html - SPA Fragment Page -->
+
+<style>
+  .partners-page-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 20px 28px;
+  }
+
+  .partners-page-container .btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .partners-page-container .btn:hover { transform: translateY(-2px); }
+  .partners-page-container .btn-primary {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover, #2563eb) 100%);
+    color: white;
+  }
+  .partners-page-container .btn-purple {
+    background: linear-gradient(135deg, var(--purple) 0%, #7c3aed 100%);
+    color: white;
+  }
+  .partners-page-container .btn-success {
+    background: linear-gradient(135deg, var(--success) 0%, #059669 100%);
+    color: white;
+  }
+  .partners-page-container .btn-danger {
+    background: linear-gradient(135deg, var(--danger) 0%, #dc2626 100%);
+    color: white;
+  }
+  .partners-page-container .btn-secondary {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .partners-page-container .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  .partners-page-container .wh-toolbar {
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+  .partners-page-container .wh-toolbar .btn { border-radius: 10px !important; }
+  .partners-page-container .wh-table th,
+  .partners-page-container .wh-table td { padding: 9px 12px; }
+  .partners-page-container .wh-table tbody tr { height: auto; }
+  .partners-page-container .shares-cell { max-width: 245px; }
+  .partners-page-container .partners-actions-head,
+  .partners-page-container .actions-cell {
+    width: 132px;
+    min-width: 132px;
+    max-width: 132px;
+  }
+  .partners-page-container .empty-state-icon svg { width: 42px; height: 42px; }
+
+  /* شرايح النِسَب — بديل الأربع أعمدة اللي كانت بتعرض 0.0% مكرر */
+  .partners-page-container .shares-cell { white-space: normal; line-height: 1.9; }
+  .partners-page-container .share-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(139,92,246,0.12);
+    border: 1px solid rgba(139,92,246,0.28);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .partners-page-container .empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-secondary);
+  }
+  .partners-page-container .empty-state-icon { font-size: 64px; margin-bottom: 20px; opacity: 0.5; }
+  .partners-page-container .empty-state p { font-size: 16px; }
+
+  /* Status Badges */
+  .partners-page-container .status-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .partners-page-container .type-badge.devices {
+    background: #1e3a8a;
+    color: #dbeafe;
+  }
+  .partners-page-container .type-badge.accessories {
+    background: #581c87;
+    color: #f3e8ff;
+  }
+  .partners-page-container .type-badge.both,
+  .partners-page-container .type-badge.repair_parts {
+    background: #164e63;
+    color: #cffafe;
+  }
+  .partners-page-container .type-badge.repairs {
+    background: #78350f;
+    color: #fef3c7;
+  }
+  .partners-page-container .type-badge.all {
+    background: #713f12;
+    color: #fef9c3;
+  }
+  .partners-page-container .type-badge.transfers {
+    background: #064e3b;
+    color: #d1fae5;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.devices {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.accessories {
+    background: #f3e8ff;
+    color: #581c87;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.both,
+  :root[data-theme="light"] .partners-page-container .type-badge.repair_parts {
+    background: #cffafe;
+    color: #164e63;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.repairs {
+    background: #fef3c7;
+    color: #78350f;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.all {
+    background: #fef9c3;
+    color: #713f12;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.transfers {
+    background: #d1fae5;
+    color: #064e3b;
+  }  .partners-page-container .status-badge.active { background: rgba(16,185,129,0.15); color: var(--success); }
+  .partners-page-container .status-badge.paused { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .partners-page-container .status-badge.ended { background: rgba(239,68,68,0.15); color: var(--danger); }
+
+  .partners-page-container .type-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .partners-page-container .type-badge.devices { background: rgba(59,130,246,0.15); color: var(--accent); }
+  .partners-page-container .type-badge.accessories { background: rgba(168,85,247,0.15); color: var(--purple); }
+  .partners-page-container .type-badge.both { background: rgba(6,182,212,0.15); color: var(--cyan); }
+  .partners-page-container .type-badge.repair_parts { background: rgba(6,182,212,0.2); color: var(--cyan); }
+  .partners-page-container .type-badge.repairs { background: rgba(245,158,11,0.2); color: var(--warning); }
+
+  /* Modal */
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal.show { display: flex; }
+
+  .modal .modal-content,
+  .modal > div {
+    background: var(--bg-secondary, #151921);
+    border: 1px solid var(--border, #2a3441);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 600px;
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: partnersSlideUp 0.3s ease;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100,116,139,0.3) transparent;
+  }
+  .modal .modal-content::-webkit-scrollbar,
+  .modal > div::-webkit-scrollbar {
+    width: 8px;
+  }
+  .modal .modal-content::-webkit-scrollbar-track,
+  .modal > div::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .modal .modal-content::-webkit-scrollbar-thumb,
+  .modal > div::-webkit-scrollbar-thumb {
+    background: rgba(100,116,139,0.3);
+    border-radius: 10px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .modal .modal-content::-webkit-scrollbar-thumb:hover,
+  .modal > div::-webkit-scrollbar-thumb:hover {
+    background: rgba(100,116,139,0.5);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  .modal .modal-content.large,
+  .modal > div.large { max-width: 900px; }
+
+  @keyframes partnersSlideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .modal .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, rgba(0,188,212,0.1) 0%, rgba(0,151,167,0.05) 100%);
+  }
+  .modal .modal-title {
+    font-size: 18px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal .close-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.1);
+    color: var(--text-secondary);
+    font-size: 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .modal .close-btn:hover { background: var(--danger); color: white; }
+
+  .modal .modal-body { padding: 24px; }
+
+  .modal .form-group { margin-bottom: 20px; }
+  .modal .form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .modal .form-label.required::after {
+    content: ' *';
+    color: var(--danger);
+  }
+
+  .modal .form-input,
+  .modal .form-select,
+  .modal select,
+  .modal input,
+  .modal textarea,
+  .modal .form-textarea {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-primary);
+    font-size: 14px;
+    transition: all 0.2s ease;
+  }
+  .modal .form-input:focus,
+  .modal .form-select:focus,
+  .modal select:focus,
+  .modal input:focus,
+  .modal textarea:focus,
+  .modal .form-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,188,212,0.2);
+  }
+  .modal .form-textarea { min-height: 80px; resize: vertical; }
+
+  .modal .form-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .modal .form-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .modal .form-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    margin-top: 24px;
+  }
+
+  .modal .form-actions .btn {
+    padding: 12px 28px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+  }
+
+  .modal .form-actions .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  .modal .form-actions .btn-secondary {
+    background: var(--bg-tertiary, #1a1f29);
+    color: var(--text-secondary, #94a3b8);
+    border: 1px solid var(--border, #2a3441);
+  }
+
+  .modal .form-actions .btn-secondary:hover {
+    background: var(--bg-hover, #252b38);
+    color: var(--text-primary, #f1f5f9);
+  }
+
+  .modal .form-actions .btn-purple,
+  .modal .form-actions .btn-primary,
+  .modal .form-actions .btn-success {
+    background: linear-gradient(135deg, #00BCD4 0%, #0097A7 100%);
+    color: white;
+    box-shadow: 0 2px 8px rgba(0,188,212,0.3);
+  }
+
+  .modal .form-actions .btn-purple:hover,
+  .modal .form-actions .btn-primary:hover,
+  .modal .form-actions .btn-success:hover {
+    box-shadow: 0 4px 16px rgba(0,188,212,0.4);
+  }
+
+  /* Partnership Type Selector */
+  .partnership-types {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .partnership-type-btn {
+    padding: 16px;
+    background: var(--bg-primary);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+  .partnership-type-btn:hover { border-color: #00BCD4; background: rgba(0,188,212,0.08); }
+  .partnership-type-btn.active { border-color: #00BCD4; background: rgba(0,188,212,0.12); box-shadow: 0 0 0 3px rgba(0,188,212,0.15); }
+  /* "المحل كله" — تمييز لوني خفيف وبس لما يبقى active يبان بالأصفر */
+  .partnership-type-btn[data-type="all"] .partnership-type-label { color: var(--warning); }
+  .partnership-type-btn[data-type="all"].active { border-color: var(--warning); background: rgba(234,179,8,0.10); box-shadow: 0 0 0 3px rgba(234,179,8,0.20); }
+  .partnership-type-icon { font-size: 24px; margin-bottom: 6px; }
+  .partnership-type-label { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+
+  /* Profit Calculation */
+  .partners-page-container .profit-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .partners-page-container .profit-summary-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+  .partners-page-container .profit-summary-card.devices { border-top: 3px solid var(--accent); }
+  .partners-page-container .profit-summary-card.accessories { border-top: 3px solid var(--purple); }
+  .partners-page-container .profit-summary-card.repair-parts { border-top: 3px solid var(--cyan); }
+  .partners-page-container .profit-summary-card.repairs { border-top: 3px solid var(--warning); }
+  .partners-page-container .profit-summary-card.other { border-top: 3px solid var(--teal, #14b8a6); }
+  .partners-page-container .profit-summary-card.total { border-top: 3px solid var(--success); }
+  .partners-page-container .profit-summary-card.expenses { border-top: 3px solid var(--danger); }
+  .partners-page-container .profit-summary-card.salaries { border-top: 3px solid var(--danger); }
+  .partners-page-container .profit-summary-card.expenses .profit-summary-value,
+  .partners-page-container .profit-summary-card.salaries .profit-summary-value { color: var(--danger); }
+  .partners-page-container .profit-summary-card.net-profit { border-top: 3px solid var(--success); }
+  .partners-page-container .profit-summary-card.net-profit .profit-summary-value { color: var(--success); font-size: 28px; }
+  .partners-page-container .profit-summary-icon { font-size: 28px; margin-bottom: 8px; }
+  .partners-page-container .profit-summary-value { font-size: 24px; font-weight: 900; margin-bottom: 4px; }
+  .partners-page-container .profit-summary-label { font-size: 11px; color: var(--text-secondary); }
+
+  .partners-page-container .distribution-list { max-height: 300px; overflow-y: auto; }
+  .partners-page-container .distribution-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    align-items: center;
+    padding: 16px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 12px;
+  }
+  .partners-page-container .distribution-avatar {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, var(--purple) 0%, #7c3aed 100%);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: white;
+  }
+  .partners-page-container .distribution-info h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .partners-page-container .distribution-info p { font-size: 12px; color: var(--text-secondary); }
+  .partners-page-container .distribution-amount { text-align: left; }
+  .partners-page-container .distribution-amount-value { font-size: 20px; font-weight: 900; color: var(--success); }
+  .partners-page-container .distribution-amount-breakdown { font-size: 10px; color: var(--text-secondary); }
+
+  /* Notification */
+  .partners-notification {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    padding: 16px 24px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-primary);
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    transition: all 0.3s ease;
+  }
+  .partners-notification.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .partners-notification.success { border-color: var(--success); }
+  .partners-notification.error { border-color: var(--danger); }
+
+  /* تباين الأزرار والحالات — الخلفيات المتدرجة تُقاس على أضعف color stop. */
+  .partners-page-container .wh-toolbar .btn-success {
+    background: linear-gradient(135deg, #34d399 0%, #10b981 100%) !important;
+    color: #03120d !important;
+  }
+  .partners-page-container .wh-toolbar .btn-purple {
+    background: linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%) !important;
+    color: #fff !important;
+  }
+  .modal .btn-primary,
+  .modal .btn-purple {
+    background: linear-gradient(135deg, #155e75 0%, #164e63 100%) !important;
+    color: #fff !important;
+  }
+  .modal .btn-success {
+    background: linear-gradient(135deg, #047857 0%, #065f46 100%) !important;
+    color: #fff !important;
+  }
+  .modal .btn-secondary {
+    background: #1f2937 !important;
+    color: #f9fafb !important;
+  }
+  :root[data-theme="light"] .modal .btn-secondary {
+    background: #e5e7eb !important;
+    color: #111827 !important;
+  }
+  .modal .btn-danger {
+    background: #b91c1c !important;
+    color: #fff !important;
+  }
+  .partners-page-container .type-badge.devices {
+    background: #1e3a8a;
+    color: #dbeafe;
+  }
+  .partners-page-container .type-badge.accessories {
+    background: #581c87;
+    color: #f3e8ff;
+  }
+  .partners-page-container .type-badge.both,
+  .partners-page-container .type-badge.repair_parts {
+    background: #164e63;
+    color: #cffafe;
+  }
+  .partners-page-container .type-badge.repairs {
+    background: #78350f;
+    color: #fef3c7;
+  }
+  .partners-page-container .type-badge.all {
+    background: #713f12;
+    color: #fef9c3;
+  }
+  .partners-page-container .type-badge.transfers {
+    background: #064e3b;
+    color: #d1fae5;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.devices {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.accessories {
+    background: #f3e8ff;
+    color: #581c87;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.both,
+  :root[data-theme="light"] .partners-page-container .type-badge.repair_parts {
+    background: #cffafe;
+    color: #164e63;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.repairs {
+    background: #fef3c7;
+    color: #78350f;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.all {
+    background: #fef9c3;
+    color: #713f12;
+  }
+  :root[data-theme="light"] .partners-page-container .type-badge.transfers {
+    background: #d1fae5;
+    color: #064e3b;
+  }  .partners-page-container .status-badge.active {
+    background: #064e3b;
+    color: #a7f3d0;
+  }
+  :root[data-theme="light"] .partners-page-container .status-badge.active {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  @media (max-width: 768px) {
+    .partners-page-container { padding: 16px; }
+    .partners-page-container .form-row, .partners-page-container .form-row-3 { grid-template-columns: 1fr; }
+    .partnership-types { grid-template-columns: repeat(2, 1fr) !important; }
+    .partners-page-container .profit-summary { grid-template-columns: 1fr !important; }
+  }
+</style>
+
+<!-- المسارات بتتحل من مكان app.html (renderer/) مش من مكان الملف ده -->
+<link rel="stylesheet" href="styles/kpi-strip.css">
+<link rel="stylesheet" href="styles/warehouse.css">
+
+<div class="partners-page-container wh-wrap">
+  <div class="wh-head">
+    <div>
+      <div class="wh-title"><i data-lucide="handshake"></i> إدارة الشركاء</div>
+      <div class="wh-sub">الاستثمارات ونسب الشراكة وتوزيعات الأرباح</div>
+    </div>
+  </div>
+
+  <!-- الأرقام من قائمة partners المحمّلة نفسها؛ لا يوجد endpoint تفكيك مستقل. -->
+  <div class="kpi-strip" id="partnersKpi">
+    <span class="kpi-chip" title="عدد الشركاء النشطين في قائمة partners المحمّلة">
+      <i data-lucide="users"></i><span>الشركاء</span><strong id="totalPartners">0</strong>
+    </span>
+    <span class="kpi-sep"></span>
+    <span class="kpi-chip kpi-chip--ready" title="مجموع investment_amount لكل الشركاء في قائمة partners">
+      <i data-lucide="landmark"></i><span>الاستثمارات</span><strong id="totalInvestments">0</strong>
+    </span>
+    <span class="kpi-sep"></span>
+    <span class="kpi-chip kpi-chip--parts" title="مجموع total_withdrawals لكل الشركاء في قائمة partners">
+      <i data-lucide="arrow-down-to-line"></i><span>السحوبات</span><strong id="totalWithdrawals">0</strong>
+    </span>
+    <span class="kpi-sep"></span>
+    <span class="kpi-chip kpi-chip--profit" title="إجمالي الاستثمار ناقص إجمالي السحوبات">
+      <i data-lucide="scale"></i><span>صافي الرصيد</span><strong id="netBalance">0</strong>
+    </span>
+  </div>
+
+  <div class="wh-toolbar">
+    <button class="btn btn-success" onclick="openProfitModal()">
+      <i data-lucide="calculator"></i><span>حساب الأرباح</span>
+    </button>
+    <button class="btn btn-purple" onclick="openAddModal()">
+      <i data-lucide="user-plus"></i><span>إضافة شريك</span>
+    </button>
+  </div>
+
+  <!-- 💰 مسحوبات شهرية مستحقة -->
+  <div id="dueDrawsBar" style="display:none;margin:0 0 12px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.10);border-radius:12px;padding:10px 14px;"></div>
+
+  <div class="table-container wh-table-wrap">
+    <table class="wh-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>الشريك</th>
+          <th>الهاتف</th>
+          <th>نوع الشراكة</th>
+          <th>النِسَب</th>
+          <th>الاستثمار</th>
+          <th>السحوبات</th>
+          <th>الحالة</th>
+          <th class="partners-actions-head">إجراءات</th>
+        </tr>
+      </thead>
+      <tbody id="partnersBody">
+        <tr>
+          <td colspan="9" class="empty-state">
+            <div class="empty-state-icon"><i data-lucide="handshake"></i></div>
+            <div>لا توجد بيانات شركاء حالياً</div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<!-- PARTNER MODAL -->
+<div id="partnerModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(0,188,212,0.1) 0%,rgba(0,151,167,0.05) 100%);">
+      <h3 class="modal-title" id="modalTitle" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="handshake"></i>
+        <span>إضافة شريك جديد</span>
+      </h3>
+      <button class="close-btn" onclick="closeModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <form id="partnerForm" onsubmit="handleSubmit(event)">
+        <input type="hidden" id="partnerId" />
+
+        <div class="form-group">
+          <label class="form-label required" for="name">اسم الشريك</label>
+          <input type="text" id="name" class="form-input" required placeholder="أدخل اسم الشريك" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="phone">رقم الهاتف</label>
+            <input type="text" id="phone" class="form-input" placeholder="01xxxxxxxxx" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="email">البريد الإلكتروني</label>
+            <input type="email" id="email" class="form-input" placeholder="email@example.com" />
+          </div>
+        </div>
+
+        <!-- Partnership Type -->
+        <div class="form-group">
+          <label class="form-label required">نوع الشراكة</label>
+          <div class="partnership-types" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
+            <div class="partnership-type-btn" data-type="all" onclick="selectPartnershipType('all')">
+              <div class="partnership-type-icon"><i data-lucide="store"></i></div>
+              <div class="partnership-type-label">المحل كله</div>
+            </div>
+            <div class="partnership-type-btn" data-type="devices" onclick="selectPartnershipType('devices')">
+              <div class="partnership-type-icon"><i data-lucide="smartphone"></i></div>
+              <div class="partnership-type-label">أجهزة فقط</div>
+            </div>
+            <div class="partnership-type-btn" data-type="accessories" onclick="selectPartnershipType('accessories')">
+              <div class="partnership-type-icon"><i data-lucide="headphones"></i></div>
+              <div class="partnership-type-label">إكسسوارات فقط</div>
+            </div>
+            <div class="partnership-type-btn active" data-type="both" onclick="selectPartnershipType('both')">
+              <div class="partnership-type-icon"><i data-lucide="boxes"></i></div>
+              <div class="partnership-type-label">أجهزة + إكسسوارات</div>
+            </div>
+            <div class="partnership-type-btn" data-type="repair_parts" onclick="selectPartnershipType('repair_parts')">
+              <div class="partnership-type-icon"><i data-lucide="wrench"></i></div>
+              <div class="partnership-type-label">قطع غيار فقط</div>
+            </div>
+            <div class="partnership-type-btn" data-type="repairs" onclick="selectPartnershipType('repairs')">
+              <div class="partnership-type-icon"><i data-lucide="settings"></i></div>
+              <div class="partnership-type-label">صيانة فقط</div>
+            </div>
+            <div class="partnership-type-btn" data-type="transfers" onclick="selectPartnershipType('transfers')">
+              <div class="partnership-type-icon"><i data-lucide="refresh-cw"></i></div>
+              <div class="partnership-type-label">تحويلات فقط</div>
+            </div>
+          </div>
+          <input type="hidden" id="partnershipType" value="both" />
+        </div>
+
+        <!-- Profit Shares -->
+        <div class="form-row form-row-3" id="profitSharesRow">
+          <div class="form-group" id="allShareGroup" style="display:none;">
+            <label class="form-label"><i data-lucide="store"></i> نسبة الربح من المحل كله (%)</label>
+            <input type="number" id="profitShareAll" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <div class="form-group" id="devicesShareGroup">
+            <label class="form-label"><i data-lucide="smartphone"></i> نسبة الربح من الأجهزة (%)</label>
+            <input type="number" id="profitShareDevices" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <div class="form-group" id="accessoriesShareGroup">
+            <label class="form-label"><i data-lucide="headphones"></i> نسبة الربح من الإكسسوارات (%)</label>
+            <input type="number" id="profitShareAccessories" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <div class="form-group" id="repairPartsShareGroup">
+            <label class="form-label"><i data-lucide="wrench"></i> نسبة الربح من قطع الغيار (%)</label>
+            <input type="number" id="profitShareRepairParts" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <div class="form-group" id="repairsShareGroup">
+            <label class="form-label"><i data-lucide="settings"></i> نسبة الربح من الصيانة (%)</label>
+            <input type="number" id="profitShareRepairs" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <!-- التحويلات: كانت في الباك اند والفورك الشبح بس — ومفيش طريقة من
+               الصفحة الحيّة تحطّ النسبة، فكانت صفر عند الكل وبتتحسب صفر بالصمت. -->
+          <div class="form-group" id="transfersShareGroup">
+            <label class="form-label"><i data-lucide="refresh-cw"></i> نسبة الربح من التحويلات (%)</label>
+            <input type="number" id="profitShareTransfers" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+          <!-- إيرادات أخرى: الإيداعات المعلَّمة إيراد في الخزنة. كانت داخلة
+               في مجمل الربح بتقرير الأرباح والخسائر ومش داخلة هنا خالص،
+               فنفس الفترة كانت بتدّي رقمين مختلفين. -->
+          <div class="form-group" id="otherShareGroup">
+            <label class="form-label"><i data-lucide="piggy-bank"></i> نسبة الربح من الإيرادات الأخرى (%)</label>
+            <input type="number" id="profitShareOther" class="form-input" step="0.1" min="0" max="100" value="0" />
+          </div>
+        </div>
+        <div style="font-size:12px;opacity:.65;margin:-4px 0 14px">
+          الاستحقاق بالنسبة مش بالنوع — أي خانة فيها رقم أكبر من صفر بتدّي الشريك حصة في الفئة دي.
+          بنعرض خانات النوع المختار، وأي خانة فيها نسبة بتفضل ظاهرة حتى لو النوع اتغيّر — عشان مفيش نسبة تتمسح بالصمت.
+          ونسبة التحويلات على <b>عمولة</b> التحويلات المستقلة (الـfloat رأس مال مش تكلفة).
+          و«الإيرادات الأخرى» هي إيداعات الخزنة المعلَّمة إيراد/ربح — قيمتها كلها ربح لأن مالهاش تكلفة بضاعة.
+        </div>
+
+        <!-- Investment & Dates -->
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label class="form-label" for="investmentAmount"><i data-lucide="landmark"></i> مبلغ الاستثمار</label>
+            <input type="number" id="investmentAmount" class="form-input" step="0.01" min="0" value="0" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="agreementStartDate"><i data-lucide="calendar"></i> بداية الاتفاق</label>
+            <input type="date" id="agreementStartDate" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="agreementEndDate"><i data-lucide="calendar-check"></i> نهاية الاتفاق</label>
+            <input type="date" id="agreementEndDate" class="form-input" />
+          </div>
+        </div>
+
+        <!-- 💰 مسحوب شهري ثابت تحت حساب الأرباح (Migration 180) -->
+        <div class="form-group" style="border:1px dashed var(--border);border-radius:12px;padding:12px 14px;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:800;cursor:pointer;">
+            <input type="checkbox" id="monthlyDrawEnabled" onchange="toggleMonthlyDrawFields()">
+            <i data-lucide="hand-coins"></i> مسحوب شهري ثابت (تحت حساب الأرباح)
+          </label>
+          <div id="monthlyDrawFields" style="display:none;margin-top:10px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label class="form-label" for="monthlyDrawAmount">المبلغ كل شهر</label>
+                <input type="number" id="monthlyDrawAmount" class="form-input" min="0" step="0.01" placeholder="مثلاً 5000" />
+              </div>
+              <div>
+                <label class="form-label" for="monthlyDrawDay">يوم الصرف في الشهر</label>
+                <input type="number" id="monthlyDrawDay" class="form-input" min="1" max="31" value="1" />
+              </div>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:8px;line-height:1.6;">
+              في اليوم ده هيطلع تنبيه في الرئيسية وهنا عشان تصرفه. المبلغ بيتخصم من نصيبه وقت توزيع الأرباح،
+              ولو مسحوباته طلعت أكبر من نصيبه الفرق بيترحّل على الشهر اللي بعده. (يوم 31 = آخر يوم في الشهر)
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="agreementTerms"><i data-lucide="clipboard-list"></i> شروط الاتفاق</label>
+          <textarea id="agreementTerms" class="form-textarea" placeholder="اكتب شروط الاتفاق هنا..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="notes"><i data-lucide="notebook-pen"></i> ملاحظات</label>
+          <textarea id="notes" class="form-textarea" placeholder="أي ملاحظات إضافية..."></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
+          <button type="submit" class="btn btn-purple"><i data-lucide="save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSACTIONS MODAL -->
+<div id="transactionsModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content large" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:900px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);">
+      <h3 class="modal-title" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="hand-coins"></i>
+        <span>معاملات الشريك: <span id="transPartnerName"></span></span>
+      </h3>
+      <button class="close-btn" onclick="closeTransactionsModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <div style="margin-bottom: 16px;">
+        <button class="btn btn-success btn-sm" onclick="openAddTransactionModal()">
+          <i data-lucide="plus"></i>
+          <span>إضافة معاملة</span>
+        </button>
+      </div>
+
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>النوع</th>
+              <th>المبلغ</th>
+              <th>الوصف</th>
+              <th>التاريخ</th>
+            </tr>
+          </thead>
+          <tbody id="transactionsBody">
+            <tr>
+              <td colspan="5" class="empty-state">لا توجد معاملات</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD TRANSACTION MODAL -->
+<div id="addTransactionModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1001;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:600px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);">
+      <h3 class="modal-title" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="banknote"></i>
+        <span>إضافة معاملة</span>
+      </h3>
+      <button class="close-btn" onclick="closeAddTransactionModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <form id="transactionForm" onsubmit="handleTransactionSubmit(event)">
+        <input type="hidden" id="transPartnerId" />
+
+        <div class="form-group">
+          <label class="form-label required" for="transType">نوع المعاملة</label>
+          <select id="transType" class="form-select" required>
+            <option value="">-- اختر النوع --</option>
+            <option value="investment">استثمار</option>
+            <option value="withdrawal">سحب</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label required" for="transAmount">المبلغ</label>
+          <input type="number" id="transAmount" class="form-input" step="0.01" min="0" required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="transDescription">الوصف</label>
+          <textarea id="transDescription" class="form-textarea" placeholder="وصف المعاملة..."></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeAddTransactionModal()">إلغاء</button>
+          <button type="submit" class="btn btn-success"><i data-lucide="save"></i> حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 💰 صرف مسحوب شهري -->
+<div id="drawPayModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1002;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:460px;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border);">
+      <h3 class="modal-title" style="font-size:17px;font-weight:800;display:flex;align-items:center;gap:10px;"><i data-lucide="hand-coins"></i><span id="drawPayTitle">صرف مسحوب شهري</span></h3>
+      <button class="close-btn" onclick="closeDrawPay()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:20px 22px;">
+      <input type="hidden" id="drawPayPartnerId" /><input type="hidden" id="drawPayMonth" />
+      <div class="form-group">
+        <label class="form-label" for="drawPayAmount">المبلغ</label>
+        <input type="number" id="drawPayAmount" class="form-input" min="0" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="drawPayWallet">من</label>
+        <select id="drawPayWallet" class="form-select">
+          <option value="cash">💵 الكاش</option>
+          <option value="mobile_wallet">📱 محفظة موبايل</option>
+          <option value="bank">🏦 البنك</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="drawPayNotes">ملاحظة (اختياري)</label>
+        <input type="text" id="drawPayNotes" class="form-input" />
+      </div>
+      <div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:12px;">بيخرج من الخزنة كمسحوب تحت حساب الأرباح — مش مصروف، وبيتخصم من نصيبه عند التوزيع.</div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeDrawPay()">إلغاء</button>
+        <button type="button" class="btn btn-success" id="drawPayGo" onclick="submitDrawPay()"><i data-lucide="check"></i> صرف</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFIT CALCULATION MODAL -->
+<div id="profitModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content large" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:900px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,rgba(0,188,212,0.1) 0%,rgba(0,151,167,0.05) 100%);">
+      <h3 class="modal-title" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="chart-no-axes-combined"></i>
+        <span>حساب أرباح الشركاء</span>
+      </h3>
+      <button class="close-btn" onclick="closeProfitModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
+        <div style="flex:1;min-width:200px;">
+          <label class="form-label required" style="display:block;font-size:14px;font-weight:700;color:var(--text-secondary);margin-bottom:8px;"><i data-lucide="calendar-range"></i> اختر الشهر</label>
+          <input type="month" id="profitMonth" class="form-input" style="width:100%;" />
+        </div>
+        <button class="btn btn-primary" style="padding:12px 28px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#00BCD4,#0097A7);color:white;border:none;display:inline-flex;align-items:center;gap:8px;box-shadow:0 2px 8px rgba(0,188,212,0.3);transition:all 0.2s;" onclick="calculateProfits()" data-save>
+          <i data-lucide="calculator"></i> حساب
+        </button>
+      </div>
+
+      <div id="profitSummarySection" style="display: none;">
+        <div class="profit-summary" style="grid-template-columns: repeat(6, 1fr);">
+          <div class="profit-summary-card devices">
+            <div class="profit-summary-icon"><i data-lucide="smartphone"></i></div>
+            <div class="profit-summary-value" id="devicesProfitValue">0</div>
+            <div class="profit-summary-label">ربح الأجهزة (<span id="devicesSalesCount">0</span>)</div>
+          </div>
+          <div class="profit-summary-card accessories">
+            <div class="profit-summary-icon"><i data-lucide="headphones"></i></div>
+            <div class="profit-summary-value" id="accessoriesProfitValue">0</div>
+            <div class="profit-summary-label">ربح الإكسسوارات (<span id="accessoriesSalesCount">0</span>)</div>
+          </div>
+          <div class="profit-summary-card repair-parts">
+            <div class="profit-summary-icon"><i data-lucide="wrench"></i></div>
+            <div class="profit-summary-value" id="repairPartsProfitValue">0</div>
+            <div class="profit-summary-label">ربح قطع الغيار (<span id="repairPartsSalesCount">0</span>)</div>
+          </div>
+          <div class="profit-summary-card repairs">
+            <div class="profit-summary-icon"><i data-lucide="settings"></i></div>
+            <div class="profit-summary-value" id="repairsProfitValue">0</div>
+            <div class="profit-summary-label">ربح الصيانة (<span id="repairsCount">0</span> تذكرة)</div>
+          </div>
+          <div class="profit-summary-card other">
+            <div class="profit-summary-icon"><i data-lucide="piggy-bank"></i></div>
+            <div class="profit-summary-value" id="otherProfitValue">0</div>
+            <div class="profit-summary-label">إيرادات أخرى (<span id="otherRevenueCount">0</span>)</div>
+          </div>
+          <div class="profit-summary-card total">
+            <div class="profit-summary-icon"><i data-lucide="circle-dollar-sign"></i></div>
+            <div class="profit-summary-value" id="grossProfitValue">0</div>
+            <div class="profit-summary-label">إجمالي الربح</div>
+          </div>
+        </div>
+        <div class="profit-summary" style="grid-template-columns: repeat(3, 1fr);">
+          <div class="profit-summary-card expenses">
+            <div class="profit-summary-icon"><i data-lucide="receipt-text"></i></div>
+            <div class="profit-summary-value" id="totalExpensesValue">0</div>
+            <div class="profit-summary-label">مصاريف الخزينة</div>
+          </div>
+          <div class="profit-summary-card salaries">
+            <div class="profit-summary-icon"><i data-lucide="hard-hat"></i></div>
+            <div class="profit-summary-value" id="totalSalariesValue">0</div>
+            <div class="profit-summary-label">المرتبات</div>
+          </div>
+          <div class="profit-summary-card net-profit">
+            <div class="profit-summary-icon"><i data-lucide="badge-check"></i></div>
+            <div class="profit-summary-value" id="netProfitValue">0</div>
+            <div class="profit-summary-label">صافي الربح</div>
+          </div>
+        </div>
+
+        <h4 style="margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+          <i data-lucide="users"></i>
+          <span>توزيع الأرباح على الشركاء</span>
+        </h4>
+
+        <div class="distribution-list" id="distributionList"></div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeProfitModal()">إلغاء</button>
+          <button type="button" class="btn btn-success" onclick="confirmDistribution()">
+            <i data-lucide="badge-check"></i> تأكيد التوزيع
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ كشف حساب الشريك — كل حركاته ورصيده الجاري من مصدر واحد ═══ -->
+<div id="statementModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content large" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:980px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);">
+      <h3 class="modal-title" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="scroll-text"></i>
+        <span>كشف حساب: <span id="stPartnerName"></span></span>
+      </h3>
+      <button class="close-btn" onclick="closeStatementModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px">
+        <div class="form-group" style="margin:0"><label class="form-label">من</label>
+          <input type="date" id="stFrom" class="form-input" style="min-width:150px"></div>
+        <div class="form-group" style="margin:0"><label class="form-label">إلى</label>
+          <input type="date" id="stTo" class="form-input" style="min-width:150px"></div>
+        <button class="btn btn-primary" onclick="reloadStatement()"><i data-lucide="refresh-cw"></i> تحديث</button>
+        <button class="btn btn-secondary" onclick="clearStatementRange()">كل الفترات</button>
+        <button class="btn btn-secondary" onclick="printStatement()"><i data-lucide="printer"></i> طباعة</button>
+      </div>
+
+      <div id="stSummary" class="kpi-strip" style="margin-bottom:14px"></div>
+      <div id="stPendingNote" style="display:none;font-size:12px;margin:0 0 12px;padding:9px 13px;border-radius:9px;
+           background:rgba(234,179,8,0.10);border:1px solid rgba(234,179,8,0.32);font-weight:600"></div>
+
+      <div class="table-container">
+        <table class="wh-table" id="stTable">
+          <thead>
+            <tr><th>التاريخ</th><th>الحركة</th><th>البيان</th><th>داخل</th><th>خارج</th><th>الرصيد</th></tr>
+          </thead>
+          <tbody id="stBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DISTRIBUTIONS HISTORY MODAL -->
+<div id="distributionsModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="modal-content large" style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;width:100%;max-width:900px;max-height:90vh;overflow-y:auto;">
+    <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid var(--border);">
+      <h3 class="modal-title" style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px;">
+        <i data-lucide="clipboard-list"></i>
+        <span>سجل توزيعات الأرباح</span>
+      </h3>
+      <button class="close-btn" onclick="closeDistributionsModal()" style="width:36px;height:36px;border:none;border-radius:10px;background:rgba(255,255,255,0.1);color:var(--text-secondary);font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+
+    <div class="modal-body" style="padding:24px;">
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>الشهر</th>
+              <th>الشريك</th>
+              <th>ربح الأجهزة</th>
+              <th>ربح الإكسسوارات</th>
+              <th>ربح قطع الغيار</th>
+              <th>ربح الصيانة</th>
+              <th>حصة الشريك</th>
+              <th>الحالة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="distributionsBody">
+            <tr>
+              <td colspan="9" class="empty-state">لا توجد توزيعات</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Notification element -->
+<div id="notification" class="partners-notification"></div>
+
+<!-- ⚠️ الـfragment ده بيتحقن جوه renderer/app.html، فالمسارات النسبية بتتحل
+     من مكان app.html **مش** من مكان الملف ده. أي `../` هنا بيطلع برّه renderer
+     فبيدي 404، و`executeInlineScripts` بيرمي على أول سكربت فاشل فالصفحة كلها
+     ما بتشتغلش. (على HTTP الـ`..` بتتقصّ عند الجذر فالفخ ما بيبانش في الفحص —
+     بيبان في التطبيق الحقيقي بس لأنه `file://`.)
+     lucide + lucide-init محمّلين أصلاً في app.html فما بيتكرروش هنا. -->
+<script src="js/form-flow.js"></script>
+<script src="js/wh-row-menu.js"></script>
+<script>
+window.init_partners = async function(params) {
+  // Fallbacks
+  if (!window.Logger) window.Logger = { log: () => {}, warn: () => {}, error: console.error, debug: () => {}, info: () => {} };
+  if (!window.fmt) window.fmt = (n, decimals = 2) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  if (!window.escapeHtml) window.escapeHtml = (text) => { if (text === null || text === undefined) return ''; const div = document.createElement('div'); div.textContent = String(text); return div.innerHTML; };
+  const fmt = window.fmt;
+  const escapeHtml = window.escapeHtml;
+
+  let partners = [];
+  let currentPartnerId = null;
+  let currentEditingPartnerId = null;
+  let calculatedDistributions = [];
+
+  function setDefaultMonth() {
+    const now = new Date();
+    now.setMonth(now.getMonth() - 1);
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const el = document.getElementById('profitMonth');
+    if (el) el.value = month;
+  }
+
+  // ═══════════════════════════════════════
+  // Load Partners
+  // ═══════════════════════════════════════
+  async function loadPartners() {
+    try {
+      const res = await fetch('elos-db://partners');
+      if (!res.ok) throw new Error(await res.text());
+      partners = await res.json();
+      renderPartners();
+    } catch (error) {
+      Logger.error('Error loading partners:', error);
+      showNotification('حدث خطأ أثناء تحميل البيانات', 'error');
+    }
+  }
+
+  function renderPartners() {
+    const tbody = document.getElementById('partnersBody');
+    if (!partners || partners.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state"><div class="empty-state-icon"><i data-lucide="handshake"></i></div><div>لا توجد بيانات شركاء حالياً</div></td></tr>`;
+      if (window.LucideInit) window.LucideInit.refresh(tbody);
+      return;
+    }
+
+    // النِسَب كانت أربع أعمدة منفصلة فيهم `0.0%` مكرر — والتحويلات ماكانتش
+    // ظاهرة أصلاً. بقت شرايح: اللي ليه نسبة بس هو اللي بيبان.
+    const sharesChips = (p) => {
+      // 🏪 نسبة «المحل كله» — السيرفر بيطبّقها على الأجهزة/الإكسسوار/قطع
+      //    الغيار/الصيانة لو الفرعي صفر، فلازم تبان عشان الشريك ما يبانش «—».
+      const parts = [
+        ['🏪', p.profit_share_all],
+        ['📱', p.profit_share_devices], ['🎧', p.profit_share_accessories],
+        ['🔩', p.profit_share_repair_parts], ['🔧', p.profit_share_repairs],
+        ['🔄', p.profit_share_transfers], ['💵', p.profit_share_other]
+      ].filter(pair => Number(pair[1]) > 0)
+       .map(pair => `<span class="share-chip">${pair[0]} ${Number(pair[1]).toFixed(1)}%</span>`);
+      return parts.length ? parts.join(' ') : '<span style="opacity:.5">—</span>';
+    };
+
+    tbody.innerHTML = partners.map((p, idx) => {
+      const typeLabels = {
+        devices: '<i data-lucide="smartphone"></i> أجهزة',
+        accessories: '<i data-lucide="headphones"></i> إكسسوارات',
+        both: '<i data-lucide="boxes"></i> أجهزة+إكسسوارات',
+        repair_parts: '<i data-lucide="wrench"></i> قطع غيار',
+        repairs: '<i data-lucide="settings"></i> صيانة',
+        all: '<i data-lucide="store"></i> المحل كله',
+        transfers: '<i data-lucide="refresh-cw"></i> تحويلات'
+      };
+      const typeClass = p.partnership_type || 'both';
+      const statusClass = p.status || 'active';
+      const statusLabels = { active: 'نشط', paused: 'متوقف', ended: 'منتهي' };
+
+      return `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${escapeHtml(p.name)}</strong></td>
+          <td>${escapeHtml(p.phone || '-')}</td>
+          <td><span class="type-badge ${typeClass}">${typeLabels[typeClass] || typeClass}</span></td>
+          <td class="shares-cell">${sharesChips(p)}</td>
+          <td style="color: var(--success)">${Number(p.investment_amount || 0).toLocaleString()}</td>
+          <td style="color: var(--danger)">${Number(p.total_withdrawals || 0).toLocaleString()}</td>
+          <td><span class="status-badge ${statusClass}">${statusLabels[statusClass]}</span></td>
+          <td class="actions-cell" onclick="event.stopPropagation()">
+            <div class="wh-row-actions">
+              <button class="wh-row-btn" onclick="openStatement(${p.id})" title="كشف الحساب" aria-label="كشف الحساب">
+                <i data-lucide="scroll-text"></i>
+              </button>
+              <button class="wh-row-btn" onclick="viewTransactions(${p.id})" title="المعاملات" aria-label="المعاملات">
+                <i data-lucide="hand-coins"></i>
+              </button>
+              <button class="wh-row-btn" onclick="viewDistributions(${p.id})" title="سجل التوزيعات" aria-label="سجل التوزيعات">
+                <i data-lucide="history"></i>
+              </button>
+              <div class="wh-menu">
+                <button class="wh-row-btn" onclick="toggleWhRowMenu(event)" title="إجراءات أكتر" aria-label="إجراءات أكتر">
+                  <i data-lucide="more-horizontal"></i>
+                </button>
+                <div class="wh-menu-list">
+                  <button class="wh-menu-item" onclick="closeWhRowMenus(); openEditModal(${p.id})">
+                    <i data-lucide="pencil"></i><span>تعديل بيانات الشريك</span>
+                  </button>
+                  <button class="wh-menu-item wh-menu-item--danger" onclick="closeWhRowMenus(); deletePartner(${p.id})">
+                    <i data-lucide="trash-2"></i><span>حذف الشريك</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    if (window.LucideInit) window.LucideInit.refresh(tbody);
+  }
+
+  function updateStats() {
+    const totalPartners = partners.filter(p => p.status === 'active').length;
+    const totalInvestments = partners.reduce((sum, p) => sum + (p.investment_amount || 0), 0);
+    const totalWithdrawals = partners.reduce((sum, p) => sum + (p.total_withdrawals || 0), 0);
+    const netBalance = totalInvestments - totalWithdrawals;
+
+    const el = (id) => document.getElementById(id);
+    if (el('totalPartners')) el('totalPartners').textContent = totalPartners;
+    if (el('totalInvestments')) el('totalInvestments').textContent = money(totalInvestments);
+    if (el('totalWithdrawals')) el('totalWithdrawals').textContent = money(totalWithdrawals);
+    if (el('netBalance')) el('netBalance').textContent = money(netBalance);
+  }
+
+  // ⚠️ الكروت التلاتة المالية كانت على `formatNumber` اللي بيرجّع «215k» و«1.2M»
+  //    — يعني **تقريب معروض مكان مبلغ**، ومش `fmtMoney` فالعملة ماكانتش بتتبدل
+  //    مع `currency-relabel`. صفحة عن أرصدة شركاء مايصحّش تقرّب.
+  //    ⚠️ `abbrev: false` مقصودة: `fmtMoney` نفسها بتختصر لـ«115K» فوق 100 ألف،
+  //    وده نفس المرض بشكل تاني. صفحة أرصدة الشركاء بتعرض الرقم كامل.
+  const money = (n) => (window.fmtMoney
+    ? window.fmtMoney(n, { abbrev: false })
+    : Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ج.م');
+
+  // ═══════════════════════════════════════
+  // Partnership Type Selection
+  // ═══════════════════════════════════════
+  // خانات النسب اللي كل نوع بيبرزها. الاستحقاق لسه **بالنسبة** (النوع لابل عرض
+  // للسيرفر) — بس المستخدم مش لازم يشوف ست خانات وهو جاي يظبط قسم واحد.
+  // ⚠️ قاعدة الأمان: أي خانة قيمتها > 0 بتفضل ظاهرة حتى لو مش من خانات النوع —
+  //    الإخفاء-مع-قيمة هو اللي كان بيخلي التعديل يبعت نسب المستخدم مش شايفها
+  //    (درس نسبة التحويلات الشبح). مفيش تصفير تلقائي: اللي عايز يشيل نسبة
+  //    بيشوفها ويصفّرها بإيده.
+  const TYPE_SHARE_FIELDS = {
+    all: ['Devices', 'Accessories', 'RepairParts', 'Repairs', 'Transfers'],
+    devices: ['Devices'],
+    accessories: ['Accessories'],
+    both: ['Devices', 'Accessories'],
+    repair_parts: ['RepairParts'],
+    repairs: ['Repairs'],
+    transfers: ['Transfers']
+  };
+  const ALL_SHARE_FIELDS = ['Devices', 'Accessories', 'RepairParts', 'Repairs', 'Transfers'];
+
+  function refreshShareVisibility() {
+    const type = document.getElementById('partnershipType').value;
+    const wanted = TYPE_SHARE_FIELDS[type] || ALL_SHARE_FIELDS;
+    ALL_SHARE_FIELDS.forEach(f => {
+      const group = document.getElementById(f.charAt(0).toLowerCase() + f.slice(1) + 'ShareGroup');
+      const input = document.getElementById('profitShare' + f);
+      if (!group || !input) return;
+      const hasValue = (Number(input.value) || 0) > 0;
+      group.style.display = (wanted.includes(f) || hasValue) ? 'block' : 'none';
+    });
+  }
+
+  window.selectPartnershipType = function(type) {
+    document.querySelectorAll('.partnership-type-btn').forEach(btn => btn.classList.remove('active'));
+    const btn = document.querySelector(`.partnership-type-btn[data-type="${type}"]`);
+    if (btn) btn.classList.add('active');
+    document.getElementById('partnershipType').value = type;
+
+    const allGroup = document.getElementById('allShareGroup');
+    if (allGroup) allGroup.style.display = (type === 'all') ? 'block' : 'none';
+
+    if (type === 'all') {
+      // «المحل كله» اختصار بيملّي الأربع فئات بنفس الرقم.
+      const allEl = document.getElementById('profitShareAll');
+      const spread = () => {
+        const v = Number(allEl && allEl.value) || 0;
+        ['profitShareDevices', 'profitShareAccessories', 'profitShareRepairParts', 'profitShareRepairs']
+          .forEach(id => { const el = document.getElementById(id); if (el) el.value = v; });
+      };
+      if (allEl && !allEl._spreadBound) { allEl.addEventListener('input', spread); allEl._spreadBound = true; }
+      spread();
+    }
+    // ⚠️ التحويلات **مش** ضمن «المحل كله» — عمولة قسم مستقل بـfloat خاص،
+    //    ودي دلالة الباك اند من الأصل. بتتحدد يدوي دايمًا.
+
+    refreshShareVisibility();
+  };
+
+  // ═══════════════════════════════════════
+  // Modals
+  // ═══════════════════════════════════════
+  function showModal(id) { const m = document.getElementById(id); if (m) { m.classList.add('show'); m.style.display = 'flex'; } }
+  function hideModal(id) { const m = document.getElementById(id); if (m) { m.classList.remove('show'); m.style.display = 'none'; } }
+
+  window.openAddModal = function() {
+    currentEditingPartnerId = null;
+    document.getElementById('modalTitle').innerHTML = '<i data-lucide="handshake"></i><span>إضافة شريك جديد</span>';
+    if (window.LucideInit) window.LucideInit.refresh(document.getElementById('modalTitle'));
+    document.getElementById('partnerForm').reset();
+    document.getElementById('partnerId').value = '';
+    document.getElementById('investmentAmount').disabled = false;
+    document.getElementById('investmentAmount').title = '';
+    // بيظبط الكارت النشط وإظهار خانات النسب حسب النوع في مكان واحد
+    selectPartnershipType('both');
+    document.getElementById('agreementStartDate').value = new Date().toISOString().split('T')[0];
+    setMonthlyDrawForm(null);
+    showModal('partnerModal');
+  };
+
+  // 💰 مسحوب شهري ثابت — خانات المودال
+  function setMonthlyDrawForm(partner) {
+    const en = !!(partner && Number(partner.monthly_draw_enabled) === 1);
+    document.getElementById('monthlyDrawEnabled').checked = en;
+    document.getElementById('monthlyDrawAmount').value = partner && Number(partner.monthly_draw_amount) > 0 ? partner.monthly_draw_amount : '';
+    document.getElementById('monthlyDrawDay').value = (partner && partner.monthly_draw_day) || 1;
+    toggleMonthlyDrawFields();
+  }
+  window.toggleMonthlyDrawFields = function () {
+    document.getElementById('monthlyDrawFields').style.display = document.getElementById('monthlyDrawEnabled').checked ? '' : 'none';
+  };
+
+  window.openEditModal = function(id) {
+    const partner = partners.find(p => p.id === id);
+    if (!partner) return;
+    currentEditingPartnerId = id;
+    document.getElementById('modalTitle').innerHTML = '<i data-lucide="pencil"></i><span>تعديل بيانات الشريك</span>';
+    if (window.LucideInit) window.LucideInit.refresh(document.getElementById('modalTitle'));
+    document.getElementById('partnerId').value = partner.id;
+    document.getElementById('name').value = partner.name;
+    document.getElementById('phone').value = partner.phone || '';
+    document.getElementById('email').value = partner.email || '';
+    document.getElementById('investmentAmount').value = partner.investment_amount || 0;
+    // الاستثمار بعد الإضافة بيتزوّد من «معاملة جديدة» بس (عشان يتسجل في الخزنة)
+    document.getElementById('investmentAmount').disabled = true;
+    document.getElementById('investmentAmount').title = 'لزيادة الاستثمار: معاملة جديدة ← استثمار';
+    document.getElementById('profitShareDevices').value = partner.profit_share_devices || 0;
+    document.getElementById('profitShareAccessories').value = partner.profit_share_accessories || 0;
+    const profitShareRepairPartsEl = document.getElementById('profitShareRepairParts');
+    const profitShareRepairsEl = document.getElementById('profitShareRepairs');
+    if (profitShareRepairPartsEl) profitShareRepairPartsEl.value = partner.profit_share_repair_parts ?? 0;
+    if (profitShareRepairsEl) profitShareRepairsEl.value = partner.profit_share_repairs ?? 0;
+    const profitShareTransfersEl = document.getElementById('profitShareTransfers');
+    if (profitShareTransfersEl) profitShareTransfersEl.value = partner.profit_share_transfers ?? 0;
+    const profitShareOtherEl = document.getElementById('profitShareOther');
+    if (profitShareOtherEl) profitShareOtherEl.value = partner.profit_share_other ?? 0;
+    const profitShareAllEl = document.getElementById('profitShareAll');
+    if (profitShareAllEl) profitShareAllEl.value = partner.profit_share_all ?? 0;
+    document.getElementById('agreementStartDate').value = partner.agreement_start_date || '';
+    document.getElementById('agreementEndDate').value = partner.agreement_end_date || '';
+    document.getElementById('agreementTerms').value = partner.agreement_terms || '';
+    document.getElementById('notes').value = partner.notes || '';
+    const type = partner.partnership_type || 'both';
+    document.getElementById('partnershipType').value = type;
+    selectPartnershipType(type);
+    setMonthlyDrawForm(partner);
+    showModal('partnerModal');
+  };
+
+  window.closeModal = function() { hideModal('partnerModal'); document.getElementById('partnerForm').reset(); currentEditingPartnerId = null; };
+
+  window.handleSubmit = async function(event) {
+    event.preventDefault();
+    const partnershipType = document.getElementById('partnershipType').value;
+    const profitShareAll = Number(document.getElementById('profitShareAll')?.value) || 0;
+
+    // الخانات هي المصدر — مفيش «لو النوع كذا خد الرقم ده». اللي المستخدم شايفه
+    // هو اللي بيتبعت، وده اللي بيخلي النموذج يتصالح مع دلالة السيرفر الجديدة.
+    const num = (id) => { const el = document.getElementById(id); return Number(el && el.value) || 0; };
+    const data = {
+      name: document.getElementById('name').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      partnership_type: partnershipType,
+      profit_share_all: profitShareAll,
+      profit_share_devices: num('profitShareDevices'),
+      profit_share_accessories: num('profitShareAccessories'),
+      profit_share_repair_parts: num('profitShareRepairParts'),
+      profit_share_repairs: num('profitShareRepairs'),
+      // ⚠️ المفتاح ده كان **غايب من الـpayload خالص** في الصفحة الحيّة، فنسبة
+      //    التحويلات ماكانش فيه طريقة تتحط بيها من الواجهة أصلاً.
+      profit_share_transfers: num('profitShareTransfers'),
+      profit_share_other: num('profitShareOther'),
+      investment_amount: num('investmentAmount'),
+      agreement_start_date: document.getElementById('agreementStartDate').value || null,
+      agreement_end_date: document.getElementById('agreementEndDate').value || null,
+      agreement_terms: document.getElementById('agreementTerms').value.trim(),
+      status: 'active',
+      notes: document.getElementById('notes').value.trim(),
+      share_percentage: partnershipType === 'all' ? profitShareAll : num('profitShareDevices')
+    };
+
+    if (!data.name) { showNotification('الرجاء إدخال اسم الشريك', 'error'); return; }
+    // التحقق بقى واحد: لازم نسبة واحدة على الأقل. الشروط القديمة كانت مربوطة
+    // بالنوع فكانت بتوقف حالات مشروعة (شريك تحويلات بس) وبتسمح بحالات فاضية.
+    const anyShare = data.profit_share_devices + data.profit_share_accessories
+      + data.profit_share_repair_parts + data.profit_share_repairs + data.profit_share_transfers
+      + data.profit_share_other + data.profit_share_all;
+    if (anyShare <= 0) { showNotification('لازم نسبة ربح واحدة على الأقل أكبر من صفر', 'error'); return; }
+    const drawEnabled = document.getElementById('monthlyDrawEnabled').checked;
+    const drawAmount = Number(document.getElementById('monthlyDrawAmount').value) || 0;
+    const drawDay = parseInt(document.getElementById('monthlyDrawDay').value, 10) || 1;
+    if (drawEnabled && drawAmount <= 0) { showNotification('اكتب مبلغ المسحوب الشهري', 'error'); return; }
+    if (drawDay < 1 || drawDay > 31) { showNotification('يوم الصرف من 1 لـ 31', 'error'); return; }
+
+    try {
+      let res;
+      if (currentEditingPartnerId) {
+        data.id = currentEditingPartnerId;
+        res = await fetch('elos-db://partners-update', { method: 'POST', body: JSON.stringify(data) });
+      } else {
+        res = await fetch('elos-db://partners-add', { method: 'POST', body: JSON.stringify(data) });
+      }
+      if (!res.ok) throw new Error(await res.text());
+      const saved = await res.json().catch(() => ({}));
+      const savedId = currentEditingPartnerId || saved.id;
+      if (savedId) {
+        const dr = await fetch('elos-db://partner-monthly-draw-set', { method: 'POST',
+          body: JSON.stringify({ partner_id: savedId, enabled: drawEnabled, amount: drawAmount, day: drawDay }) });
+        if (!dr.ok) showNotification('⚠️ الشريك اتحفظ بس إعداد المسحوب الشهري ماتحفظش', 'error');
+      }
+      showNotification(currentEditingPartnerId ? '✅ تم تحديث بيانات الشريك بنجاح' : '✅ تم إضافة الشريك بنجاح', 'success');
+      closeModal();
+      await loadPartners();
+      updateStats();
+      loadDueDraws(); // الإعداد ممكن يكون عمل مسحوب مستحق النهارده
+    } catch (error) {
+      Logger.error('Error saving partner:', error);
+      showNotification('❌ حدث خطأ أثناء حفظ البيانات', 'error');
+    }
+  };
+
+  // 💰 المسحوبات الشهرية المستحقة (partner-draws-due) — شريط فوق الجدول
+  async function loadDueDraws() {
+    const bar = document.getElementById('dueDrawsBar');
+    if (!bar) return;
+    try {
+      const res = await fetch('elos-db://partner-draws-due');
+      const due = res.ok ? await res.json() : [];
+      if (!Array.isArray(due) || !due.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+      bar.innerHTML = '<div style="font-weight:800;margin-bottom:6px;">💰 مسحوبات شهرية مستحقة</div>' + due.map(d => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;">
+          <span><b>${escapeHtml(d.name)}</b> — ${Number(d.amount).toLocaleString()} ج.م <span style="opacity:.75">(يوم ${escapeHtml(d.due_date)})</span></span>
+          <button class="btn btn-sm btn-success" onclick="openDrawPay(${d.partner_id}, '${d.month}', ${Number(d.amount)}, '${escapeHtml(d.name).replace(/'/g, '')}')">صرف</button>
+        </div>`).join('');
+      bar.style.display = '';
+    } catch (_) { bar.style.display = 'none'; }
+  }
+  window.openDrawPay = function (pid, month, amount, name) {
+    document.getElementById('drawPayPartnerId').value = pid;
+    document.getElementById('drawPayMonth').value = month;
+    document.getElementById('drawPayAmount').value = amount;
+    document.getElementById('drawPayNotes').value = '';
+    document.getElementById('drawPayTitle').textContent = `صرف مسحوب ${name} — ${month}`;
+    showModal('drawPayModal');
+  };
+  window.closeDrawPay = function () { hideModal('drawPayModal'); };
+  window.submitDrawPay = async function () {
+    const btn = document.getElementById('drawPayGo');
+    btn.disabled = true;
+    try {
+      const res = await fetch('elos-db://partner-draw-pay', { method: 'POST', body: JSON.stringify({
+        partner_id: Number(document.getElementById('drawPayPartnerId').value),
+        month: document.getElementById('drawPayMonth').value,
+        amount: Number(document.getElementById('drawPayAmount').value) || 0,
+        wallet_type: document.getElementById('drawPayWallet').value,
+        notes: document.getElementById('drawPayNotes').value.trim()
+      }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذّر الصرف');
+      hideModal('drawPayModal');
+      showNotification('✅ اتصرف المسحوب واتسجل في الخزينة', 'success');
+      await loadPartners(); updateStats(); await loadDueDraws();
+    } catch (e) { showNotification('❌ ' + e.message, 'error'); }
+    finally { btn.disabled = false; }
+  };
+
+  window.deletePartner = async function(id) {
+    const partner = partners.find(p => p.id === id);
+    if (!partner) return;
+    const confirmed = await showConfirm(`هل أنت متأكد من حذف الشريك "${partner.name}"؟\nسيتم حذف جميع معاملاته أيضاً.`, 'حذف', 'إلغاء', 'danger');
+    if (!confirmed) return;
+    try {
+      const res = await fetch('elos-db://partners-delete', { method: 'POST', body: JSON.stringify({ id }) });
+      if (!res.ok) throw new Error(await res.text());
+      showNotification('✅ تم حذف الشريك بنجاح', 'success');
+      await loadPartners();
+      updateStats();
+    } catch (error) {
+      Logger.error('Error deleting partner:', error);
+      showNotification('❌ ' + (error.message || 'حدث خطأ أثناء حذف الشريك'), 'error');
+    }
+  };
+
+  // ═══════════════════════════════════════
+  // كشف حساب الشريك — كل الأرقام من `partner-statement` (endpoint واحد).
+  // الكلاينت **مايحسبش** رصيد ولا مجموع: الرصيد الجاري والافتتاحي والملخص
+  // كلهم جايين محسوبين، عشان نفس الرقم يطلع هنا وفي كارت الحسابات العامة.
+  // ═══════════════════════════════════════
+  let _stPartnerId = null;
+  window.openStatement = async function(partnerId) {
+    _stPartnerId = partnerId;
+    document.getElementById('stFrom').value = '';
+    document.getElementById('stTo').value = '';
+    showModal('statementModal');
+    await reloadStatement();
+  };
+  window.closeStatementModal = function() { hideModal('statementModal'); _stPartnerId = null; };
+  window.clearStatementRange = async function() {
+    document.getElementById('stFrom').value = '';
+    document.getElementById('stTo').value = '';
+    await reloadStatement();
+  };
+
+  window.reloadStatement = async function() {
+    if (!_stPartnerId) return;
+    const from = document.getElementById('stFrom').value;
+    const to = document.getElementById('stTo').value;
+    const qs = new URLSearchParams({ id: String(_stPartnerId) });
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+
+    try {
+      const res = await fetch('elos-db://partner-statement?' + qs.toString());
+      if (!res.ok) throw new Error(await res.text());
+      const d = await res.json();
+
+      document.getElementById('stPartnerName').textContent = d.partner.name || '';
+      const s = d.summary;
+      document.getElementById('stSummary').innerHTML = `
+        <div class="kpi-item"><span>رصيد افتتاحي</span><strong>${money(d.opening_balance)}</strong></div>
+        <div class="kpi-item"><span>استثمارات</span><strong>${money(s.investments)}</strong></div>
+        <div class="kpi-item"><span>سحوبات</span><strong>${money(s.withdrawals)}</strong></div>
+        <div class="kpi-item"><span>توزيعات مدفوعة</span><strong>${money(s.distributions_paid)}</strong></div>
+        <div class="kpi-item"><span>الرصيد</span><strong>${money(s.closing_balance)}</strong></div>`;
+
+      // المعلّق التزام مش حركة — معلَن برّه الرصيد بالنص
+      const note = document.getElementById('stPendingNote');
+      if (s.pending_distributions > 0) {
+        note.style.display = '';
+        note.textContent = `⏳ توزيعات معلّقة (اتأكدت وما اتدفعتش): ${money(s.pending_distributions)} — التزام على المحل، مش داخلة الرصيد فوق.`;
+      } else note.style.display = 'none';
+
+      const body = document.getElementById('stBody');
+      if (!d.rows.length) {
+        body.innerHTML = `<tr><td colspan="6" class="empty-state">مفيش حركات في الفترة دي</td></tr>`;
+      } else {
+        const opening = `<tr style="opacity:.7"><td>${from || '—'}</td><td><b>رصيد افتتاحي</b></td><td>—</td><td>—</td><td>—</td><td><b>${money(d.opening_balance)}</b></td></tr>`;
+        body.innerHTML = (from ? opening : '') + d.rows.map(r => `
+          <tr>
+            <td>${String(r.at || '').slice(0, 16)}</td>
+            <td>${escapeHtml(r.label)}</td>
+            <td>${escapeHtml(r.description || '—')}</td>
+            <td style="color:var(--success)">${r.direction === 'in' ? money(r.amount) : '—'}</td>
+            <td style="color:var(--danger)">${r.direction === 'out' ? money(r.amount) : '—'}</td>
+            <td><b>${money(r.balance)}</b></td>
+          </tr>`).join('');
+      }
+      if (window.lucide?.createIcons) window.lucide.createIcons();   // نداء واحد مجمّع
+    } catch (e) {
+      Logger.error('statement:', e);
+      showNotification('❌ تعذّر تحميل كشف الحساب', 'error');
+    }
+  };
+
+  window.printStatement = function() {
+    const modal = document.getElementById('statementModal');
+    const w = window.open('', '_blank');
+    // ⚠️ من غير وسم الترويسة (h-e-a-d) عن قصد — المتصفح بيعمله لوحده.
+    //    شيم بيئة الفحص (tools/e2e-server.js:110) بيحقن سكربت بعد **أي** وسم
+    //    ترويسة في الرد، وبيطابق **النص** مش السياق — يعني حتى لو الوسم جوه
+    //    نص جافاسكربت أو حتى جوه كومنت. الحقنة بتسيب وسم سكربت مفتوح جوه
+    //    السكربت فالبارسر يقطعه والصفحة كلها تقع بـ«Unexpected end of input».
+    //    (اتكشف بمقارنة طول السكربت في الملف بطوله في الـDOM: 19,794 → 19,427،
+    //    وبعدين اتكرر لأن الكومنت اللي بيشرح الفخ كان كاتب الوسم نفسه.)
+    w.document.write(`<html dir="rtl"><meta charset="utf-8"><title>كشف حساب شريك</title>
+      <style>body{font-family:Tahoma,Arial;padding:18px}table{width:100%;border-collapse:collapse}
+      th,td{border:1px solid #999;padding:6px;font-size:12px;text-align:center}
+      h2{margin:0 0 10px}.sum{margin:10px 0;font-size:13px}</style>
+      <h2>كشف حساب: ${escapeHtml(document.getElementById('stPartnerName').textContent)}</h2>
+      <div class="sum">${modal.querySelector('#stSummary').innerText.replace(/\n+/g, ' · ')}</div>
+      ${modal.querySelector('#stTable').outerHTML}`);
+    w.document.close();
+    w.print();
+  };
+
+  // ═══════════════════════════════════════
+  // Transactions
+  // ═══════════════════════════════════════
+  window.viewTransactions = async function(partnerId) {
+    currentPartnerId = partnerId;
+    const partner = partners.find(p => p.id === partnerId);
+    if (!partner) return;
+    document.getElementById('transPartnerName').textContent = partner.name;
+    showModal('transactionsModal');
+    await loadTransactions(partnerId);
+  };
+
+  async function loadTransactions(partnerId) {
+    try {
+      const res = await fetch(`elos-db://partner-transactions?partner_id=${partnerId}`);
+      if (!res.ok) throw new Error(await res.text());
+      const transactions = await res.json();
+      renderTransactions(transactions);
+    } catch (error) {
+      Logger.error('Error loading transactions:', error);
+      showNotification('❌ حدث خطأ أثناء تحميل المعاملات', 'error');
+    }
+  }
+
+  function renderTransactions(transactions) {
+    const tbody = document.getElementById('transactionsBody');
+    if (!transactions || transactions.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">لا توجد معاملات</td></tr>`;
+      return;
+    }
+    const typeLabels = { investment: '<i data-lucide="landmark"></i> استثمار', withdrawal: '<i data-lucide="arrow-down-to-line"></i> سحب', profit_distribution: '<i data-lucide="chart-no-axes-combined"></i> توزيع أرباح' };
+    tbody.innerHTML = transactions.map((t, idx) => `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${typeLabels[t.type] || t.type}</td>
+        <td style="color: ${t.type === 'withdrawal' ? 'var(--danger)' : 'var(--success)'}">${Number(t.amount || 0).toLocaleString()}</td>
+        <td>${escapeHtml(t.description || '-')}</td>
+        <td>${formatDate(t.created_at)}</td>
+      </tr>
+    `).join('');
+    if (window.LucideInit) window.LucideInit.refresh(tbody);
+  }
+
+  window.closeTransactionsModal = function() { hideModal('transactionsModal'); currentPartnerId = null; };
+
+  window.openAddTransactionModal = function() {
+    if (!currentPartnerId) return;
+    document.getElementById('transPartnerId').value = currentPartnerId;
+    document.getElementById('transactionForm').reset();
+    showModal('addTransactionModal');
+  };
+
+  window.closeAddTransactionModal = function() { hideModal('addTransactionModal'); document.getElementById('transactionForm').reset(); };
+
+  window.handleTransactionSubmit = async function(event) {
+    event.preventDefault();
+    const data = {
+      partner_id: Number(document.getElementById('transPartnerId').value),
+      type: document.getElementById('transType').value,
+      amount: Number(document.getElementById('transAmount').value) || 0,
+      description: document.getElementById('transDescription').value.trim()
+    };
+    if (!data.type || data.amount <= 0) { showNotification('الرجاء إدخال نوع المعاملة والمبلغ', 'error'); return; }
+    try {
+      const res = await fetch('elos-db://partner-transaction-add', { method: 'POST', body: JSON.stringify(data) });
+      if (!res.ok) throw new Error(await res.text());
+      showNotification('✅ تم إضافة المعاملة بنجاح', 'success');
+      closeAddTransactionModal();
+      await loadTransactions(data.partner_id);
+      await loadPartners();
+      updateStats();
+    } catch (error) {
+      Logger.error('Error adding transaction:', error);
+      showNotification('❌ حدث خطأ أثناء إضافة المعاملة', 'error');
+    }
+  };
+
+  // ═══════════════════════════════════════
+  // Profit Calculation
+  // ═══════════════════════════════════════
+  window.openProfitModal = function() {
+    document.getElementById('profitSummarySection').style.display = 'none';
+    showModal('profitModal');
+  };
+
+  window.closeProfitModal = function() { hideModal('profitModal'); calculatedDistributions = []; };
+
+  window.calculateProfits = async function() {
+    const month = document.getElementById('profitMonth').value;
+    if (!month) { showNotification('الرجاء اختيار الشهر', 'error'); return; }
+    try {
+      const res = await fetch('elos-db://partner-calculate-profits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      if (!data.ok) { showNotification(data.error || 'لا يوجد شركاء نشطين', 'error'); return; }
+
+      const el = (id) => document.getElementById(id);
+      if (el('devicesSalesCount')) el('devicesSalesCount').textContent = data.summary.devices_sales_count ?? 0;
+      if (el('otherProfitValue')) el('otherProfitValue').textContent = (data.summary.other_profit_gross ?? 0).toLocaleString();
+      if (el('otherRevenueCount')) el('otherRevenueCount').textContent = data.summary.other_revenue_count ?? 0;
+      if (el('devicesProfitValue')) el('devicesProfitValue').textContent = (data.summary.devices_profit_gross ?? 0).toLocaleString();
+      if (el('accessoriesSalesCount')) el('accessoriesSalesCount').textContent = data.summary.accessories_sales_count ?? 0;
+      if (el('accessoriesProfitValue')) el('accessoriesProfitValue').textContent = (data.summary.accessories_profit_gross ?? 0).toLocaleString();
+      if (el('repairPartsSalesCount')) el('repairPartsSalesCount').textContent = data.summary.repair_parts_sales_count ?? 0;
+      if (el('repairPartsProfitValue')) el('repairPartsProfitValue').textContent = (data.summary.repair_parts_profit_gross ?? 0).toLocaleString();
+      if (el('repairsCount')) el('repairsCount').textContent = data.summary.repairs_count ?? 0;
+      if (el('repairsProfitValue')) el('repairsProfitValue').textContent = (data.summary.repairs_profit_gross ?? 0).toLocaleString();
+      if (el('grossProfitValue')) el('grossProfitValue').textContent = (data.summary.gross_profit ?? 0).toLocaleString();
+      if (el('totalExpensesValue')) el('totalExpensesValue').textContent = (data.summary.total_expenses ?? 0).toLocaleString();
+      if (el('totalSalariesValue')) el('totalSalariesValue').textContent = (data.summary.total_salaries ?? 0).toLocaleString();
+      if (el('netProfitValue')) el('netProfitValue').textContent = (data.summary.net_profit ?? 0).toLocaleString();
+
+      calculatedDistributions = data.distributions.map(d => ({
+        ...d,
+        devices_sales_count: data.summary.devices_sales_count,
+        accessories_sales_count: data.summary.accessories_sales_count
+      }));
+      renderDistributionList(calculatedDistributions);
+      document.getElementById('profitSummarySection').style.display = 'block';
+    } catch (error) {
+      Logger.error('Error calculating profits:', error);
+      showNotification('❌ حدث خطأ أثناء حساب الأرباح', 'error');
+    }
+  };
+
+  function renderDistributionList(distributions) {
+    const container = document.getElementById('distributionList');
+    if (!distributions || distributions.length === 0) { container.innerHTML = '<div class="empty-state">لا يوجد شركاء للتوزيع</div>'; return; }
+    const typeLabels = { devices: '<i data-lucide="smartphone"></i> أجهزة', accessories: '<i data-lucide="headphones"></i> إكسسوارات', both: '<i data-lucide="boxes"></i> أجهزة+إكسسوارات', repair_parts: '<i data-lucide="wrench"></i> قطع غيار', repairs: '<i data-lucide="settings"></i> صيانة', all: '<i data-lucide="store"></i> المحل كله', transfers: '<i data-lucide="refresh-cw"></i> تحويلات' };
+    container.innerHTML = distributions.map(d => {
+      const parts = [];
+      if (d.partner_devices_share > 0) parts.push(`<i data-lucide="smartphone"></i> ${d.partner_devices_share.toLocaleString()}`);
+      if (d.partner_accessories_share > 0) parts.push(`<i data-lucide="headphones"></i> ${d.partner_accessories_share.toLocaleString()}`);
+      if ((d.partner_repair_parts_share ?? 0) > 0) parts.push(`<i data-lucide="wrench"></i> ${d.partner_repair_parts_share.toLocaleString()}`);
+      if ((d.partner_repairs_share ?? 0) > 0) parts.push(`<i data-lucide="settings"></i> ${d.partner_repairs_share.toLocaleString()}`);
+      const breakdown = parts.join(' • ');
+      const typeLabel = typeLabels[d.partnership_type] || d.partnership_type;
+      return `
+      <div class="distribution-item">
+        <div class="distribution-avatar"><i data-lucide="handshake"></i></div>
+        <div class="distribution-info">
+          <h4>${escapeHtml(d.partner_name)}</h4>
+          <p>${typeLabel}${breakdown ? ' • ' + breakdown : ''}</p>
+        </div>
+        <div class="distribution-amount">
+          <div class="distribution-amount-value">${(d.total_share ?? 0).toLocaleString()} ج.م</div>
+          ${breakdown ? `<div class="distribution-amount-breakdown">${breakdown}</div>` : ''}
+          ${(Number(d.draws_deducted) > 0 || Number(d.carry_in) > 0) ? `<div class="distribution-amount-breakdown" style="color:var(--warning);font-weight:700;">
+            − مسحوبات تحت الحساب ${Number(d.draws_deducted || 0).toLocaleString()}${Number(d.carry_in) > 0 ? ` − مرحّل ${Number(d.carry_in).toLocaleString()}` : ''}
+            = <span style="color:${Number(d.net_payable) < 0 ? 'var(--danger)' : 'var(--success)'}">الصافي ${Number(d.net_payable || 0).toLocaleString()}</span>
+            ${Number(d.net_payable) < 0 ? ' (الفرق هيترحّل للشهر الجاي)' : ''}</div>` : ''}
+        </div>
+      </div>
+    `;
+    }).join('');
+    if (window.LucideInit) window.LucideInit.refresh(container);
+  }
+
+  window.confirmDistribution = async function() {
+    if (!calculatedDistributions || calculatedDistributions.length === 0) { showNotification('لا يوجد توزيعات للتأكيد', 'error'); return; }
+    const month = document.getElementById('profitMonth').value;
+    const totalShare = calculatedDistributions.reduce((sum, d) => sum + d.total_share, 0);
+    // 💰 لو فيه مسحوبات تحت الحساب: اللي هيتدفع فعلاً = الصافي (السالب بيترحّل مش بيتدفع)
+    const anyDraws = calculatedDistributions.some(d => Number(d.draws_deducted) > 0 || Number(d.carry_in) > 0);
+    const netTotal = calculatedDistributions.reduce((sum, d) => sum + Math.max(0, d.net_payable != null ? Number(d.net_payable) : (Number(d.total_share) || 0)), 0);
+    const confirmed = await showConfirm(`هل تريد تأكيد توزيع الأرباح؟\n\nالشهر: ${month}\nإجمالي التوزيع: ${totalShare.toLocaleString()} ج.م${anyDraws ? `\nبعد خصم المسحوبات تحت الحساب: ${netTotal.toLocaleString()} ج.م` : ''}\nعدد الشركاء: ${calculatedDistributions.length}`, 'تأكيد', 'إلغاء', 'warning');
+    if (!confirmed) return;
+    try {
+      const res = await fetch('elos-db://partner-confirm-distribution', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month: month, distributions: calculatedDistributions })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      if (data.ok) { showNotification('✅ تم تأكيد توزيع الأرباح بنجاح', 'success'); closeProfitModal(); await loadPartners(); updateStats(); }
+    } catch (error) {
+      Logger.error('Error confirming distribution:', error);
+      showNotification('❌ حدث خطأ أثناء تأكيد التوزيع', 'error');
+    }
+  };
+
+  // Distributions History
+  // ⚠️ الدالة دي كانت معرّفة و**مفيش زرار واحد بينده عليها** — يعني سجل
+  //    التوزيعات و«دفع» و«إلغاء» كانوا مش مقدور عليهم من الصفحة خالص. الزرار
+  //    اتضاف في إجراءات الصف. بنفتكر آخر شريك عشان الريفريش يشتغل.
+  let _lastDistPartnerId = null;
+  window.viewDistributions = async function(partnerId) {
+    if (partnerId != null) _lastDistPartnerId = partnerId;
+    try {
+      const res = await fetch(`elos-db://partner-distributions?partner_id=${_lastDistPartnerId}`);
+      if (!res.ok) throw new Error(await res.text());
+      const distributions = await res.json();
+      renderDistributionsHistory(distributions);
+      showModal('distributionsModal');
+    } catch (error) {
+      Logger.error('Error loading distributions:', error);
+      showNotification('❌ حدث خطأ أثناء تحميل التوزيعات', 'error');
+    }
+  };
+
+  function renderDistributionsHistory(distributions) {
+    const tbody = document.getElementById('distributionsBody');
+    if (!distributions || distributions.length === 0) { tbody.innerHTML = `<tr><td colspan="9" class="empty-state">لا توجد توزيعات</td></tr>`; return; }
+    const statusLabels = { pending: 'قيد الانتظار', paid: 'مدفوع', cancelled: 'ملغي' };
+    const statusColors = { pending: 'var(--warning)', paid: 'var(--success)', cancelled: 'var(--danger)' };
+    tbody.innerHTML = distributions.map(d => `
+      <tr>
+        <td>${d.month}</td>
+        <td>${escapeHtml(d.partner_name)}</td>
+        <td>${Number(d.devices_profit || 0).toLocaleString()}</td>
+        <td>${Number(d.accessories_profit || 0).toLocaleString()}</td>
+        <td>${Number(d.repair_parts_profit ?? 0).toLocaleString()}</td>
+        <td>${Number(d.repairs_profit ?? 0).toLocaleString()}</td>
+        <td style="color: var(--success); font-weight: 700;">${Number(d.total_share || 0).toLocaleString()}${d.net_payable != null && (Number(d.draws_deducted) > 0 || Number(d.carry_in) > 0)
+          ? `<div style="font-size:11px;font-weight:600;color:var(--warning)">صافي ${Number(d.net_payable).toLocaleString()} بعد المسحوبات</div>` : ''}</td>
+        <td style="color: ${statusColors[d.status]}">${statusLabels[d.status]}</td>
+        <td>${d.status === 'pending' ? `<button class="btn btn-sm btn-success" onclick="markAsPaid(${d.id})">✅ دفع</button><button class="btn btn-sm btn-danger" onclick="cancelDistribution(${d.id})">❌</button>` : '-'}</td>
+      </tr>
+    `).join('');
+  }
+
+  window.closeDistributionsModal = function() { hideModal('distributionsModal'); };
+
+  window.markAsPaid = async function(id) {
+    const confirmed = await showConfirm('هل تريد تأكيد دفع هذا التوزيع؟', 'تأكيد الدفع', 'إلغاء', 'warning');
+    if (!confirmed) return;
+    try {
+      // الدفع بقى بيكتب قيد خزينة فعلي — فالمحفظة بتتبعت صريحة بدل ما السيرفر
+      // يقع على الافتراضي وإحنا مش عارفين.
+      const res = await fetch('elos-db://partner-distribution-pay', {
+        method: 'POST', body: JSON.stringify({ id, wallet_type: 'cash' })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      showNotification('✅ تم تأكيد الدفع — واتسجل في الخزينة', 'success');
+      await viewDistributions();          // الجدول كان بيفضل قديم
+      await loadPartners(); updateStats();
+    } catch (error) { Logger.error('Error:', error); showNotification('❌ ' + (error.message || 'حدث خطأ'), 'error'); }
+  };
+
+  window.cancelDistribution = async function(id) {
+    const confirmed = await showConfirm('هل تريد إلغاء هذا التوزيع؟', 'إلغاء التوزيع', 'تراجع', 'danger');
+    if (!confirmed) return;
+    try {
+      const res = await fetch('elos-db://partner-distribution-cancel', { method: 'POST', body: JSON.stringify({ id }) });
+      if (!res.ok) throw new Error(await res.text());
+      showNotification('✅ تم الإلغاء', 'success');
+      // كان بينجح وما بيعملش refresh — الصف يفضل «قيد الانتظار» على الشاشة
+      await viewDistributions();
+      await loadPartners(); updateStats();
+    } catch (error) { Logger.error('Error:', error); showNotification('❌ ' + (error.message || 'حدث خطأ'), 'error'); }
+  };
+
+  // ═══════════════════════════════════════
+  // Notification
+  // ═══════════════════════════════════════
+  function showNotification(message, type = 'success') {
+    const notification = document.getElementById('notification');
+    if (!notification) return;
+    const cleanMessage = String(message || '').replace(/^[✅❌]\s*/u, '');
+    const icon = type === 'error' ? 'circle-x' : 'circle-check';
+    notification.innerHTML = `<i data-lucide="${icon}"></i><span>${escapeHtml(cleanMessage)}</span>`;
+    notification.className = `partners-notification ${type} show`;
+    if (window.LucideInit) window.LucideInit.refresh(notification);
+    setTimeout(() => { notification.classList.remove('show'); }, 3000);
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ═══════════════════════════════════════
+  // Initialize
+  // ═══════════════════════════════════════
+  Logger.log('Partners System v2.1 - Initializing (SPA mode)...');
+  // الأيقونات الثابتة (الهيدر/شريط الـKPI/الأزرار/المودالات): app.html بينادي
+  // lucide عند تحميله هو — قبل ما الـfragment ده يتحقن — فمحتاجين نداء واحد
+  // مجمّع هنا، وإلا الأيقونات دي تفضل وسوم <i> فاضية.
+  if (window.LucideInit) {
+    window.LucideInit.refresh(document.getElementById('page-container') || document);
+  }
+  setDefaultMonth();
+  await loadPartners();
+  updateStats();
+  loadDueDraws();
+  Logger.log('Partners System Ready! (SPA mode)');
+};
+
+window.cleanup_partners = function() {
+  // Clear intervals
+  if (window.IntervalManager) { window.IntervalManager.clear('partners-clock'); }
+  if (window._partnersClockInterval) { clearInterval(window._partnersClockInterval); window._partnersClockInterval = null; }
+
+  // Remove notification
+  const notif = document.getElementById('notification');
+  if (notif) notif.classList.remove('show');
+
+  // Clean up window functions
+  const fns = ['selectPartnershipType', 'openAddModal', 'openEditModal', 'closeModal', 'handleSubmit',
+    'deletePartner', 'viewTransactions', 'closeTransactionsModal', 'openAddTransactionModal',
+    'closeAddTransactionModal', 'handleTransactionSubmit', 'openProfitModal', 'closeProfitModal',
+    'calculateProfits', 'confirmDistribution', 'viewDistributions', 'closeDistributionsModal',
+    'markAsPaid', 'cancelDistribution'];
+  fns.forEach(fn => delete window[fn]);
+};
+</script>
+

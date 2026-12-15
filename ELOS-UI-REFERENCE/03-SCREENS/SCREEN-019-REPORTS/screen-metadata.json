@@ -1,0 +1,330 @@
+{
+  "screenId": "SCREEN-019",
+  "originalSourceFilename": "reports.html",
+  "originalSourcePath": "D:/elos-full/renderer/reports.html",
+  "visibleScreenTitle": "التقارير والتحليلات",
+  "navigationPath": "Sidebar → التقارير",
+  "parentModule": "reports",
+  "availableTabs": [
+    {
+      "id": "dailyReport",
+      "text": "التقرير اليومي"
+    },
+    {
+      "id": "monthlyReport",
+      "text": "التقرير الشهري"
+    },
+    {
+      "id": "dashboard",
+      "text": "لوحة التحكم"
+    },
+    {
+      "id": "devices",
+      "text": "الأجهزة"
+    },
+    {
+      "id": "accessories",
+      "text": "الإكسسوارات"
+    },
+    {
+      "id": "repairParts",
+      "text": "قطع الغيار"
+    },
+    {
+      "id": "lowStock",
+      "text": "المخزون المنخفض"
+    },
+    {
+      "id": "productHistory",
+      "text": "تاريخ منتج"
+    },
+    {
+      "id": "sales",
+      "text": "المبيعات"
+    },
+    {
+      "id": "salesReturns",
+      "text": "مرتجعات المبيعات"
+    },
+    {
+      "id": "purchases",
+      "text": "المشتريات"
+    },
+    {
+      "id": "purchaseReturns",
+      "text": "مرتجعات المشتريات"
+    },
+    {
+      "id": "invoices",
+      "text": "الفواتير"
+    },
+    {
+      "id": "repairs",
+      "text": "تقرير الصيانة"
+    },
+    {
+      "id": "profits",
+      "text": "الأرباح والخسائر"
+    },
+    {
+      "id": "taxEstimate",
+      "text": "الضرائب والزكاة"
+    },
+    {
+      "id": "capital",
+      "text": "رأس المال"
+    },
+    {
+      "id": "cashflow",
+      "text": "التدفق النقدي"
+    },
+    {
+      "id": "expenses",
+      "text": "المصروفات"
+    },
+    {
+      "id": "moneyTransfers",
+      "text": "التحويلات"
+    },
+    {
+      "id": "clients",
+      "text": "العملاء"
+    },
+    {
+      "id": "partners",
+      "text": "الشركاء"
+    }
+  ],
+  "mainUiComponents": {
+    "headings": [
+      "التقارير والتحليلات",
+      "يومي وملخص",
+      "المخزون",
+      "البيع والشراء",
+      "الصيانة",
+      "المالية",
+      "الناس",
+      "اتجاه المبيعات والأرباح",
+      "توزيع الإيرادات",
+      "🏆 أفضل المنتجات مبيعاً",
+      "⭐ أفضل العملاء"
+    ],
+    "forms": [],
+    "tableRows": [
+      1,
+      1
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "reportsSearch",
+      "type": "search",
+      "placeholder": "ابحث في التقارير...",
+      "name": ""
+    },
+    {
+      "id": "dateFrom",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "dateTo",
+      "type": "date",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "#",
+      "المنتج",
+      "النوع",
+      "الكمية",
+      "الإيرادات"
+    ],
+    [
+      "#",
+      "العميل",
+      "المعاملات",
+      "الإجمالي"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "التقرير اليومي",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "التقرير الشهري",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "لوحة التحكم",
+      "cls": "reports-nav-item active"
+    },
+    {
+      "id": "",
+      "text": "الأجهزة",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "الإكسسوارات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "قطع الغيار",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "المخزون المنخفض",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "تاريخ منتج",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "المبيعات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "مرتجعات المبيعات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "المشتريات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "مرتجعات المشتريات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "الفواتير",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "تقرير الصيانة",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "الأرباح والخسائر",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "الضرائب والزكاة",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "رأس المال",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "التدفق النقدي",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "المصروفات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "التحويلات",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "العملاء",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "الشركاء",
+      "cls": "reports-nav-item"
+    },
+    {
+      "id": "",
+      "text": "تحديث",
+      "cls": "btn-filter"
+    },
+    {
+      "id": "",
+      "text": "هامش جملة/قطاعي",
+      "cls": "btn-filter"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "002-tab-التقرير-اليومي.png",
+    "003-tab-التقرير-الشهري.png",
+    "004-tab-لوحة-التحكم.png",
+    "005-tab-الأجهزة.png",
+    "006-tab-الإكسسوارات.png",
+    "007-tab-قطع-الغيار.png",
+    "008-tab-المخزون-المنخفض.png",
+    "009-tab-تاريخ-منتج.png",
+    "010-tab-المبيعات.png",
+    "011-tab-مرتجعات-المبيعات.png",
+    "012-tab-المشتريات.png",
+    "013-tab-مرتجعات-المشتريات.png",
+    "014-tab-الفواتير.png",
+    "015-tab-تقرير-الصيانة.png",
+    "016-tab-الأرباح-والخسائر.png",
+    "017-tab-الضرائب-والزكاة.png",
+    "018-tab-رأس-المال.png",
+    "019-tab-التدفق-النقدي.png",
+    "020-tab-المصروفات.png",
+    "021-tab-التحويلات.png",
+    "022-tab-العملاء.png",
+    "023-tab-الشركاء.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "tabs",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "reports"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/reports.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "reports",
+    "routeConfig": {
+      "route": "reports",
+      "title": "التقارير",
+      "target": "./reports.html",
+      "mode": "iframe",
+      "permissions": [
+        "reports"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}

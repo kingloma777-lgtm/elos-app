@@ -1,0 +1,6480 @@
+{
+  "generatedAt": "2026-12-15T06:01:09.140Z",
+  "sourceApplication": {
+    "name": "ELOS Accounting",
+    "version": "4.2.0",
+    "sourceRoot": "D:/elos-full",
+    "rendererRoot": "D:/elos-full/renderer",
+    "installedExecutable": "C:/Program Files/ELOS/ELOS Accounting/ELOS Accounting.exe",
+    "electron": "33.4.11 / Chrome 130.0.6723.191"
+  },
+  "protection": {
+    "originalSourceModified": false,
+    "originalDatabaseOpened": false,
+    "captureData": "D:/ELOS-UI-CAPTURE-INTERNAL/_runtime-data (disposable copy of detached D:/ELOS_AUDIT_DATA)"
+  },
+  "counts": {
+    "rendererFiles": 207,
+    "htmlDocuments": 49,
+    "scripts": 116,
+    "stylesheets": 35,
+    "assets": 7,
+    "registeredRoutes": 41,
+    "standaloneHtmlEntryPoints": 6,
+    "modalEvidenceFiles": 82,
+    "cssTokenCount": 283
+  },
+  "routes": [
+    {
+      "route": "home",
+      "title": "الرئيسية",
+      "target": "pages/home.html",
+      "mode": "fragment",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-001-HOME",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "tabs"
+        ]
+      }
+    },
+    {
+      "route": "pos",
+      "title": "نقطة البيع",
+      "target": "./pos.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-002-POS",
+        "screenshots": 4,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "inventory",
+      "title": "مخزون الأجهزة",
+      "target": "./inventory.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-003-INVENTORY",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "accessories",
+      "title": "الإكسسوارات",
+      "target": "./warehouse-accessories.html?warehouse_id=2",
+      "mode": "iframe",
+      "permissions": [
+        "accessories"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-004-ACCESSORIES",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "storage-accessories",
+      "title": "مخزن الإكسسوارات التخزيني",
+      "target": "./warehouse-accessories.html",
+      "mode": "iframe",
+      "permissions": [
+        "accessories"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-005-STORAGE-ACCESSORIES",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "storage-assets",
+      "title": "مخزن الأصول الثابتة",
+      "target": "./warehouse-assets.html",
+      "mode": "iframe",
+      "permissions": [
+        "accessories"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-006-STORAGE-ASSETS",
+        "screenshots": 4,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "warehouses",
+      "title": "المخازن",
+      "target": "./warehouses.html",
+      "mode": "iframe",
+      "permissions": [
+        "warehouses"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-007-WAREHOUSES",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal"
+        ]
+      }
+    },
+    {
+      "route": "repair-parts",
+      "title": "مخزن قطع الغيار",
+      "target": "./repair-parts.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-008-REPAIR-PARTS",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "damaged-items",
+      "title": "تقرير الهالك",
+      "target": "./damaged-items.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-009-DAMAGED-ITEMS",
+        "screenshots": 1,
+        "states": [
+          "main"
+        ]
+      }
+    },
+    {
+      "route": "sales",
+      "title": "المبيعات",
+      "target": "./sales.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-010-SALES",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "purchases",
+      "title": "المشتريات",
+      "target": "./purchases.html",
+      "mode": "iframe",
+      "permissions": [
+        "purchases"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-011-PURCHASES",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "clients",
+      "title": "العملاء",
+      "target": "./clients.html",
+      "mode": "iframe",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-012-CLIENTS",
+        "screenshots": 10,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "suppliers",
+      "title": "الموردين",
+      "target": "./suppliers.html",
+      "mode": "iframe",
+      "permissions": [
+        "suppliers"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-013-SUPPLIERS",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "safe",
+      "title": "الخزينة",
+      "target": "./safe.html",
+      "mode": "iframe",
+      "permissions": [
+        "cash_ledger"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-014-SAFE",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "tabs",
+          "modal"
+        ]
+      }
+    },
+    {
+      "route": "expenses",
+      "title": "المصروفات",
+      "target": "./expenses.html",
+      "mode": "iframe",
+      "permissions": [
+        "cash_ledger"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-015-EXPENSES",
+        "screenshots": 10,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "general-accounts",
+      "title": "الحسابات العامة",
+      "target": "./general-accounts.html",
+      "mode": "iframe",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-016-GENERAL-ACCOUNTS",
+        "screenshots": 1,
+        "states": [
+          "main"
+        ]
+      }
+    },
+    {
+      "route": "employees",
+      "title": "الموظفين",
+      "target": "./employees.html",
+      "mode": "iframe",
+      "permissions": [
+        "employees"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-017-EMPLOYEES",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "users",
+      "title": "المستخدمين",
+      "target": "./users.html",
+      "mode": "iframe",
+      "permissions": [
+        "users"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-018-USERS",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "reports",
+      "title": "التقارير",
+      "target": "./reports.html",
+      "mode": "iframe",
+      "permissions": [
+        "reports"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-019-REPORTS",
+        "screenshots": 24,
+        "states": [
+          "main",
+          "tabs",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "settings",
+      "title": "الإعدادات",
+      "target": "./settings.html",
+      "mode": "iframe",
+      "permissions": [
+        "settings"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-020-SETTINGS",
+        "screenshots": 15,
+        "states": [
+          "main",
+          "sections",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "blacklist",
+      "title": "البلاك ليست",
+      "target": "pages/blacklist.html",
+      "mode": "fragment",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-021-BLACKLIST",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "storage-devices",
+      "title": "مخزن الأجهزة التخزيني",
+      "target": "./inventory.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-022-STORAGE-DEVICES",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "purchases-general",
+      "title": "المشتريات العامة",
+      "target": "./purchases-general.html",
+      "mode": "iframe",
+      "permissions": [
+        "purchases"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-023-PURCHASES-GENERAL",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "accessory-purchases",
+      "title": "مشتريات الإكسسوارات",
+      "target": "./item-purchases.html?type=accessories",
+      "mode": "iframe",
+      "permissions": [
+        "purchases"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-024-ACCESSORY-PURCHASES",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "repair-parts-purchases",
+      "title": "مشتريات قطع الغيار",
+      "target": "./item-purchases.html?type=repair_parts",
+      "mode": "iframe",
+      "permissions": [
+        "purchases"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-025-REPAIR-PARTS-PURCHASES",
+        "screenshots": 8,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "sales-general",
+      "title": "المبيعات العامة",
+      "target": "./sales-general.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-026-SALES-GENERAL",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "accessory-sales",
+      "title": "مبيعات الإكسسوارات",
+      "target": "./accessory-sales.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-027-ACCESSORY-SALES",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "repair-parts-sales",
+      "title": "مبيعات قطع الغيار",
+      "target": "./repair-parts-sales.html",
+      "mode": "iframe",
+      "permissions": [
+        "repairs"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-028-REPAIR-PARTS-SALES",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "reminders",
+      "title": "التذكيرات",
+      "target": "pages/reminders.html",
+      "mode": "fragment",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-029-REMINDERS",
+        "screenshots": 5,
+        "states": [
+          "main",
+          "tabs",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "partners",
+      "title": "الشركاء",
+      "target": "pages/partners.html",
+      "mode": "fragment",
+      "permissions": [
+        "partners"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-030-PARTNERS",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal"
+        ]
+      }
+    },
+    {
+      "route": "branches",
+      "title": "الفروع",
+      "target": "pages/branches.html",
+      "mode": "fragment",
+      "permissions": [
+        "settings"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-031-BRANCHES",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal"
+        ]
+      }
+    },
+    {
+      "route": "branch-transfers",
+      "title": "تحويلات الفروع",
+      "target": "pages/branch-transfers.html",
+      "mode": "fragment",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-032-BRANCH-TRANSFERS",
+        "screenshots": 1,
+        "states": [
+          "main"
+        ]
+      }
+    },
+    {
+      "route": "archive",
+      "title": "الأرشيف",
+      "target": "./archive.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-033-ARCHIVE",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "help",
+      "title": "دليل المستخدم",
+      "target": "./help.html",
+      "mode": "iframe",
+      "permissions": [],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-034-HELP",
+        "screenshots": 7,
+        "states": [
+          "main",
+          "search",
+          "long-page-scroll"
+        ]
+      }
+    },
+    {
+      "route": "repairs",
+      "title": "الصيانة",
+      "target": "./repairs.html",
+      "mode": "iframe",
+      "permissions": [
+        "repairs"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-035-REPAIRS",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "transfers",
+      "title": "التحويلات",
+      "target": "./transfers.html",
+      "mode": "iframe",
+      "permissions": [
+        "transfers"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-036-TRANSFERS",
+        "screenshots": 6,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "installments",
+      "title": "الأقساط",
+      "target": "./installments.html",
+      "mode": "iframe",
+      "permissions": [
+        "sales"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-037-INSTALLMENTS",
+        "screenshots": 4,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "stocktake",
+      "title": "الجرد",
+      "target": "./stocktake.html",
+      "mode": "iframe",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-038-STOCKTAKE",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "marketing",
+      "title": "حملات واتساب",
+      "target": "pages/marketing.html",
+      "mode": "fragment",
+      "permissions": [
+        "marketing"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-039-MARKETING",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "debts",
+      "title": "المديونيات",
+      "target": "pages/debts.html",
+      "mode": "fragment",
+      "permissions": [
+        "clients"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-040-DEBTS",
+        "screenshots": 2,
+        "states": [
+          "main",
+          "search"
+        ]
+      }
+    },
+    {
+      "route": "shortages",
+      "title": "النواقص وطلبات التوريد",
+      "target": "pages/shortages.html",
+      "mode": "fragment",
+      "permissions": [
+        "inventory"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "folder": "03-SCREENS/SCREEN-041-SHORTAGES",
+        "screenshots": 3,
+        "states": [
+          "main",
+          "modal",
+          "search"
+        ]
+      }
+    }
+  ],
+  "standaloneHtmlEntryPoints": [
+    {
+      "path": "blacklist.html",
+      "title": "البلاك ليست • ELOS System",
+      "direction": "rtl",
+      "elementCounts": {
+        "buttons": 7,
+        "inputs": 7,
+        "selects": 1,
+        "tables": 1,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 5
+      },
+      "modalIds": [
+        "addModal"
+      ],
+      "capture": {
+        "status": "CAPTURED",
+        "reason": "Rendered as SPA fragment for route blacklist (SCREEN-021)"
+      }
+    },
+    {
+      "path": "network-setup.html",
+      "title": "إعداد الشبكة - ELOS",
+      "direction": "rtl",
+      "elementCounts": {
+        "buttons": 5,
+        "inputs": 4,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "First-run network setup window; not reachable from the logged-in detached session"
+      }
+    },
+    {
+      "path": "pages/accessories.html",
+      "title": "",
+      "direction": "unspecified",
+      "elementCounts": {
+        "buttons": 1,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "capture": {
+        "status": "NOT_APPLICABLE",
+        "reason": "Legacy fragment superseded by warehouse-accessories.html; no route loads it"
+      }
+    },
+    {
+      "path": "pricing-margin-report.html",
+      "title": "تقرير هامش الجملة والقطاعي",
+      "direction": "rtl",
+      "elementCounts": {
+        "buttons": 6,
+        "inputs": 2,
+        "selects": 0,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone utility page not linked from the application navigation"
+      }
+    },
+    {
+      "path": "scanner-settings.html",
+      "title": "إعدادات السكانر - ElOs",
+      "direction": "rtl",
+      "elementCounts": {
+        "buttons": 2,
+        "inputs": 6,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone scanner configuration window not linked from the captured session navigation"
+      }
+    },
+    {
+      "path": "transfer.html",
+      "title": "نقل التفعيل — ELOS",
+      "direction": "rtl",
+      "elementCounts": {
+        "buttons": 3,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Legacy single transfer page superseded by transfers.html"
+      }
+    }
+  ],
+  "shellWindows": [
+    {
+      "path": {
+        "path": "login.html",
+        "capture": {
+          "status": "CAPTURED",
+          "screenshot": "00-APPLICATION-OVERVIEW/01-login-screen.png"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "first-setup.html",
+        "capture": {
+          "status": "NOT_APPLICABLE",
+          "reason": "Lifecycle window only shown during setup, second-instance or license flow; not active in the authorized detached session"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "already-running.html",
+        "capture": {
+          "status": "NOT_APPLICABLE",
+          "reason": "Lifecycle window only shown during setup, second-instance or license flow; not active in the authorized detached session"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "license.html",
+        "capture": {
+          "status": "NOT_APPLICABLE",
+          "reason": "Lifecycle window only shown during setup, second-instance or license flow; not active in the authorized detached session"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "network-setup.html",
+        "capture": {
+          "status": "INACCESSIBLE",
+          "reason": "Standalone configuration window not linked from the captured navigation"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "scanner-settings.html",
+        "capture": {
+          "status": "INACCESSIBLE",
+          "reason": "Standalone configuration window not linked from the captured navigation"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    },
+    {
+      "path": {
+        "path": "pricing-margin-report.html",
+        "capture": {
+          "status": "INACCESSIBLE",
+          "reason": "Standalone configuration window not linked from the captured navigation"
+        }
+      },
+      "capture": {
+        "status": "INACCESSIBLE",
+        "reason": "Standalone configuration window not linked from the captured navigation"
+      }
+    }
+  ],
+  "modalEvidence": {
+    "accessory-sales.html": [
+      "kpiBreakdownModal",
+      "saleModal"
+    ],
+    "accessory-sales.js": [
+      "kpiBreakdownModal",
+      "saleModal"
+    ],
+    "app.html": [
+      "logoutModal"
+    ],
+    "barcode-generator.js": [
+      "barcodeModalBody",
+      "barcodePreviewModal",
+      "closeModal",
+      "invoiceBarcodeModal"
+    ],
+    "blacklist.html": [
+      "addModal"
+    ],
+    "clients.html": [
+      "cashEntryModal",
+      "clientModal",
+      "detailsModal",
+      "loyaltyOverviewModal",
+      "manualEntryModal",
+      "modalTitle",
+      "paymentModal",
+      "payoutModal",
+      "statementModal"
+    ],
+    "clients.js": [
+      "clientModal",
+      "clientsImportModal",
+      "modal",
+      "modal-body",
+      "modal-close",
+      "modal-content",
+      "modal-header",
+      "modal-title",
+      "modalTitle",
+      "paymentModal",
+      "payoutModal"
+    ],
+    "employees.html": [
+      "advanceModal",
+      "advanceModalTitle",
+      "attendanceModal",
+      "bonusModal",
+      "deductionModal",
+      "empStatementModal",
+      "employeeModal",
+      "employeeModalTitle",
+      "payslipReportModal",
+      "profileModal",
+      "salaryModal",
+      "salaryModalTitle",
+      "vacationModal",
+      "vacationModalTitle"
+    ],
+    "employees.js": [
+      "advanceModal",
+      "advanceModalTitle",
+      "attendanceModal",
+      "bonusModal",
+      "daySummaryModal",
+      "deductionModal",
+      "empStatementModal",
+      "employeeModal",
+      "employeeModalTitle",
+      "mobileInviteModal",
+      "payslipReportModal",
+      "profileModal",
+      "salaryModal",
+      "salaryModalTitle",
+      "vacationModal",
+      "vacationModalTitle"
+    ],
+    "expenses.html": [
+      "categoriesModal",
+      "expenseModal",
+      "expenseModalTitle",
+      "recurringModal"
+    ],
+    "expenses.js": [
+      "categoriesModal",
+      "expenseModal",
+      "expenseModalTitle",
+      "recurringModal"
+    ],
+    "installments.html": [
+      "breakdownModal",
+      "detailsModal",
+      "editModal",
+      "newClientModal",
+      "payModal",
+      "settleModal",
+      "shortcutsModal"
+    ],
+    "installments.js": [
+      "breakdownModal",
+      "detailsModal",
+      "editModal",
+      "inst-modal-actions",
+      "newClientModal",
+      "payModal",
+      "settleModal",
+      "shortcutsModal"
+    ],
+    "inventory.html": [
+      "addModal",
+      "averagePricesModal",
+      "bulkAddModal",
+      "detailModal",
+      "deviceBulkTransferModal",
+      "deviceImportModal",
+      "editModal",
+      "openAddModal",
+      "sellModal",
+      "trackModal"
+    ],
+    "inventory.js": [
+      "addModal",
+      "averagePricesModal",
+      "bulkAddModal",
+      "detailModal",
+      "deviceBulkTransferModal",
+      "editModal",
+      "openAddModal",
+      "sellModal",
+      "sellOptionsModal",
+      "sellOptionsModalContainer",
+      "waShareModal",
+      "waShareModalContainer"
+    ],
+    "item-purchases.html": [
+      "addItemFromPurchaseModal",
+      "invoiceModal",
+      "invoiceModalTitle",
+      "kpiBreakdownModal",
+      "quickPurchaseModal",
+      "returnModal"
+    ],
+    "item-purchases.js": [
+      "addItemFromPurchaseModal",
+      "detailsModal",
+      "detailsModalBody",
+      "detailsModalTitle",
+      "invoiceModal",
+      "invoiceModalTitle",
+      "kpiBreakdownModal",
+      "modal-body",
+      "modal-close",
+      "modal-footer",
+      "modal-header",
+      "modal-overlay",
+      "modal-title",
+      "quickPurchaseModal",
+      "returnModal"
+    ],
+    "js/import-report.js": [
+      "dialog"
+    ],
+    "js/inline-return.js": [
+      "dialog",
+      "inlineReturnModal"
+    ],
+    "js/invoice-edit.js": [
+      "editInvoiceModal",
+      "modal"
+    ],
+    "js/item-ledger.js": [
+      "itemLedgerModal",
+      "modal",
+      "modal-actions",
+      "modal-body",
+      "modal-content",
+      "modal-header",
+      "modal-title"
+    ],
+    "js/license-screen.js": [
+      "detailsModal",
+      "detailsModalCloseBtn",
+      "detailsModalContent",
+      "detailsModalSubtitle",
+      "detailsModalTitle",
+      "modal-overlay"
+    ],
+    "js/login-enhancements.js": [
+      "forgotModal"
+    ],
+    "js/login-screen.js": [
+      "closeModal",
+      "closeModalBtn",
+      "forgotModal"
+    ],
+    "js/modal-dialogs.js": [
+      "alertdialog",
+      "aria-modal",
+      "dialog",
+      "elos-modal-body",
+      "elos-modal-box",
+      "elos-modal-btn-danger",
+      "elos-modal-btn-primary",
+      "elos-modal-container",
+      "elos-modal-dialogs-styles",
+      "elos-modal-footer",
+      "elos-modal-header",
+      "elos-modal-input",
+      "elos-modal-overlay"
+    ],
+    "js/post-purchase-actions.js": [
+      "dialog"
+    ],
+    "libs/html2pdf.min.js": [
+      "dialog"
+    ],
+    "libs/xlsx.full.min.js": [
+      "dialog",
+      "dialogs"
+    ],
+    "license.html": [
+      "detailsModal",
+      "detailsModalCloseBtn",
+      "detailsModalContent",
+      "detailsModalHeader",
+      "detailsModalSubtitle",
+      "detailsModalTitle"
+    ],
+    "login.html": [
+      "closeModal",
+      "closeModalBtn",
+      "forgotModal"
+    ],
+    "pages/blacklist.html": [
+      "addModal"
+    ],
+    "pages/branch-transfers.html": [
+      "bxfDeclineModal",
+      "bxfRecvModal",
+      "bxfSendModal"
+    ],
+    "pages/branches.html": [
+      "branchConfirmModal",
+      "branchFormModal",
+      "branchModalTitle",
+      "closeBranchModalBtn",
+      "joinBranchModal",
+      "joinCodeModal",
+      "joinTokenModal"
+    ],
+    "pages/debts.html": [
+      "dbtModal",
+      "dbtModalBox"
+    ],
+    "pages/marketing.html": [
+      "mkCreateModal",
+      "mkModalCount"
+    ],
+    "pages/partners.html": [
+      "addTransactionModal",
+      "distributionsModal",
+      "drawPayModal",
+      "modalTitle",
+      "partnerModal",
+      "profitModal",
+      "statementModal",
+      "transactionsModal"
+    ],
+    "pages/reminders.html": [
+      "reminderModal",
+      "reminderModalTitle"
+    ],
+    "pages/shortages.html": [
+      "shModal",
+      "shModalBox"
+    ],
+    "pos-held.js": [
+      "dialog",
+      "ph-drawer",
+      "ph-drawer-foot",
+      "ph-drawer-head",
+      "ph-drawer-overlay",
+      "ph-drawer-title",
+      "ph-modal-body",
+      "ph-modal-foot",
+      "ph-modal-head",
+      "ph-modal-overlay",
+      "ph-modal-wide",
+      "phDrawer",
+      "phDrawerOverlay"
+    ],
+    "pos.html": [
+      "adminAuthModal",
+      "barcodePrintModal",
+      "btnDrawerPosInvoices",
+      "btnKickPhysicalDrawer",
+      "btnOpenCashDrawer",
+      "cashDepositModal",
+      "cashDrawerModal",
+      "cashWithdrawModal",
+      "checkoutModal",
+      "closeCashDrawerModal",
+      "drawerCurrentDate",
+      "drawerCurrentUser",
+      "drawerDepositsTotal",
+      "drawerGrandTotal",
+      "drawerHistoryList",
+      "drawerHistoryModal",
+      "drawerHistorySummary",
+      "drawerProfitTotal",
+      "drawerSalesCount",
+      "drawerTransactionsList",
+      "drawerWalletsSection",
+      "drawerWithdrawalModal",
+      "drawerWithdrawsTotal",
+      "paySupplierModal",
+      "printPreviewModal",
+      "purchaseDrawerBalance",
+      "purchaseDrawerInfo",
+      "purchaseDrawerWarning",
+      "purchaseModal",
+      "receiveClientModal",
+      "returnModal",
+      "safeToDrawerAdminAuth",
+      "safeToDrawerAdminPassword",
+      "safeToDrawerAmount",
+      "safeToDrawerModal",
+      "safeToDrawerReason",
+      "safeToDrawerSafeBalance",
+      "safeToDrawerWallet",
+      "saleDetailsModal",
+      "salesHistoryModal",
+      "walletTransactionModal",
+      "walletTransferModal",
+      "withdrawalDrawerBalance",
+      "withdrawalDrawerBalanceLabel"
+    ],
+    "pos.js": [
+      "adminAuthModal",
+      "btnKickPhysicalDrawer",
+      "btnOpenCashDrawer",
+      "btnPrintModal",
+      "cartModal",
+      "cartModalCount",
+      "cashDepositModal",
+      "cashDrawerModal",
+      "cashVerificationModal",
+      "cashWithdrawModal",
+      "checkoutModal",
+      "closeCartModal",
+      "closeCartModalBtn",
+      "closeCashDrawerBtn",
+      "closeCashDrawerModal",
+      "closeCheckoutModal",
+      "confirmDrawerWithdrawal",
+      "drawer-header-icon",
+      "drawer-header-info",
+      "drawer-header-right",
+      "drawer-modal-container",
+      "drawer-modal-header",
+      "drawer-modal-overlay",
+      "drawerBankIn",
+      "drawerBankOut",
+      "drawerBankTotal",
+      "drawerCashIn",
+      "drawerCashOut",
+      "drawerCashTotal",
+      "drawerCurrentDate",
+      "drawerCurrentUser",
+      "drawerDepositsTotal",
+      "drawerGrandTotal",
+      "drawerHistoryList",
+      "drawerHistoryModal",
+      "drawerMobileIn",
+      "drawerMobileOut",
+      "drawerMobileTotal",
+      "drawerProfit",
+      "drawerProfitTotal",
+      "drawerSalesCount",
+      "drawerSalesList",
+      "drawerTransactionsList",
+      "drawerWalletGroupModal",
+      "drawerWalletsSection",
+      "drawerWithdrawalModal",
+      "drawerWithdrawsTotal",
+      "drawer_transactions_collapsed",
+      "drawer_transfer",
+      "dynamicPrintModal",
+      "help-modal",
+      "holdNameModal",
+      "loadCashDrawerData",
+      "modal-body",
+      "modal-container",
+      "modal-footer",
+      "modal-header",
+      "partialSaleModal",
+      "paySupplierModal",
+      "posSellerEditModal",
+      "postPurchasePrintModal",
+      "postReturnPrintModal",
+      "postSalePrintModal",
+      "purchaseDrawerBalance",
+      "purchaseDrawerInfo",
+      "purchaseDrawerWarning",
+      "purchaseModal",
+      "receiveClientModal",
+      "returnModal",
+      "sDiscountModal",
+      "sSubtotalModal",
+      "sTotalModal",
+      "safe-to-drawer-transfer",
+      "safeToDrawerAdminAuth",
+      "safeToDrawerAdminPassword",
+      "safeToDrawerAmount",
+      "safeToDrawerModal",
+      "safeToDrawerReason",
+      "safeToDrawerSafeBalance",
+      "safeToDrawerWallet",
+      "saleDetailsModal",
+      "salesHistoryModal",
+      "shiftConfirmModal",
+      "shiftReportModal",
+      "tradeinRefundModal",
+      "walletHistoryModal",
+      "walletTransactionModal",
+      "walletTransferModal",
+      "withdrawalDrawerBalance",
+      "withdrawalDrawerBalanceLabel"
+    ],
+    "purchases-general.html": [
+      "kpiBreakdownModal"
+    ],
+    "purchases-general.js": [
+      "kpiBreakdownModal",
+      "pg-modal",
+      "pg-modal-body",
+      "pg-modal-close",
+      "pg-modal-header",
+      "pg-modal-overlay",
+      "pg-modal-title",
+      "pgDetailsModal"
+    ],
+    "purchases.html": [
+      "kpiBreakdownModal"
+    ],
+    "purchases.js": [
+      "bulkPurchaseFastModal",
+      "bulkPurchaseModal",
+      "detailsModal",
+      "detailsModalBody",
+      "detailsModalTitle",
+      "kpiBreakdownModal",
+      "modal",
+      "modal-body",
+      "modal-close",
+      "modal-footer",
+      "modal-header",
+      "modal-overlay",
+      "modal-title",
+      "modal-title-block",
+      "paymentWarningPopup",
+      "purchaseModal",
+      "purchaseReturnModal",
+      "quickPurchaseModal",
+      "returnSelectionModal"
+    ],
+    "repair-parts-sales.html": [
+      "kpiBreakdownModal",
+      "modalStatusBadge",
+      "modalSubtitle",
+      "modalTitle",
+      "saleModal"
+    ],
+    "repair-parts-sales.js": [
+      "kpiBreakdownModal",
+      "modal-actions-group",
+      "modal-section",
+      "modal-section-title",
+      "modalStatusBadge",
+      "modalSubtitle",
+      "modalTitle",
+      "saleModal"
+    ],
+    "repair-parts.html": [
+      "adjustModal",
+      "adjustModalClose",
+      "averagePricesModal",
+      "bulkTransferModal",
+      "deleteConfirmModal",
+      "partDetailsModal",
+      "partDetailsModalClose",
+      "partModal",
+      "partModalClose",
+      "partModalTitle",
+      "repairPartsImportModal",
+      "rpBulkModal"
+    ],
+    "repair-parts.js": [
+      "adjustModal",
+      "adjustModalClose",
+      "averagePricesModal",
+      "bulkTransferModal",
+      "deleteConfirmModal",
+      "partDetailsModal",
+      "partDetailsModalClose",
+      "partModal",
+      "partModalClose",
+      "partModalTitle",
+      "rpBulkModal"
+    ],
+    "repairs.html": [
+      "adjustmentReasonModal",
+      "adjustmentReasonModalClose",
+      "closeDayClosingModal",
+      "closeShiftDetailsModal",
+      "dayClosingModal",
+      "detailsModal",
+      "detailsModalClose",
+      "intakeModal",
+      "intakeModalClose",
+      "reopenDayModal",
+      "repairDayReportModal",
+      "repairReceiveClientModal",
+      "shiftDetailsModal",
+      "shortcutsModal",
+      "shortcutsModalClose"
+    ],
+    "repairs.js": [
+      "addPartModal",
+      "adjustmentReasonModal",
+      "adjustmentReasonModalClose",
+      "closeAddPartModal",
+      "closeDayClosingModal",
+      "closeShiftDetailsModal",
+      "dayClosingModal",
+      "deferredDeliveryModal",
+      "detailsModal",
+      "detailsModalClose",
+      "editRepairPaymentModal",
+      "intakeModal",
+      "intakeModalClose",
+      "linkClientModal",
+      "print-prompt-modal-content",
+      "print-prompt-modal-overlay",
+      "printPromptModal",
+      "refundModal",
+      "reopenDayModal",
+      "repairClosingPreviewModal",
+      "repairDayReportModal",
+      "repairHoldModal",
+      "repairInvoicePdfOptionsModal",
+      "repairInvoicePrintOptionsModal",
+      "repairReceiveClientModal",
+      "repairShiftExpenseModal",
+      "repairSupplierPayModal",
+      "shiftDetailsModal",
+      "shortcutsModal",
+      "shortcutsModalClose",
+      "techCommissionPayModal",
+      "warrantyPromptModal"
+    ],
+    "reports-finance.js": [
+      "capitalCashDrawer",
+      "pnlDrillModal"
+    ],
+    "reports-people.js": [
+      "adjustmentModal",
+      "repairCostModal"
+    ],
+    "reports-purchases.js": [
+      "purchaseInvoiceModal",
+      "purchaseInvoiceModalTitle"
+    ],
+    "reports-sales.js": [
+      "invoiceDetailsModal"
+    ],
+    "reports.html": [
+      "adjustmentModal",
+      "capitalCashDrawer",
+      "invoiceDetailsModal",
+      "pnlDrillModal",
+      "purchaseInvoiceModal",
+      "purchaseInvoiceModalTitle",
+      "repairCostModal",
+      "taxDrillModal"
+    ],
+    "safe.html": [
+      "bankAccountFormModal",
+      "dailyReportModal",
+      "deleteConfirmModal",
+      "depositModal",
+      "drawerBalance",
+      "drawerHint",
+      "editTransactionModal",
+      "expenseModal",
+      "manageWalletsModal",
+      "moneyTransfersModal",
+      "monthlyReportModal",
+      "periodComparisonModal",
+      "reconciliationModal",
+      "repairClosingDetailsModal",
+      "repairClosingsModal",
+      "shiftClosingsModal",
+      "shiftDetailsModal",
+      "shiftReportModal",
+      "transactionsModal",
+      "transferModal",
+      "transfersSweepModal",
+      "txnModalTotal",
+      "walletFormModal",
+      "walletHistoryModal",
+      "withdrawModal",
+      "withdrawModalTitle"
+    ],
+    "safe.js": [
+      "Modal",
+      "bankAccountFormModal",
+      "dailyReportModal",
+      "deleteConfirmModal",
+      "depositModal",
+      "drawerBalance",
+      "drawerHint",
+      "editTransactionModal",
+      "expenseModal",
+      "manageWalletsModal",
+      "modal",
+      "modal-body",
+      "modal-close",
+      "modal-content",
+      "modal-footer",
+      "modal-header",
+      "modal-title",
+      "moneyTransfersModal",
+      "monthlyReportModal",
+      "periodComparisonModal",
+      "reconciliationModal",
+      "repairClosingDetailsModal",
+      "repairClosingsModal",
+      "safeWalletGroupModal",
+      "shiftClosingsModal",
+      "shiftDetailsModal",
+      "shiftReportModal",
+      "to_cash_drawer",
+      "transactionsModal",
+      "transferModal",
+      "transfersSweepModal",
+      "txnModalTotal",
+      "walletFormModal",
+      "walletHistoryModal",
+      "walletReportModal",
+      "withdrawModal",
+      "withdrawModalTitle"
+    ],
+    "sales-general.html": [
+      "kpiBreakdownModal"
+    ],
+    "sales-general.js": [
+      "kpiBreakdownModal"
+    ],
+    "sales.html": [
+      "kpiBreakdownModal",
+      "saleModal",
+      "saleModalActions"
+    ],
+    "sales.js": [
+      "kpiBreakdownModal",
+      "saleModal",
+      "saleModalActions"
+    ],
+    "settings.html": [
+      "bankAccountModal",
+      "bankAccountModalTitle",
+      "cashDrawerCommand",
+      "cashDrawerCustom",
+      "cashDrawerCustomGroup",
+      "cashDrawerPrinter",
+      "cashDrawerTestResult",
+      "walletModal",
+      "walletModalTitle"
+    ],
+    "settings.js": [
+      "bankAccountModal",
+      "bankAccountModalTitle",
+      "cashDrawerCommand",
+      "cashDrawerCustom",
+      "cashDrawerCustomGroup",
+      "cashDrawerPrinter",
+      "cashDrawerTestResult",
+      "posReceiptPreviewModal",
+      "repairPreviewModal",
+      "walletModal",
+      "walletModalTitle"
+    ],
+    "shared.js": [
+      "confirm-dialog-content",
+      "confirmDialogCancel",
+      "confirmDialogOk",
+      "modal-overlay"
+    ],
+    "spa/global-search.js": [
+      "global-search-modal"
+    ],
+    "spa/onboarding-tips.js": [
+      "openAddModal"
+    ],
+    "spa/shortcuts-tips.js": [
+      "shortcuts-modal"
+    ],
+    "spa/tabs-manager.js": [
+      "qn-modal"
+    ],
+    "stocktake.html": [
+      "commitCountedModal",
+      "commitCountedModalBody",
+      "completeModal",
+      "completeModalBody",
+      "confirmModal",
+      "newStocktakeModal"
+    ],
+    "stocktake.js": [
+      "commitCountedModal",
+      "completeModal",
+      "confirmModal",
+      "newStocktakeModal"
+    ],
+    "suppliers.html": [
+      "historyModal",
+      "modalTitle",
+      "paymentModal",
+      "supplierCashEntryModal",
+      "supplierManualEntryModal",
+      "supplierModal",
+      "supplierSalesReportModal"
+    ],
+    "suppliers.js": [
+      "historyModal",
+      "modal-body",
+      "modal-close",
+      "modal-content",
+      "modal-header",
+      "modal-overlay",
+      "modal-title",
+      "modalTitle",
+      "paymentModal",
+      "supplierCashEntryModal",
+      "supplierManualEntryModal",
+      "supplierModal",
+      "supplierSalesReportModal",
+      "suppliersImportModal"
+    ],
+    "tax-estimator.js": [
+      "taxDrillModal"
+    ],
+    "transfers.html": [
+      "floatModal",
+      "smsCreateModal",
+      "twBreakdownModal",
+      "twCloseModal",
+      "twDefModal",
+      "twRepModal",
+      "twRepPrevModal",
+      "twShortcutsModal",
+      "voidModal",
+      "walletModal"
+    ],
+    "transfers.js": [
+      "floatModal",
+      "smsCreateModal",
+      "twBreakdownModal",
+      "twCloseModal",
+      "twDefModal",
+      "twRepModal",
+      "twRepPrevModal",
+      "twShortcutsModal",
+      "voidModal",
+      "walletModal"
+    ],
+    "users-manager.js": [
+      "canViewCashDrawer",
+      "deleteModal",
+      "resetPasswordModal",
+      "userModal",
+      "userModalTitle"
+    ],
+    "users.html": [
+      "deleteModal",
+      "resetPasswordModal",
+      "userModal",
+      "userModalTitle"
+    ],
+    "warehouse-accessories.html": [
+      "accBulkModal",
+      "addModal",
+      "addQuantityModal",
+      "averagePricesModal",
+      "bulkTransferModal",
+      "deleteModal",
+      "editModal",
+      "editModalTitle",
+      "importModal",
+      "movementsModal",
+      "printBarcodeModal",
+      "viewDetailsModal"
+    ],
+    "warehouse-accessories.js": [
+      "accBulkModal",
+      "addModal",
+      "addQuantityModal",
+      "averagePricesModal",
+      "bulkTransferModal",
+      "deleteModal",
+      "editModal",
+      "editModalTitle",
+      "importModal",
+      "movementsModal",
+      "printBarcodeModal",
+      "viewDetailsModal"
+    ],
+    "warehouse-assets.html": [
+      "faDeleteModal",
+      "faModal",
+      "faModalTitle"
+    ],
+    "warehouses.html": [
+      "addWarehouseModal",
+      "editWarehouseModal",
+      "importExcelModal",
+      "importModalBody",
+      "kpiBreakdownModal",
+      "transferModal",
+      "transferModalTitle"
+    ]
+  },
+  "navigationRouteMentions": [
+    "BEFF82",
+    "ECFAD4",
+    "REF",
+    "a5d6a7",
+    "a78bfa",
+    "a855f7",
+    "aaa",
+    "accessories",
+    "b45309",
+    "b91c1c",
+    "backBtn",
+    "barcodeCandidatesClose",
+    "barcodeCandidatesOverlay",
+    "barcodeInput",
+    "barcodePreviewModal",
+    "branch-transfers",
+    "bsBranchesNote",
+    "bsClose",
+    "bsGo",
+    "bsMineCount",
+    "bsMinePane",
+    "bsQuery",
+    "bsResults",
+    "bsSearchPane",
+    "bsType",
+    "btnAcbAddRow",
+    "btnAccBulkAdd",
+    "btnAddAccessory",
+    "btnAddAccessory2",
+    "btnApplyAccAveragePrices",
+    "btnAveragePrices",
+    "btnBackToList",
+    "btnBulkTransfer",
+    "btnCancelStocktake",
+    "btnClear",
+    "btnClearSearch",
+    "btnClearSelection",
+    "btnCloseShift",
+    "btnCommitCounted",
+    "btnCompleteCounting",
+    "btnConfirmAction",
+    "btnConfirmAdjustment",
+    "btnConfirmCommitCounted",
+    "btnConfirmComplete",
+    "btnConfirmDelete",
+    "btnConfirmRepairReceive",
+    "btnCreateStocktake",
+    "btnDamagedCancel",
+    "btnDamagedNoRefund",
+    "btnDamagedRefund",
+    "btnDeleteSelected",
+    "btnDoPrint",
+    "btnDownloadTemplate",
+    "btnExecuteImport",
+    "btnExecuteTransfer",
+    "btnExportExcelSelection",
+    "btnFilterMovements",
+    "btnHold",
+    "btnNewStocktake",
+    "btnNewStocktakeEmpty",
+    "btnNextPage",
+    "btnOpenCart",
+    "btnOpenDrawer",
+    "btnPrevPage",
+    "btnPrintBarcode",
+    "btnPrintBarcodesSelection",
+    "btnRefresh",
+    "btnRefreshPreview",
+    "btnRetrieve",
+    "btnSaveAccBulk",
+    "btnSaveAdd",
+    "btnSaveAddQuantity",
+    "btnSaveEdit",
+    "btnSelectFile",
+    "btnWarrantyPromptCancel",
+    "btnWarrantyPromptOk",
+    "c084fc",
+    "c62828",
+    "c82333",
+    "c8c8c8",
+    "cancelBtn",
+    "capAdminCancel",
+    "capAdminOk",
+    "capAdminPass",
+    "cardsGrid",
+    "cbd5e1",
+    "checkoutClientSuggestions",
+    "checkoutSupplierSuggestions",
+    "clientSearchInput",
+    "clientSuggestionsDropdown",
+    "clients",
+    "closePosPrev",
+    "closePosPrev2",
+    "closeRepPrev",
+    "closeRepPrev2",
+    "commRepCancel",
+    "commRepShow",
+    "commitCountedModalBody",
+    "commitCountedReason",
+    "completeModalBody",
+    "completeReason",
+    "confirmBtn",
+    "confirmDialogCancel",
+    "confirmDialogOk",
+    "confirmMessage",
+    "confirmOkBtn",
+    "confirmTitle",
+    "container",
+    "context-menu",
+    "countSearchInput",
+    "countingStocktakeNo",
+    "countingTitle",
+    "countingView",
+    "customerName",
+    "customerPhone",
+    "customerPhoneSuggestions",
+    "d97706",
+    "damageAmountCancel",
+    "damageAmountInput",
+    "damageAmountOk",
+    "damagedChargeAmount",
+    "damagedChargeBox",
+    "damagedRefundAmount",
+    "damagedRefundWallet",
+    "dc2626",
+    "dc3545",
+    "dedAdd",
+    "dedClose",
+    "dmgCancel",
+    "dmgConfirm",
+    "dmgLoss",
+    "dmgQty",
+    "dmgReason",
+    "dqpAdd",
+    "dqpAll",
+    "dqpQty",
+    "dqpTotal",
+    "dynamicPrintModal",
+    "e0e0e0",
+    "e2e8f0",
+    "e5e7eb",
+    "e6e8ee",
+    "e8f5e9",
+    "eab308",
+    "ec4899",
+    "edeaa1",
+    "ef4444",
+    "employees",
+    "emptyState",
+    "esSummary",
+    "esTable",
+    "f1f5f9",
+    "f3f4f6",
+    "f59e0b",
+    "f8fafc",
+    "f97316",
+    "f9fafb",
+    "facc15",
+    "fb0",
+    "fb923c",
+    "fecaca",
+    "ff0000",
+    "ffc107",
+    "ffcc80",
+    "fff",
+    "fff3e0",
+    "ffffff",
+    "filterCount",
+    "filterStatus",
+    "filterWarehouse",
+    "floatCounted",
+    "floatDeficit",
+    "floatSurplus",
+    "floatVarianceValue",
+    "fontScaleDecrease",
+    "fontScaleIncrease",
+    "fontScaleReset",
+    "help-modal",
+    "home",
+    "ilClose",
+    "ilOpenMoves",
+    "importFile",
+    "inventory",
+    "irCsv",
+    "irOk",
+    "listView",
+    "monthlyPurchasesChart",
+    "newWarehouse",
+    "paySalaryCancel",
+    "paySalaryConfirm",
+    "paySalaryMethod",
+    "pdfViewer",
+    "phClose",
+    "phInvNo",
+    "phList",
+    "phPCond",
+    "phPExpected",
+    "phPMethod",
+    "phPPrice",
+    "phPWallet",
+    "phReasonText",
+    "phSearch",
+    "posCapAdminCancel",
+    "posCapAdminOk",
+    "posCapAdminPass",
+    "posPrevArea",
+    "previewBarcodeOutput",
+    "printShowPrice",
+    "progressFill",
+    "progressPct",
+    "progressText",
+    "purchaseClientSuggestions",
+    "purchaseCustomerName",
+    "purchaseCustomerPhone",
+    "qtAdd",
+    "qtCancel",
+    "qtReset",
+    "qtSave",
+    "receiveClientSearch",
+    "receiveClientSuggestions",
+    "repPrevArea",
+    "repairPartDropdown",
+    "repairPartSearch",
+    "repairReceiveClientSearch",
+    "repairReceiveClientSuggestions",
+    "salesCommRepCancel",
+    "salesCommRepShow",
+    "saveIndicator",
+    "searchInput",
+    "selectAll",
+    "shiftConfirmModal",
+    "shiftReportModal",
+    "shortcuts-modal",
+    "spin-animation",
+    "statCompleted",
+    "statInProgress",
+    "stocktake",
+    "stocktakeTable",
+    "stocktakeTableBody",
+    "supPartCancel",
+    "supPartChip",
+    "supPartChipClear",
+    "supPartChipName",
+    "supPartConfirm",
+    "supPartCost",
+    "supPartDropdown",
+    "supPartNewSupName",
+    "supPartNewSupPhone",
+    "supPartNewSupplier",
+    "supPartNewSupplierHint",
+    "supPartPay",
+    "supPartQty",
+    "supPartSearch",
+    "supPartSell",
+    "supPartSupplier",
+    "supPartTotalVal",
+    "supplierSearchInput",
+    "suppliers",
+    "text",
+    "tips-enabled",
+    "tips-interval",
+    "toast-animations",
+    "tradeinRefundModal",
+    "twDefAll",
+    "twDefModal",
+    "validation-styles",
+    "warehouses",
+    "warrantyPromptDays",
+    "warrantyPromptHint"
+  ],
+  "designTokens": [
+    "--accent",
+    "--accent-active",
+    "--accent-glow",
+    "--accent-hover",
+    "--accent-light",
+    "--accent-lighter",
+    "--app-safe-bottom",
+    "--base-font-size",
+    "--bg",
+    "--bg-card",
+    "--bg-elevated",
+    "--bg-glass",
+    "--bg-hover",
+    "--bg-primary",
+    "--bg-secondary",
+    "--bg-tertiary",
+    "--border",
+    "--border-focus",
+    "--border-hover",
+    "--border-primary",
+    "--border-secondary",
+    "--brand",
+    "--brand-active",
+    "--brand-glow",
+    "--brand-hover",
+    "--button-height",
+    "--button-height-lg",
+    "--button-height-sm",
+    "--card",
+    "--card-glass",
+    "--card-hover",
+    "--chart-grid",
+    "--chart-text",
+    "--control-close-hover",
+    "--control-hover",
+    "--cyan",
+    "--danger",
+    "--danger-glow",
+    "--danger-hover",
+    "--danger-light",
+    "--danger-lighter",
+    "--ds-accent-orange",
+    "--ds-accent-orange-glow",
+    "--ds-accent-orange-hover",
+    "--ds-accent-orange-light",
+    "--ds-bg",
+    "--ds-bg-card",
+    "--ds-bg-elevated",
+    "--ds-bg-glass",
+    "--ds-bg-hover",
+    "--ds-bg-secondary",
+    "--ds-bg-tertiary",
+    "--ds-border",
+    "--ds-border-focus",
+    "--ds-border-hover",
+    "--ds-border-light",
+    "--ds-brand",
+    "--ds-brand-active",
+    "--ds-brand-contrast",
+    "--ds-brand-glow",
+    "--ds-brand-hover",
+    "--ds-brand-light",
+    "--ds-brand-lighter",
+    "--ds-card-glass",
+    "--ds-cyan",
+    "--ds-danger",
+    "--ds-danger-bg",
+    "--ds-danger-glow",
+    "--ds-danger-hover",
+    "--ds-danger-light",
+    "--ds-focus-ring",
+    "--ds-focus-shadow",
+    "--ds-font-2xl",
+    "--ds-font-3xl",
+    "--ds-font-base",
+    "--ds-font-lg",
+    "--ds-font-md",
+    "--ds-font-sm",
+    "--ds-font-xl",
+    "--ds-font-xs",
+    "--ds-info",
+    "--ds-info-bg",
+    "--ds-info-glow",
+    "--ds-info-hover",
+    "--ds-info-light",
+    "--ds-orange",
+    "--ds-overlay",
+    "--ds-pink",
+    "--ds-pink-bg",
+    "--ds-purple",
+    "--ds-purple-bg",
+    "--ds-radius-full",
+    "--ds-radius-lg",
+    "--ds-radius-md",
+    "--ds-radius-sm",
+    "--ds-radius-xl",
+    "--ds-shadow-glow",
+    "--ds-shadow-lg",
+    "--ds-shadow-md",
+    "--ds-shadow-sm",
+    "--ds-shadow-xl",
+    "--ds-success",
+    "--ds-success-bg",
+    "--ds-success-glow",
+    "--ds-success-hover",
+    "--ds-success-light",
+    "--ds-text",
+    "--ds-text-disabled",
+    "--ds-text-inverse",
+    "--ds-text-muted",
+    "--ds-text-secondary",
+    "--ds-warning",
+    "--ds-warning-bg",
+    "--ds-warning-glow",
+    "--ds-warning-hover",
+    "--ds-warning-light",
+    "--font-black",
+    "--font-bold",
+    "--font-medium",
+    "--font-normal",
+    "--font-scale",
+    "--font-semibold",
+    "--footer-height",
+    "--fs-2xl",
+    "--fs-3xl",
+    "--fs-4xl",
+    "--fs-base",
+    "--fs-lg",
+    "--fs-md",
+    "--fs-sm",
+    "--fs-xl",
+    "--fs-xs",
+    "--header-height",
+    "--icon-lg",
+    "--icon-md",
+    "--icon-sm",
+    "--icon-xl",
+    "--icon-xs",
+    "--info",
+    "--info-glow",
+    "--info-hover",
+    "--info-light",
+    "--info-lighter",
+    "--ink",
+    "--input-height",
+    "--leading-none",
+    "--leading-normal",
+    "--leading-relaxed",
+    "--leading-snug",
+    "--leading-tight",
+    "--lg-accent",
+    "--lg-accent-strong",
+    "--lg-bg",
+    "--lg-danger",
+    "--lg-line",
+    "--lg-line-strong",
+    "--lg-muted",
+    "--lg-ok",
+    "--lg-radius",
+    "--lg-surface",
+    "--lg-surface-2",
+    "--lg-text",
+    "--line",
+    "--muted",
+    "--orange",
+    "--overlay-bg",
+    "--pink",
+    "--pink-light",
+    "--purple",
+    "--purple-light",
+    "--radius",
+    "--radius-full",
+    "--radius-lg",
+    "--radius-md",
+    "--radius-sm",
+    "--radius-xl",
+    "--scrollbar-thumb",
+    "--scrollbar-thumb-hover",
+    "--scrollbar-track",
+    "--scrollbar-width",
+    "--shadow",
+    "--shadow-glow",
+    "--shadow-hover",
+    "--shadow-lg",
+    "--shadow-md",
+    "--shadow-sm",
+    "--shadow-xl",
+    "--shell-bg",
+    "--shell-border",
+    "--shell-btn-danger-bg",
+    "--shell-btn-danger-border",
+    "--shell-btn-danger-hover-bg",
+    "--shell-btn-danger-hover-border",
+    "--shell-btn-theme-bg",
+    "--shell-btn-theme-border",
+    "--shell-btn-theme-hover-bg",
+    "--shell-btn-theme-shadow",
+    "--shell-logout-confirm-bg",
+    "--shell-logout-confirm-hover-bg",
+    "--shell-logout-confirm-shadow",
+    "--shell-nav-active-bg",
+    "--shell-nav-active-border",
+    "--shell-nav-active-shadow",
+    "--shell-nav-hover-bg",
+    "--shell-nav-hover-border",
+    "--shell-pos-barcode-bg",
+    "--shell-pos-fullscreen-active-bg",
+    "--shell-pos-fullscreen-bg",
+    "--shell-pos-receive-bg",
+    "--shell-shadow",
+    "--shell-sidebar-bg",
+    "--shell-sidebar-bg-solid",
+    "--shell-sidebar-border",
+    "--shell-sidebar-footer-bg",
+    "--shell-sidebar-header-bg",
+    "--shell-sidebar-shadow",
+    "--shell-surface",
+    "--shell-time-bg",
+    "--shell-time-border",
+    "--shell-topbar-bg",
+    "--shell-topbar-border",
+    "--shell-topbar-shadow",
+    "--shell-user-avatar-bg",
+    "--sidebar-active",
+    "--sidebar-bg",
+    "--sidebar-border",
+    "--sidebar-hover",
+    "--sidebar-surface",
+    "--sidebar-text",
+    "--sidebar-text-muted",
+    "--sidebar-width",
+    "--space-2xl",
+    "--space-lg",
+    "--space-md",
+    "--space-sm",
+    "--space-xl",
+    "--space-xs",
+    "--success",
+    "--success-glow",
+    "--success-hover",
+    "--success-light",
+    "--success-lighter",
+    "--surface",
+    "--text",
+    "--text-2xl",
+    "--text-3xl",
+    "--text-base",
+    "--text-dim",
+    "--text-disabled",
+    "--text-inverse",
+    "--text-lg",
+    "--text-muted",
+    "--text-primary",
+    "--text-secondary",
+    "--text-sm",
+    "--text-xl",
+    "--text-xs",
+    "--titlebar-bg",
+    "--titlebar-border",
+    "--titlebar-muted",
+    "--titlebar-text",
+    "--topbar-bg",
+    "--topbar-border",
+    "--topbar-text",
+    "--tracking-normal",
+    "--tracking-tight",
+    "--tracking-wide",
+    "--transition-fast",
+    "--transition-normal",
+    "--transition-slow",
+    "--warning",
+    "--warning-glow",
+    "--warning-hover",
+    "--warning-light",
+    "--warning-lighter",
+    "--z-dropdown",
+    "--z-fixed",
+    "--z-modal",
+    "--z-modal-backdrop",
+    "--z-popover",
+    "--z-sticky",
+    "--z-toast",
+    "--z-tooltip"
+  ],
+  "responsiveBreakpoints": [
+    "max-height: 550px",
+    "max-height: 560px",
+    "max-height: 600px",
+    "max-height: 700px",
+    "max-width: 1000px",
+    "max-width: 1100px",
+    "max-width: 1199px",
+    "max-width: 1200px",
+    "max-width: 1366px",
+    "max-width: 1400px",
+    "max-width: 560px",
+    "max-width: 600px",
+    "max-width: 760px",
+    "max-width: 767px",
+    "max-width: 768px",
+    "max-width: 900px",
+    "max-width: 991px",
+    "max-width: 992px",
+    "min-width: 1200px",
+    "min-width: 1500px",
+    "min-width: 1600px",
+    "prefers-reduced-motion: reduce"
+  ],
+  "fontFamilies": [
+    "'Cairo', 'Segoe UI', Arial, sans-serif",
+    "'Cairo', 'Tajawal', 'Segoe UI', system-ui, sans-serif",
+    "'Cairo', sans-serif",
+    "'Cairo', system-ui, sans-serif",
+    "'Consolas', 'Courier New', monospace",
+    "'Consolas', 'Monaco', 'Courier New', monospace",
+    "'Consolas', 'Monaco', monospace",
+    "'Courier New', monospace",
+    "'Courier New', monospace !important",
+    "'JetBrains Mono', 'Consolas', ui-monospace, monospace",
+    "'JetBrains Mono', monospace",
+    "'Segoe UI', 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif",
+    "'Segoe UI', system-ui, sans-serif",
+    "'Space Grotesk', 'Cairo', sans-serif",
+    "'Space Grotesk', sans-serif",
+    "'Tajawal', 'Cairo', 'Segoe UI', system-ui, sans-serif",
+    "inherit",
+    "monospace !important",
+    "system-ui, \"Cairo\", sans-serif",
+    "system-ui, 'Cairo', 'Segoe UI', sans-serif",
+    "system-ui, -apple-system, Segoe UI, Roboto, Arial, 'Cairo', sans-serif",
+    "var(--ds-font) !important",
+    "var(--ds-font-mono) !important"
+  ],
+  "assets": [
+    {
+      "path": "assets/elos-icon-128.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91"
+    },
+    {
+      "path": "assets/elos-icon-96.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91"
+    },
+    {
+      "path": "assets/elos-icon.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91"
+    },
+    {
+      "path": "assets/elos-icon.svg",
+      "bytes": 3160,
+      "sha256": "360a9a19a771d4e084e64721b747439f2ead308efc10c4fc288465dc7753566e"
+    },
+    {
+      "path": "assets/icon-48.png",
+      "bytes": 4986,
+      "sha256": "76c7aafc1a3b4586e04d686bbb7a5f2afec7d5450a20c91aab193651554661e9"
+    },
+    {
+      "path": "assets/logo.ico",
+      "bytes": 82936,
+      "sha256": "48d901972affb0af47e80a70d3d999c4d3cba91d4ae6a70fc7d7afcaaf43af9d"
+    },
+    {
+      "path": "assets/logo.png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91"
+    }
+  ],
+  "sourceFiles": [
+    {
+      "path": "accessory-sales.html",
+      "extension": ".html",
+      "bytes": 19737,
+      "sha256": "4ac8d40f7ad571a28e66f2c8b43833ad42e3868fd5f20a3e2cdd648b99a93201",
+      "kind": "html-document",
+      "title": "مبيعات الإكسسوار • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./accessory-sales.js",
+        "./receipt-builder.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/inline-return.js",
+        "js/item-ledger.js",
+        "js/lucide-init.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/warehouse-handler.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 13,
+        "inputs": 3,
+        "selects": 4,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 11
+      },
+      "modalIds": [
+        "kpiBreakdownModal",
+        "saleModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "accessory-sales"
+    },
+    {
+      "path": "accessory-sales.js",
+      "extension": ".js",
+      "bytes": 50758,
+      "sha256": "4d75ac9219b9d56a5696f05f4a06838638072aa358d2245c24ef5fd33dde71a8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "already-running.html",
+      "extension": ".html",
+      "bytes": 3237,
+      "sha256": "f970edee492aafe3b78285016596403fb0fec08221d6eca151759fa08cc89089",
+      "kind": "html-document",
+      "title": "البرنامج مفتوح بالفعل",
+      "direction": "rtl",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 1,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 3
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "api.js",
+      "extension": ".js",
+      "bytes": 20787,
+      "sha256": "66360e16195c6485c57047f277699ea4e34484cfc42bfd722b850aaf1220ca71",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "app.html",
+      "extension": ".html",
+      "bytes": 123992,
+      "sha256": "a422ae1e467eb1fd95a6123fc2f2f8dd3eaccc386abd40f646e3a2ce376327b3",
+      "kind": "html-document",
+      "title": "ELOS V4 - نظام المحاسبة",
+      "direction": "rtl",
+      "scripts": [
+        "./js/branch-search.js",
+        "./spa/app.js",
+        "./spa/branch-requests-badge.js",
+        "./spa/global-search.js",
+        "./spa/onboarding-tips.js",
+        "./spa/page-loader.js",
+        "./spa/router.js",
+        "./spa/shortcuts-tips.js",
+        "./spa/skeleton.js",
+        "./spa/tabs-manager.js",
+        "./spa/toast.js",
+        "currency-relabel.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry-relabel.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/modal-dialogs.js",
+        "js/platform-ui.js",
+        "js/theme-debug.js",
+        "js/workspace-scope.js",
+        "shared.js",
+        "sync-client.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/font-sizes.css",
+        "styles/responsive.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 19,
+        "inputs": 0,
+        "selects": 1,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 9
+      },
+      "modalIds": [
+        "logoutModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "SPA shell in all screenshots"
+    },
+    {
+      "path": "archive.html",
+      "extension": ".html",
+      "bytes": 50535,
+      "sha256": "5e07a3458fe5a1e61a56833da2f0bef4a6209607093499e9bd02e1d98c7ddb5e",
+      "kind": "html-document",
+      "title": "الأرشيف • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 4,
+        "inputs": 1,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 85
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "archive"
+    },
+    {
+      "path": "assets/elos-icon-128.png",
+      "extension": ".png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/elos-icon-96.png",
+      "extension": ".png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/elos-icon.png",
+      "extension": ".png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/elos-icon.svg",
+      "extension": ".svg",
+      "bytes": 3160,
+      "sha256": "360a9a19a771d4e084e64721b747439f2ead308efc10c4fc288465dc7753566e",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/icon-48.png",
+      "extension": ".png",
+      "bytes": 4986,
+      "sha256": "76c7aafc1a3b4586e04d686bbb7a5f2afec7d5450a20c91aab193651554661e9",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/logo.ico",
+      "extension": ".ico",
+      "bytes": 82936,
+      "sha256": "48d901972affb0af47e80a70d3d999c4d3cba91d4ae6a70fc7d7afcaaf43af9d",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "assets/logo.png",
+      "extension": ".png",
+      "bytes": 2954855,
+      "sha256": "06c5243957360a8ee16dd12feda863b0f40c698e8e01beb7d735598847d7ea91",
+      "kind": "asset",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "barcode-generator.js",
+      "extension": ".js",
+      "bytes": 52288,
+      "sha256": "cddbdb398dd428cd789b3ee888a1a0aa6295c580eeb30199b78f8633b955fed3",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "barcode-service.js",
+      "extension": ".js",
+      "bytes": 86560,
+      "sha256": "82a60895996dacd0ea9e33b449eb937f40374f0bd595f89876c47b4051baf4cb",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "barcode-styles.css",
+      "extension": ".css",
+      "bytes": 19686,
+      "sha256": "dcf8ecb52a55fa8c7b5a028ef8b61da0a5ace0bc413bdd60794c595bfd406dd5",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "blacklist.html",
+      "extension": ".html",
+      "bytes": 19230,
+      "sha256": "8c6e67358a22056288005cb366697ed6ef41fa0c63e766012aa1fe74f31d079a",
+      "kind": "html-document",
+      "title": "البلاك ليست • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 7,
+        "inputs": 7,
+        "selects": 1,
+        "tables": 1,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 5
+      },
+      "modalIds": [
+        "addModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "reason": "Rendered as SPA fragment for route blacklist (SCREEN-021)"
+    },
+    {
+      "path": "clients.html",
+      "extension": ".html",
+      "bytes": 196435,
+      "sha256": "6ab44bc985c3d0ed7b3903074cc7fc400382ff168b5e63e87090401a6ee43426",
+      "kind": "html-document",
+      "title": "ELOS • إدارة العملاء",
+      "direction": "rtl",
+      "scripts": [
+        "clients.js",
+        "currency-relabel.js",
+        "icons/lucide.min.js",
+        "js/client-statement-builder.js",
+        "js/client-statement-reason.js",
+        "js/country.js",
+        "js/csv-decode.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/modal-dialogs.js",
+        "js/wh-row-menu.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/chart.min.js",
+        "libs/html2pdf.min.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "sync-client.js",
+        "theme-sync.js",
+        "user-controls.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 76,
+        "inputs": 29,
+        "selects": 7,
+        "tables": 5,
+        "forms": 6,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 55
+      },
+      "modalIds": [
+        "cashEntryModal",
+        "clientModal",
+        "detailsModal",
+        "loyaltyOverviewModal",
+        "manualEntryModal",
+        "modalTitle",
+        "paymentModal",
+        "payoutModal",
+        "statementModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "clients"
+    },
+    {
+      "path": "clients.js",
+      "extension": ".js",
+      "bytes": 83982,
+      "sha256": "895b17630990e9508460d815bfaca2b529321add080aecedffc59be580d356c6",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "currency-relabel.js",
+      "extension": ".js",
+      "bytes": 12100,
+      "sha256": "b91260fba3e24aa970089cc5d25053851681129c87ea1308b2377d4c659c23a8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "damaged-items.html",
+      "extension": ".html",
+      "bytes": 8513,
+      "sha256": "17427a55a7b43347e2ee56093c71a13438e6b88c0c33ff9db97c99c8bb5fb90f",
+      "kind": "html-document",
+      "title": "تقرير الهالك • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "damaged-items.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "utils.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 6,
+        "inputs": 2,
+        "selects": 1,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "damaged-items"
+    },
+    {
+      "path": "damaged-items.js",
+      "extension": ".js",
+      "bytes": 10832,
+      "sha256": "b47b85faa18543e95325dea2868b7f9b9f6617f18e44579f67a47d47aa265178",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "employees.html",
+      "extension": ".html",
+      "bytes": 96828,
+      "sha256": "71da288370109a6b3c8941de9e8e247ae4249a81ec7a4030b3088426f6c59bbf",
+      "kind": "html-document",
+      "title": "إدارة الموظفين • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "./employees.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/pay-week.js",
+        "js/wh-row-menu.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 50,
+        "inputs": 67,
+        "selects": 31,
+        "tables": 8,
+        "forms": 8,
+        "iframes": 0,
+        "tabs": 6,
+        "modalLike": 58
+      },
+      "modalIds": [
+        "advanceModal",
+        "advanceModalTitle",
+        "attendanceModal",
+        "bonusModal",
+        "deductionModal",
+        "empStatementModal",
+        "employeeModal",
+        "employeeModalTitle",
+        "payslipReportModal",
+        "profileModal",
+        "salaryModal",
+        "salaryModalTitle",
+        "vacationModal",
+        "vacationModalTitle"
+      ],
+      "tabIds": [
+        "advances",
+        "attendance",
+        "employees",
+        "reports",
+        "salaries",
+        "vacations"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "employees"
+    },
+    {
+      "path": "employees.js",
+      "extension": ".js",
+      "bytes": 265386,
+      "sha256": "2f062edf06200aad5a2f39267d236697e2e3e8ece2ddd771ff31a284f9f54782",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "expenses.html",
+      "extension": ".html",
+      "bytes": 21717,
+      "sha256": "1492cc74222ce2fcc7696209076c9e4d9c5a53eca06e89d146a131e54d284980",
+      "kind": "html-document",
+      "title": "ELOS • المصروفات",
+      "direction": "rtl",
+      "scripts": [
+        "currency-relabel.js",
+        "expenses.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/modal-dialogs.js",
+        "js/pay-week.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/chart.min.js",
+        "libs/html2pdf.min.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "user-controls.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 16,
+        "inputs": 12,
+        "selects": 9,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 19
+      },
+      "modalIds": [
+        "categoriesModal",
+        "expenseModal",
+        "expenseModalTitle",
+        "recurringModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "expenses"
+    },
+    {
+      "path": "expenses.js",
+      "extension": ".js",
+      "bytes": 39793,
+      "sha256": "97205d9ff38e6bb105b92fc34e60916664167a83792ae6b9d8a7c4dfd7fba496",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "first-setup.html",
+      "extension": ".html",
+      "bytes": 29405,
+      "sha256": "4c44ea4fcb6b16c35de22c0fb4e016d3307788356f345b5dad146cf4d4a69bc7",
+      "kind": "html-document",
+      "title": "مرحباً بك • إعداد النظام",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/first-setup-screen.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/first-setup-screen.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 7,
+        "inputs": 28,
+        "selects": 1,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "general-accounts.html",
+      "extension": ".html",
+      "bytes": 29274,
+      "sha256": "7f1cb1586ada102eaf4d45adbf926b31770f5cd6af82d934c95e72fd65ae1cfe",
+      "kind": "html-document",
+      "title": "الحسابات العامة • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "currency-relabel.js",
+        "general-accounts.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/chart.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 6,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "general-accounts"
+    },
+    {
+      "path": "general-accounts.js",
+      "extension": ".js",
+      "bytes": 41640,
+      "sha256": "d08bd52c4027f779834d716f91cf17f3e04de659ce375f567daf8dea9e046aa3",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "help.html",
+      "extension": ".html",
+      "bytes": 64991,
+      "sha256": "4543005ae87a977d0350f2959ae16597a9acbdddf35e84b4a2607f68fb3f6d9d",
+      "kind": "html-document",
+      "title": "ELOS - دليل المستخدم",
+      "direction": "rtl",
+      "scripts": [
+        "js/font-scale-manager.js",
+        "js/platform-ui.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 18,
+        "inputs": 1,
+        "selects": 0,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "help"
+    },
+    {
+      "path": "icons/lucide.min.js",
+      "extension": ".js",
+      "bytes": 358107,
+      "sha256": "18fa985dc4129e0624e4bea95130a925372db666faa3cb430f7b53b573e7acc6",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "installments.html",
+      "extension": ".html",
+      "bytes": 59193,
+      "sha256": "e443e932b3e5382a475ee616adc16c6a06d8ba1580690a25544a55e65eb59968",
+      "kind": "html-document",
+      "title": "الأقساط • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "installments.js",
+        "js/country.js",
+        "js/device-source.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/platform-ui.js",
+        "js/white-label.js",
+        "receipt-builder.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "user-controls.js"
+      ],
+      "styles": [
+        "styles/animations.css",
+        "styles/base.css",
+        "styles/components.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/layout.css",
+        "styles/themes/dark.css",
+        "styles/themes/light.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/utilities.css",
+        "styles/variables.css"
+      ],
+      "elementCounts": {
+        "buttons": 47,
+        "inputs": 37,
+        "selects": 8,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 32
+      },
+      "modalIds": [
+        "breakdownModal",
+        "detailsModal",
+        "editModal",
+        "newClientModal",
+        "payModal",
+        "settleModal",
+        "shortcutsModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "installments"
+    },
+    {
+      "path": "installments.js",
+      "extension": ".js",
+      "bytes": 103305,
+      "sha256": "53ccd6fa3f025d6deb1839602d201875ce9aa9ee5d6bf645d072d185397f9d05",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "inventory.html",
+      "extension": ".html",
+      "bytes": 223388,
+      "sha256": "83363a0a232a9655d0b45e34558bce36ec122c56b6f581d9222875c70f0af45d",
+      "kind": "html-document",
+      "title": "المخزون • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./inventory.js",
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/branch-search.js",
+        "js/country.js",
+        "js/device-source.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/item-location.js",
+        "js/lucide-init.js",
+        "js/purchase-photos.js",
+        "js/stock-excel.js",
+        "js/wh-stocktake.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "libs/html2pdf.min.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "sync-client.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "barcode-styles.css",
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/inventory-enhancements.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 59,
+        "inputs": 59,
+        "selects": 26,
+        "tables": 3,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 47
+      },
+      "modalIds": [
+        "addModal",
+        "averagePricesModal",
+        "bulkAddModal",
+        "detailModal",
+        "deviceBulkTransferModal",
+        "deviceImportModal",
+        "editModal",
+        "openAddModal",
+        "sellModal",
+        "trackModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "inventory"
+    },
+    {
+      "path": "inventory.js",
+      "extension": ".js",
+      "bytes": 241991,
+      "sha256": "dbe0eea8bfe4dfcba906807b20a8582046fc42f95eb872c2de30b0339b12398c",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "item-purchases.html",
+      "extension": ".html",
+      "bytes": 82846,
+      "sha256": "aea3dafa1735be6820c4286d8e7fb1e7f81c0b109cfa4910bc5729162344b371",
+      "kind": "html-document",
+      "title": "توريدات الأصناف | ELOS",
+      "direction": "rtl",
+      "scripts": [
+        "./js/field-memory.js",
+        "./js/form-draft.js",
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "item-purchases.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/item-ledger.js",
+        "js/item-location.js",
+        "js/item-purchases-adapter.js",
+        "js/lucide-init.js",
+        "js/post-purchase-actions.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/supplier-picker.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "receipt-builder.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 30,
+        "inputs": 52,
+        "selects": 13,
+        "tables": 4,
+        "forms": 3,
+        "iframes": 0,
+        "tabs": 4,
+        "modalLike": 51
+      },
+      "modalIds": [
+        "addItemFromPurchaseModal",
+        "invoiceModal",
+        "invoiceModalTitle",
+        "kpiBreakdownModal",
+        "quickPurchaseModal",
+        "returnModal"
+      ],
+      "tabIds": [
+        "all",
+        "invoices",
+        "quick",
+        "returns"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "accessory-purchases"
+    },
+    {
+      "path": "item-purchases.js",
+      "extension": ".js",
+      "bytes": 169140,
+      "sha256": "644b16a30b0507d696cd814fea29a5fef57f9063d12d03d8b2f8533f454a2aba",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/auto-price.js",
+      "extension": ".js",
+      "bytes": 14234,
+      "sha256": "07786e091fc5fe56497f1cba8f25ce70208da35e59bba771124a9ecf649245a8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/branch-search.js",
+      "extension": ".js",
+      "bytes": 18444,
+      "sha256": "187d43a2dff7aa42318b3836c89f328aa8fdaf3c4560670fcf4e9e391ef1bac4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/client-statement-builder.js",
+      "extension": ".js",
+      "bytes": 20983,
+      "sha256": "cb8fd8762ee6b49e2182710c369beffa358a018966b271a04fcf275289517fbb",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/client-statement-reason.js",
+      "extension": ".js",
+      "bytes": 5995,
+      "sha256": "b378fed69d91a1344a5fb1f92de02134ffe5bf53a6433e7aa057027c44cfd3a1",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/country.js",
+      "extension": ".js",
+      "bytes": 17471,
+      "sha256": "d519a487286097a9e8a5b06aa0ddca8563bd46a691757da0a9d0ea82f8e3f770",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/csv-decode.js",
+      "extension": ".js",
+      "bytes": 2234,
+      "sha256": "3a3b30c489ececec4caab57f9316fc251e4d0942c6a11046705ac92f97571267",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/daily-report-excel.js",
+      "extension": ".js",
+      "bytes": 22476,
+      "sha256": "1426e47f99c072f52a8ed9b092bfed10e73f0a23dd4fdf50b2fdefeb57fe4190",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/device-source.js",
+      "extension": ".js",
+      "bytes": 3249,
+      "sha256": "a51e7f8414b700e2778a6eb1cb02818fc9a19962705bf7ab6b81fd518d7e4300",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/field-memory.js",
+      "extension": ".js",
+      "bytes": 5710,
+      "sha256": "ebfa0740594ff169b78eb43c8f0978909c63723df4d181d4beb7bd53241d5328",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/first-setup-screen.js",
+      "extension": ".js",
+      "bytes": 26791,
+      "sha256": "cc55b11989d731ec76a7f58d1c8d79fcd564fe9f31e999eeda5457d5d1c87049",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/font-scale-manager.js",
+      "extension": ".js",
+      "bytes": 10570,
+      "sha256": "bd6315f71e91892e69e880a5d7c7777d3de5fbb146f0058ed532eb9ce36448a4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/form-draft.js",
+      "extension": ".js",
+      "bytes": 5501,
+      "sha256": "57ac4837c78b19b0affb1c015665257c5d89f44fffa8c2e44a0b7705b8202443",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/form-flow.js",
+      "extension": ".js",
+      "bytes": 4414,
+      "sha256": "290e1173cb75345b865b7688f54b98b96bee1dfbab94987df24cc1a0e8704bf8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/import-report.js",
+      "extension": ".js",
+      "bytes": 13512,
+      "sha256": "66585cdef08ea10e2bd95976fbf75f2599d8b2e94c6d7dc1b5bae600cc73c4ca",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/industry-relabel.js",
+      "extension": ".js",
+      "bytes": 9054,
+      "sha256": "f9f92311bbdac7c383ae43d18e18ca52e87cfcea84fdce0602d750b7af7c478b",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/industry.js",
+      "extension": ".js",
+      "bytes": 22978,
+      "sha256": "a7af396a32d21bc8c050cc9b7ee95cf81a996930c5d32f59ec04867afb0364cf",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/inline-return.js",
+      "extension": ".js",
+      "bytes": 23290,
+      "sha256": "2a32f0a67382695110bf38a8538e66aa2fc3e80275255f460fa3de131798a89a",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/invoice-edit.js",
+      "extension": ".js",
+      "bytes": 31633,
+      "sha256": "9995c383071f354bfdd4280d269c0bad9e104df75e86a609f8ff5b68b266579e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/item-ledger.js",
+      "extension": ".js",
+      "bytes": 13389,
+      "sha256": "353694b200eff2fb08d33dea5e9e81c70e0cb76add1ca249b074357917efb2b8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/item-location.js",
+      "extension": ".js",
+      "bytes": 1258,
+      "sha256": "b3e7fa978d6d43c0de85d0fd6569f9e7bc7198806f942b614dc66d0a3c381a8c",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/item-purchases-adapter.js",
+      "extension": ".js",
+      "bytes": 19479,
+      "sha256": "057601ec95c9d81b65fe2f2f5a94bdfc6bcac9c776ab005f2d71412920e770d6",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/label-designer.js",
+      "extension": ".js",
+      "bytes": 26591,
+      "sha256": "5539fc9430be185721d9dae26685a9b5c0962318db701d657d90f244334651e9",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/license-screen.js",
+      "extension": ".js",
+      "bytes": 60386,
+      "sha256": "254c92fca60775180f5d3caeb24f23ab038d061e7619d39b9e39810bc04e5143",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/login-enhancements.js",
+      "extension": ".js",
+      "bytes": 15049,
+      "sha256": "07eb267c445df45efc0e2cf0784c0525178bad22b5f796dff31f4e1294b924f4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/login-screen.js",
+      "extension": ".js",
+      "bytes": 41041,
+      "sha256": "de26565d66eb31109ff94a0f033e596d29ea79dd1115c0e3e681b1345edff63e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/login-update-check.js",
+      "extension": ".js",
+      "bytes": 3825,
+      "sha256": "4d9b066341402eb4e4be893efef168bb74daed32d52786af6a743623e001dcaa",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/lucide-init.js",
+      "extension": ".js",
+      "bytes": 8372,
+      "sha256": "4bfcc1d1d9b3f902990ffa454de77ff8dc947050186a1115bb029176e650a2c1",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/messages-ar.js",
+      "extension": ".js",
+      "bytes": 3173,
+      "sha256": "a883f261eb1097c2b71560ce58126bc5b246f03905e6886eb988f1451997713f",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/modal-dialogs.js",
+      "extension": ".js",
+      "bytes": 12287,
+      "sha256": "60194467b24ad245c8ff494663b4a6cd87071e688b7208dd8936a7928dad2220",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/pay-week.js",
+      "extension": ".js",
+      "bytes": 13707,
+      "sha256": "fc0bc7766ec1430a5d568669a3dbf9dcecee13e38d68c611c4970d6d10b7b9a4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/platform-ui.js",
+      "extension": ".js",
+      "bytes": 3879,
+      "sha256": "d990108f94bcbc79b8608a551c05124fb7305ab66f0b205c956a9686df12de7f",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/pos-layout.js",
+      "extension": ".js",
+      "bytes": 10504,
+      "sha256": "8512bbad7d90cd86656d01572172ee177f49d00a3d906ded4191c0f4541d232d",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/post-purchase-actions.js",
+      "extension": ".js",
+      "bytes": 6831,
+      "sha256": "b7d959fae063fbaf3a6b711d95692af9f228a1ec6061bccb6d9e67ccc4ca9e37",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/purchase-photos.js",
+      "extension": ".js",
+      "bytes": 17670,
+      "sha256": "02e449fe14a51d1b7da7c5ec4e29003e096d025a25156e6fd4f5389c2b4c3f7f",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/repair-part-return.js",
+      "extension": ".js",
+      "bytes": 6078,
+      "sha256": "79e6426cef70fd3e182b10ab0b7ff184dd328542bb71a5210b7ffc332e4e566e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/repair-receive-split.js",
+      "extension": ".js",
+      "bytes": 4109,
+      "sha256": "1731d95683addfa6c725c21f0056430b00b760b9efb5539faad9758486677885",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/repair-warranty-text.js",
+      "extension": ".js",
+      "bytes": 9957,
+      "sha256": "3b91c406470a5337fe4e0acaff18639a2e71a998234069adf1abb87068f59a4c",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/sales-constants.js",
+      "extension": ".js",
+      "bytes": 4247,
+      "sha256": "6b8daa6bac4699b3288de4d92abb8d156de796f6b5cedaa62377d5115983473b",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/sales-error-handler.js",
+      "extension": ".js",
+      "bytes": 9659,
+      "sha256": "4971c70a9ab4b07fa69fab69689218b87ce799073eb8f591a5dbba28c6a95120",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/sales-shared.js",
+      "extension": ".js",
+      "bytes": 18967,
+      "sha256": "76cd1451860f65eeb1d1140b4bb8acf90e8873a39924db7787ec8fd46f2d5dbb",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/stock-excel.js",
+      "extension": ".js",
+      "bytes": 13678,
+      "sha256": "1bf3d347d35902907f8dfbb331e89dd3cf8f6293612773ff310a9a355596d2c1",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/supplier-picker.js",
+      "extension": ".js",
+      "bytes": 7910,
+      "sha256": "51808680c878ca9a61aee0756ac72299955ad1cbcae999cd5e07fbf029eb7610",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/theme-debug.js",
+      "extension": ".js",
+      "bytes": 6112,
+      "sha256": "8b027f709098d610a74858b0ff87cbb6e8d4e5b587b61ef791b1d5b0c3d03068",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/warehouse-handler.js",
+      "extension": ".js",
+      "bytes": 11485,
+      "sha256": "621f55ce84edc884a9423cdfacd8bbcccea26c0e3cc898d5ad4baf2c03ccd098",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/wh-row-menu.js",
+      "extension": ".js",
+      "bytes": 2740,
+      "sha256": "ed359df409f1edaa6948c3362c58586eadfc3b2d50da83e89920c298950777e6",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/wh-stocktake.js",
+      "extension": ".js",
+      "bytes": 2481,
+      "sha256": "c71d46a2f0f1a53c2feaf62c87578d9b0648bb7096c50c24468557d6b65508c8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/wh-sync.js",
+      "extension": ".js",
+      "bytes": 8879,
+      "sha256": "43341a1c9e1e735a11532fd2a528e9eba161a4036ada0e35ac045df63666edce",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/white-label.js",
+      "extension": ".js",
+      "bytes": 2544,
+      "sha256": "9f71962ba7753d65729d820deade7ebb3b139c3c2577f653ab096bb1dc575dea",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "js/workspace-scope.js",
+      "extension": ".js",
+      "bytes": 8704,
+      "sha256": "dacc2f3618c2de8ca5540ef6f7232b53e1b96cc2fff0e077c477b2d10831f526",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "jsbarcode.min.js",
+      "extension": ".js",
+      "bytes": 66356,
+      "sha256": "9abb4d75969bf0e214579976acb2d8ded0bb7026448dc474649d539bc0d221ed",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "libs/chart.min.js",
+      "extension": ".js",
+      "bytes": 205223,
+      "sha256": "cbc875a6577c27c5d707dbfa829f104e616a7fe3746f6aa31fed554fe6f72f9b",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "libs/html2canvas.min.js",
+      "extension": ".js",
+      "bytes": 198690,
+      "sha256": "669b68b0b6828272e5298a36f20a646b027b2cdf5b524ec05b2410009e75063e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "libs/html2pdf.min.js",
+      "extension": ".js",
+      "bytes": 905957,
+      "sha256": "c95300a61ac3e76267f3ca1535dc3bfadfae1cdb23ae9c1e142fa7f2ce6a9ea4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "libs/jspdf.min.js",
+      "extension": ".js",
+      "bytes": 364464,
+      "sha256": "91bcc5b2ac0d5dc66a6cc1ec1255136473c991d607f37f3362c0088962cb6090",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "libs/xlsx.full.min.js",
+      "extension": ".js",
+      "bytes": 951905,
+      "sha256": "b315047c382f0f4033305ad72f2204747daef391784ee6138289efc0831b63d0",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "license.html",
+      "extension": ".html",
+      "bytes": 30950,
+      "sha256": "b136425d897d0a64b92bfea10104ad34046e514538abde165cf06e3c8797a1da",
+      "kind": "html-document",
+      "title": "تفعيل البرنامج - ELOS",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/font-scale-manager.js",
+        "js/license-screen.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/license-screen.css",
+        "styles/responsive.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 28,
+        "inputs": 10,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 9
+      },
+      "modalIds": [
+        "detailsModal",
+        "detailsModalCloseBtn",
+        "detailsModalContent",
+        "detailsModalHeader",
+        "detailsModalSubtitle",
+        "detailsModalTitle"
+      ],
+      "tabIds": [],
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "login.html",
+      "extension": ".html",
+      "bytes": 17532,
+      "sha256": "12458acaf2380db2c66426a94c95c046b402d5e1eee32929a9d3e589f7f7f84e",
+      "kind": "html-document",
+      "title": "تسجيل الدخول • ELOS Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "js/font-scale-manager.js",
+        "js/login-enhancements.js",
+        "js/login-screen.js",
+        "js/login-update-check.js",
+        "js/messages-ar.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/login-screen.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css"
+      ],
+      "elementCounts": {
+        "buttons": 20,
+        "inputs": 12,
+        "selects": 1,
+        "tables": 0,
+        "forms": 2,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 16
+      },
+      "modalIds": [
+        "closeModal",
+        "closeModalBtn",
+        "forgotModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "login screen"
+    },
+    {
+      "path": "network-discovery.js",
+      "extension": ".js",
+      "bytes": 12995,
+      "sha256": "f73ccae7e52bfca8e8f854aa6a5c8c02e390531b12101937222b480556b79043",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "network-setup.html",
+      "extension": ".html",
+      "bytes": 39937,
+      "sha256": "5149c9aae58de99676ecbe84be711241ac4c5cc7415a186bb1f41a0b233153b8",
+      "kind": "html-document",
+      "title": "إعداد الشبكة - ELOS",
+      "direction": "rtl",
+      "scripts": [
+        "api.js",
+        "js/country.js",
+        "js/industry.js",
+        "js/white-label.js",
+        "session-inject.js"
+      ],
+      "styles": [
+        "styles.css"
+      ],
+      "elementCounts": {
+        "buttons": 5,
+        "inputs": 4,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "INACCESSIBLE",
+      "reason": "First-run network setup window; not reachable from the logged-in detached session"
+    },
+    {
+      "path": "pages/accessories.html",
+      "extension": ".html",
+      "bytes": 697,
+      "sha256": "abdf50c70e3da267f836a638bbc027ad1c140bf79ef197f84313728d350c6d20",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 1,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Legacy fragment superseded by warehouse-accessories.html; no route loads it"
+    },
+    {
+      "path": "pages/blacklist.html",
+      "extension": ".html",
+      "bytes": 20996,
+      "sha256": "365f4356020b0aef4858a482ec9c39b11749bb2a343488b1d38c0d73d12d4e61",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [
+        "js/wh-row-menu.js"
+      ],
+      "styles": [
+        "styles/kpi-strip.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 8,
+        "inputs": 7,
+        "selects": 1,
+        "tables": 1,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 5
+      },
+      "modalIds": [
+        "addModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "blacklist"
+    },
+    {
+      "path": "pages/branch-transfers.html",
+      "extension": ".html",
+      "bytes": 38812,
+      "sha256": "544c33b9e5ad5885a2b89b68b91116dcf9470c1d7b820dd6cf42e0b32c8b9b04",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 13,
+        "inputs": 5,
+        "selects": 5,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 3
+      },
+      "modalIds": [
+        "bxfDeclineModal",
+        "bxfRecvModal",
+        "bxfSendModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "branch-transfers"
+    },
+    {
+      "path": "pages/branches.html",
+      "extension": ".html",
+      "bytes": 48812,
+      "sha256": "27f9e51f4548fbd59418c527d0248e017604ed1be7e7c1171ebe1ea1b1cb5ef4",
+      "kind": "html-document",
+      "title": "",
+      "direction": "ltr",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 23,
+        "inputs": 10,
+        "selects": 0,
+        "tables": 1,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 26
+      },
+      "modalIds": [
+        "branchConfirmModal",
+        "branchFormModal",
+        "branchModalTitle",
+        "closeBranchModalBtn",
+        "joinBranchModal",
+        "joinCodeModal",
+        "joinTokenModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "branches"
+    },
+    {
+      "path": "pages/debts.html",
+      "extension": ".html",
+      "bytes": 31371,
+      "sha256": "b29b77df2a707f63e588381659fc47654f3773b5ea6545db88e6646e2530202e",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 10,
+        "inputs": 5,
+        "selects": 1,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 2
+      },
+      "modalIds": [
+        "dbtModal",
+        "dbtModalBox"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "debts"
+    },
+    {
+      "path": "pages/home.html",
+      "extension": ".html",
+      "bytes": 151157,
+      "sha256": "4169a3d333f4f340d974b5849f50b44e18b37f90a53bcedb98c2815afbf79870",
+      "kind": "html-document",
+      "title": "",
+      "direction": "ltr",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 22,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 5,
+        "modalLike": 1
+      },
+      "modalIds": [],
+      "tabIds": [
+        "purchases",
+        "repairs",
+        "sales",
+        "transactions",
+        "transfers"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "home"
+    },
+    {
+      "path": "pages/marketing.html",
+      "extension": ".html",
+      "bytes": 27343,
+      "sha256": "071d9cf26423fea6f245b345fa9a957ddd6c26b578777fbd84b58c0caaa4e73b",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 12,
+        "inputs": 5,
+        "selects": 1,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 3
+      },
+      "modalIds": [
+        "mkCreateModal",
+        "mkModalCount"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "marketing"
+    },
+    {
+      "path": "pages/partners.html",
+      "extension": ".html",
+      "bytes": 100637,
+      "sha256": "988808dc268657c493335a658f0d7ea3eaa5ff1400b31cea9bb2cb38428c1175",
+      "kind": "html-document",
+      "title": "كشف حساب شريك",
+      "direction": "rtl",
+      "scripts": [
+        "js/form-flow.js",
+        "js/wh-row-menu.js"
+      ],
+      "styles": [
+        "styles/kpi-strip.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 31,
+        "inputs": 27,
+        "selects": 2,
+        "tables": 4,
+        "forms": 2,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 35
+      },
+      "modalIds": [
+        "addTransactionModal",
+        "distributionsModal",
+        "drawPayModal",
+        "modalTitle",
+        "partnerModal",
+        "profitModal",
+        "statementModal",
+        "transactionsModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "partners"
+    },
+    {
+      "path": "pages/reminders.html",
+      "extension": ".html",
+      "bytes": 57775,
+      "sha256": "febddf74b5f6ac2848519b1609d6e1b194d688e64b2ef59854ffd6a52f27544c",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [
+        "styles/kpi-strip.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 16,
+        "inputs": 5,
+        "selects": 4,
+        "tables": 0,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 7,
+        "modalLike": 6
+      },
+      "modalIds": [
+        "reminderModal",
+        "reminderModalTitle"
+      ],
+      "tabIds": [
+        "all",
+        "calendar",
+        "completed",
+        "overdue",
+        "pending",
+        "today",
+        "urgent"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "reminders"
+    },
+    {
+      "path": "pages/shortages.html",
+      "extension": ".html",
+      "bytes": 38299,
+      "sha256": "cf486c2dd6b87784715c661bd75af93a0d0cab20239f96721d149eea0b1e96ab",
+      "kind": "html-document",
+      "title": "",
+      "direction": "unspecified",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 22,
+        "inputs": 9,
+        "selects": 5,
+        "tables": 3,
+        "forms": 0,
+        "iframes": 1,
+        "tabs": 0,
+        "modalLike": 2
+      },
+      "modalIds": [
+        "shModal",
+        "shModalBox"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "shortages"
+    },
+    {
+      "path": "pos-held-core.js",
+      "extension": ".js",
+      "bytes": 27787,
+      "sha256": "472695ff6fb65cf3afee2b21561568bf6461a4833b9e211e2e455a6ca30d5b84",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "pos-held.js",
+      "extension": ".js",
+      "bytes": 53661,
+      "sha256": "9ffd43429debbe07f720fb94f3491471ae64dcc4922bbbf6ce5122becbbb76a2",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "pos.html",
+      "extension": ".html",
+      "bytes": 467578,
+      "sha256": "df0362d631fcbd115d4bdd5373e3184bf5ac0a5c37555c7c6f5ab1bee0022381",
+      "kind": "html-document",
+      "title": "نقطة البيع (POS) • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./barcode-generator.js",
+        "./barcode-service.js",
+        "./js/branch-search.js",
+        "./js/device-source.js",
+        "./js/invoice-edit.js",
+        "./js/purchase-photos.js",
+        "./jsbarcode.min.js",
+        "./pos-held-core.js",
+        "./pos-held.js",
+        "./pos.js",
+        "./receipt-builder.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/platform-ui.js",
+        "js/pos-layout.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "spa-mode.js",
+        "sync-client.js",
+        "theme-sync.js",
+        "user-controls.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/animations.css",
+        "styles/base.css",
+        "styles/branch-chip.css",
+        "styles/components.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/layout.css",
+        "styles/pos-held.css",
+        "styles/pos-overrides.css",
+        "styles/theme-fixes.css",
+        "styles/themes/dark.css",
+        "styles/themes/light.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/utilities.css",
+        "styles/variables.css"
+      ],
+      "elementCounts": {
+        "buttons": 157,
+        "inputs": 68,
+        "selects": 36,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 61
+      },
+      "modalIds": [
+        "adminAuthModal",
+        "barcodePrintModal",
+        "btnDrawerPosInvoices",
+        "btnKickPhysicalDrawer",
+        "btnOpenCashDrawer",
+        "cashDepositModal",
+        "cashDrawerModal",
+        "cashWithdrawModal",
+        "checkoutModal",
+        "closeCashDrawerModal",
+        "drawerCurrentDate",
+        "drawerCurrentUser",
+        "drawerDepositsTotal",
+        "drawerGrandTotal",
+        "drawerHistoryList",
+        "drawerHistoryModal",
+        "drawerHistorySummary",
+        "drawerProfitTotal",
+        "drawerSalesCount",
+        "drawerTransactionsList",
+        "drawerWalletsSection",
+        "drawerWithdrawalModal",
+        "drawerWithdrawsTotal",
+        "paySupplierModal",
+        "printPreviewModal",
+        "purchaseDrawerBalance",
+        "purchaseDrawerInfo",
+        "purchaseDrawerWarning",
+        "purchaseModal",
+        "receiveClientModal",
+        "returnModal",
+        "safeToDrawerAdminAuth",
+        "safeToDrawerAdminPassword",
+        "safeToDrawerAmount",
+        "safeToDrawerModal",
+        "safeToDrawerReason",
+        "safeToDrawerSafeBalance",
+        "safeToDrawerWallet",
+        "saleDetailsModal",
+        "salesHistoryModal",
+        "walletTransactionModal",
+        "walletTransferModal",
+        "withdrawalDrawerBalance",
+        "withdrawalDrawerBalanceLabel"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "pos"
+    },
+    {
+      "path": "pos.js",
+      "extension": ".js",
+      "bytes": 1121704,
+      "sha256": "d40d04aff86691dcdea9a3ebc00c688b7ebcd5ee5a782524c3d9415abb0a77b0",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "pricing-margin-report.html",
+      "extension": ".html",
+      "bytes": 11453,
+      "sha256": "ec3ec73e9676cd4e579e982337137a818dac5649ba8bc58c7c82cff5acdd0b96",
+      "kind": "html-document",
+      "title": "تقرير هامش الجملة والقطاعي",
+      "direction": "rtl",
+      "scripts": [
+        "js/country.js",
+        "js/industry.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "theme-sync.js"
+      ],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 6,
+        "inputs": 2,
+        "selects": 0,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "INACCESSIBLE",
+      "reason": "Standalone utility page not linked from the application navigation"
+    },
+    {
+      "path": "purchases-general.html",
+      "extension": ".html",
+      "bytes": 13147,
+      "sha256": "f2254ae66c48d8ad94eab1d3600cb0e7329ed9f38b4e4cdcc6fe8459710f12b0",
+      "kind": "html-document",
+      "title": "المشتريات العامة • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/warehouse-handler.js",
+        "js/white-label.js",
+        "purchases-general.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 9,
+        "inputs": 3,
+        "selects": 2,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 6
+      },
+      "modalIds": [
+        "kpiBreakdownModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "purchases-general"
+    },
+    {
+      "path": "purchases-general.js",
+      "extension": ".js",
+      "bytes": 24336,
+      "sha256": "33bcb48ef8f4f0e37494617ad5fa07ccd7322e9776dd76399c4829774877ad8b",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "purchases.html",
+      "extension": ".html",
+      "bytes": 36422,
+      "sha256": "2e8bd04437b39d08606a0b6bfffd8a45fabca84cc444e8e96600426235a9c3f5",
+      "kind": "html-document",
+      "title": "مشتريات الأجهزة | ELOS",
+      "direction": "rtl",
+      "scripts": [
+        "./js/field-memory.js",
+        "./js/form-draft.js",
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/item-ledger.js",
+        "js/item-location.js",
+        "js/lucide-init.js",
+        "js/post-purchase-actions.js",
+        "js/purchase-photos.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/supplier-picker.js",
+        "js/warehouse-handler.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "purchases.js",
+        "receipt-builder.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 15,
+        "inputs": 3,
+        "selects": 3,
+        "tables": 4,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 4,
+        "modalLike": 7
+      },
+      "modalIds": [
+        "kpiBreakdownModal"
+      ],
+      "tabIds": [
+        "all",
+        "bulk",
+        "quick",
+        "returns"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "purchases"
+    },
+    {
+      "path": "purchases.js",
+      "extension": ".js",
+      "bytes": 312425,
+      "sha256": "22494b76cedd387536e1c7e77e8e86e408dde6035f56fd179707bb678aa11a77",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "receipt-builder.js",
+      "extension": ".js",
+      "bytes": 164935,
+      "sha256": "8357755941baed3bdc3757d08a79f45216c0b5d347d07d1288b8be80ac4e4a2d",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "repair-parts-sales.html",
+      "extension": ".html",
+      "bytes": 26268,
+      "sha256": "1afbb3c1a104eb03076fd1541a0b35dea89f72efe2846800f28a7d39f7365660",
+      "kind": "html-document",
+      "title": "مبيعات قطع الغيار • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./receipt-builder.js",
+        "./repair-parts-sales.js",
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/inline-return.js",
+        "js/item-ledger.js",
+        "js/lucide-init.js",
+        "js/repair-part-return.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/warehouse-handler.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 12,
+        "inputs": 3,
+        "selects": 4,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 14
+      },
+      "modalIds": [
+        "kpiBreakdownModal",
+        "modalStatusBadge",
+        "modalSubtitle",
+        "modalTitle",
+        "saleModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "repair-parts-sales"
+    },
+    {
+      "path": "repair-parts-sales.js",
+      "extension": ".js",
+      "bytes": 59325,
+      "sha256": "e66a2723b33d1380e06701479332566c71f0085d19f5dd534c093f44ea9761bf",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "repair-parts.html",
+      "extension": ".html",
+      "bytes": 100344,
+      "sha256": "18565af5336bccdb9664491986aeb7ca5beec0cacb6201d2b40f341234b121d8",
+      "kind": "html-document",
+      "title": "مخزن قطع الغيار • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/csv-decode.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/item-location.js",
+        "js/lucide-init.js",
+        "js/stock-excel.js",
+        "js/supplier-picker.js",
+        "js/warehouse-handler.js",
+        "js/wh-stocktake.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "libs/html2pdf.min.js",
+        "libs/xlsx.full.min.js",
+        "repair-parts.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "utils.js"
+      ],
+      "styles": [
+        "barcode-styles.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 42,
+        "inputs": 33,
+        "selects": 7,
+        "tables": 2,
+        "forms": 2,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 56
+      },
+      "modalIds": [
+        "adjustModal",
+        "adjustModalClose",
+        "averagePricesModal",
+        "bulkTransferModal",
+        "deleteConfirmModal",
+        "partDetailsModal",
+        "partDetailsModalClose",
+        "partModal",
+        "partModalClose",
+        "partModalTitle",
+        "repairPartsImportModal",
+        "rpBulkModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "repair-parts"
+    },
+    {
+      "path": "repair-parts.js",
+      "extension": ".js",
+      "bytes": 101226,
+      "sha256": "1d63ee1a22f937db77dbae69814de785e0054577bc303d32711cc90d410495b0",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "repairs.html",
+      "extension": ".html",
+      "bytes": 275628,
+      "sha256": "265746dcb4dfc886d43dc39c0269ec4ab955b966c89b0e73959e30cff3159160",
+      "kind": "html-document",
+      "title": "الصيانة • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/platform-ui.js",
+        "js/repair-receive-split.js",
+        "js/repair-warranty-text.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "receipt-builder.js",
+        "repairs.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "sync-client.js",
+        "theme-sync.js",
+        "user-controls.js",
+        "utils.js"
+      ],
+      "styles": [
+        "styles/animations.css",
+        "styles/base.css",
+        "styles/branch-chip.css",
+        "styles/components.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/layout.css",
+        "styles/themes/dark.css",
+        "styles/themes/light.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/utilities.css",
+        "styles/variables.css"
+      ],
+      "elementCounts": {
+        "buttons": 121,
+        "inputs": 59,
+        "selects": 19,
+        "tables": 2,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 6,
+        "modalLike": 42
+      },
+      "modalIds": [
+        "adjustmentReasonModal",
+        "adjustmentReasonModalClose",
+        "closeDayClosingModal",
+        "closeShiftDetailsModal",
+        "dayClosingModal",
+        "detailsModal",
+        "detailsModalClose",
+        "intakeModal",
+        "intakeModalClose",
+        "reopenDayModal",
+        "repairDayReportModal",
+        "repairReceiveClientModal",
+        "shiftDetailsModal",
+        "shortcutsModal",
+        "shortcutsModalClose"
+      ],
+      "tabIds": [
+        "tabFinancial",
+        "tabHistory",
+        "tabInfo",
+        "tabParts",
+        "tabRefund",
+        "tabStatus"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "repairs"
+    },
+    {
+      "path": "repairs.js",
+      "extension": ".js",
+      "bytes": 781643,
+      "sha256": "1b35c09abd3e5706fc11a7b8c95d8c55093bb6aa23daaa2002094d07e0a20974",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-core.js",
+      "extension": ".js",
+      "bytes": 44082,
+      "sha256": "e89539ff7b9f6d6f2fbbdb3f73f0cfd59e6fc3c29110b65c11a70f0082078c36",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-daily.js",
+      "extension": ".js",
+      "bytes": 78104,
+      "sha256": "5238cd0ba31ccb460292f7102209eef1a118c6be869e89a9150b6f8a0151fd1e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-finance.js",
+      "extension": ".js",
+      "bytes": 122032,
+      "sha256": "3bd2c3568822c7d050d034322d45bf4473f7bc1a27f284965d8ae52ea41c05e3",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-inventory.js",
+      "extension": ".js",
+      "bytes": 69490,
+      "sha256": "0f47970dddcd8fe50341a98b1171de720ed74140bdb9d5c7b0c29f7cc82d23d8",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-people.js",
+      "extension": ".js",
+      "bytes": 51154,
+      "sha256": "2b72bb64ab2732f3adb95d723c364ea727d024b1bee9041d33740821d4a8f16d",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-purchases.js",
+      "extension": ".js",
+      "bytes": 45203,
+      "sha256": "ec3e2890de22eaaa26462facd6283d480cc41880af3b9c150943144cd432832b",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports-sales.js",
+      "extension": ".js",
+      "bytes": 85784,
+      "sha256": "130c7fff78a15ff3c37c2323493e8dede4e98f699ecfccb6b266e7e52d82492c",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "reports.html",
+      "extension": ".html",
+      "bytes": 206092,
+      "sha256": "a2f95891f035cce14897fce34b01fa3bf5bb7710e94bde6f5de60f552d4d0947",
+      "kind": "html-document",
+      "title": "التقارير والتحليلات • ELOS ERP System",
+      "direction": "rtl",
+      "scripts": [
+        "./js/invoice-edit.js",
+        "./receipt-builder.js",
+        "./reports-core.js",
+        "./reports-daily.js",
+        "./reports-finance.js",
+        "./reports-inventory.js",
+        "./reports-people.js",
+        "./reports-purchases.js",
+        "./reports-sales.js",
+        "./tax-estimator.js",
+        "./vat-report.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/daily-report-excel.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/stock-excel.js",
+        "js/wh-row-menu.js",
+        "js/white-label.js",
+        "libs/chart.min.js",
+        "libs/html2pdf.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 99,
+        "inputs": 39,
+        "selects": 29,
+        "tables": 37,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 22,
+        "modalLike": 28
+      },
+      "modalIds": [
+        "adjustmentModal",
+        "capitalCashDrawer",
+        "invoiceDetailsModal",
+        "pnlDrillModal",
+        "purchaseInvoiceModal",
+        "purchaseInvoiceModalTitle",
+        "repairCostModal",
+        "taxDrillModal"
+      ],
+      "tabIds": [
+        "accessories",
+        "capital",
+        "cashflow",
+        "clients",
+        "dailyReport",
+        "dashboard",
+        "devices",
+        "expenses",
+        "invoices",
+        "lowStock",
+        "moneyTransfers",
+        "monthlyReport",
+        "partners",
+        "productHistory",
+        "profits",
+        "purchaseReturns",
+        "purchases",
+        "repairParts",
+        "repairs",
+        "sales",
+        "salesReturns",
+        "taxEstimate"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "reports"
+    },
+    {
+      "path": "responsive.css",
+      "extension": ".css",
+      "bytes": 7747,
+      "sha256": "10dbb4aeb7f99872d9c341e525c430e45db222132fa8b45348b0b3e603bb103f",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "safe.html",
+      "extension": ".html",
+      "bytes": 164921,
+      "sha256": "b07bb835471d6c6272599da560e4808ca31304d892b67937f7cdd2748d0c8d06",
+      "kind": "html-document",
+      "title": "الخزينة • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "./safe.js?v=20260621-5",
+        "currency-relabel.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/chart.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 84,
+        "inputs": 27,
+        "selects": 21,
+        "tables": 4,
+        "forms": 2,
+        "iframes": 0,
+        "tabs": 8,
+        "modalLike": 144
+      },
+      "modalIds": [
+        "bankAccountFormModal",
+        "dailyReportModal",
+        "deleteConfirmModal",
+        "depositModal",
+        "drawerBalance",
+        "drawerHint",
+        "editTransactionModal",
+        "expenseModal",
+        "manageWalletsModal",
+        "moneyTransfersModal",
+        "monthlyReportModal",
+        "periodComparisonModal",
+        "reconciliationModal",
+        "repairClosingDetailsModal",
+        "repairClosingsModal",
+        "shiftClosingsModal",
+        "shiftDetailsModal",
+        "shiftReportModal",
+        "transactionsModal",
+        "transferModal",
+        "transfersSweepModal",
+        "txnModalTotal",
+        "walletFormModal",
+        "walletHistoryModal",
+        "withdrawModal",
+        "withdrawModalTitle"
+      ],
+      "tabIds": [
+        "pos",
+        "repairs",
+        "safe"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "safe"
+    },
+    {
+      "path": "safe.js",
+      "extension": ".js",
+      "bytes": 287983,
+      "sha256": "feac1f2fdda071ce75efbeb37e4d66e8db9642af88b936181c684c9820d65b7c",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "sales-general.html",
+      "extension": ".html",
+      "bytes": 12709,
+      "sha256": "e85d491414b3def37ed84b74f4ac1683384acf5fb5b15158d2442f175bc99886",
+      "kind": "html-document",
+      "title": "المبيعات العامة • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./sales-general.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/item-ledger.js",
+        "js/lucide-init.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/warehouse-handler.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 10,
+        "inputs": 3,
+        "selects": 4,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 5
+      },
+      "modalIds": [
+        "kpiBreakdownModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "sales-general"
+    },
+    {
+      "path": "sales-general.js",
+      "extension": ".js",
+      "bytes": 27570,
+      "sha256": "da1a2dc615941700f7aa8c6a9e8f4c9b6cc1f13a60201b9b309ac9bf0ed5ed81",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "sales.html",
+      "extension": ".html",
+      "bytes": 33481,
+      "sha256": "9e4906b128237ab0d5e42d20cbb24282f04c29ac4ffe7428e912be7b1727f68e",
+      "kind": "html-document",
+      "title": "مبيعات الأجهزة • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "./receipt-builder.js",
+        "./sales.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/inline-return.js",
+        "js/item-ledger.js",
+        "js/lucide-init.js",
+        "js/sales-constants.js",
+        "js/sales-error-handler.js",
+        "js/sales-shared.js",
+        "js/warehouse-handler.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/branch-chip.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/ledger.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 12,
+        "inputs": 3,
+        "selects": 4,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 11
+      },
+      "modalIds": [
+        "kpiBreakdownModal",
+        "saleModal",
+        "saleModalActions"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "sales"
+    },
+    {
+      "path": "sales.js",
+      "extension": ".js",
+      "bytes": 75683,
+      "sha256": "b5562391579398c26f0de0ce567467de6fbc03542b6c86d1b0237574d31e8154",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "scanner-settings.html",
+      "extension": ".html",
+      "bytes": 12017,
+      "sha256": "3b996f439de8cb02dd803dc91ca5a6f93d0d9ceb3c7f4a829c17db9f4381bf49",
+      "kind": "html-document",
+      "title": "إعدادات السكانر - ElOs",
+      "direction": "rtl",
+      "scripts": [
+        "barcode-service.js",
+        "js/country.js",
+        "js/industry.js",
+        "js/white-label.js"
+      ],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 2,
+        "inputs": 6,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "INACCESSIBLE",
+      "reason": "Standalone scanner configuration window not linked from the captured session navigation"
+    },
+    {
+      "path": "session-inject.js",
+      "extension": ".js",
+      "bytes": 6509,
+      "sha256": "9cf68118df152669782c966f835257b68c36b083a0b116c09f6650473e1540a5",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "settings-2.js",
+      "extension": ".js",
+      "bytes": 38879,
+      "sha256": "88c44d8a82c3bb78507d0d9b4bf114f7530eeae06d900ad2dfbe3165ecbab470",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "settings-3.js",
+      "extension": ".js",
+      "bytes": 17284,
+      "sha256": "21597af8aa3a825ea8dd5135adfb4e4c298bff9861bac53d2139016a5cc28b85",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "settings.html",
+      "extension": ".html",
+      "bytes": 149804,
+      "sha256": "70d81a6c5d3b566bc7211a225cd9eba43917db628099edcb5daed2781707da0c",
+      "kind": "html-document",
+      "title": "الإعدادات • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "./barcode-service.js",
+        "./js/label-designer.js",
+        "./js/repair-warranty-text.js",
+        "./jsbarcode.min.js",
+        "./receipt-builder.js",
+        "./utils.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/modal-dialogs.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "settings-2.js",
+        "settings-3.js",
+        "settings.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/settings-visual.css",
+        "styles/settings.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 57,
+        "inputs": 87,
+        "selects": 37,
+        "tables": 0,
+        "forms": 2,
+        "iframes": 0,
+        "tabs": 9,
+        "modalLike": 10
+      },
+      "modalIds": [
+        "bankAccountModal",
+        "bankAccountModalTitle",
+        "cashDrawerCommand",
+        "cashDrawerCustom",
+        "cashDrawerCustomGroup",
+        "cashDrawerPrinter",
+        "cashDrawerTestResult",
+        "walletModal",
+        "walletModalTitle"
+      ],
+      "tabIds": [
+        "connection",
+        "data",
+        "general",
+        "invoices",
+        "license",
+        "operations",
+        "printing",
+        "wallets",
+        "whatsapp"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "settings"
+    },
+    {
+      "path": "settings.js",
+      "extension": ".js",
+      "bytes": 171688,
+      "sha256": "64d9f3ceadac3e0e06f41f400a5c4f536ce39666928f6883d96902e0cffa1a01",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "shared.js",
+      "extension": ".js",
+      "bytes": 74132,
+      "sha256": "59315926515d175a2857db4b30735af55307d85ae898679294c1ec4c65a560fb",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/app.js",
+      "extension": ".js",
+      "bytes": 38838,
+      "sha256": "e839c9c4d3e266158fa532a7e3e021bc25a9d3aaf4f3ed489c968a15a3366d91",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/branch-requests-badge.js",
+      "extension": ".js",
+      "bytes": 4671,
+      "sha256": "15354e48970741070687d2d18fce3dcd91767e1f66a2b0895c6c6d917faf803d",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/global-search.js",
+      "extension": ".js",
+      "bytes": 21127,
+      "sha256": "1616a6bdf17015743aad76037eb8beaa69a4d8b057319f434a2c677103bf11f4",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/onboarding-tips.js",
+      "extension": ".js",
+      "bytes": 18589,
+      "sha256": "2a4691c221d6e7a3c8e2b292c144cf1f44f8ac71e5414ea7d64d5a7eba406173",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/page-loader.js",
+      "extension": ".js",
+      "bytes": 34878,
+      "sha256": "4c555a71a48ada03b51907b501c2af2552c5767231eee2c0dbfb9454f2ab6624",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/router.js",
+      "extension": ".js",
+      "bytes": 22692,
+      "sha256": "451dd31ac1082605da5b39081d6c8536c0ee9e85c0b46c42993f36d6af4337bd",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/shortcuts-tips.js",
+      "extension": ".js",
+      "bytes": 17683,
+      "sha256": "ed90d62a0c765780356b74323e20908d92eb300413bbcd402f29a3ad027fdd47",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/skeleton.js",
+      "extension": ".js",
+      "bytes": 16823,
+      "sha256": "4846fc0c41c07cf5ac5a7ad39c182fec8878dc13629111c97a92e65be2a3bd87",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/tabs-manager.js",
+      "extension": ".js",
+      "bytes": 17677,
+      "sha256": "b2e62c935806ed9e2f6cc9a6b1aa6d6baeb346b1d39c50e9ddc825c7bd2450a7",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa/toast.js",
+      "extension": ".js",
+      "bytes": 9923,
+      "sha256": "a639f02c38ad5c3843963262ee6bd00aefa369f181df1b5cf373926a258256b9",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "spa-mode.js",
+      "extension": ".js",
+      "bytes": 7754,
+      "sha256": "aa3c00097b0c95b9429c98688c6956b58b3f517cad35ea07e2c8247401394f67",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "stocktake.html",
+      "extension": ".html",
+      "bytes": 32996,
+      "sha256": "81239d948267e95ad43858f9759a060ef2e0acbef7b412574974759dc5acca48",
+      "kind": "html-document",
+      "title": "الجرد - ELOS Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "stocktake.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 24,
+        "inputs": 3,
+        "selects": 3,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 24
+      },
+      "modalIds": [
+        "commitCountedModal",
+        "commitCountedModalBody",
+        "completeModal",
+        "completeModalBody",
+        "confirmModal",
+        "newStocktakeModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "stocktake"
+    },
+    {
+      "path": "stocktake.js",
+      "extension": ".js",
+      "bytes": 41082,
+      "sha256": "0b2c9a1cc4b9384bdf083118258b0593786e333ede750899ad0ad70eee67a01e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/animations.css",
+      "extension": ".css",
+      "bytes": 12841,
+      "sha256": "09182f5f6acc134dcf6e05a6916eeb33961f55a1211c8a5b66c7192f27a32bdc",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/base.css",
+      "extension": ".css",
+      "bytes": 7407,
+      "sha256": "a0aa5048702362c40654bc4cec45da7f0f1f29f672c25a41c5a70925feacf759",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/branch-chip.css",
+      "extension": ".css",
+      "bytes": 1830,
+      "sha256": "4aa120710614080edc760b8840306702f10d5276e85fca1fbafe9906f7189500",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/components.css",
+      "extension": ".css",
+      "bytes": 24416,
+      "sha256": "5fec9acf6f0e6fbb54297c227919c70aba078fd29b393f7bb7bcb75e5d48a6c7",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/design-system.css",
+      "extension": ".css",
+      "bytes": 18048,
+      "sha256": "66ea79ec02a55b2992036497ccf04d7e7c2ad0fc186a9f1bebaa5ac3b95c75a5",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/first-setup-screen.css",
+      "extension": ".css",
+      "bytes": 23432,
+      "sha256": "cf1f0ff3739d7ae7d9d323d8bddc4cc63246a608c485f6ec611674dbd8baf848",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/font-sizes.css",
+      "extension": ".css",
+      "bytes": 32592,
+      "sha256": "f8f0400455c05a6da44696271b9a56f29a5f67217c6186825d232a7a9ef1860c",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/inventory-enhancements.css",
+      "extension": ".css",
+      "bytes": 15485,
+      "sha256": "5da6cccd0c3f2d92dfe56fb79516ca0169a0f8a317bde00118a1f446e6bb2d87",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/kpi-strip.css",
+      "extension": ".css",
+      "bytes": 5970,
+      "sha256": "f682b7f353d05e9a0751873e91390727603c88f80539eaa24b68203df17ca3dc",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/layout.css",
+      "extension": ".css",
+      "bytes": 12972,
+      "sha256": "c9e6e093c984c0a8b82965de9a459dac2d1b8823cdc8c7094e52bf9bf72884d7",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/ledger.css",
+      "extension": ".css",
+      "bytes": 19735,
+      "sha256": "7959b6d667c34e1159b670d5106fd49084b00e9a98cd919732b3e3560cb95d32",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/license-screen.css",
+      "extension": ".css",
+      "bytes": 42966,
+      "sha256": "2f3d2d6542d72bd75c32a8b6dffb073dac9a29bf8566cb5df3424a15c5bbd0ca",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/login-enhancements.css",
+      "extension": ".css",
+      "bytes": 25087,
+      "sha256": "5b7b74c3fbc88d147213f8a97eb1e5dbb791b60201e16d2654c00d11ac674460",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/login-screen.css",
+      "extension": ".css",
+      "bytes": 25700,
+      "sha256": "564de140137837f844ee02a940633063c3e73dbfd4ea622c0ec67a02bc42a64e",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/main.css",
+      "extension": ".css",
+      "bytes": 2069,
+      "sha256": "21aadae793dcf2e5f133d33c702e2e6754a4e8eb57e2d15af5d45a5f2e9ba02a",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/pos-held.css",
+      "extension": ".css",
+      "bytes": 9119,
+      "sha256": "d25bcd698f166b24b5a093c637a5fce5a149d14267791a51fd7006e2af20d7a6",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/pos-overrides.css",
+      "extension": ".css",
+      "bytes": 122912,
+      "sha256": "eb3c322b34119da92636671e8fccfbc5fa7f2c9e816bdc2016b183d6131d5f08",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/purchases-polish.css",
+      "extension": ".css",
+      "bytes": 3580,
+      "sha256": "2c9de2d8a17826e42865ca26bdb8c01756e116087f9db9ab1b149fdfa6a9a338",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/responsive.css",
+      "extension": ".css",
+      "bytes": 7747,
+      "sha256": "10dbb4aeb7f99872d9c341e525c430e45db222132fa8b45348b0b3e603bb103f",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/sales-polish.css",
+      "extension": ".css",
+      "bytes": 2410,
+      "sha256": "e091c7e393f03a51738a0d50b1544cb9e598dd0742ff2b45fc06645a5f80010a",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/settings-visual.css",
+      "extension": ".css",
+      "bytes": 22108,
+      "sha256": "11d9ba4154a573061799974868d0661b770a5fb7b185802ac78b6abcc872bf80",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/settings.css",
+      "extension": ".css",
+      "bytes": 19905,
+      "sha256": "d4cb02f7f5816b3471d1ba088ddc01048e5ae4b01915285a2f4b3662b7324fdf",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/theme-fixes.css",
+      "extension": ".css",
+      "bytes": 31842,
+      "sha256": "65b5fbbe39870832c363f370ece60a4f94d6682e07271adec36edd1f480fd36a",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/themes/dark.css",
+      "extension": ".css",
+      "bytes": 839,
+      "sha256": "faae3acc1eba6710e6570dd9ca0d6683874b577660cdbaf72499b1222e28df33",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/themes/light.css",
+      "extension": ".css",
+      "bytes": 1186,
+      "sha256": "55773b58ae81e6e3d6c8ef74b166d7b23c066ea0fc542af2154ef13807b78ece",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/tokens-alias.css",
+      "extension": ".css",
+      "bytes": 3887,
+      "sha256": "3bfa6b6f83374d8852dad25a7f4bd4a0a7191f0ec22d0afc4d209f6531794573",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/tokens.css",
+      "extension": ".css",
+      "bytes": 15700,
+      "sha256": "573b48993229cd86b8485a4e33ba98fcf129c1c22e1b2c71070a20ec2ec0721e",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/utilities.css",
+      "extension": ".css",
+      "bytes": 15057,
+      "sha256": "59b8e4cf7ba678b12ae0683a3f0d8a276da743e2842975b4abeaa6900352527a",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/variables.css",
+      "extension": ".css",
+      "bytes": 3024,
+      "sha256": "de225bfa38a0663fe3efc052c0aaedb94f6d970e9445e43d689275290c3e243a",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/warehouse-unified.css",
+      "extension": ".css",
+      "bytes": 7429,
+      "sha256": "fe2ace18ff0b198ee9611ceb99d1fb302c21437215ca05d420dc428ef0e14c86",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles/warehouse.css",
+      "extension": ".css",
+      "bytes": 50265,
+      "sha256": "5bacfb7e811b0c1c9eb34f2ef586c67d18cc40d32e81d1ab3b88d48553b53d62",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "styles.css",
+      "extension": ".css",
+      "bytes": 2249,
+      "sha256": "af3dfa1d65affc5922633fd8d91e992ac805dbfd934663333ae1e58d0be658fa",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "suppliers.html",
+      "extension": ".html",
+      "bytes": 48890,
+      "sha256": "b3a04fe416db715fca75dd0a9c65e9799ea74d946fd1f6b498ae154bf38e1e75",
+      "kind": "html-document",
+      "title": "إدارة الموردين | ElOs",
+      "direction": "rtl",
+      "scripts": [
+        "currency-relabel.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/csv-decode.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/wh-row-menu.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "suppliers.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 36,
+        "inputs": 23,
+        "selects": 3,
+        "tables": 1,
+        "forms": 5,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 42
+      },
+      "modalIds": [
+        "historyModal",
+        "modalTitle",
+        "paymentModal",
+        "supplierCashEntryModal",
+        "supplierManualEntryModal",
+        "supplierModal",
+        "supplierSalesReportModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "suppliers"
+    },
+    {
+      "path": "suppliers.js",
+      "extension": ".js",
+      "bytes": 134948,
+      "sha256": "a01946dba4186aae9a37f65863c0cbce7b6a179175fb26065444d3f126806259",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "sync-client.js",
+      "extension": ".js",
+      "bytes": 16869,
+      "sha256": "e34215c1f2443e07aa85f44a89e72c47f4100ae0298a39e94646b0017630cee9",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "tax-estimator.js",
+      "extension": ".js",
+      "bytes": 35698,
+      "sha256": "fe031a236e1a34901d03b1fac4d12fb2351a0c5c8f282937e60f128d6ae3d515",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "theme-sync.js",
+      "extension": ".js",
+      "bytes": 3066,
+      "sha256": "1377087196b81804ff644f82bcbdbe5c1bf4eb8ecf25beb951e210ccc093456a",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "transfer.html",
+      "extension": ".html",
+      "bytes": 9020,
+      "sha256": "342397f24fb1ef75b8efa38ca9ff8fa3f63ff736baaa11be7adf3c2ac953a821",
+      "kind": "html-document",
+      "title": "نقل التفعيل — ELOS",
+      "direction": "rtl",
+      "scripts": [],
+      "styles": [],
+      "elementCounts": {
+        "buttons": 3,
+        "inputs": 0,
+        "selects": 0,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 0
+      },
+      "modalIds": [],
+      "tabIds": [],
+      "captureStatus": "INACCESSIBLE",
+      "reason": "Legacy single transfer page superseded by transfers.html"
+    },
+    {
+      "path": "transfers.html",
+      "extension": ".html",
+      "bytes": 66449,
+      "sha256": "839643fb1c4d6863bcbdb867df173bc482f85c8678468d43458d8da74dcaf43a",
+      "kind": "html-document",
+      "title": "التحويلات • ElOs Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/modal-dialogs.js",
+        "js/platform-ui.js",
+        "js/white-label.js",
+        "receipt-builder.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "transfers.js",
+        "user-controls.js"
+      ],
+      "styles": [
+        "styles/animations.css",
+        "styles/base.css",
+        "styles/components.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/layout.css",
+        "styles/themes/dark.css",
+        "styles/themes/light.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/utilities.css",
+        "styles/variables.css"
+      ],
+      "elementCounts": {
+        "buttons": 54,
+        "inputs": 23,
+        "selects": 12,
+        "tables": 0,
+        "forms": 0,
+        "iframes": 1,
+        "tabs": 0,
+        "modalLike": 44
+      },
+      "modalIds": [
+        "floatModal",
+        "smsCreateModal",
+        "twBreakdownModal",
+        "twCloseModal",
+        "twDefModal",
+        "twRepModal",
+        "twRepPrevModal",
+        "twShortcutsModal",
+        "voidModal",
+        "walletModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "transfers"
+    },
+    {
+      "path": "transfers.js",
+      "extension": ".js",
+      "bytes": 120854,
+      "sha256": "7a032b46aea83137568a8daca53d727a15681fcaf99d3756d94dcd2c19be060e",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "user-controls.js",
+      "extension": ".js",
+      "bytes": 13898,
+      "sha256": "2870763e4abef34ace918da5d43799207b5d72e459b5004758ff89ae16d85ca2",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "users-manager.js",
+      "extension": ".js",
+      "bytes": 61557,
+      "sha256": "df0e0d64715a5bdf1258f79926e8b067dbf4417f5840d11b4fbd4985943ffb07",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "users.html",
+      "extension": ".html",
+      "bytes": 46150,
+      "sha256": "760283b1eed0118b180007e7173fb926652c82cafdb9244ef428e1c956d2cd61",
+      "kind": "html-document",
+      "title": "إدارة المستخدمين • ELOS System",
+      "direction": "rtl",
+      "scripts": [
+        "api.js",
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/wh-row-menu.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "users-manager.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 18,
+        "inputs": 11,
+        "selects": 9,
+        "tables": 4,
+        "forms": 1,
+        "iframes": 0,
+        "tabs": 4,
+        "modalLike": 18
+      },
+      "modalIds": [
+        "deleteModal",
+        "resetPasswordModal",
+        "userModal",
+        "userModalTitle"
+      ],
+      "tabIds": [
+        "activity",
+        "permissions",
+        "sessions",
+        "users"
+      ],
+      "captureStatus": "CAPTURED",
+      "via": "users"
+    },
+    {
+      "path": "utils.js",
+      "extension": ".js",
+      "bytes": 34382,
+      "sha256": "442935e91626400366768136f555e0a4d936fd26ea7b89967afcdeddaf619be6",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "vat-report.js",
+      "extension": ".js",
+      "bytes": 8539,
+      "sha256": "694e53fefd2c6424a032d92b7d9b2ecfbb30e3d13881e6adc559a232cdf88ca5",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "warehouse-accessories.css",
+      "extension": ".css",
+      "bytes": 37243,
+      "sha256": "8762e68105f682ce6735ccdcdcdfad02a55d68cee971994c59dd1586b16602eb",
+      "kind": "stylesheet",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "warehouse-accessories.html",
+      "extension": ".html",
+      "bytes": 51929,
+      "sha256": "c864eaf6e8414f999a2d710e1eb3a36e506b3adc52a2a2f1753074ebb1855a6f",
+      "kind": "html-document",
+      "title": "مخزون الاكسسوارات - ELOS Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "barcode-generator.js",
+        "barcode-service.js",
+        "icons/lucide.min.js",
+        "js/auto-price.js",
+        "js/country.js",
+        "js/csv-decode.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/item-location.js",
+        "js/lucide-init.js",
+        "js/stock-excel.js",
+        "js/wh-stocktake.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "jsbarcode.min.js",
+        "libs/html2pdf.min.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js",
+        "warehouse-accessories.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/inventory-enhancements.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css",
+        "warehouse-accessories.css"
+      ],
+      "elementCounts": {
+        "buttons": 55,
+        "inputs": 41,
+        "selects": 15,
+        "tables": 2,
+        "forms": 3,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 70
+      },
+      "modalIds": [
+        "accBulkModal",
+        "addModal",
+        "addQuantityModal",
+        "averagePricesModal",
+        "bulkTransferModal",
+        "deleteModal",
+        "editModal",
+        "editModalTitle",
+        "importModal",
+        "movementsModal",
+        "printBarcodeModal",
+        "viewDetailsModal"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "accessories"
+    },
+    {
+      "path": "warehouse-accessories.js",
+      "extension": ".js",
+      "bytes": 145255,
+      "sha256": "0b37fb1029d157dcc596eb65a56dac0f28d5f2783afc4858bf1f797e3a8a3338",
+      "kind": "script",
+      "captureStatus": "NOT_APPLICABLE",
+      "reason": "Support script/style/asset file; contributes to captured screens rather than being a screen itself"
+    },
+    {
+      "path": "warehouse-assets.html",
+      "extension": ".html",
+      "bytes": 33101,
+      "sha256": "07f9067d4e7aff6f908cf1cffdae90dbdff67e7ad249406ced52220d8cd03c7c",
+      "kind": "html-document",
+      "title": "مخزن الأصول الثابتة - ELOS Accounting",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/font-scale-manager.js",
+        "js/form-flow.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/white-label.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 14,
+        "inputs": 7,
+        "selects": 3,
+        "tables": 1,
+        "forms": 0,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 12
+      },
+      "modalIds": [
+        "faDeleteModal",
+        "faModal",
+        "faModalTitle"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "storage-assets"
+    },
+    {
+      "path": "warehouses.html",
+      "extension": ".html",
+      "bytes": 138784,
+      "sha256": "508d116c896eb686655f167d605e0536ecf2fe4139cb775def13171df74e934d",
+      "kind": "html-document",
+      "title": "ELOS • إدارة المخازن",
+      "direction": "rtl",
+      "scripts": [
+        "icons/lucide.min.js",
+        "js/country.js",
+        "js/csv-decode.js",
+        "js/font-scale-manager.js",
+        "js/import-report.js",
+        "js/industry.js",
+        "js/lucide-init.js",
+        "js/stock-excel.js",
+        "js/wh-sync.js",
+        "js/white-label.js",
+        "libs/xlsx.full.min.js",
+        "session-inject.js",
+        "shared.js",
+        "spa-mode.js",
+        "theme-sync.js"
+      ],
+      "styles": [
+        "responsive.css",
+        "styles/branch-chip.css",
+        "styles/design-system.css",
+        "styles/font-sizes.css",
+        "styles/kpi-strip.css",
+        "styles/theme-fixes.css",
+        "styles/tokens-alias.css",
+        "styles/tokens.css",
+        "styles/warehouse-unified.css",
+        "styles/warehouse.css"
+      ],
+      "elementCounts": {
+        "buttons": 34,
+        "inputs": 17,
+        "selects": 3,
+        "tables": 1,
+        "forms": 3,
+        "iframes": 0,
+        "tabs": 0,
+        "modalLike": 24
+      },
+      "modalIds": [
+        "addWarehouseModal",
+        "editWarehouseModal",
+        "importExcelModal",
+        "importModalBody",
+        "kpiBreakdownModal",
+        "transferModal",
+        "transferModalTitle"
+      ],
+      "tabIds": [],
+      "captureStatus": "CAPTURED",
+      "via": "warehouses"
+    }
+  ],
+  "captureSummary": {
+    "sourceFilesInspected": 207,
+    "registeredRoutes": 41,
+    "routesCaptured": 41,
+    "standaloneEntryPoints": 6,
+    "shellWindows": 7,
+    "sourceFilesNotApplicable": 162,
+    "sourceFilesInaccessible": 4,
+    "modalEvidenceFiles": 82
+  }
+}

@@ -1,0 +1,445 @@
+<!-- debts.html - SPA Fragment Page: المديونيات + تذكير واتساب -->
+
+<style>
+  .dbt-container { width: 100%; padding: 20px 28px; }
+  .dbt-title { margin: 0 0 14px; font-size: 18px; font-weight: 800; color: var(--ds-text, var(--text-primary)); }
+
+  .dbt-banner { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-radius: 12px; margin-bottom: 14px;
+    font-size: 13px; font-weight: 600; border: 1px solid var(--ds-border, var(--border)); }
+  .dbt-banner.ok   { background: var(--ds-success-bg, rgba(16,185,129,.1)); color: var(--ds-success, #10b981); }
+  .dbt-banner.warn { background: var(--ds-warning-bg, rgba(245,158,11,.1)); color: var(--ds-warning, #f59e0b); }
+  .dbt-banner.off  { background: var(--ds-danger-bg, rgba(239,68,68,.08)); color: var(--ds-danger, #ef4444); }
+
+  .dbt-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  .dbt-card { background: var(--ds-bg-card, var(--card)); border: 1px solid var(--ds-border, var(--border)); border-radius: 12px; padding: 12px 14px; text-align: center; }
+  .dbt-card .l { font-size: 12px; color: var(--ds-text-muted, var(--text-secondary)); margin-bottom: 4px; }
+  .dbt-card .v { font-size: 21px; font-weight: 800; color: var(--ds-text, var(--text-primary)); }
+  .dbt-card.debt .v { color: var(--ds-danger, #ef4444); }
+  @media (max-width: 900px) { .dbt-cards { grid-template-columns: repeat(2, 1fr); } }
+
+  .dbt-camp { background: var(--ds-bg-card, var(--card)); border: 1px solid var(--ds-border, var(--border)); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+  .dbt-camp-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .dbt-camp-title { font-weight: 800; font-size: 14px; color: var(--ds-text, var(--text-primary)); }
+  .dbt-track { height: 8px; border-radius: 999px; background: var(--ds-bg-tertiary, var(--bg-tertiary)); overflow: hidden; margin: 10px 0 6px; }
+  .dbt-fill { height: 100%; background: var(--ds-success, #10b981); transition: width .4s; }
+  .dbt-camp-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ds-text-muted, var(--text-secondary)); }
+
+  .dbt-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--ds-bg-secondary, var(--bg-secondary));
+    border: 1px solid var(--ds-border, var(--border)); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .dbt-toolbar input[type="text"], .dbt-toolbar select, .dbt-modal input[type="number"], .dbt-modal textarea {
+    padding: 9px 12px; border-radius: 8px; border: 1px solid var(--ds-border, var(--border));
+    background: var(--ds-bg, var(--bg-primary)); color: var(--ds-text, var(--text-primary)); font-size: 13px; font-family: inherit; }
+  .dbt-toolbar input[type="text"] { flex: 1; min-width: 180px; }
+  .dbt-pill { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--ds-brand-light, rgba(59,130,246,.12)); color: var(--ds-brand, #3b82f6); }
+
+  .dbt-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .dbt-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .dbt-btn-primary { background: var(--ds-brand, #3b82f6); color: var(--ds-brand-contrast, #fff); }
+  .dbt-btn-success { background: var(--ds-success, #10b981); color: #fff; }
+  .dbt-btn-ghost { background: var(--ds-bg-tertiary, var(--bg-tertiary)); color: var(--ds-text, var(--text-primary)); border: 1px solid var(--ds-border, var(--border)); }
+  .dbt-btn-warn { background: var(--ds-warning, #f59e0b); color: #fff; }
+  .dbt-btn-danger { background: var(--ds-danger-bg, rgba(239,68,68,.12)); color: var(--ds-danger, #ef4444); border: 1px solid var(--ds-danger, #ef4444); }
+  .dbt-btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  .dbt-note { font-size: 12px; color: var(--ds-text-muted, var(--text-secondary)); margin: 0 2px 10px; }
+
+  .dbt-wrap { background: var(--ds-bg-card, var(--card)); border: 1px solid var(--ds-border, var(--border)); border-radius: 12px; overflow: auto; }
+  .dbt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dbt-table th { padding: 11px 10px; text-align: center; color: var(--ds-text-muted, var(--text-secondary)); font-size: 12px; font-weight: 700;
+    border-bottom: 1px solid var(--ds-border, var(--border)); background: var(--ds-bg-secondary, var(--bg-secondary)); }
+  .dbt-table td { padding: 10px; text-align: center; border-bottom: 1px solid var(--ds-border, var(--border)); color: var(--ds-text, var(--text-primary)); }
+  .dbt-table tbody tr:hover { background: var(--ds-bg-hover, rgba(59,130,246,.05)); }
+  .dbt-table td.name { text-align: right; font-weight: 700; }
+  .dbt-phone { font-family: monospace; direction: ltr; }
+  .dbt-bal { font-weight: 800; color: var(--ds-danger, #ef4444); direction: ltr; }
+  .dbt-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; margin: 1px; }
+  .dbt-tag.sent { background: var(--ds-success-bg, rgba(16,185,129,.14)); color: var(--ds-success, #10b981); }
+  .dbt-tag.pending { background: var(--ds-info-bg, rgba(59,130,246,.14)); color: var(--ds-info, #3b82f6); }
+  .dbt-tag.bad { background: var(--ds-danger-bg, rgba(239,68,68,.12)); color: var(--ds-danger, #ef4444); }
+  .dbt-tag.mute { background: var(--ds-bg-tertiary, var(--bg-tertiary)); color: var(--ds-text-muted, var(--text-secondary)); }
+  .dbt-sub { font-size: 11px; color: var(--ds-text-muted, var(--text-secondary)); margin-top: 2px; }
+  .dbt-empty { text-align: center; padding: 50px 20px; color: var(--ds-text-muted, var(--text-secondary)); font-size: 14px; }
+  .dbt-pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 12px; font-size: 13px; color: var(--ds-text-muted, var(--text-secondary)); }
+
+  .dbt-overlay { position: fixed; inset: 0; background: var(--ds-overlay, rgba(0,0,0,.6)); z-index: 9000; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .dbt-modal { background: var(--ds-bg-card, var(--card)); border: 1px solid var(--ds-border, var(--border)); border-radius: 16px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: 22px; color: var(--ds-text, var(--text-primary)); }
+  .dbt-modal h3 { margin: 0 0 14px; font-size: 17px; }
+  .dbt-modal ul { margin: 6px 0 10px; padding: 0 18px 0 0; font-size: 13px; line-height: 1.9; }
+  .dbt-modal .hint { font-size: 12px; color: var(--ds-text-muted, var(--text-secondary)); line-height: 1.7; margin: 8px 0; }
+  .dbt-modal label.chk { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 8px 0; cursor: pointer; }
+  .dbt-actions { display: flex; gap: 10px; margin-top: 16px; }
+</style>
+
+<div class="dbt-container">
+  <h2 class="dbt-title">💸 المديونيات</h2>
+  <div id="dbtBanner" class="dbt-banner warn">⏳ جاري التحميل…</div>
+
+  <div class="dbt-cards">
+    <div class="dbt-card"><div class="l">عدد المديونين</div><div class="v" id="dbtSumCount">—</div></div>
+    <div class="dbt-card debt"><div class="l">إجمالي المديونية</div><div class="v" id="dbtSumDebt">—</div></div>
+    <div class="dbt-card"><div class="l">من غير رقم صالح</div><div class="v" id="dbtSumNoPhone">—</div></div>
+    <div class="dbt-card"><div class="l">في فترة المنع</div><div class="v" id="dbtSumCool">—</div></div>
+    <div class="dbt-card"><div class="l">في الطابور</div><div class="v" id="dbtSumPending">—</div></div>
+  </div>
+
+  <div id="dbtCamp" class="dbt-camp" style="display:none;"></div>
+
+  <div class="dbt-toolbar">
+    <input type="text" id="dbtSearch" placeholder="🔍 بحث بالاسم أو الرقم…" oninput="dbt_onSearch()">
+    <select id="dbtSort" onchange="dbt_onSort()">
+      <option value="balance:desc">الأكبر مديونية</option>
+      <option value="balance:asc">الأقل مديونية</option>
+      <option value="name:asc">الاسم</option>
+      <option value="last_reminder:asc">أقدم تذكير</option>
+      <option value="last_reminder:desc">أحدث تذكير</option>
+      <option value="last_activity:asc">أقدم تعامل</option>
+    </select>
+    <span class="dbt-pill" id="dbtSelCount">المحدد: 0</span>
+    <button class="dbt-btn dbt-btn-ghost dbt-btn-sm" id="dbtAllBtn" onclick="dbt_toggleAll()">☑️ الكل حسب البحث</button>
+    <button class="dbt-btn dbt-btn-success" id="dbtBulkBtn" onclick="dbt_bulkStart()" disabled>💬 ابعت تذكير للمحدد</button>
+  </div>
+  <div class="dbt-note" id="dbtSendNote"></div>
+
+  <div class="dbt-wrap">
+    <table class="dbt-table">
+      <thead><tr>
+        <th style="width:36px;"><input type="checkbox" id="dbtHeadCheck" onclick="dbt_togglePage(this.checked)"></th>
+        <th style="text-align:right;">الاسم</th><th>التليفون</th><th>الرصيد</th><th>آخر تذكير</th><th>إرسال</th>
+      </tr></thead>
+      <tbody id="dbtBody"></tbody>
+    </table>
+    <div class="dbt-empty" id="dbtEmpty" style="display:none;">مفيش عملاء عليهم فلوس 🎉</div>
+    <div class="dbt-pager" id="dbtPager" style="display:none;">
+      <button class="dbt-btn dbt-btn-ghost dbt-btn-sm" id="dbtPrev" onclick="dbt_page(-1)">▶ السابق</button>
+      <span id="dbtPageInfo"></span>
+      <button class="dbt-btn dbt-btn-ghost dbt-btn-sm" id="dbtNext" onclick="dbt_page(1)">التالي ◀</button>
+    </div>
+  </div>
+
+  <!-- نافذة تأكيد الإرسال الجماعي -->
+  <div class="dbt-overlay" id="dbtModal">
+    <div class="dbt-modal" id="dbtModalBox"></div>
+  </div>
+</div>
+
+<script>
+window.init_debts = async function() {
+  if (!window.escapeHtml) window.escapeHtml = (t) => { if (t === null || t === undefined) return ''; const d = document.createElement('div'); d.textContent = String(t); return d.innerHTML; };
+  const esc = window.escapeHtml;
+  const PAGE_SIZE = 50;
+
+  // ═══ الحالة ═══
+  let rows = [], total = 0, page = 1, summary = {}, wa = {}, cfg = {};
+  let sortKey = 'balance', sortDir = 'desc', q = '';
+  const selected = new Set();       // تحديد صريح (بالـid)
+  let allMode = false;              // «الكل حسب البحث»
+  let allQ = '';
+  const excluded = new Set();       // استبعادات في وضع «الكل»
+  let loading = false, searchTimer = null, refreshTimer = null, modalOpen = false;
+
+  const toast = (m, t) => { if (window.toast && window.toast.show) window.toast.show({ type: t || 'info', message: m }); else if (window.showToast) window.showToast(m, t || 'info'); };
+  const dp = () => (typeof window.elosDp === 'function' ? window.elosDp() : 2);
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: dp(), maximumFractionDigits: dp() });
+  const fmtDate = (d) => d ? String(d).slice(0, 10) : '';
+  const REASONS = { bad_phone: 'رقمهم مش صالح للواتساب', cooldown: 'اتبعتلهم تذكير في الفترة الأخيرة', pending: 'ليهم تذكير في الطابور بالفعل',
+    not_debtor: 'مالهمش مديونية دلوقتي', other_branch: 'تبع فرع تاني', duplicate_phone: 'رقم متكرر مع عميل تاني', already_in_campaign: 'موجودين في الحملة بالفعل' };
+  const STATUS = { sent: ['اتبعت', 'sent'], pending: ['في الطابور', 'pending'], cancelled: ['اتلغى', 'mute'], failed: ['فشل', 'bad'], no_whatsapp: ['مفيش واتساب على الرقم', 'bad'] };
+
+  async function api(path, body) {
+    const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined;
+    const res = await fetch('elos-db://' + path, opt);
+    let data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    return { ok: res.ok, status: res.status, data: data || {} };
+  }
+  const errText = (r, fallback) => (r.data && (r.data.error || r.data.message)) || fallback;
+
+  // ═══ التحميل ═══
+  async function load(silent) {
+    if (loading) return;
+    loading = true;
+    try {
+      const qs = `page=${page}&pageSize=${PAGE_SIZE}&sort=${sortKey}&dir=${sortDir}&q=${encodeURIComponent(q)}`;
+      const r = await api('debtors?' + qs);
+      if (!r.ok) throw new Error(errText(r, 'فشل تحميل المديونيات'));
+      const d = r.data;
+      rows = d.data || []; total = d.total || 0; summary = d.summary || {}; wa = d.wa || {}; cfg = d.settings || {};
+      wa.can_send = d.can_send != null ? d.can_send : wa.can_send;
+      renderAll();
+    } catch (e) {
+      if (!silent) toast(e.message || 'تعذّر تحميل المديونيات — جرّب تاني', 'error');
+    } finally { loading = false; }
+  }
+
+  // ═══ العرض ═══
+  function renderAll() { renderBanner(); renderSummary(); renderCampaign(); renderTable(); renderSelection(); }
+
+  function renderBanner() {
+    const b = document.getElementById('dbtBanner'); if (!b) return;
+    if (!wa.enabled) { b.className = 'dbt-banner off'; b.textContent = '❌ خدمة واتساب مش متفعّلة — فعّلها من الإعدادات ← واتساب عشان الإرسال التلقائي يشتغل'; }
+    else if (!wa.connected) { b.className = 'dbt-banner warn'; b.textContent = '⚠️ واتساب مفعّل بس مش متصل — الإرسال التلقائي مستني الاتصال'; }
+    else if (wa.paused) { b.className = 'dbt-banner warn'; b.textContent = '⏸️ إرسال واتساب متوقف مؤقتاً'; }
+    else { b.className = 'dbt-banner ok'; b.textContent = `✅ واتساب متصل — اتبعت النهارده ${wa.sent_today || 0} من ${wa.daily_cap || 0}`; }
+    const note = document.getElementById('dbtSendNote');
+    if (note) {
+      note.textContent = !wa.is_owner ? 'إرسال تذكير المديونية لصاحب المحل بس. تقدر تشوف القايمة بس.'
+        : !wa.can_send ? 'الإرسال التلقائي مش متاح دلوقتي (الخدمة مش متصلة أو متوقفة). زرار واتساب جنب كل عميل هيفتح واتساب برسالة جاهزة وانت اللي تبعتها بإيدك.' : '';
+    }
+  }
+
+  function renderSummary() {
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('dbtSumCount', summary.debtors_count || 0);
+    set('dbtSumDebt', fmt(summary.total_debt));
+    set('dbtSumNoPhone', summary.no_phone_count || 0);
+    set('dbtSumCool', summary.in_cooldown_count || 0);
+    set('dbtSumPending', summary.pending_count || 0);
+  }
+
+  function renderCampaign() {
+    const box = document.getElementById('dbtCamp'); if (!box) return;
+    const c = wa.active_campaign;
+    if (!c) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const tot = c.total_recipients || 0, sent = c.cnt_sent || 0;
+    const pct = tot > 0 ? Math.round(sent / tot * 100) : 0;
+    const paused = c.status === 'paused';
+    const btns = !wa.is_owner ? '' : (paused
+      ? `<button class="dbt-btn dbt-btn-success dbt-btn-sm" onclick="dbt_campAction(${Number(c.id)}, 'resume')">▶️ استئناف</button>`
+      : `<button class="dbt-btn dbt-btn-warn dbt-btn-sm" onclick="dbt_campAction(${Number(c.id)}, 'pause')">⏸️ إيقاف مؤقت</button>`)
+      + (wa.is_owner ? ` <button class="dbt-btn dbt-btn-danger dbt-btn-sm" onclick="dbt_campAction(${Number(c.id)}, 'cancel')">🚫 إلغاء</button>` : '');
+    box.style.display = '';
+    box.innerHTML = `<div class="dbt-camp-head"><span class="dbt-camp-title">📣 ${esc(c.name || 'تذكير مديونية')} ${paused ? '(موقوفة)' : '(شغالة)'}</span><span>${btns}</span></div>
+      <div class="dbt-track"><div class="dbt-fill" style="width:${pct}%"></div></div>
+      <div class="dbt-camp-meta"><span>✅ اتبعت <b>${sent}</b> من <b>${tot}</b> (${pct}%)</span>
+        <span>⏳ مستني: <b>${(c.cnt_pending || 0) + (c.cnt_queued || 0)}</b></span>
+        ${c.cnt_failed > 0 ? `<span style="color:var(--ds-danger,#ef4444)">❌ فشل: <b>${c.cnt_failed}</b></span>` : ''}
+        ${c.cnt_cancelled > 0 ? `<span>🚫 اتلغى: <b>${c.cnt_cancelled}</b></span>` : ''}
+        <span>📊 الحد اليومي: <b>${Number(cfg.daily_limit) || Number(c.daily_limit) || 0}</b></span></div>`;
+  }
+
+  const selectable = (r) => !!(r.phone_ok && r.own_branch !== false && !r.pending_reminder);
+  const isChecked = (r) => {
+    if (!selectable(r)) return false;
+    if (allMode) return !r.in_cooldown && !excluded.has(r.id);
+    return selected.has(r.id);
+  };
+
+  function lastReminderCell(r) {
+    if (!r.last_reminder_at && !r.last_sent_at && !r.last_reminder_status) return '<span class="dbt-sub">لسه ماتبعتش</span>';
+    const st = STATUS[r.last_reminder_status] || [r.last_reminder_status || '—', 'mute'];
+    let h = `<span class="dbt-tag ${st[1]}">${esc(st[0])}</span> <span class="dbt-sub">${esc(fmtDate(r.last_reminder_at || r.last_sent_at))}</span>`;
+    if (r.last_reminder_error) h += `<div class="dbt-sub">${esc(r.last_reminder_error)}</div>`;
+    if (r.in_cooldown && r.cooldown_until) h += `<div class="dbt-sub">⏳ فترة منع لحد ${esc(fmtDate(r.cooldown_until))}</div>`;
+    return h;
+  }
+
+  function renderTable() {
+    const body = document.getElementById('dbtBody'); if (!body) return;
+    document.getElementById('dbtEmpty').style.display = rows.length ? 'none' : '';
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    document.getElementById('dbtPager').style.display = total > PAGE_SIZE ? '' : 'none';
+    document.getElementById('dbtPageInfo').textContent = `صفحة ${page} من ${pages} — ${total} عميل`;
+    document.getElementById('dbtPrev').disabled = page <= 1;
+    document.getElementById('dbtNext').disabled = page >= pages;
+    body.innerHTML = rows.map(r => {
+      const can = selectable(r);
+      const why = !r.phone_ok ? 'رقم التليفون مش صالح' : r.own_branch === false ? 'العميل تبع فرع تاني' : r.pending_reminder ? 'ليه تذكير في الطابور' : '';
+      const coolLocked = allMode && r.in_cooldown;
+      const dis = !can || coolLocked || !wa.is_owner;
+      const title = why || (coolLocked ? 'اتبعتله تذكير مؤخراً — فعّل «ابعت برضو» في نافذة التأكيد لو عايز تبعتله' : '');
+      return `<tr>
+        <td><input type="checkbox" ${isChecked(r) ? 'checked' : ''} ${dis ? 'disabled' : ''} title="${esc(title)}" onclick="dbt_toggle(${Number(r.id)}, this.checked)"></td>
+        <td class="name">${esc(r.name || '—')}${r.own_branch === false ? ' <span class="dbt-tag mute">فرع تاني</span>' : ''}</td>
+        <td class="dbt-phone">${r.phone ? esc(r.phone) : '—'}${r.phone && !r.phone_ok ? ' <span class="dbt-tag bad" title="الرقم مش صالح للواتساب">⚠️ مش صالح</span>' : ''}</td>
+        <td class="dbt-bal">${esc(fmt(r.balance))}</td>
+        <td>${lastReminderCell(r)}</td>
+        <td>${wa.is_owner ? `<button class="dbt-btn dbt-btn-success dbt-btn-sm" ${(!r.phone_ok || r.pending_reminder || r.own_branch === false) ? 'disabled' : ''} title="${esc(why)}" onclick="dbt_sendOne(${Number(r.id)})">💬 واتساب</button>` : ''}</td>
+      </tr>`;
+    }).join('');
+    const head = document.getElementById('dbtHeadCheck');
+    if (head) { const sel = rows.filter(selectable); head.checked = sel.length > 0 && sel.every(isChecked); }
+  }
+
+  function selectionCount() {
+    if (!allMode) return selected.size;
+    return Math.max(0, total - (summary.no_phone_count || 0) - (summary.in_cooldown_count || 0) - (summary.pending_count || 0) - (summary.other_branch_count || 0) - excluded.size);
+  }
+  function renderSelection() {
+    const pill = document.getElementById('dbtSelCount');
+    if (pill) pill.textContent = allMode ? `المحدد: الكل حسب البحث (${total})${excluded.size ? ' — استبعاد ' + excluded.size : ''}` : `المحدد: ${selected.size}`;
+    const bulk = document.getElementById('dbtBulkBtn');
+    const all = document.getElementById('dbtAllBtn');
+    const show = !!(wa.can_send && wa.is_owner);
+    if (bulk) { bulk.style.display = show ? '' : 'none'; bulk.disabled = allMode ? total === 0 : selected.size === 0; }
+    if (all) { all.style.display = show ? '' : 'none'; all.textContent = allMode ? '✖️ إلغاء تحديد الكل' : '☑️ الكل حسب البحث'; }
+  }
+
+  // ═══ التحديد ═══
+  window.dbt_toggle = function(id, on) {
+    if (allMode) { if (on) excluded.delete(id); else excluded.add(id); }
+    else if (on) selected.add(id); else selected.delete(id);
+    renderTable(); renderSelection();
+  };
+  window.dbt_togglePage = function(on) {
+    rows.filter(r => selectable(r) && !(allMode && r.in_cooldown)).forEach(r => {
+      if (allMode) { if (on) excluded.delete(r.id); else excluded.add(r.id); }
+      else if (on) selected.add(r.id); else selected.delete(r.id);
+    });
+    renderTable(); renderSelection();
+  };
+  window.dbt_toggleAll = function() {
+    if (allMode) { allMode = false; excluded.clear(); }
+    else { allMode = true; allQ = q; excluded.clear(); selected.clear(); }
+    renderTable(); renderSelection();
+  };
+
+  // ═══ بحث / ترتيب / صفحات ═══
+  function resetSelectionOnQuery() { if (allMode || selected.size) { allMode = false; excluded.clear(); } }
+  window.dbt_onSearch = function() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      const v = (document.getElementById('dbtSearch').value || '').trim();
+      if (v === q) return;
+      q = v; page = 1; resetSelectionOnQuery(); load();
+    }, 350);
+  };
+  window.dbt_onSort = function() {
+    const [k, d] = String(document.getElementById('dbtSort').value).split(':');
+    sortKey = k; sortDir = d; page = 1; load();
+  };
+  window.dbt_page = function(delta) { page = Math.max(1, page + delta); load(); };
+
+  // ═══ إرسال لعميل واحد ═══
+  window.dbt_sendOne = async function(id) {
+    const r = rows.find(x => x.id === id); if (!r) return;
+    if (!wa.is_owner) { toast('إرسال تذكير المديونية لصاحب المحل بس', 'warning'); return; }
+    const confirmFn = window.showConfirm || ((m) => Promise.resolve(confirm(m)));
+    if (!wa.can_send) { return sendManual(r); }
+    const ok = await confirmFn(`تبعت تذكير بالمديونية (${fmt(r.balance)}) لـ ${r.name || 'العميل'} على واتساب؟`, 'ابعت', 'رجوع', 'info');
+    if (!ok) return;
+    await sendOneToServer(r, false);
+  };
+
+  async function sendOneToServer(r, force) {
+    const res = await api('debtors/remind', { client_ids: [r.id], force_cooldown: force });
+    const d = res.data || {};
+    if (res.ok && d.ok) {
+      toast(`✅ التذكير دخل طابور واتساب لـ ${r.name || 'العميل'}`, 'success');
+      load(true); return;
+    }
+    if (d.code === 'cooldown' && !force) {
+      const confirmFn = window.showConfirm || ((m) => Promise.resolve(confirm(m)));
+      const again = await confirmFn(d.error || 'اتبعتله تذكير قريب — تبعته تاني؟', 'ابعت تاني', 'لأ', 'warning');
+      if (again) await sendOneToServer(r, true);
+      return;
+    }
+    toast(d.error || 'تعذّر إرسال التذكير — جرّب تاني', 'error');
+    load(true);
+  }
+
+  // مسار يدوي (مش صاحب المحل أو الخدمة مش متصلة): واتساب برسالة جاهزة
+  async function sendManual(r) {
+    // رابط wa.me مباشر: صاحب المحل هو اللي بيبعت بإيده، ومفيش طابور ولا تسجيل
+    let shop = 'المحل';
+    try { shop = JSON.parse(localStorage.getItem('appSettings') || '{}').companyName || shop; } catch (_) {}
+    const tpl = String(cfg.template || 'أهلاً {الاسم} 👋\nده تذكير ودي من {المحل} إن الرصيد المستحق على حسابك: *{المبلغ}*.\nلو سددت خلاص، تجاهل الرسالة دي.\n\n{{WA_CLOSING}}');
+    let closing = 'شكراً لتعاملكم معنا 🙏';
+    try { const st = typeof window.elosWAStatus === 'function' ? await window.elosWAStatus() : null; if (st && st.footerText && String(st.footerText).trim()) closing = String(st.footerText).trim(); } catch (_) {}
+    let text = tpl.split('{الاسم}').join((r.name || '').trim() || 'عميلنا العزيز')
+      .split('{المبلغ}').join(fmt(r.balance) + ' ج.م').split('{المحل}').join(shop)
+      .split('{{WA_CLOSING}}').join(closing);
+    if (window.ElosCountry && window.ElosCountry.relabel) text = window.ElosCountry.relabel(text);
+    const phone = String(r.phone_e164 || '').replace(/[^0-9]/g, '') || (typeof window.waFormatPhone === 'function' ? window.waFormatPhone(r.phone) : '');
+    if (!phone) { toast('رقم العميل مش صالح للواتساب', 'warning'); return; }
+    console.log('open-external:https://wa.me/' + phone + '?text=' + encodeURIComponent(text)); // main/windows.js بيلتقط ده ويفتح الرابط
+    toast('📱 جارٍ فتح واتساب...', 'info');
+  }
+
+  // ═══ الإرسال الجماعي ═══
+  function bulkPayload(extra) {
+    const base = allMode ? { all: true, exclude_ids: [...excluded], q: allQ } : { client_ids: [...selected] };
+    return Object.assign(base, extra || {});
+  }
+  function closeModal() { modalOpen = false; document.getElementById('dbtModal').style.display = 'none'; }
+  window.dbt_closeModal = closeModal;
+  function openModal(html) { modalOpen = true; document.getElementById('dbtModalBox').innerHTML = html; document.getElementById('dbtModal').style.display = 'flex'; }
+
+  window.dbt_bulkStart = async function() { await bulkPreview(false, cfg.attach_statement !== false); };
+
+  async function bulkPreview(force, attach) {
+    openModal('<h3>💬 تذكير المديونية</h3><div class="hint">⏳ بنحسب مين هيتبعتله…</div>');
+    const res = await api('debtors/remind', bulkPayload({ dry_run: true, force_cooldown: force, attach_statement: attach }));
+    const d = res.data || {};
+    if (!res.ok || !d.ok) { closeModal(); toast(d.error || 'تعذّر تجهيز الإرسال — جرّب تاني', 'error'); return; }
+    const sk = d.skipped || {};
+    const skipHtml = Object.keys(REASONS).map(k => {
+      const list = sk[k] || []; if (!list.length) return '';
+      const names = list.slice(0, 4).map(x => esc(x.name || '—')).join('، ') + (list.length > 4 ? ' …' : '');
+      return `<li><b>${list.length}</b> ${esc(REASONS[k])} <span class="dbt-sub">(${names})</span></li>`;
+    }).join('');
+    const coolN = (sk.cooldown || []).length;
+    const days = d.estimated_days || 0;
+    // الحملة الموقوفة مابتبعتش: لازم المستخدم يعرف إن الإضافة ليها مش هتتبعت غير بعد «استئناف»
+    const wrongCamp = d.mode === 'campaign' && d.campaign_id
+      ? (d.campaign_status === 'paused'
+        ? '<div class="hint" style="color:var(--ds-warning,#f59e0b)">⚠️ حملة التذكير <b>موقوفة</b> — العملاء دول هيتضافوا ليها ومش هيتبعتلهم حاجة غير لما تدوس «استئناف».</div>'
+        : '<div class="hint">فيه حملة تذكير شغالة — العملاء دول هيتضافوا ليها.</div>')
+      : '';
+    const canGo = (d.queued || 0) > 0;
+    openModal(`<h3>💬 تأكيد إرسال تذكير المديونية</h3>
+      <div style="font-size:15px;margin-bottom:8px;">هيتبعت لـ <b>${d.queued || 0}</b> عميل</div>
+      ${skipHtml ? `<div style="font-size:13px;font-weight:700;">اتخطّى:</div><ul>${skipHtml}</ul>` : ''}
+      <div class="hint">المعدل اليومي: <b>${d.daily_rate || 0}</b> رسالة في اليوم${canGo && d.mode === 'campaign' ? ` — هيتبعتوا على حوالي <b>${days}</b> يوم (تقريبي؛ الفواتير ليها الأولوية)` : ''}.</div>
+      <div class="hint">المبلغ وكشف الحساب بيتحسبوا وقت الإرسال الفعلي، واللي يسدد قبل دوره رسالته بتتلغي لوحدها.</div>
+      ${wrongCamp}
+      <label class="chk"><input type="checkbox" id="dbtAttach" ${attach ? 'checked' : ''} onchange="dbt_refreshPreview()"> أرفق كشف الحساب PDF مع الرسالة</label>
+      ${coolN || force ? `<label class="chk"><input type="checkbox" id="dbtForce" ${force ? 'checked' : ''} onchange="dbt_refreshPreview()"> ابعت برضو للي اتبعتلهم تذكير في الفترة الأخيرة</label>` : ''}
+      <div class="dbt-actions">
+        <button class="dbt-btn dbt-btn-success" id="dbtGo" ${canGo ? '' : 'disabled'} onclick="dbt_bulkConfirm()">✅ ابعت</button>
+        <button class="dbt-btn dbt-btn-ghost" onclick="dbt_closeModal()">إلغاء</button>
+      </div>`);
+  }
+  window.dbt_refreshPreview = function() {
+    const attach = !!document.getElementById('dbtAttach')?.checked;
+    const force = !!document.getElementById('dbtForce')?.checked;
+    bulkPreview(force, attach);
+  };
+  window.dbt_bulkConfirm = async function() {
+    const attach = !!document.getElementById('dbtAttach')?.checked;
+    const force = !!document.getElementById('dbtForce')?.checked;
+    const btn = document.getElementById('dbtGo'); if (btn) btn.disabled = true;
+    const res = await api('debtors/remind', bulkPayload({ force_cooldown: force, attach_statement: attach }));
+    const d = res.data || {};
+    if (res.ok && d.ok) {
+      closeModal();
+      toast(`✅ اتضاف ${d.queued} عميل لطابور التذكير`, 'success');
+      allMode = false; excluded.clear(); selected.clear();
+      load(true); return;
+    }
+    if (btn) btn.disabled = false;
+    if (d.code === 'wa_not_ready') { toast(d.error || 'واتساب مش جاهز للإرسال', 'warning'); load(true); return; }
+    toast(d.error || 'تعذّر الإرسال — جرّب تاني', 'error');
+  };
+
+  // ═══ إجراءات الحملة ═══
+  window.dbt_campAction = async function(id, action) {
+    if (action === 'cancel') {
+      const ok = window.showConfirm ? await window.showConfirm('تلغي حملة التذكير؟ اللي لسه ماوصلتلهمش الرسالة مش هتوصلهم.', 'إلغاء الحملة', 'رجوع', 'warning') : confirm('تلغي حملة التذكير؟');
+      if (!ok) return;
+    }
+    const res = await api('wa-campaign-action', { id, action });
+    if (!res.ok || !res.data.ok) { toast(errText(res, 'تعذّر تنفيذ الإجراء — جرّب تاني'), 'error'); return; }
+    load(true);
+  };
+
+  // ═══ تشغيل ═══
+  await load();
+  refreshTimer = setInterval(() => { if (!modalOpen) load(true); }, 15000);
+  window._dbtRefreshTimer = refreshTimer;
+};
+
+window.cleanup_debts = function() {
+  if (window._dbtRefreshTimer) { clearInterval(window._dbtRefreshTimer); window._dbtRefreshTimer = null; }
+};
+</script>
+

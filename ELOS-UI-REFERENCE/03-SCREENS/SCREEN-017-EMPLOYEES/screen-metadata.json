@@ -1,0 +1,130 @@
+{
+  "screenId": "SCREEN-017",
+  "originalSourceFilename": "employees.html",
+  "originalSourcePath": "D:/elos-full/renderer/employees.html",
+  "visibleScreenTitle": "قائمة الموظفين",
+  "navigationPath": "Sidebar → الموظفين",
+  "parentModule": "employees",
+  "availableTabs": [
+    {
+      "id": "employees",
+      "text": "الموظفين"
+    },
+    {
+      "id": "salaries",
+      "text": "الرواتب"
+    },
+    {
+      "id": "advances",
+      "text": "السلف والعُهد"
+    },
+    {
+      "id": "reports",
+      "text": "التقارير"
+    },
+    {
+      "id": "employeesModeToggle",
+      "text": "⚙️ المزيد"
+    }
+  ],
+  "mainUiComponents": {
+    "headings": [
+      "قائمة الموظفين"
+    ],
+    "forms": [],
+    "tableRows": [
+      1
+    ]
+  },
+  "formsAndFields": [
+    {
+      "id": "searchEmployee",
+      "type": "text",
+      "placeholder": "اسم الموظف...",
+      "name": ""
+    },
+    {
+      "id": "filterDepartment",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    },
+    {
+      "id": "filterStatus",
+      "type": "select-one",
+      "placeholder": "",
+      "name": ""
+    }
+  ],
+  "tableColumns": [
+    [
+      "#",
+      "الموظف",
+      "الوظيفة",
+      "القسم",
+      "الهاتف",
+      "تاريخ التعيين",
+      "الراتب",
+      "رصيد الإجازات",
+      "الحالة",
+      "إجراءات"
+    ]
+  ],
+  "buttonsAndActions": [
+    {
+      "id": "",
+      "text": "الرئيسية",
+      "cls": "btn btn-secondary"
+    },
+    {
+      "id": "",
+      "text": "إضافة موظف",
+      "cls": "btn btn-primary"
+    },
+    {
+      "id": "",
+      "text": "إضافة موظف",
+      "cls": "btn btn-primary"
+    }
+  ],
+  "modalsAndDialogs": [],
+  "capturedScreenshotFilenames": [
+    "01-main.png",
+    "002-tab-الموظفين.png",
+    "003-tab-الرواتب.png",
+    "004-tab-السلف-والعُهد.png",
+    "005-tab-التقارير.png",
+    "010-modal-إضافة-موظف.png",
+    "011-modal-إضافة-موظف.png",
+    "20-search-state.png"
+  ],
+  "statesCaptured": [
+    "main",
+    "tabs",
+    "modal",
+    "search"
+  ],
+  "uncapturedStates": [
+    "populated business-data state (isolated audit DB has configuration rows but no sales/items/repairs)",
+    "loading transition (not visually distinct or too brief)",
+    "error/validation state where reproducing it would require a real save"
+  ],
+  "accessRequirements": [
+    "employees"
+  ],
+  "dynamicBehaviorNotes": "Loaded in iframe: file:///C:/Program%20Files/ELOS/ELOS%20Accounting/resources/app.asar/renderer/employees.html?spa=1&theme=dark",
+  "sourceInspection": {
+    "registeredRoute": "employees",
+    "routeConfig": {
+      "route": "employees",
+      "title": "الموظفين",
+      "target": "./employees.html",
+      "mode": "iframe",
+      "permissions": [
+        "employees"
+      ]
+    }
+  },
+  "captureStatus": "CAPTURED",
+  "captureErrors": []
+}
