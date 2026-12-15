@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 /**
- * جسر الـpreload — 22 دالة و3 قيم، لا أكثر.
+ * جسر الـpreload — 23 دالة و3 قيم، لا أكثر.
  *
  * القائمة ليست اختيارًا: هي حصيلة مسح ثابت للشجرة المُستضافة، موثّقة صفًّا
  * بصفّ في `docs/preload-surface.md` مع `file:line` لأول نداء وعدد النداءات.
@@ -131,6 +131,16 @@ contextBridge.exposeInMainWorld('printBridge', {
     hit('printBridge', 'onPrintError', 'implemented');
     if (typeof callback === 'function') {
       ipcRenderer.on('print:error', (_event, data) => callback(data));
+    }
+  },
+});
+
+// ── storeBridge: 1 دالة (S5، واجهتنا المملوكة) ──
+contextBridge.exposeInMainWorld('storeBridge', {
+  onRequestsChanged: (callback) => {
+    hit('storeBridge', 'onRequestsChanged', 'implemented');
+    if (typeof callback === 'function') {
+      ipcRenderer.on('store-requests:changed', (_event, data) => callback(data));
     }
   },
 });

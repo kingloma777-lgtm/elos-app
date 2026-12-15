@@ -257,7 +257,7 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   //
   // كان الشرط «لا http إطلاقًا»، وكان يُحمرّ على `http://127.0.0.1:48572/x` —
   // وهو بالضبط ما بُني الاعتراض من أجله. الفحص كان يعاقب الحلّ.
-  const files = walk(RENDERER);
+  const files = walk(RENDERER).concat(walk(path.join(ROOT, 'src', 'owned-ui'))); // S5: واجهتنا مستهلك حقيقي
   const external = [];
   const templated = [];
   const dbFetches = new Set();
@@ -303,7 +303,7 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
       // ③ المسار في دالة مساعدة: `api('branches/current')`، `apiFn('held-settings')`،
       //    `req('branches/current')`. هذه الدوال تفتح `elos-db://` + المسار،
       //    فالمستهلك موجود والنداء غير مكتوب بـ`fetch` مباشرةً.
-      for (const m of line.matchAll(/\b(?:api|apiFn|req|request)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
+      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|post)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
         dbPaths.add(m[1]);
       }
     });
@@ -380,21 +380,10 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   // المتجر كله جديد في 4.3.1 (store.html + store-requests، دلتا موثّقة)،
   // وشجرة الـrenderer عندنا نسخة البائع 4.2.0 كما هي — لا شاشة متجر فيها
   // أصلًا (grep على الشجرة كلها: صفر نداء). المسارات منفَّذة ومثبتة
-  // بمقارنة 4.3.1 (دفعات 11/12)، والمستهلك يأتي مع واجهة S5. حذفها كان
+  // بمقارنة 4.3.1 (دفعات 11/12)، والمستهلك واجهة S5 المملوكة (src/owned-ui) عدا client-returnable-items. حذفها كان
   // يعني تكافؤًا ناقصًا، وإبقاؤها بلا تصريح كان يعني كودًا لا يمرّ من
   // هذه البوابة — فتُعلَن هنا بأسمائها، وأي مسار جديد بلا مستهلك يفشل.
   const VIA_431_UI = new Map([
-    ['store/settings', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store/summary', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store/items', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store/listing', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store/listings-bulk', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store/photos', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store-requests', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store-requests/count', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store-requests/candidates', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store-requests/accept', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
-    ['store-requests/reject', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
     ['client-returnable-items', '4.3.1 POS bulk-return غير موجود في شجرة 4.2.0 — مستهلك S5'],
   ]);
   const uncalled = [...known].filter((r) => {

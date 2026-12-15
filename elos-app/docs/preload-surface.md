@@ -16,10 +16,10 @@ node tools/scan-surface.js
 
 | البند | العدد |
 |---|---|
-| دوال مختلفة (global.method) | **22** |
-| نداءات كلية | **58** |
+| دوال مختلفة (global.method) | **23** |
+| نداءات كلية | **59** |
 | ملفات تنادي | **16** |
-| أسطح كائنات مُعرَّضة | 3 من 6 (`authBridge`, `printBridge`, `elosHeld`) |
+| أسطح كائنات مُعرَّضة | 4 من 7 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge` — الأخير لواجهتنا المملوكة S5) |
 
 ## الجدول
 
@@ -50,6 +50,7 @@ node tools/scan-surface.js
 | printBridge | openCashDrawer | `{ deviceName?, command?, custom? }` | `Promise<object>` | src/renderer/settings.js:495 | 1 |
 | printBridge | exportPdf | `{ html: string, fileName: string }` | `Promise<{canceled?, success?, path?}>` | src/renderer/repairs.js:14094 | 1 |
 | printBridge | onPrintError | `cb({error})` | void — اشتراك على `print:error` | src/renderer/pos.js:9887 | 1 |
+| storeBridge | onRequestsChanged | `cb({reason,count,pending,id})` | void — اشتراك على `store-requests:changed` | src/owned-ui/store/badge.js:1 | 1 |
 | elosHeld | panelOpen | — | void (`send('held:changed', {panel:'open'})`) | src/renderer/pos-held.js:253 | 1 |
 
 ## قيم لا دوال

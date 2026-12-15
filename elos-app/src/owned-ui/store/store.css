@@ -1,0 +1,18 @@
+*{box-sizing:border-box}body{font-family:Tajawal,system-ui,sans-serif;margin:0;padding:20px;background:#f6f2ea;color:#0a1215}
+h1{font-size:24px;margin:0 0 12px}.banner{background:#fff3d6;border:1px solid #d7a13c;padding:10px 14px;border-radius:10px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}.tab,.chip{border:1px solid #d8d0bf;background:#fff;padding:9px 18px;border-radius:999px;cursor:pointer;font:inherit;font-weight:700}
+.tab.active,.chip.active{background:#0a1215;color:#f6f2ea}.badge{background:#c0392b;color:#fff;border-radius:999px;padding:1px 8px;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:#fff;border:1px solid #e4dcc9;border-radius:14px;padding:16px}.card b{font-size:28px;display:block}.card span{color:#6b6455}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+select,input,textarea{font:inherit;padding:9px 12px;border:1px solid #d8d0bf;border-radius:10px;background:#fff}
+button{font:inherit;padding:9px 16px;border:1px solid #d8d0bf;border-radius:10px;background:#fff;cursor:pointer;font-weight:700}
+button.primary{background:#d7a13c;border-color:#d7a13c;color:#0a1215}
+.item,.req{background:#fff;border:1px solid #e4dcc9;border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.item .grow,.req .grow{flex:1;min-width:220px}.muted{color:#6b6455;font-size:14px}.price{font-weight:800}
+form{display:grid;gap:12px;max-width:640px}label{display:grid;gap:6px;font-weight:700}fieldset{display:grid;gap:12px;border:1px solid #e4dcc9;border-radius:14px;background:#fff}
+.hint{color:#6b6455}.modal{position:fixed;inset:0;background:rgba(10,18,21,.55);display:flex;align-items:center;justify-content:center}
+.modal[hidden]{display:none}.modal-box{background:#fff;border-radius:16px;padding:22px;max-width:560px;width:92%;max-height:88vh;overflow:auto;position:relative}
+.x{position:absolute;inset-inline-end:10px;top:10px;border:0;background:none;font-size:22px}
+.toast{position:fixed;bottom:20px;inset-inline-start:20px;background:#0a1215;color:#f6f2ea;padding:12px 18px;border-radius:12px;z-index:9}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px}

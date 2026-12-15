@@ -116,6 +116,7 @@ if (!HAS_SINGLE_INSTANCE) {
  */
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
+const OWNED_UI_DIR = path.join(__dirname, '..', 'owned-ui', 'store');
 const APP_ORIGIN = 'app://elos';
 
 protocol.registerSchemesAsPrivileged([
@@ -202,6 +203,22 @@ function serveRenderer() {
       }
     }
 
+    // ── واجهة المتجر المملوكة (S5): مسارات محجوزة من src/owned-ui ──
+    if (url.hostname === 'elos' && url.pathname.startsWith('/__owned/')) {
+      const name = path.basename(decodeURIComponent(url.pathname));
+      if (!['store.html', 'store.js', 'store.css', 'badge.js'].includes(name)) {
+        return new Response('not found', { status: 404 });
+      }
+      try {
+        const body = await fs.promises.readFile(path.join(OWNED_UI_DIR, name));
+        return new Response(body, {
+          headers: { 'content-type': MIME[path.extname(name)] || 'text/plain; charset=utf-8', ...NO_STORE },
+        });
+      } catch (_err) {
+        return new Response('not found', { status: 404 });
+      }
+    }
+
     // الخطوط تُطلب من نفس أصل الصفحة (`app://elos/assets/…`) لأن Chromium
     // يرفض طلبات الخطوط عبر أصلين مختلفين مع المخططات المخصصة — رأس CORS
     // وحده لا يكفي. المسار القديم `app://assets/…` يبقى مقبولًا لمن يطلبه.
@@ -224,6 +241,17 @@ function serveRenderer() {
       const type = MIME[path.extname(target).toLowerCase()] || 'application/octet-stream';
 
       // شاشة الترخيص وحدها: صفحة تعلن سياستها وتسبق الدخول.
+      // حقن شارة/تنقّل المتجر في الشل وقت التقديم فقط — ملف البائع
+      // على القرص لا يُلمس (نفس نمط allowLocalScheme).
+      if (rel === '/app.html') {
+        const html = body.toString('utf8').replace(
+          '</body>',
+          '<script src="app://elos/__owned/badge.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
       if (rel === '/license.html') {
         return new Response(allowLocalScheme(body.toString('utf8')), {
           headers: { 'content-type': type, ...NO_STORE },
@@ -813,9 +841,25 @@ app.whenReady().then(() => {
   // دائمًا. هنا فقط يُقرَّر إن كان الطلب يُخدَم محليًا أو يُمرَّر إلى
   // المضيف. لا تعديل على الشجرة المنسوخة، والبوابة تبقى مغلقة عليها.
   lanClient = createLanClient({ dataDir: dataDir() });
-  protocol.handle('elos-db', (request) => {
+  protocol.handle('elos-db', async (request) => {
     if (deviceModeState().is('client')) return lanClient.proxy(request);
-    return elosDbHandler(request);
+    const response = await elosDbHandler(request);
+    // S5: قبول/رفض طلب حجز ناجح محليًا يحدّث شارة الشل فورًا.
+    try {
+      const route = new URL(request.url).pathname.replace(/^\//, '');
+      if (response.ok && (route === 'store-requests/accept' || route === 'store-requests/reject')) {
+        const data = await response.clone().json().catch(() => ({}));
+        const payload = {
+          reason: route.endsWith('accept') ? 'accepted' : 'rejected',
+          count: null, pending: null,
+          id: data && data.request ? data.request.id : null,
+        };
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send('store-requests:changed', payload);
+        }
+      }
+    } catch (_err) { /* الشارة تُحدَّث بالاستطلاع أيضًا */ }
+    return response;
   });
 
   // ── الشبكة المحلية: في وضع المضيف وحده ──

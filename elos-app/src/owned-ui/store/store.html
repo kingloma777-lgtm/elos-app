@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>متجر المحل</title>
+<link rel="stylesheet" href="app://elos/__fonts.css">
+<link rel="stylesheet" href="app://elos/__owned/store.css">
+</head>
+<body>
+<header class="top">
+  <h1>🛍️ متجر المحل</h1>
+  <div id="linkBanner" class="banner" hidden></div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="products" class="tab active">المنتجات</button>
+  <button data-tab="requests" class="tab">طلبات الحجز <span id="reqBadge" class="badge" hidden></span></button>
+  <button data-tab="settings" class="tab">إعدادات المتجر</button>
+</nav>
+
+<section id="tab-products">
+  <div class="cards" id="summaryCards"></div>
+  <div class="row">
+    <select id="section">
+      <option value="devices_new">أجهزة جديدة</option>
+      <option value="devices_used">أجهزة مستعملة</option>
+      <option value="accessories">إكسسوارات</option>
+      <option value="parts">قطع غيار (عرض فقط)</option>
+    </select>
+    <input id="search" type="search" placeholder="ابحث…">
+    <select id="published">
+      <option value="">الكل</option><option value="yes">منشور</option><option value="no">غير منشور</option>
+    </select>
+    <button id="bulkPublish">نشر المحدد</button>
+    <button id="bulkHide">إخفاء المحدد</button>
+  </div>
+  <div id="items"></div>
+  <div class="row pager">
+    <button id="prevPage">السابق</button><span id="pageInfo"></span><button id="nextPage">التالي</button>
+  </div>
+</section>
+
+<section id="tab-requests" hidden>
+  <div class="row" id="statusTabs">
+    <button data-status="pending" class="chip active">قيد الانتظار</button>
+    <button data-status="accepted" class="chip">مقبولة</button>
+    <button data-status="rejected" class="chip">مرفوضة</button>
+    <button data-status="expired" class="chip">منتهية</button>
+    <button data-status="all" class="chip">الكل</button>
+  </div>
+  <div id="requests"></div>
+</section>
+
+<section id="tab-settings" hidden>
+  <form id="settingsForm">
+    <label>تشغيل المتجر <input type="checkbox" name="enabled"></label>
+    <label>اسم اللينك <input name="slug" dir="ltr" placeholder="my-shop"></label>
+    <div class="hint" id="slugPreview"></div>
+    <label>اسم المحل <input name="name"></label>
+    <label>اللون <input name="color" type="color"></label>
+    <label>واتساب <input name="whatsapp" dir="ltr"></label>
+    <label>نبذة <textarea name="about" maxlength="500"></textarea></label>
+    <label>فيسبوك <input name="facebook" dir="ltr"></label>
+    <label>إنستجرام <input name="instagram" dir="ltr"></label>
+    <label>إخفاء الأسعار <input type="checkbox" name="hide_prices"></label>
+    <fieldset><legend>الفرع الحالي</legend>
+      <label>ظاهر في المتجر <input type="checkbox" name="branch_visible"></label>
+      <label>العنوان <input name="branch_address"></label>
+      <label>مواعيد العمل <input name="branch_hours"></label>
+      <label>واتساب الفرع <input name="branch_whatsapp" dir="ltr"></label>
+      <label>لينك الخريطة <input name="branch_map_url" dir="ltr"></label>
+    </fieldset>
+    <button type="submit" class="primary">حفظ</button>
+    <div id="settingsMsg" class="hint"></div>
+  </form>
+</section>
+
+<div id="modal" class="modal" hidden><div class="modal-box">
+  <button id="modalClose" class="x">×</button>
+  <div id="modalBody"></div>
+</div></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app://elos/__owned/store.js"></script>
+</body>
+</html>
