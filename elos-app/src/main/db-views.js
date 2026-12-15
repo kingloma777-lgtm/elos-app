@@ -20,6 +20,7 @@ const {
 const { oldReturnsStatus: oldReturnsStatusFrom } = require('../backend/old-returns');
 const loyalty = require('../backend/loyalty');
 const { registerSqlFunctions } = require('../backend/device-sku');
+const partnerDraws = require('../backend/partner-draws');
 
 
 /**
@@ -4439,11 +4440,15 @@ function createViews({ app }) {
   //
   // ⚠️ كل نسبة/توزيع هنا في SQL: النسبة على مال عملية على مال.
   function partnerCalculateProfits(body) {
-    const p = body || {};
+    // Batch14: mirror 4.3.1 db.js:16886 arithmetic exactly, incl. JS
+    // Math.round money rounding (SQL ROUND differs on .005 boundaries),
+    // finalize() per-category, orphan delivered-ticket ids in repairs,
+    // total_salaries = in+outside, and draws/carry settlement fields.
+    // Null body throws TypeError like the original (500), not 400.
+    const p = body;
     const month = String(p.month || '').trim();
     const rangeFrom = String(p.from || '').trim();
     const rangeTo = String(p.to || '').trim();
-
     if (month) {
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
         return { __status: 400, error: 'صيغة الشهر لازم تكون YYYY-MM' };
@@ -4454,14 +4459,6 @@ function createViews({ app }) {
       }
       if (rangeFrom > rangeTo) return { __status: 400, error: 'بداية الفترة بعد نهايتها' };
     }
-
-    const startDate = month ? `${month}-01` : rangeFrom;
-    const endDate = month
-      ? conn.prepare("SELECT date(@s, '+1 month', '-1 day') AS d").get({ s: startDate }).d
-      : rangeTo;
-    const range = { start: startDate, end: endDate };
-    const ALL = '1=1';
-
     const partners = conn.prepare(`
       SELECT * FROM partners WHERE status = 'active'
         AND (COALESCE(profit_share_devices, 0) > 0 OR COALESCE(profit_share_accessories, 0) > 0
@@ -4470,193 +4467,179 @@ function createViews({ app }) {
           OR COALESCE(profit_share_all, 0) > 0)
     `).all();
     if (!partners.length) return { ok: false, error: 'لا يوجد شركاء نشطين' };
-
-    const devices = conn.prepare(`SELECT ${statsSelect('devices')} FROM sales s
+    const startDate = month ? `${month}-01` : rangeFrom;
+    const endDate = month
+      ? conn.prepare("SELECT date(@s, '+1 month', '-1 day') AS d").get({ s: startDate }).d
+      : rangeTo;
+    const range = { start: startDate, end: endDate };
+    const scale = 10 ** dp();
+    const r2 = (v) => Math.round((Number(v) || 0) * scale) / scale;
+    const finalize = (row) => {
+      const revenue = r2(row && row.revenue); const cost = r2(row && row.cost);
+      return { count: Number((row && row.count) || 0), profit: r2(revenue - cost) };
+    };
+    const devices = finalize(conn.prepare(`SELECT ${statsSelect('devices')} FROM sales s
       LEFT JOIN devices d ON d.id = s.device_id
-      WHERE ${ALL} AND date(s.created_at) BETWEEN @start AND @end`).get(range);
-    const accessories = conn.prepare(`SELECT ${statsSelect('accessories')} FROM accessory_movements am
-      LEFT JOIN accessories a ON a.id = am.accessory_id
-      WHERE ${ALL} AND am.type = 'sale' AND date(am.created_at) BETWEEN @start AND @end`).get(range);
-    const repairParts = conn.prepare(`SELECT ${statsSelect('repair_parts_pos')} FROM repair_parts_pos_sales rps
-      LEFT JOIN repair_parts rp ON rp.id = rps.part_id
-      WHERE ${ALL} AND date(rps.created_at) BETWEEN @start AND @end`).get(range);
-
-    // الصيانة: تذاكر سُلّمت في الفترة — إيرادها ناقص تكلفة قطعها
-    const repairs = conn.prepare(`
-      SELECT COUNT(DISTINCT rt.id) AS count,
-             COALESCE(SUM(rt.total_cost), 0)
-               - COALESCE(SUM((SELECT SUM(rtp.qty * rtp.unit_cost) FROM repair_ticket_parts rtp
-                    WHERE rtp.ticket_id = rt.id AND rtp.status IN ('consumed','deducted','damaged'))), 0) AS profit
-      FROM repair_tickets rt
-      WHERE rt.id IN (SELECT ticket_id FROM repair_events
-                      WHERE event_type = 'status_change' AND to_status = 'delivered'
-                        AND date(created_at) BETWEEN @start AND @end)`).get(range);
-
-    const transfers = conn.prepare(`
-      SELECT COUNT(*) AS count, COALESCE(SUM(commission), 0) AS profit FROM money_transfers
-      WHERE ${ALL} AND independent = 1 AND voided_at IS NULL AND date(created_at) BETWEEN @start AND @end`).get(range);
-
-    const other = conn.prepare(`
-      SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS profit FROM safe_transactions
-      WHERE ${ALL} AND deleted_at IS NULL AND type = 'deposit'
-        AND (sub_type = 'revenue' OR affects_profit = 1)
-        AND date(created_at) BETWEEN @start AND @end`).get(range);
-
-    const expenses = conn.prepare(`
+      WHERE 1=1 AND date(s.created_at) BETWEEN @start AND @end`).get(range));
+    const accessories = finalize(conn.prepare(`SELECT ${statsSelect('accessories')}
+      FROM accessory_movements am LEFT JOIN accessories a ON a.id = am.accessory_id
+      WHERE 1=1 AND am.type = 'sale' AND date(am.created_at) BETWEEN @start AND @end`).get(range));
+    let repairParts = { count: 0, profit: 0 };
+    try {
+      repairParts = finalize(conn.prepare(`SELECT ${statsSelect('repair_parts_pos')}
+        FROM repair_parts_pos_sales rps LEFT JOIN repair_parts rp ON rp.id = rps.part_id
+        WHERE 1=1 AND date(rps.created_at) BETWEEN @start AND @end`).get(range));
+    } catch (_e) { /* جدول قد لا يكون موجوداً */ }
+    let repairs = { count: 0, profit: 0 };
+    try {
+      const delivered = conn.prepare(`
+        SELECT DISTINCT ticket_id FROM repair_events
+        WHERE 1=1 AND event_type = 'status_change' AND to_status = 'delivered'
+        AND date(created_at) BETWEEN @start AND @end`).all(range);
+      const ticketIds = (delivered || []).map((r) => r.ticket_id).filter(Boolean);
+      if (ticketIds.length > 0) {
+        const ph = ticketIds.map(() => '?').join(',');
+        const revenue = Number(conn.prepare(`
+          SELECT COALESCE(SUM(total_cost), 0) AS total FROM repair_tickets
+          WHERE 1=1 AND id IN (${ph})`).get(...ticketIds)?.total || 0);
+        const partsCost = Number(conn.prepare(`
+          SELECT COALESCE(SUM(rtp.qty * rtp.unit_cost), 0) AS total
+          FROM repair_ticket_parts rtp
+          WHERE rtp.ticket_id IN (${ph}) AND rtp.status IN ('consumed','deducted','damaged')`)
+          .get(...ticketIds)?.total || 0);
+        repairs = { count: ticketIds.length, profit: r2(revenue - partsCost) };
+      }
+    } catch (_e) { /* جدول الصيانة قد لا يكون موجوداً */ }
+    let transfers = { count: 0, profit: 0 };
+    try {
+      transfers = conn.prepare(`
+        SELECT COUNT(*) AS count, COALESCE(SUM(commission), 0) AS profit FROM money_transfers
+        WHERE 1=1 AND independent = 1 AND voided_at IS NULL
+        AND date(created_at) BETWEEN @start AND @end`).get(range) || transfers;
+    } catch (_e) { /* جدول قد لا يكون موجوداً */ }
+    let other = { count: 0, profit: 0 };
+    try {
+      other = conn.prepare(`
+        SELECT COUNT(*) AS count, COALESCE(SUM(amount), 0) AS profit FROM safe_transactions
+        WHERE 1=1 AND deleted_at IS NULL AND type = 'deposit'
+          AND (sub_type = 'revenue' OR affects_profit = 1)
+          AND date(created_at) BETWEEN @start AND @end`).get(range) || other;
+    } catch (_e) { /* الجدول قد لا يكون موجوداً */ }
+    const totalExpenses = Number(conn.prepare(`
       SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
-      WHERE ${profitExpenseWhere('st')} AND st.deleted_at IS NULL AND ${ALL}
-        AND date(st.created_at) BETWEEN @start AND @end`).get(range);
-
-    const salariesInSafe = conn.prepare(`
-      SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
-      WHERE st.reference_type = 'salary' AND st.deleted_at IS NULL AND ${ALL}
-        AND date(st.created_at) BETWEEN @start AND @end`).get(range);
-
-    const salariesOutsideSafe = conn.prepare(`
-      SELECT COALESCE(SUM(es.net_salary), 0) AS total FROM employee_salaries es
-      WHERE ${ALL} AND es.payment_status = 'paid'
-        AND date(es.payment_date) BETWEEN @start AND @end
-        AND NOT EXISTS (SELECT 1 FROM safe_transactions st
-                        WHERE st.reference_type = 'salary' AND st.reference_id = es.id
-                          AND st.deleted_at IS NULL)`).get(range);
-
-    // ── الإجماليات والصافي لكل فئة — SELECT واحد ─────────────────
-    const devProfit = devices.profit;
-    const accProfit = accessories.profit;
-    const rpProfit = repairParts.profit;
-    const repProfit = repairs.profit;
-    const trProfit = transfers.profit;
-    const othProfit = other.profit;
-    const ded = expenses.total + salariesOutsideSafe.total;
-
-    const totals = conn.prepare(`
-      SELECT ROUND(@dev + @acc + @rp + @rep + @tr + @oth, @dp) AS gross,
-             ROUND(@exp + @sout, @dp) AS deductions,
-             ROUND((@dev + @acc + @rp + @rep + @tr + @oth) - (@exp + @sout), @dp) AS net,
-             ROUND(@sout, @dp) AS salaries_outside,
-             ROUND(@sin, @dp) AS salaries_in`)
-      .get({
-        dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit,
-        exp: expenses.total, sout: salariesOutsideSafe.total, sin: salariesInSafe.total, dp: dp(),
-      });
-
-    // توزيع الخصم بنسبة الربح **الموجب** فقط؛ ولو مفيش فئة موجبة يُقسم بالتساوي
-    const positiveBase = conn.prepare(
-      'SELECT MAX(@dev, 0) + MAX(@acc, 0) + MAX(@rp, 0) + MAX(@rep, 0) + MAX(@tr, 0) + MAX(@oth, 0) AS v'
-    ).get({ dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit }).v;
-
-    const netRow = conn.prepare(`
-      SELECT
-        ROUND(@dev - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@dev, 0) / @pos) ELSE @ded / 6 END, @dp) AS devices,
-        ROUND(@acc - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@acc, 0) / @pos) ELSE @ded / 6 END, @dp) AS accessories,
-        ROUND(@rp - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@rp, 0) / @pos) ELSE @ded / 6 END, @dp) AS repair_parts,
-        ROUND(@rep - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@rep, 0) / @pos) ELSE @ded / 6 END, @dp) AS repairs,
-        ROUND(@tr - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@tr, 0) / @pos) ELSE @ded / 6 END, @dp) AS transfers,
-        ROUND(@oth - CASE WHEN @ded <= 0 THEN 0
-          WHEN @pos > 0 THEN @ded * (MAX(@oth, 0) / @pos) ELSE @ded / 6 END, @dp) AS other`)
-      .get({
-        dev: devProfit, acc: accProfit, rp: rpProfit, rep: repProfit, tr: trProfit, oth: othProfit,
-        ded, pos: positiveBase, dp: dp(),
-      });
-
-    // النسب الفعلية: الفرعي > 0 بيمشي، وإلا نسبة «المحل كله» للفئات الأربع
-    const EFF = (cat) => `(CASE WHEN COALESCE(p.profit_share_${cat}, 0) > 0 THEN p.profit_share_${cat}
-      WHEN ${['devices', 'accessories', 'repair_parts', 'repairs'].includes(cat) ? '1' : '0'} = 1
-        THEN COALESCE(p.profit_share_all, 0) ELSE 0 END)`;
-    // حصة سالبة تُقفل عند صفر: لا توزيع بالسالب يزيد مسحوبات الشريك بالعكس
-    const SHARE = (net, cat) => `(CASE WHEN ${EFF(cat)} > 0 THEN MAX(0, @net_${cat}) * (${EFF(cat)} / 100.0) ELSE 0 END)`;
-
-    const shares = conn.prepare(`
-      SELECT p.id AS partner_id, p.name AS partner_name, p.partnership_type,
-        ${EFF('devices')} AS profit_share_devices,
-        ${EFF('accessories')} AS profit_share_accessories,
-        ${EFF('repair_parts')} AS profit_share_repair_parts,
-        ${EFF('repairs')} AS profit_share_repairs,
-        ${EFF('transfers')} AS profit_share_transfers,
-        ${EFF('other')} AS profit_share_other,
-        COALESCE(p.profit_share_all, 0) AS profit_share_all,
-        ROUND(${SHARE(netRow.devices, 'devices')}, @dp) AS partner_devices_share,
-        ROUND(${SHARE(netRow.accessories, 'accessories')}, @dp) AS partner_accessories_share,
-        ROUND(${SHARE(netRow.repair_parts, 'repair_parts')}, @dp) AS partner_repair_parts_share,
-        ROUND(${SHARE(netRow.repairs, 'repairs')}, @dp) AS partner_repairs_share,
-        ROUND(${SHARE(netRow.transfers, 'transfers')}, @dp) AS partner_transfers_share,
-        ROUND(${SHARE(netRow.other, 'other')}, @dp) AS partner_other_share,
-        ROUND(${SHARE(netRow.devices, 'devices')} + ${SHARE(netRow.accessories, 'accessories')}
-            + ${SHARE(netRow.repair_parts, 'repair_parts')} + ${SHARE(netRow.repairs, 'repairs')}
-            + ${SHARE(netRow.transfers, 'transfers')} + ${SHARE(netRow.other, 'other')}, @dp) AS total_share
-      FROM partners p
-      WHERE p.status = 'active'
-        AND (COALESCE(p.profit_share_devices, 0) > 0 OR COALESCE(p.profit_share_accessories, 0) > 0
-          OR COALESCE(p.profit_share_repair_parts, 0) > 0 OR COALESCE(p.profit_share_repairs, 0) > 0
-          OR COALESCE(p.profit_share_transfers, 0) > 0 OR COALESCE(p.profit_share_other, 0) > 0
-          OR COALESCE(p.profit_share_all, 0) > 0)
-      ORDER BY p.id
-    `).all({
-      net_devices: netRow.devices, net_accessories: netRow.accessories,
-      net_repair_parts: netRow.repair_parts, net_repairs: netRow.repairs,
-      net_transfers: netRow.transfers, net_other: netRow.other, dp: dp(),
+      WHERE ${profitExpenseWhere('st')} AND st.deleted_at IS NULL AND 1=1
+        AND date(st.created_at) BETWEEN @start AND @end`).get(range)?.total || 0);
+    let salariesInSafe = 0; let salariesOutsideSafe = 0;
+    try {
+      salariesInSafe = Number(conn.prepare(`
+        SELECT COALESCE(SUM(st.amount), 0) AS total FROM safe_transactions st
+        WHERE st.reference_type = 'salary' AND st.deleted_at IS NULL AND 1=1
+          AND date(st.created_at) BETWEEN @start AND @end`).get(range)?.total || 0);
+      salariesOutsideSafe = Number(conn.prepare(`
+        SELECT COALESCE(SUM(es.net_salary), 0) AS total FROM employee_salaries es
+        WHERE 1=1 AND es.payment_status = 'paid'
+          AND date(es.payment_date) BETWEEN @start AND @end
+          AND NOT EXISTS (SELECT 1 FROM safe_transactions st
+            WHERE st.reference_type = 'salary' AND st.reference_id = es.id
+              AND st.deleted_at IS NULL)`).get(range)?.total || 0);
+    } catch (_e) { /* جدول المرتبات قد لا يكون موجوداً */ }
+    const totalSalaries = r2(salariesInSafe + salariesOutsideSafe);
+    const grossByCat = {
+      devices: devices.profit, accessories: accessories.profit,
+      repair_parts: repairParts.profit, repairs: repairs.profit,
+      transfers: Number(transfers.profit || 0), other: Number(other.profit || 0),
+    };
+    const totalGrossProfit = Object.values(grossByCat).reduce((a, v) => a + v, 0);
+    const totalDeductions = r2(totalExpenses + salariesOutsideSafe);
+    const totalNetProfit = r2(totalGrossProfit - totalDeductions);
+    const positiveBase = Object.values(grossByCat).reduce((sum, v) => sum + Math.max(0, v), 0);
+    const catCount = Object.keys(grossByCat).length;
+    const netByCat = {};
+    for (const k of Object.keys(grossByCat)) {
+      const gross = grossByCat[k];
+      const ded = totalDeductions <= 0 ? 0
+        : positiveBase > 0 ? totalDeductions * (Math.max(0, gross) / positiveBase)
+        : totalDeductions / catCount;
+      netByCat[k] = r2(gross - ded);
+    }
+    const distributions = partners.map((partner) => {
+      const eff = (() => { const n = (v) => Number(v) || 0; const all = n(partner.profit_share_all);
+        const pick = (cat) => { const own = n(partner[`profit_share_${cat}`]);
+          return own > 0 ? own : (['devices','accessories','repair_parts','repairs'].includes(cat) ? all : 0); };
+        return { devices: pick('devices'), accessories: pick('accessories'),
+          repair_parts: pick('repair_parts'), repairs: pick('repairs'),
+          transfers: pick('transfers'), other: pick('other'), all }; })();
+      const shareOf = (net, pct) => (pct > 0 ? Math.max(0, net) * (pct / 100) : 0);
+      const shares = {
+        devices: shareOf(netByCat.devices, eff.devices),
+        accessories: shareOf(netByCat.accessories, eff.accessories),
+        repair_parts: shareOf(netByCat.repair_parts, eff.repair_parts),
+        repairs: shareOf(netByCat.repairs, eff.repairs),
+        transfers: shareOf(netByCat.transfers, eff.transfers),
+        other: shareOf(netByCat.other, eff.other),
+      };
+      const totalShare = Object.values(shares).reduce((a, v) => a + v, 0);
+      return {
+        partner_id: partner.id, partner_name: partner.name,
+        partnership_type: partner.partnership_type,
+        profit_share_devices: eff.devices, profit_share_accessories: eff.accessories,
+        profit_share_repair_parts: eff.repair_parts, profit_share_repairs: eff.repairs,
+        profit_share_transfers: eff.transfers, profit_share_other: eff.other,
+        profit_share_all: eff.all,
+        devices_profit_gross: grossByCat.devices,
+        accessories_profit_gross: grossByCat.accessories,
+        repair_parts_profit_gross: grossByCat.repair_parts,
+        repairs_profit_gross: grossByCat.repairs,
+        transfers_profit_gross: grossByCat.transfers,
+        other_profit_gross: grossByCat.other,
+        devices_profit: netByCat.devices, accessories_profit: netByCat.accessories,
+        repair_parts_profit: netByCat.repair_parts, repairs_profit: netByCat.repairs,
+        transfers_profit: netByCat.transfers, other_profit: netByCat.other,
+        other_revenue_count: Number(other.count || 0),
+        repair_parts_sales_count: repairParts.count,
+        repairs_count: repairs.count, transfers_count: Number(transfers.count || 0),
+        partner_devices_share: r2(shares.devices),
+        partner_accessories_share: r2(shares.accessories),
+        partner_repair_parts_share: r2(shares.repair_parts),
+        partner_repairs_share: r2(shares.repairs),
+        partner_transfers_share: r2(shares.transfers),
+        partner_other_share: r2(shares.other),
+        total_share: r2(totalShare),
+      };
     });
-
-    const distributions = shares.map((s) => Object.assign({}, s, {
-      devices_profit_gross: devProfit,
-      accessories_profit_gross: accProfit,
-      repair_parts_profit_gross: rpProfit,
-      repairs_profit_gross: repProfit,
-      transfers_profit_gross: trProfit,
-      other_profit_gross: othProfit,
-      devices_profit: netRow.devices,
-      accessories_profit: netRow.accessories,
-      repair_parts_profit: netRow.repair_parts,
-      repairs_profit: netRow.repairs,
-      transfers_profit: netRow.transfers,
-      other_profit: netRow.other,
-      other_revenue_count: other.count,
-      repair_parts_sales_count: repairParts.count,
-      repairs_count: repairs.count,
-      transfers_count: transfers.count,
-    }));
-
-    const hasNegativeNet = [netRow.devices, netRow.accessories, netRow.repair_parts,
-      netRow.repairs, netRow.transfers, netRow.other].some((v) => v < 0);
-
     return {
-      ok: true,
-      month: month || null,
+      ok: true, month: month || null,
       summary: {
         devices_sales_count: devices.count,
-        devices_profit_gross: devProfit,
-        devices_profit: netRow.devices,
+        devices_profit_gross: grossByCat.devices, devices_profit: netByCat.devices,
         accessories_sales_count: accessories.count,
-        accessories_profit_gross: accProfit,
-        accessories_profit: netRow.accessories,
+        accessories_profit_gross: grossByCat.accessories,
+        accessories_profit: netByCat.accessories,
         repair_parts_sales_count: repairParts.count,
-        repair_parts_profit_gross: rpProfit,
-        repair_parts_profit: netRow.repair_parts,
+        repair_parts_profit_gross: grossByCat.repair_parts,
+        repair_parts_profit: netByCat.repair_parts,
         repairs_count: repairs.count,
-        repairs_profit_gross: repProfit,
-        repairs_profit: netRow.repairs,
-        other_revenue_count: other.count,
-        other_profit_gross: othProfit,
-        other_profit: netRow.other,
-        transfers_count: transfers.count,
-        transfers_profit_gross: trProfit,
-        transfers_profit: netRow.transfers,
-        total_expenses: expenses.total,
-        total_salaries: totals.salaries_outside,
-        salaries_in_safe: totals.salaries_in,
-        salaries_outside_safe: totals.salaries_outside,
-        total_deductions: totals.deductions,
-        gross_profit: totals.gross,
-        net_profit: totals.net,
-        has_negative_net: hasNegativeNet,
+        repairs_profit_gross: grossByCat.repairs, repairs_profit: netByCat.repairs,
+        other_revenue_count: Number(other.count || 0),
+        other_profit_gross: grossByCat.other, other_profit: netByCat.other,
+        transfers_count: Number(transfers.count || 0),
+        transfers_profit_gross: grossByCat.transfers,
+        transfers_profit: netByCat.transfers,
+        total_expenses: totalExpenses, total_salaries: totalSalaries,
+        salaries_in_safe: r2(salariesInSafe),
+        salaries_outside_safe: r2(salariesOutsideSafe),
+        total_deductions: totalDeductions,
+        gross_profit: r2(totalGrossProfit), net_profit: totalNetProfit,
+        has_negative_net: Object.values(netByCat).some((v) => v < 0),
         period: { from: startDate, to: endDate },
       },
-      distributions,
+      distributions: distributions.map((d) => {
+        const upto = partnerDraws.isMonth(month) ? month : String(endDate || '').slice(0, 7);
+        if (!partnerDraws.isMonth(upto)) return d;
+        const st = partnerDraws.settlementFor(conn, d.partner_id, upto, d.total_share);
+        return { ...d, draws_deducted: st.draws_deducted, draws_count: st.draws_count,
+          carry_in: st.carry_in, net_payable: st.net_payable };
+      }),
     };
   }
 

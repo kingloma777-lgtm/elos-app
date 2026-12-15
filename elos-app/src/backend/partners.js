@@ -32,14 +32,13 @@
  */
 
 const {
-  ValidationError, NotFoundError, ConflictError, ForbiddenError,
+  BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError,
 } = require('./errors');
 const { withTransaction } = require('./tx');
 const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { reqStr, num, posInt, posNum, sanitizeEnum } = require('./text');
 const partnerDraws = require('./partner-draws');
-const { dateParam } = require('./safe-report');
 
 /** الفئات الأربع التي تغطّيها نسبة «المحل كله» — db.js:16836. */
 const ALL_SHARE_CATS = ['devices', 'accessories', 'repair_parts', 'repairs'];
@@ -116,7 +115,7 @@ class PartnerBackend {
       const w = this.conn.prepare(
         `SELECT id, type FROM payment_wallets WHERE ${this._own('')} AND id = ? AND is_active = 1`
       ).get(walletId);
-      if (!w) throw new NotFoundError('partners', 'المحفظة غير موجودة أو معطلة');
+      if (!w) throw new NotFoundError('partners', 'wallet', 'المحفظة غير موجودة أو معطلة');
       return { id: Number(w.id), type: w.type };
     }
     const def = this.conn.prepare(
@@ -128,7 +127,7 @@ class PartnerBackend {
   _partner(id) {
     const pid = posInt(id, 'invalid_partner_id');
     const p = this.conn.prepare('SELECT * FROM partners WHERE id = ?').get(pid);
-    if (!p) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!p) throw new NotFoundError('partners', 'partner', 'الشريك غير موجود');
     return p;
   }
 
@@ -146,7 +145,7 @@ class PartnerBackend {
     const newShare = num(p.share_percentage, 0);
 
     if (newShare < 0 || newShare > 100) {
-      throw new ValidationError('partners', 'نسبة الشريك يجب أن تكون بين 0 و 100');
+      throw new ValidationError('partners', 'share_percentage', 'نسبة الشريك يجب أن تكون بين 0 و 100');
     }
 
     const existingShares = Number(this.conn.prepare(
@@ -154,7 +153,7 @@ class PartnerBackend {
     ).get().total) || 0;
     if (existingShares + newShare > 100) {
       throw new ValidationError(
-        'partners',
+        'partners', 'share_percentage',
         `مجموع نسب الشركاء سيتجاوز 100%. النسب الحالية: ${existingShares}%، المتاح: ${100 - existingShares}%`
       );
     }
@@ -228,12 +227,12 @@ class PartnerBackend {
     const p = payload;
     const id = posInt(p.id, 'invalid_id');
     const cur = this.conn.prepare('SELECT * FROM partners WHERE id = ?').get(id);
-    if (!cur) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!cur) throw new NotFoundError('partners', 'partner', 'not_found');
 
     const newShare = p.share_percentage !== null && p.share_percentage !== undefined
       ? Number(p.share_percentage) : cur.share_percentage;
     if (newShare < 0 || newShare > 100) {
-      throw new ValidationError('partners', 'نسبة الشريك يجب أن تكون بين 0 و 100');
+      throw new ValidationError('partners', 'share_percentage', 'نسبة الشريك يجب أن تكون بين 0 و 100');
     }
 
     const otherShares = Number(this.conn.prepare(
@@ -241,7 +240,7 @@ class PartnerBackend {
     ).get(id).total) || 0;
     if (otherShares + newShare > 100) {
       throw new ValidationError(
-        'partners',
+        'partners', 'share_percentage',
         `مجموع نسب الشركاء سيتجاوز 100%. نسب الشركاء الآخرين: ${otherShares}%، المتاح: ${100 - otherShares}%`
       );
     }
@@ -295,7 +294,7 @@ class PartnerBackend {
     const p = payload;
     const id = posInt(p.id, 'invalid_id');
     const partner = this.conn.prepare('SELECT * FROM partners WHERE id = ?').get(id);
-    if (!partner) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!partner) throw new NotFoundError('partners', 'partner', 'الشريك غير موجود');
 
     const netBalance = (Number(partner.investment_amount) || 0) - (Number(partner.total_withdrawals) || 0);
     const force = p.force === true;
@@ -305,7 +304,7 @@ class PartnerBackend {
         ? 'لازم تسجل سحب بقيمة الرصيد قبل الحذف.'
         : 'في سحوبات أكبر من الاستثمار — راجع المعاملات قبل الحذف.';
       throw new ValidationError(
-        'partners',
+        'partners', 'balance',
         `الشريك لسه عنده رصيد مفتوح: ${netBalance.toFixed(this._dp())} ج.م. ${tail}`
       );
     }
@@ -334,14 +333,18 @@ class PartnerBackend {
   transactions(url) {
     const partnerId = url.searchParams.get('partner_id');
     const page = url.searchParams.get('page');
-    const pageSize = parseInt(url.searchParams.get('pageSize'), 10) || 50;
 
-    const pid = partnerId ? Number(partnerId) : null;
-    const where = pid ? 'WHERE partner_id = ?' : '';
-    const args = pid ? [pid] : [];
+    // Original: `if (partnerId)` on the raw string — '0'/'abc' filter to
+    // Number(...) (0/NaN -> no rows), ''/absent means all. paginate clamps
+    // pageSize to 10..200; paginatedJson nests pagination + hasNext/hasPrev.
+    const hasPartner = !!partnerId;
+    const pid = hasPartner ? Number(partnerId) : null;
+    const where = hasPartner ? 'WHERE partner_id = ?' : '';
+    const args = hasPartner ? [pid] : [];
 
     if (page) {
       const pg = Math.max(1, parseInt(page, 10) || 1);
+      const pageSize = Math.min(200, Math.max(10, parseInt(url.searchParams.get('pageSize'), 10) || 50));
       const total = Number(this.conn.prepare(
         `SELECT COUNT(*) AS total FROM partner_transactions ${where}`
       ).get(...args).total) || 0;
@@ -349,11 +352,16 @@ class PartnerBackend {
         `SELECT * FROM partner_transactions ${where} ORDER BY id DESC LIMIT ? OFFSET ?`
       ).all(...args, pageSize, (pg - 1) * pageSize);
       return {
-        data, total, page: pg, pageSize, totalPages: Math.ceil(total / pageSize) || 1,
+        data,
+        pagination: {
+          page: pg, pageSize, total,
+          totalPages: Math.ceil(total / pageSize),
+          hasNext: pg * pageSize < total, hasPrev: pg > 1,
+        },
       };
     }
 
-    return pid
+    return hasPartner
       ? this.conn.prepare('SELECT * FROM partner_transactions WHERE partner_id = ? ORDER BY id DESC').all(pid)
       : this.conn.prepare('SELECT * FROM partner_transactions ORDER BY id DESC LIMIT 500').all();
   }
@@ -375,7 +383,7 @@ class PartnerBackend {
     let txType = reqStr(p.type, 'type_required');
     if (txType === 'profit_share') txType = 'profit_distribution';
     txType = sanitizeEnum(txType, ['investment', 'withdrawal', 'profit_distribution'], null);
-    if (!txType) throw new ValidationError('partners', 'نوع المعاملة غير صالح');
+    if (!txType) throw new ValidationError('partners', 'type', 'نوع المعاملة غير صالح');
 
     const txAmount = posNum(p.amount, 'invalid_amount');
     const txDesc = (p.description || '').trim() || null;
@@ -384,7 +392,7 @@ class PartnerBackend {
     const username = actor.username || 'system';
 
     const partner = this.conn.prepare('SELECT name FROM partners WHERE id = ?').get(partnerId);
-    if (!partner) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!partner) throw new NotFoundError('partners', 'partner', 'الشريك غير موجود');
 
     return this._tx(() => {
       const info = this.conn.prepare(`
@@ -454,10 +462,12 @@ class PartnerBackend {
     const month = reqStr(p.month, 'month_required');
     const distributions = p.distributions;
     if (!distributions || !Array.isArray(distributions)) {
-      throw new ValidationError('partners', 'distributions_required');
+      throw new ValidationError('partners', 'distributions', 'distributions_required');
     }
 
-    return this._tx(() => {
+    // Batch14 parity: original confirm is NOT transactional — a later
+    // entry failure leaves earlier distributions created (quirk, flagged).
+    {
       const results = [];
 
       for (const dist of distributions) {
@@ -515,7 +525,7 @@ class PartnerBackend {
         this.conn.prepare(`
           INSERT INTO partner_transactions(partner_id, type, amount, description, distribution_id)
           VALUES (?, 'profit_distribution', ?, ?, ?)
-        `).run(dist.partner_id, dist.total_share, `توزيع أرباح شهر ${month}`, distId);
+        `).run(dist.partner_id, dist.total_share ?? null, `توزيع أرباح شهر ${month}`, distId);
 
         // 💰 المسحوبات تحت الحساب والمرحّل يُخصمان من النصيب — والحساب من
         //    قاعدة البيانات لا من الواجهة.
@@ -536,7 +546,7 @@ class PartnerBackend {
       }
 
       return { ok: true, results };
-    });
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -563,16 +573,16 @@ class PartnerBackend {
       LEFT JOIN partners pr ON pr.id = d.partner_id
       WHERE d.id = ?
     `).get(id);
-    if (!dist) throw new NotFoundError('partners', 'distribution_not_found');
-    if (dist.status === 'paid') throw new ValidationError('partners', 'already_paid');
-    if (dist.status === 'cancelled') throw new ValidationError('partners', 'التوزيع ملغي — مايتدفعش');
+    if (!dist) throw new NotFoundError('partners', 'distribution', 'distribution_not_found');
+    if (dist.status === 'paid') throw new ValidationError('partners', 'status', 'already_paid');
+    if (dist.status === 'cancelled') throw new ValidationError('partners', 'status', 'التوزيع ملغي — مايتدفعش');
 
     const hasNet = dist.net_payable !== null && dist.net_payable !== undefined;
     const payAmount = hasNet
       ? Math.max(0, this._r(Number(dist.net_payable) || 0))
       : (Number(dist.total_share) || 0);
     if (!hasNet && payAmount <= 0) {
-      throw new ValidationError('partners', 'مبلغ التوزيع صفر — مفيش حاجة تتدفع');
+      throw new ValidationError('partners', 'amount', 'مبلغ التوزيع صفر — مفيش حاجة تتدفع');
     }
 
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
@@ -610,7 +620,7 @@ class PartnerBackend {
         ).run(payAmount, dist.partner_id);
       }
 
-      return { ok: true, paid_amount: payAmount, cash_out: payAmount > 0 };
+      return { ok: true };
     });
   }
 
@@ -625,8 +635,8 @@ class PartnerBackend {
     const id = posInt(payload.id, 'invalid_id');
 
     const dist = this.conn.prepare('SELECT * FROM partner_profit_distributions WHERE id = ?').get(id);
-    if (!dist) throw new NotFoundError('partners', 'distribution_not_found');
-    if (dist.status === 'paid') throw new ValidationError('partners', 'cannot_cancel_paid');
+    if (!dist) throw new NotFoundError('partners', 'distribution', 'distribution_not_found');
+    if (dist.status === 'paid') throw new ValidationError('partners', 'status', 'cannot_cancel_paid');
 
     return this._tx(() => {
       this.conn.prepare("UPDATE partner_profit_distributions SET status='cancelled' WHERE id=?").run(id);
@@ -643,14 +653,14 @@ class PartnerBackend {
     const p = payload;
     const pid = posInt(p.partner_id, 'invalid_partner_id');
     if (!this.conn.prepare('SELECT 1 FROM partners WHERE id = ?').get(pid)) {
-      throw new NotFoundError('partners', 'الشريك غير موجود');
+      throw new NotFoundError('partners', 'partner_not_found', 'الشريك غير موجود');
     }
 
     const enabled = p.enabled === true || p.enabled === 1 || p.enabled === '1';
     const amount = Number(p.amount) || 0;
     const day = parseInt(p.day, 10);
-    if (enabled && !(amount > 0)) throw new ValidationError('partners', 'المبلغ الشهري لازم يكون أكبر من صفر');
-    if (!(day >= 1 && day <= 31)) throw new ValidationError('partners', 'يوم الصرف من 1 لـ 31');
+    if (enabled && !(amount > 0)) throw new ValidationError('partners', 'amount', 'المبلغ الشهري لازم يكون أكبر من صفر');
+    if (!(day >= 1 && day <= 31)) throw new ValidationError('partners', 'day', 'يوم الصرف من 1 لـ 31');
 
     this.conn.prepare(
       'UPDATE partners SET monthly_draw_enabled = ?, monthly_draw_amount = ?, monthly_draw_day = ? WHERE id = ?'
@@ -694,15 +704,15 @@ class PartnerBackend {
     const p = payload;
     const pid = posInt(p.partner_id, 'invalid_partner_id');
     const partner = this.conn.prepare('SELECT * FROM partners WHERE id = ?').get(pid);
-    if (!partner) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!partner) throw new NotFoundError('partners', 'partner_not_found', 'الشريك غير موجود');
 
     const month = p.month ? String(p.month) : partnerDraws.monthOf();
-    if (!partnerDraws.isMonth(month)) throw new ValidationError('partners', 'الشهر غير صحيح (YYYY-MM)');
+    if (!partnerDraws.isMonth(month)) throw new ValidationError('partners', 'month', 'الشهر غير صحيح (YYYY-MM)');
 
     const rawAmount = p.amount !== null && p.amount !== undefined && p.amount !== ''
       ? p.amount : partner.monthly_draw_amount;
     const amount = this._r(Number(rawAmount) || 0);
-    if (!(amount > 0)) throw new ValidationError('partners', 'المبلغ لازم يكون أكبر من صفر');
+    if (!(amount > 0)) throw new ValidationError('partners', 'amount', 'المبلغ لازم يكون أكبر من صفر');
 
     const dup = this.conn.prepare(
       'SELECT 1 FROM partner_transactions WHERE partner_id = ? AND draw_month = ?'
@@ -716,7 +726,14 @@ class PartnerBackend {
     const username = actor.username || 'system';
     const note = (p.notes || '').toString().trim();
 
-    return this._tx(() => {
+    // الأصل (db.js:16513-16540): نوع المحفظة وطريقة الدفع من الطلب نفسه
+    // لا من صف المحفظة — محفظة بنك صريحة مع wallet_type=cash تُسجَّل كاش.
+    // التحقق الوحيد المضاف أمنيًا: المحفظة الصريحة لازم تكون من فرع
+    // الجهاز وفعّالة (_walletFor) بدل ثقة الأصل العمياء في wallet_id.
+    // وأخطاء المعاملة (حارس الرصيد السالب مثلًا) عندهم 400 بنص الخطأ
+    // (db.js:16538) لا 500.
+    try {
+      return this._tx(() => {
       const w = this._walletFor(walletType, walletId);
 
       const info = this.conn.prepare(`
@@ -735,7 +752,7 @@ class PartnerBackend {
       `).run(
         amount,
         `مسحوب شهري للشريك: ${partner.name} — ${month}`,
-        payMethodOf(w.type), w.type, w.id, txId, username
+        payMethodOf(walletType), walletType, w.id, txId, username
       );
 
       this.conn.prepare(
@@ -743,11 +760,15 @@ class PartnerBackend {
       ).run(amount, pid);
 
       this._audit('PARTNER_DRAW_PAID', {
-        partner_id: pid, month, amount, wallet_type: w.type,
+        partner_id: pid, month, amount, wallet_type: walletType,
       }, actor.userId);
 
       return { ok: true, id: txId, month, amount };
-    });
+      });
+    } catch (e) {
+      if (e instanceof BackendError) throw e;
+      throw new ValidationError('partners', 'draw_pay', (e && e.message) || 'تعذّر صرف المسحوب');
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -803,10 +824,12 @@ class PartnerBackend {
   statement(url) {
     const pid = posInt(url.searchParams.get('id'), 'invalid_partner_id');
     const partner = this.conn.prepare('SELECT * FROM partners WHERE id = ?').get(pid);
-    if (!partner) throw new NotFoundError('partners', 'الشريك غير موجود');
+    if (!partner) throw new NotFoundError('partners', 'partner', 'الشريك غير موجود');
 
-    const from = dateParam(url.searchParams.get('from'));
-    const to = dateParam(url.searchParams.get('to'));
+    // stats.isoDate (db/stats.js:177): strict YYYY-MM-DD only, no slash/single-digit
+    const iso = (v) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+    const from = iso(url.searchParams.get('from'));
+    const to = iso(url.searchParams.get('to'));
 
     // حدود الفترة كوسائط لا كنصّ مدمج — نفس النتيجة بلا تركيب SQL.
     const inRange = (col) => {

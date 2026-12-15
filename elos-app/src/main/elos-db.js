@@ -210,6 +210,39 @@ const branchTransferJson = (fn) => {
   }
 };
 
+/** Batch14 partners: original errors bare {error}; input helpers raw-text 400. */
+const partnerJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    return fail(e && e.message ? e.message : String(e), 500);
+  }
+};
+const partnerDistJson = partnerJson;
+/**
+ * Batch 14 cluster C partner monthly draws: as partnerJson, but
+ * non-Backend errors (null-body TypeError 500) keep generic path.
+ */
+const partnerDrawJson = (fn) => {
+  try {
+    return json(fn());
+  } catch (e) {
+    if (e instanceof BackendError) {
+      if (e.details && e.details.route === 'input') return new Response(e.message, { status: 400 });
+      const status = /NOT_FOUND/.test(e.code) ? 404
+        : /CONFLICT/.test(e.code) ? 409
+          : /FORBIDDEN/.test(e.code) ? 403 : 400;
+      return fail(e.message, status);
+    }
+    throw e;
+  }
+};
+
 const actorOf = (ctx) => ({
   userId: ctx.session ? ctx.session.userId : null,
   username: ctx.session ? ctx.session.username : null,
@@ -1781,7 +1814,7 @@ const ROUTES = {
 
   // GET /partners — db.js:16417 · مصفوفة، أو صفًّا واحدًا مع `?id=`
   'partners': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.partners(url)); },
   },
 
@@ -1860,7 +1893,7 @@ const ROUTES = {
 
   // GET /partner-distributions — db.js:17480
   'partner-distributions': {
-    method: 'GET',
+    method: '*',
     async run(ctx, _request, url) { return json(ctx.views.partnerDistributions(url)); },
   },
 
@@ -1882,15 +1915,15 @@ const ROUTES = {
   },
   'partner-draws-due': {
     method: 'GET',
-    async run(ctx) { return json(ctx.partners.drawsDue()); },
+    async run(ctx) { return partnerDrawJson(() => ctx.partners.drawsDue()); },
   },
   'partner-statement': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.partners.statement(url)); },
+    async run(ctx, _request, url) { return partnerJson(() => ctx.partners.statement(url)); },
   },
   'partner-transactions': {
-    method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.partners.transactions(url)); },
+    method: '*',
+    async run(ctx, _request, url) { return partnerJson(() => ctx.partners.transactions(url)); },
   },
 
   // GET /sales-general-stats — db.js:6399 · تلخيص أربعة مصادر بشظايا `statsSelect`
@@ -3257,63 +3290,63 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.add(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.add(p, actorOf(ctx)));
     },
   },
   'POST partners-update': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.update(p));
+      return partnerJson(() => ctx.partners.update(p));
     },
   },
   'POST partners-delete': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.remove(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.remove(p, actorOf(ctx)));
     },
   },
   'POST partner-transaction-add': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.transactionAdd(p, actorOf(ctx)));
+      return partnerJson(() => ctx.partners.transactionAdd(p, actorOf(ctx)));
     },
   },
   'POST partner-confirm-distribution': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.confirmDistribution(p));
+      return partnerDistJson(() => ctx.partners.confirmDistribution(p));
     },
   },
   'POST partner-distribution-pay': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.distributionPay(p, actorOf(ctx)));
+      return partnerDistJson(() => ctx.partners.distributionPay(p, actorOf(ctx)));
     },
   },
   'POST partner-distribution-cancel': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.distributionCancel(p));
+      return partnerDistJson(() => ctx.partners.distributionCancel(p));
     },
   },
   'POST partner-monthly-draw-set': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.monthlyDrawSet(p));
+      return partnerDrawJson(() => ctx.partners.monthlyDrawSet(p));
     },
   },
   'POST partner-draw-pay': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.partners.drawPay(p, actorOf(ctx)));
+      return partnerDrawJson(() => ctx.partners.drawPay(p, actorOf(ctx)));
     },
   },
   'POST partner-draw-cancel': {
@@ -5353,6 +5386,10 @@ function createElosDb(deps) {
       }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
       // فيردّ `404 Route not found: <route>` (db.js:42750).
+      if (/^(partners|partner-)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|payment-wallets)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
@@ -5379,7 +5416,11 @@ function createElosDb(deps) {
       // Batch 13 cluster C: wrong method / unknown branch subroute -> 404
       // Route not found in the original, not 501 (known sync subroutes excluded).
       if (['branches', 'branches/current', 'branches-update', 'branches-delete',
-        'branch-scope', 'branch-scopes', 'branch-search'].includes(route)
+        'branch-scope', 'branch-scopes', 'branch-search',
+        // Batch14: wrong method / unknown partner-distribution subroute -> 404
+        'partner-calculate-profits', 'partner-confirm-distribution',
+        'partner-distribution-pay', 'partner-distribution-cancel'].includes(route)
+        || /^partner-distributions\//.test(route)
         || (/^branches\//.test(route)
           && !['branches/current', 'branches/join-token', 'branches/set-sync-token',
             'branches/set-device', 'branches/join', 'branches/join-code',
@@ -5399,7 +5440,9 @@ function createElosDb(deps) {
         'shortages', 'shortages/summary', 'shortages/catalog-search',
         'warehouse-transfers/bulk',
         // Batch 12 delta-money: wrong method falls to end of db.js -> 404
-        'transfers-daily-report', 'shift-close'].includes(route)
+        'transfers-daily-report', 'shift-close',
+        // Batch 14 cluster C: partner monthly draws wrong method -> 404
+        'partner-monthly-draw-set', 'partner-draws-due', 'partner-draw-pay'].includes(route)
         || route.startsWith('blacklist/')
         || route.startsWith('check-imei/')
         || route.startsWith('device-history/')
