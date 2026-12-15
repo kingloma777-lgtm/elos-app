@@ -218,7 +218,23 @@ function pruneSyncTouch(db) {
   } catch (_) { /* قاعدة قبل الترقية */ }
 }
 
+/**
+ * لمس يدوي لصف في جدول من PULL_TOUCH_TABLES (مالوش triggers): التعديل المحلي
+ * اللي مابيحرّكش أي عمود تاريخ بتبص عليه دالة الرفع (دفعة قسط جزئية بتزوّد
+ * paid_amount من غير paid_date، خطة قسط بتكتمل/بتتعدّل من غير settled_at)
+ * كان بيستنى الـfull sync. نفس صف sync_touch بتاع «اللمس عند السحب»
+ * (op='U'، والفرع/اليوم/الطرف NULL ما لم يُمرَّر فرع صراحةً).
+ * عمره ما يرمي: أسوأ حاجة الصف يستنى الـfull sync زي الأول.
+ * منقول من `db/sync-touch.js` في 4.3.1 (`touchRow`).
+ */
+function touchRow(db, table, localId, branchId) {
+  try {
+    db.prepare("INSERT INTO sync_touch (table_name, local_id, op, branch_id) VALUES (?, ?, 'U', ?)")
+      .run(table, localId, branchId == null ? null : branchId);
+  } catch (_) { /* قاعدة قبل Migration 183 */ }
+}
+
 module.exports = {
   TOUCH_TABLES, PULL_TOUCH_TABLES, ensureSyncTouch, ensureSyncTouchTables,
-  pruneSyncTouch, TRIGGER_VERSION,
+  pruneSyncTouch, touchRow, TRIGGER_VERSION,
 };

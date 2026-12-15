@@ -1840,6 +1840,160 @@
           "action": "write"
         }
       ]
+    },
+    "GET store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "PUT store/settings": {
+      "requires": [
+        {
+          "res": [
+            "settings"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store/summary": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store/items": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store/listing": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store/listings-bulk": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "GET store/photos": {
+      "requires": [
+        {
+          "res": [
+            "settings",
+            "inventory"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "POST store/photos": {
+      "requires": [
+        {
+          "res": [
+            "inventory"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "client-returnable-items": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/count": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/candidates": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/accept": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store-requests/reject": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
     }
   },
   "authzPrefixRules": [
@@ -1919,6 +2073,22 @@
       "prefix": "held-purchases/",
       "res": [
         "purchases"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "store/",
+      "res": [
+        "inventory"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "store-requests/",
+      "res": [
+        "sales"
       ],
       "action": null,
       "method": null
