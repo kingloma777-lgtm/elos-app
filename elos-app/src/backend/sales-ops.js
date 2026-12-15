@@ -370,7 +370,9 @@ class SalesOpsBackend {
     }
     for (const p of itemsByCode('repair_parts', 'name', ['barcode', 'sku'])) {
       seen = true;
-      const rows = db.prepare('SELECT id, invoice_number, created_at, status, quantity AS q, COALESCE(returned_quantity,0) AS rq FROM repair_parts_pos_sales WHERE part_id = ? AND invoice_number IS NOT NULL').all(p.id);
+      // 🔒 فرع الجهاز فقط — الأصل بلا مرشّح فرع هنا فيسرّب رقم فاتورة فرع
+      // تاني (PARTIAL-security مقصود، لا يُقلَّد التسريب).
+      const rows = db.prepare(`SELECT id, invoice_number, created_at, status, quantity AS q, COALESCE(returned_quantity,0) AS rq FROM repair_parts_pos_sales WHERE part_id = ? AND ${this._own('')} AND invoice_number IS NOT NULL`).all(p.id);
       for (const r of rows) cands.push({ item_type: 'repair_part', sale_id: r.id, invoice_number: r.invoice_number, created_at: r.created_at, item_name: p.name, open: (r.status || 'completed') !== 'returned' && r.q - r.rq > 0 });
     }
 

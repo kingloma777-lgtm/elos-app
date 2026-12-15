@@ -380,6 +380,8 @@ const licenceOf = (ctx) => (ctx && ctx.licence ? ctx.licence : null);
 async function loginResponse(ctx, request) {
   const p = await readBody(request);
   const res = ctx.auth.login({ username: p.username, password: p.password });
+  // `reqStr` عندهم يرمي Response نصًّا خامًا 400 (context.js:99) — لا غلاف.
+  if (!res.ok && res.raw) return new Response(res.error, { status: res.status || 400 });
   if (!res.ok) return fail(res.error, res.status);
   return json({ success: true, sessionId: res.sessionId, user: res.user });
 }
@@ -539,7 +541,11 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const sid = request.headers.get('x-session-id');
-      if (sid) ctx.auth.destroySession(sid);
+      if (sid && ctx.auth.destroySession(sid) && ctx.session) {
+        ctx.auth.logAudit('LOGOUT',
+          { username: ctx.session.snapshotUsername || ctx.session.username },
+          ctx.session.userId);
+      }
       return json({ success: true });
     },
   },
@@ -554,7 +560,7 @@ const ROUTES = {
         success: true,
         message: 'Session refreshed',
         remainingHours: ctx.auth.remainingHours(s),
-        user: s.username,
+        user: s.snapshotUsername || s.username,
       });
     },
   },
@@ -563,9 +569,14 @@ const ROUTES = {
   'auth/verify': {
     method: 'POST',
     async run(ctx, request) {
-      const s = ctx.auth.session(request.headers.get('x-session-id'));
+      const sid = request.headers.get('x-session-id');
+      const s = ctx.auth.session(sid);
       if (!s) return fail('Session expired or invalid', 401);
-      return json({ success: true, user: { id: s.userId, username: s.username, displayName: s.displayName, role: s.role } });
+      // الشكل حرفيًا db.js:4389: display_name + صلاحيات طازجة + sessionId.
+      return json({ success: true, user: {
+        id: s.userId, username: s.username, display_name: s.displayName,
+        role: s.role, permissions: s.permissions, sessionId: sid,
+      } });
     },
   },
 
@@ -1638,8 +1649,8 @@ const ROUTES = {
     method: 'PUT',
     async run(ctx, request) {
       const p = await readBody(request);
-      const r = ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
-      return json({ success: true, changed: r.changed });
+      ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
+      return json({ success: true });
     },
   },
 
@@ -1649,7 +1660,10 @@ const ROUTES = {
   // لأن مفتاح `ROUTES` هو المسار وحده وفعله الافتراضي واحد.
   'users': {
     method: 'GET',
-    async run(ctx) { return json(ctx.auth.listUsers()); },
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.auth.listUsers());
+    },
   },
 
   // GET /sessions — db.js:4454 · تبويب «الجلسات» في شاشة المستخدمين.
@@ -1659,8 +1673,11 @@ const ROUTES = {
   'sessions': {
     method: 'GET',
     async run(ctx, request) {
+      // فوق users/read المركزي: requireAdmin بالدور (db.js:4472) — صاحب
+      // صلاحية users مخصّصة بلا دور admin لا يرى مفاتيح الجلسات.
+      const no = adminOnly(ctx); if (no) return no;
       const sid = request.headers.get('x-session-id');
-      return json({ sessions: ctx.auth.listSessions(sid) });
+      return json({ sessions: ctx.auth.listSessions(sid, actorOf(ctx)) });
     },
   },
 
@@ -1668,10 +1685,15 @@ const ROUTES = {
   'session-terminate': {
     method: 'POST',
     async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      const r = ctx.auth.terminateSessions(p, request.headers.get('x-session-id'));
+      const actor = actorOf(ctx);
+      actor.username = ctx.session.snapshotUsername || ctx.session.username;
+      const r = ctx.auth.terminateSessions(p, request.headers.get('x-session-id'), actor);
+      if (!r.ok && r.raw) return new Response(r.error, { status: r.status });
       if (!r.ok) return fail(r.error, r.status);
-      return json({ success: true, killed: r.killed, skippedSelf: r.skippedSelf });
+      // الشكل حرفيًا db.js:4531: {ok, killed, skipped_self, remaining}
+      return json({ ok: true, killed: r.killed, skipped_self: r.skippedSelf, remaining: r.remaining });
     },
   },
 
@@ -1679,8 +1701,16 @@ const ROUTES = {
   'audit-log': {
     method: 'GET',
     async run(ctx, _request, url) {
+      // فحصان عندهم: بوابة users/read ثم requireAdmin داخل المعالج
+      // (db.js:23340) — صاحب users/read أو دور manager لا يقرأ السجل.
+      const no = adminOnly(ctx); if (no) return no;
       const q = Object.fromEntries(url.searchParams);
-      return json(ctx.auth.auditLog(q));
+      try {
+        return json(ctx.auth.auditLog(q, ctx.session ? ctx.session.branchId : 0));
+      } catch (e) {
+        if (e && e.rawStatus) return new Response(e.message, { status: e.rawStatus });
+        throw e;
+      }
     },
   },
 
@@ -3528,29 +3558,56 @@ const ROUTES_METHOD = {
   'POST users/setup-admin': {
     method: 'POST',
     async run(ctx, request) {
+      // الحارس قبل الجسم عندهم (db.js:4097): بعد وجود أي مستخدم لا عامّ —
+      // ولو ضاعت علامة الإعداد أو بقيت كلمة المدير الافتراضية (عندهم
+      // يعيد فتح الباب في الحالتين؛ هنا يبقى مغلقًا — أشدّ، لا أضعف).
+      if (ctx.auth.userCount() > 0) {
+        if (!ctx.session) {
+          return fail('الإعداد مكتمل بالفعل. هذه العملية تتطلب صلاحية المدير.', 401);
+        }
+        if (String(ctx.session.role) !== 'admin') {
+          return fail('هذه العملية مخصصة للمديرين فقط', 403);
+        }
+        if (Number(ctx.session.branchId) > 0) {
+          // مدير فرع لا يعيد ضبط حساب مدير الشركة (عندهم يقدر — استيلاء
+          // عابر للفروع؛ canManageUser عندهم يمنع مثله في users/:id).
+          return fail('الحساب ده على مستوى الشركة — يتعدّل من جهاز الإدارة بس.', 403);
+        }
+      }
       const p = await readBody(request);
       if (!p || !p.username || !p.password) {
         return fail('اسم المستخدم وكلمة المرور مطلوبان', 400);
       }
-      // بعد التنصيب: مدير فقط (البوابة مرّرت جلسة، وهذا فحص الدور).
-      if (ctx.auth.userCount() > 0) {
-        if (!ctx.session || String(ctx.session.role) !== 'admin') {
-          return fail('الإعداد مكتمل بالفعل. هذه العملية تتطلب صلاحية المدير.', 403);
+      const fullName = p.fullName || 'المدير';
+      if (ctx.auth.userCount() === 0) {
+        // أول مالك — التنصيب. كلمة ضعيفة تُرفض 400 لا تُخزَّن (عندهم أي طول).
+        if (typeof p.password !== 'string' || p.password.length < 4) {
+          return fail('كلمة المرور قصيرة', 400);
         }
+        let r;
+        try {
+          r = ctx.auth.createFirstOwner({
+            username: String(p.username).trim(),
+            password: p.password,
+            fullName,
+          });
+        } catch (e) {
+          return fail(e && e.message ? e.message : String(e), 400);
+        }
+        if (!r.ok) return fail(r.error, r.status || 400);
+        return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
       }
-      const r = ctx.auth.createFirstOwner({
-        username: String(p.username).trim(),
-        password: p.password,
-        fullName: p.fullName || p.full_name || 'المدير',
+      const r = ctx.auth.setupAdmin({
+        username: p.username, password: p.password, fullName,
       });
       if (!r.ok) return fail(r.error, r.status || 400);
-      return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح', sessionId: r.sessionId, user: r.user });
+      return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
     },
   },
-
   'POST users': {
     method: 'POST',
     async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
       const r = ctx.auth.adminCreateUser({
         username: p.username,
@@ -3570,8 +3627,8 @@ const ROUTES_METHOD = {
     method: 'PUT',
     async run(ctx, request) {
       const p = await readBody(request);
-      const r = ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
-      return json({ success: true, changed: r.changed });
+      ctx.auth.touchLastLogin(ctx.session ? ctx.session.userId : 0, p.last_login);
+      return json({ success: true });
     },
   },
 
@@ -4234,6 +4291,8 @@ const DYNAMIC = [
   { re: /^repairs\/(\d+)\/events$/, method: 'GET', key: 'repair-events' },
   { re: /^repairs\/(\d+)\/payments$/, method: 'GET', key: 'repair-payments' },
   { re: /^repairs\/(\d+)\/parts$/, method: 'GET', key: 'repair-parts-list' },
+  // POST /repairs/:id/parts/reserve — db.js:40840 (`raw`: posInt يردّ نصًّا خامًا)
+  { re: /^repairs\/([^/]+)\/parts\/reserve$/, method: 'POST', key: 'repair-part-reserve', raw: true },
   { re: /^repair-day-closings\/(\d+)\/details$/, method: 'GET', key: 'repair-day-closing-details' },
   { re: /^repairs\/(\d+)$/, method: 'GET', key: 'repair-detail' },
   // ── الأقساط بمعرّف — db.js:24244 · 24265 · 24482 · 24594 · 24813 ──
@@ -5060,6 +5119,24 @@ const DYNAMIC_ROUTES = {
     async run(ctx) { return json(ctx.repairs.parts(ctx.params.id)); },
   },
 
+  // POST /repairs/:id/parts/reserve — db.js:40840. أخطاؤه {error} بحالتها،
+  // وposInt نصّ خام 400 (context.js:99) — لا code/details.
+  'repair-part-reserve': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      try {
+        return json(ctx.repairs.reservePart(ctx.params.id, p, actorOf(ctx)));
+      } catch (e) {
+        if (e && e.name === 'ReserveError') return json({ error: e.message }, e.status || 400);
+        if (e instanceof BackendError && e.details && e.details.route === 'input') {
+          return new Response(e.message, { status: 400 });
+        }
+        throw e;
+      }
+    },
+  },
+
   'repair-day-closing-details': {
     method: 'GET',
     async run(ctx) { return json(ctx.repairs.closingDetails(ctx.params.id)); },
@@ -5168,8 +5245,18 @@ const PUBLIC_UNTIL_SETUP = new Set(['users/setup-admin', 'settings/first-setup']
  * الأصل يسمح له بها صراحةً (هي أداة الكاشير لتأكيد مدير قبل عملية حساسة).
  */
 const AUTHZ_SKIP = new Set([
-  'auth/verify', 'auth/verify-admin', 'session/keepalive', 'users/update-login',
+  'auth/verify', 'auth/verify-admin', 'session/keepalive',
+  // db.js:4189 يعفي logout/auth/logout من الصلاحية المركزية (الجلسة لازمة
+  // فقط) — بدونها الكاشير يُرفض 403 ولا تُدمَّر جلسته أصلًا.
+  'auth/logout', 'logout',
   'users/active', 'system-info', 'clear-all-data',
+]);
+// إعفاءات بفعل واحد: عندهم `users/update-login` معفاة بفعلها PUT وحده
+// (db.js:4192) و`users/setup-admin` قبل البوابة بـPOST وحده (db.js:4093) —
+// أفعال أخرى على نفس المسار تمرّ بفحص الصلاحية كأي مسار (users/write...).
+const AUTHZ_SKIP_METHOD = new Map([
+  ['users/update-login', 'PUT'],
+  ['users/setup-admin', 'POST'],
 ]);
 
 /**
@@ -5184,6 +5271,8 @@ const AUTHZ_SKIP = new Set([
  */
 const ALIASES = new Map([
   ['auth/login', 'login'],
+  // db.js:4344: `logout` و`auth/logout` معالج واحد.
+  ['logout', 'auth/logout'],
 ]);
 
 /**
@@ -5233,7 +5322,11 @@ function createElosDb(deps) {
    * يحسم المعالج: فعلٌ إضافي على مسار مسجَّل ← مسار ثابت ← مسار بمعرّف.
    * يعيد `{run, params}` أو `null`.
    */
-  function resolve(route, method) {
+  // مسارات يقرأ الأصل معاملها من المسار الخام (حالة الحروف محفوظة):
+  // return-lookup/invoice-by-code (db.js:8175/8224) وsettings/:key
+  // (db.js:24102). التوجيه نفسه على المسار المصغَّر كما عندهم (db.js:2354).
+  const PRESERVE_CASE = new Set(['return-lookup', 'invoice-by-code', 'settings-update']);
+  function resolve(route, method, originalRoute) {
     const name = ALIASES.get(route) || route;
     const byMethod = ROUTES_METHOD[`${method} ${name}`];
     if (byMethod) return byMethod;
@@ -5248,7 +5341,12 @@ function createElosDb(deps) {
       const spec = (d.key === 'held-invoices/detail' || d.key === 'held-purchases/detail') ? ROUTES[d.key] : DYNAMIC_ROUTES[d.key];
       if (!spec) continue;
       // `raw` يحفظ المقطع نصًّا: `invoice/RET-1001` ليس رقمًا.
-      const params = { id: d.raw ? (d.lower ? m[1].toLowerCase() : m[1]) : Number(m[1]) };
+      let rawParam = m[1];
+      if (d.raw && PRESERVE_CASE.has(d.key) && originalRoute) {
+        const om = new RegExp(d.re.source, 'i').exec(originalRoute);
+        if (om) rawParam = om[1];
+      }
+      const params = { id: d.raw ? (d.lower ? rawParam.toLowerCase() : rawParam) : Number(m[1]) };
       // بعض المسارات تحمل معرّفين (`stocktakes/:id/items/:itemId`) — الاسم
       // الثاني يُعلَن في النمط نفسه، وإلا صار الرقم بلا اسم يُقرأ من `id`.
       if (d.second) params[d.second] = Number(m[2]);
@@ -5304,8 +5402,10 @@ function createElosDb(deps) {
     // `auth/logout` يُقرأ «auth» فلا يجد معالجه.
     if (process.env.ELOS_DEBUG_DB) process.stderr.write(`[elos-db] ${request.method} ${request.url}\n`);
     const host = String(url.hostname || '').toLowerCase();
-    const tail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
+    const rawTail = String(url.pathname || '').replace(/^\/+/, '').replace(/\/+$/, '');
+    const tail = rawTail.toLowerCase();
     const route = tail ? `${host}/${tail}` : host;
+    const originalRoute = rawTail ? `${host}/${rawTail}` : host;
     const method = String(request.method || 'GET').toUpperCase();
 
     // 🔭 نطاق الرؤية **لكل جلسة** — يُعلَّق على كائن الـurl بتاع الطلب ده.
@@ -5352,13 +5452,29 @@ function createElosDb(deps) {
     const isPublic = PUBLIC_ALWAYS.has(route) || needsSetup;
 
     let session = null;
-    if (!isPublic) {
-      session = auth.session(request.headers.get('x-session-id'));
-      if (!session) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
+    // `users/setup-admin` يقرأ الجلسة إن وُجدت حتى وهو «عام» قبل رفع
+    // العلامة: معالجُه يفرّق بين لا جلسة (401) وغير مدير (403) ومدير
+    // يعيد الضبط — وبلا هذا كان المدير يُرفض في منتصف التنصيب.
+    if (!isPublic || route === 'users/setup-admin') {
+      // requireAuth عندهم (middleware.js:749): جلسة حيّة لمستخدم معطّل/
+      // محذوف ← تُحذف الجلسة والرد 403 لا 401. الفحص قبل session() لأنها
+      // تحذف الصفّ عند القراءة.
+      const _sid = request.headers.get('x-session-id');
+      const _peek = _sid && auth.peekReject ? auth.peekReject(_sid) : null;
+      session = auth.session(_sid);
+      // POST setup-admin بلا جلسة يصل معالجَه ليردّ رسالة الإعداد المكتمل
+      // 401 حرفًا (db.js:4099) لا رسالة البوابة العامة.
+      if (!session && !isPublic
+          && !(route === 'users/setup-admin' && method === 'POST')) {
+        return _peek === 'inactive'
+          ? fail('الحساب غير نشط أو محذوف', 403)
+          : fail('غير مصرح - يرجى تسجيل الدخول', 401);
+      }
 
       // صفّ مرآة في `users` لمستخدم الجلسة: `audit_log.user_id` مفتاح خارجي
       // إليه، وبلا الصفّ تسقط نسبة التدقيق لغير المدير (user_id=NULL).
       try {
+        if (!session) throw new Error('no session');
         const uid = Number(session.userId);
         if (Number.isInteger(uid) && uid > 0) {
           ctx.app.db.prepare(
@@ -5370,7 +5486,8 @@ function createElosDb(deps) {
       } catch (_e) { /* المرآة لا تمنع الطلب */ }
 
       // إعفاءات الأصل الصريحة (db.js:4179-4187) — انظر `AUTHZ_SKIP`.
-      if (!AUTHZ_SKIP.has(route) && !route.startsWith('setup/')) {
+      if (session && !AUTHZ_SKIP.has(route) && AUTHZ_SKIP_METHOD.get(route) !== method
+          && !route.startsWith('setup/')) {
         const denial = authz.check(session.permissions, route, method);
         if (denial) {
           // db.js:4193 — الرفض نفسه يُدقَّق.
@@ -5385,7 +5502,7 @@ function createElosDb(deps) {
       }
     }
 
-    const spec = resolve(route, method);
+    const spec = resolve(route, method, originalRoute);
 
     if (!spec) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
@@ -5420,6 +5537,11 @@ function createElosDb(deps) {
       }
       // Batch 9 shift-cash: wrong method falls to repairs/:id handlers
       // (GET/PUT/DELETE -> posInt 400) or end of db.js (POST/PATCH -> 404).
+      // Batch16: reserve بطريقة خاطئة/مقطع زائد يسقط لآخر db.js فيردّ 404.
+      if (/^repairs\/[^/]+\/parts\/reserve(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route.toLowerCase()}`, 404);
+      }
       if (/^repairs\/(open-day|close-day|day-report|shift-cash|shift-details|shift-fund|shift-expense|shift-suppliers|shift-supplier-payment|client-batch-payment)$/.test(route)) {
         counter(route, method, 'implemented');
         if (method === 'GET' || method === 'PUT' || method === 'DELETE') {
@@ -5439,6 +5561,12 @@ function createElosDb(deps) {
       }
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعل خاطئ يسقط لآخر db.js
       // فيردّ `404 Route not found: <route>` (db.js:42750).
+      // Batch16 session lifecycle: wrong method / extra segment on the
+      // auth/session family falls to end of db.js -> 404 Route not found.
+      if (/^(auth\/(login|verify|logout)|login|logout|session\/keepalive|sessions|session-terminate)(\/|$)/.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
       // Batch15 employees: wrong method / unknown employee-* -> 404 Route not found
       if (/^employee(-|\/|$)/.test(route)
         || ['employees-basic', 'employees-stats'].includes(route)
@@ -5485,6 +5613,22 @@ function createElosDb(deps) {
           && !['branches/current', 'branches/join-token', 'branches/set-sync-token',
             'branches/set-device', 'branches/join', 'branches/join-code',
             'branches/join-preview', 'branches/join-by-code'].includes(route))) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
+      // Batch16 account-admin: wrong method / extra segment falls to end of
+      // db.js (404 Route not found), except users/:id-shaped fallthroughs:
+      // DELETE users/update-login and PUT users/update-login/* hit the
+      // users/:id handlers with a non-numeric id -> 404 user-not-found;
+      // PUT users/setup-admin likewise (admin; cashier already gate-denied).
+      if (route === 'users/update-login' && method === 'DELETE'
+          || /^users\/update-login\//.test(route) && method === 'PUT'
+          || route === 'users/setup-admin' && method === 'PUT') {
+        counter(route, method, 'implemented');
+        return fail('المستخدم غير موجود', 404);
+      }
+      if (['current-user-role', 'audit-log', 'users/update-login', 'users/setup-admin'].includes(route)
+          || /^(current-user-role|audit-log|users\/update-login|users\/setup-admin)\//.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
