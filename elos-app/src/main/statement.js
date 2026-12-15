@@ -141,6 +141,14 @@ const EXPR = {
     qty: `ABS(COALESCE(rps.quantity, 0))`,
     fee: `COALESCE(rps.return_fee, 0)`,
   },
+  // مشتريات الأجهزة — db/stats.js EXPR.purchases (Batch18 dashboard-kpis)
+  purchases: {
+    net: `CASE WHEN pr.id IS NOT NULL OR d.status = 'returned' THEN 0.0 ELSE 1.0 END`,
+    revenue: `COALESCE(p.total_cost, 0)`,
+    cost: `0`,
+    qty: `CASE WHEN p.device_id IS NOT NULL THEN 1.0 ELSE 0.0 END`,
+    fee: `0`,
+  },
   // قطع الغيار المصروفة في تذكرة — لا مرتجع جزئي هنا.
   repair_parts_ticket: {
     net: `1.0`,
@@ -158,6 +166,17 @@ const EXPR = {
  *   avg    = نفس الإيراد ÷ العدّ
  * فالكود يستلم الصفّ جاهزًا (قاعدة: لا حساب على المال في JS — t94).
  */
+/** `safeFlowSelect` — db/stats.js: تدفق الخزينة بلا تحويل داخلي. */
+function safeFlowSelect(a) {
+  const alias = a || 'st';
+  const notInternal = `COALESCE(${alias}.sub_type, '') <> 'internal_transfer'`;
+  return `
+    COALESCE(SUM(CASE WHEN ${alias}.type IN ('deposit','sale') AND ${notInternal} THEN ${alias}.amount ELSE 0 END), 0) AS flow_in,
+    COALESCE(SUM(CASE WHEN ${alias}.type IN ('withdrawal','purchase','expense') AND ${notInternal} THEN ${alias}.amount ELSE 0 END), 0) AS flow_out,
+    COALESCE(SUM(CASE WHEN ${safeExpenseWhere(alias)} THEN ${alias}.amount ELSE 0 END), 0) AS expenses,
+    COUNT(*) AS tx_count`;
+}
+
 function statsSelect(kind) {
   const e = EXPR[kind];
   if (!e) throw new Error(`[STATS] نوع غير معروف: ${kind}`);
@@ -302,49 +321,69 @@ function statementQuery(scope) {
 function computeStatement(conn, scope, from, to) {
   const { sql } = statementQuery(scope);
   const row = conn.prepare(sql).get({ from, to });
-
-  const cat = (revenue, cost, profit, extra) => Object.assign(
-    { revenue, cost, profit },
-    extra || {}
-  );
-
-  const categories = {
-    devices: cat(row.dev_rev, row.dev_cost, row.dev_profit, { count: row.dev_count }),
-    accessories: cat(row.acc_rev, row.acc_cost, row.acc_profit, { count: row.acc_count }),
-    repair_parts: cat(row.part_rev, row.part_cost, row.part_profit, { count: row.part_count }),
-    repairs: cat(row.rep_rev, row.rep_cost, row.rep_profit, {
-      count: row.rep_count,
-      damaged_parts: row.rep_damaged,
-    }),
-    transfers: cat(row.tr_rev, 0, row.tr_rev),
-    other_revenue: cat(row.other_rev, 0, row.other_rev),
-    manual_profit: cat(row.manual_rev, 0, row.manual_rev),
+  // Batch18: exact computeProfitStatement rounding (db.js:2202) — every
+  // category revenue/cost is roundMoney'd first (finalize/cat), totals
+  // sum the rounded categories, net subtracts raw opex from rounded
+  // gross. SQL ROUND / unrounded sums drifted by a cent on .005 money.
+  const { moneyDp } = require('../backend/money');
+  const scale = 10 ** moneyDp(conn);
+  const r2 = (v) => Math.round((Number(v) || 0) * scale) / scale;
+  // devices/accessories/parts pass through stats.finalize first
+  // (profit from rounded revenue/cost); repairs/transfers/other/manual
+  // go straight to cat (profit from raw values) — db.js:2256.
+  const cat = (rev, cost, extra, finalized) => {
+    const revenue = r2(rev); const c = r2(cost);
+    const profit = finalized ? r2(revenue - c)
+      : r2((Number(rev) || 0) - (Number(cost) || 0));
+    return Object.assign({ revenue, cost: c, profit }, extra || {});
   };
-
+  const categories = {
+    devices: cat(row.dev_rev, row.dev_cost, { count: row.dev_count }, true),
+    accessories: cat(row.acc_rev, row.acc_cost, { count: row.acc_count }, true),
+    repair_parts: cat(row.part_rev, row.part_cost, { count: row.part_count }, true),
+    repairs: cat(row.rep_rev, row.rep_cost, {
+      count: row.rep_count,
+      damaged_parts: r2(row.rep_damaged),
+    }),
+    transfers: cat(row.tr_rev, 0),
+    other_revenue: cat(row.other_rev, 0),
+    manual_profit: cat(row.manual_rev, 0),
+  };
+  const totalRevenue = r2(Object.values(categories).reduce((t, c) => t + c.revenue, 0));
+  const totalCogs = r2(Object.values(categories).reduce((t, c) => t + c.cost, 0));
+  const grossProfit = r2(totalRevenue - totalCogs);
+  const scrappedLoss = r2(row.scrapped_loss);
+  const stockDamagedAcc = r2(row.dmg_acc);
+  const stockDamagedParts = r2(row.dmg_parts);
+  const stockDamagedLoss = r2(stockDamagedAcc + stockDamagedParts);
+  const netProfit = r2(grossProfit - (Number(row.opex) || 0) - scrappedLoss - stockDamagedLoss);
   return {
     period: { from, to },
     categories,
-    sales_revenue: row.sales_revenue,
+    sales_revenue: r2(categories.devices.revenue + categories.accessories.revenue
+      + categories.repair_parts.revenue + (Number(row.rep_rev) || 0)),
     sales_count: row.sales_count,
-    total_revenue: row.total_revenue,
-    total_cogs: row.total_cogs,
-    gross_profit: row.gross_profit,
-    operating_expenses: row.opex,
+    total_revenue: totalRevenue,
+    total_cogs: totalCogs,
+    gross_profit: grossProfit,
+    operating_expenses: r2(row.opex),
     damaged: {
-      scrapped_devices: row.scrapped_loss,
+      scrapped_devices: scrappedLoss,
       scrapped_count: row.scrapped_count,
-      stock_items: row.dmg_total,
+      stock_items: stockDamagedLoss,
       stock_items_count: row.dmg_count,
-      accessories: row.dmg_acc,
-      repair_parts: row.dmg_parts,
-      total: row.damaged_total,
-      repair_parts_in_cogs: row.rep_damaged,
+      accessories: stockDamagedAcc,
+      repair_parts: stockDamagedParts,
+      total: r2(scrappedLoss + stockDamagedLoss),
+      repair_parts_in_cogs: r2(row.rep_damaged),
     },
-    net_profit: row.net_profit,
-    margin: row.margin || 0,
-    gross_margin: row.gross_margin || 0,
-    owner_withdrawals: row.owner_w,
-    capital_expenses: row.capex,
+    net_profit: netProfit,
+    margin: totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 1000) / 10 : 0,
+    // dashboard-kpis totals only; profit-statement strips it (db.js:17740
+    // returns computeProfitStatement, which has no gross_margin).
+    gross_margin: totalRevenue > 0 ? Math.round((grossProfit / totalRevenue) * 1000) / 10 : 0,
+    owner_withdrawals: r2(row.owner_w),
+    capital_expenses: r2(row.capex),
   };
 }
 
@@ -359,4 +398,5 @@ module.exports = {
   safeExpenseWhere,
   ownerWithdrawalWhere,
   profitExpenseWhere,
+  safeFlowSelect,
 };
