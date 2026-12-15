@@ -40,6 +40,7 @@ const { currentBranchId } = require('../backend/settings');
 const { HeldInvoicesBackend, errorResponse: heldErrorResponse } = require('../backend/held-invoices');
 const { HeldPurchasesBackend } = require('../backend/held-purchases');
 const { StoreBackend } = require('../backend/store');
+const { StoreRequestsBackend } = require('../backend/store-requests');
 
 const APP_VERSION = (() => {
   try { return require('../../package.json').version; } catch (_err) { return null; }
@@ -113,6 +114,29 @@ const storeJson = (fn) => {
 const storeJsonAsync = async (fn) => {
   try { return json(await fn()); } catch (e) {
     if (e && e.name === 'Error' && Number.isInteger(e.status)) return fail(e.message, e.status);
+    throw e;
+  }
+};
+
+
+/**
+ * طلبات حجز الستور S3 (db/store-requests.js handle:469-498 عندهم):
+ * أخطاؤها StoreRequestError بشكل `{error, error_code, ...details}`
+ * (التفاصيل علوية لا مدفونة) وبحالتها؛ وأخطاء الفاتورة المعلّقة
+ * HeldError بشكلها المعتاد `{error, error_code, details}`.
+ * البناء كسول كما storeOf، ويشارك heldOf نفسه.
+ */
+const storeRequestsOf = (ctx) => ctx.storeRequests
+  || (ctx.storeRequests = new StoreRequestsBackend({ db: ctx.app, held: heldOf(ctx) }));
+const storeReqJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e && e.name === 'StoreRequestError') {
+      return json(Object.assign({ error: e.message, error_code: e.code }, e.details || {}), e.status || 409);
+    }
+    if (e && e.name === 'HeldError') {
+      const r = heldErrorResponse(e);
+      return json(r.body, r.status);
+    }
     throw e;
   }
 };
@@ -672,6 +696,43 @@ const ROUTES = {
         ok: true,
         ...storeOf(ctx).getPhotos(String(url.searchParams.get('kind') || ''), url.searchParams.get('key')),
       }));
+    },
+  },
+
+  // 🛍️ طلبات حجز الستور S3 — db/store-requests.js:469-498 (4.3.1).
+  // الصلاحيات في authz.gen.json (middleware.js:478-482: قراية sales.read
+  // فيها اسم ورقم الزائر، قبول/رفض sales.write؛ بادئة store-requests/
+  // :561 تفرض sales بفعل الطريقة على أي مسار فرعي غير مسجّل).
+  // القبول فاتورة معلّقة 24 ساعة؛ القرار يُعلَّم push_pending فقط —
+  // الرفع للـproxy مع مزامن S4، لا نجاح كاذب للزائر.
+  'store-requests': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeReqJson(() => ({ ok: true, ...storeRequestsOf(ctx).list(Object.fromEntries(url.searchParams.entries())) }));
+    },
+  },
+  'store-requests/count': {
+    method: 'GET',
+    async run(ctx) { return storeReqJson(() => storeRequestsOf(ctx).count()); },
+  },
+  'store-requests/candidates': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return storeReqJson(() => storeRequestsOf(ctx).candidates(url.searchParams.get('id')));
+    },
+  },
+  'store-requests/accept': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeReqJson(() => storeRequestsOf(ctx).accept(p, ctx.session));
+    },
+  },
+  'store-requests/reject': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return storeReqJson(() => storeRequestsOf(ctx).reject(p, ctx.session));
     },
   },
 
@@ -1552,7 +1613,13 @@ const ROUTES = {
   // GET /transfers-daily-report — db.js:28795
   'transfers-daily-report': {
     method: 'GET',
-    async run(ctx, _request, url) { return json(ctx.transfers.dailyReport(url)); },
+    async run(ctx, _request, url) {
+      try { return json(ctx.transfers.dailyReport(url)); }
+      catch (e) {
+        // tcFail عند الأصل (db.js:28833): TcError بحالتها، وغيرها 500 — والجسم {error} بس
+        return json({ error: e && e.message ? e.message : String(e) }, (e && e.status) || 500);
+      }
+    },
   },
   // GET /transfers-closing-preview — db.js:28808
   'transfers-closing-preview': {
@@ -5174,7 +5241,7 @@ function createElosDb(deps) {
       // عائلات منفّذة أصلًا لا تردّ 501 عندهم: فعلٌ خاطئ أو إجراء غير معروف
       // يسقط لآخر db.js فيردّ `404 Route not found: <route مُصغَّر>`
       // (db.js:42750) — بعد بوّابتي الجلسة والصلاحية كما هنا.
-      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|stocktakes|store)(\/|$)/.test(route)
+      if (/^(held-invoices|invoice-by-code|return-lookup|invoice-number|stocktakes|store|store-requests)(\/|$)/.test(route)
         || /^repair-parts(\/|$)/.test(route)
         || /^repair-parts-(bulk-import|movements)(\/|$)/.test(route)
         || /^repair-part-history(\/|$)/.test(route)
@@ -5255,7 +5322,9 @@ function createElosDb(deps) {
         'devices/average-prices', 'check-imei',
         'inventory-min-stock', 'damaged-items', 'warehouses', 'warehouse-items',
         'shortages', 'shortages/summary', 'shortages/catalog-search',
-        'warehouse-transfers/bulk'].includes(route)
+        'warehouse-transfers/bulk',
+        // Batch 12 delta-money: wrong method falls to end of db.js -> 404
+        'transfers-daily-report', 'shift-close'].includes(route)
         || route.startsWith('blacklist/')
         || route.startsWith('check-imei/')
         || route.startsWith('device-history/')

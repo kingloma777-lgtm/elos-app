@@ -1944,6 +1944,56 @@
           "action": "read"
         }
       ]
+    },
+    "store-requests": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/count": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/candidates": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "read"
+        }
+      ]
+    },
+    "store-requests/accept": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
+    },
+    "store-requests/reject": {
+      "requires": [
+        {
+          "res": [
+            "sales"
+          ],
+          "action": "write"
+        }
+      ]
     }
   },
   "authzPrefixRules": [
@@ -2031,6 +2081,14 @@
       "prefix": "store/",
       "res": [
         "inventory"
+      ],
+      "action": null,
+      "method": null
+    },
+    {
+      "prefix": "store-requests/",
+      "res": [
+        "sales"
       ],
       "action": null,
       "method": null

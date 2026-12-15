@@ -268,6 +268,10 @@ class ShiftCloseBackend {
       }
     } catch (e) { console.warn('[SHIFT-CLOSE] deferred sales lookup failed:', e.message); }
 
+    // 🔁 4.3.1: شفت فيه تحويلات بين محافظ الدرج بس (wallet_transfer / rollback):
+    //    كل قيم الـpayload صفر والحارس تحت كان هيرفض التقفيل والصفوف تفضل
+    //    مش مختومة. بنعدّها من الدفتر بنفس نافذة الحارس الأول (db.js:20231-20254).
+    let walletTransferRowsInWindow = 0;
     {
       const ledgerInUse = db.prepare(`SELECT 1 FROM cash_ledger cl WHERE ${ownBranchOnly('cl')} LIMIT 1`).get();
       if (ledgerInUse) {
@@ -277,6 +281,9 @@ class ShiftCloseBackend {
         else { windowQuery += ` AND cl.user_id IS NULL`; }
         if (lastClosingTime) { windowQuery += ` AND datetime(cl.created_at) >= datetime(?)`; windowParams.push(lastClosingTime); }
         const windowRows = Number(db.prepare(windowQuery).get(...windowParams)?.n || 0);
+        walletTransferRowsInWindow = Number(db.prepare(
+          windowQuery.replace('COUNT(*) AS n FROM cash_ledger cl WHERE', `COUNT(*) AS n FROM cash_ledger cl WHERE cl.ref IN ('wallet_transfer', 'wallet_transfer_rollback') AND`)
+        ).get(...windowParams)?.n || 0);
         if (windowRows === 0 && deferredSalesInWindow === 0) {
           console.log('[SHIFT-CLOSE] ⚠️ Rejected: no unstamped drawer rows since the last closing');
           return fail('لا توجد حركات جديدة لتقفيلها منذ آخر تقفيل', 400);
@@ -288,7 +295,7 @@ class ShiftCloseBackend {
     // 🛡️ حماية من التكرار: رفض التقفيل إذا كانت كل القيم صفر
     // (يعني الدرج فاضي ومفيش حركات جديدة) — إلا لو فيه مبيعات آجلة في النافذة
     // ✅ FIX: إضافة clientPaymentsTotal للحماية (لو فيه تحصيلات بس يسمح بالتقفيل)
-    if (salesTotal === 0 && clientPaymentsTotal === 0 && depositsTotal === 0 && withdrawsTotal === 0 && posPurchasesTotal === 0 && safeWithdrawsTotal === 0 && deferredSalesInWindow === 0) {
+    if (salesTotal === 0 && clientPaymentsTotal === 0 && depositsTotal === 0 && withdrawsTotal === 0 && posPurchasesTotal === 0 && safeWithdrawsTotal === 0 && deferredSalesInWindow === 0 && walletTransferRowsInWindow === 0) {
       console.log('[SHIFT-CLOSE] ⚠️ Rejected: All values are zero - nothing to close');
       return fail('لا توجد حركات لتقفيلها - الدرج فارغ', 400);
     }
@@ -377,7 +384,7 @@ class ShiftCloseBackend {
                  pw.type as pw_type
           FROM cash_ledger cl
           LEFT JOIN payment_wallets pw ON cl.wallet_id = pw.id
-          WHERE ${ownBranchOnly('cl')} AND cl.ref = 'wallet_transfer'
+          WHERE ${ownBranchOnly('cl')} AND cl.ref IN ('wallet_transfer', 'wallet_transfer_rollback')
         `;
         let wtParams = [];
         if (userId) {
@@ -849,7 +856,7 @@ class ShiftCloseBackend {
       }
 
       // 2.5 ✅ ترحيل التحويلات الداخلية بين المحافظ
-      // نحسب صافي التحويلات من cash_ledger مباشرة (ref = 'wallet_transfer')
+      // نحسب صافي التحويلات من cash_ledger مباشرة (ref = 'wallet_transfer' + رجوع التحويل 'wallet_transfer_rollback' — 4.3.1)
       {
         let walletTransfersQuery = `
           SELECT cl.wallet_id, cl.kind,
@@ -857,7 +864,7 @@ class ShiftCloseBackend {
                  pw.name as wallet_name, pw.type as pw_type
           FROM cash_ledger cl
           LEFT JOIN payment_wallets pw ON cl.wallet_id = pw.id
-          WHERE ${ownBranchOnly('cl')} AND cl.ref = 'wallet_transfer'
+          WHERE ${ownBranchOnly('cl')} AND cl.ref IN ('wallet_transfer', 'wallet_transfer_rollback')
         `;
         let wtParams = [];
 
