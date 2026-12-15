@@ -375,9 +375,31 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
     ['held-purchases', 'db/held-purchases.js:598 · لا نداء في elos-full/renderer (grep: ثلاثة نداءات قوالب فقط لـ/context و/pay و/cancel) — إنشاء طلب الشراء من الموبايل (createPurchase mobile) والقائمة لعميل خارجي؛ شاشة المعلّقات تقرأ `held-invoices?kind=purchase`'],
     ['held-purchases/detail', 'db/held-purchases.js:604 · لا نداء في elos-full/renderer — تفاصيل طلب الشراء لعميل الموبايل/الخارجي؛ الشاشة تفتحه عبر `held-invoices/:id`؛ المسار في ROUTES مفتاحه held-purchases/detail لأن DYNAMIC يطابقه بـregex'],
   ]);
+  // مسارات 4.3.1 بلا مستهلك في الشجرة الحالية — الشاشة نفسها إضافة 4.3.1.
+  //
+  // المتجر كله جديد في 4.3.1 (store.html + store-requests، دلتا موثّقة)،
+  // وشجرة الـrenderer عندنا نسخة البائع 4.2.0 كما هي — لا شاشة متجر فيها
+  // أصلًا (grep على الشجرة كلها: صفر نداء). المسارات منفَّذة ومثبتة
+  // بمقارنة 4.3.1 (دفعات 11/12)، والمستهلك يأتي مع واجهة S5. حذفها كان
+  // يعني تكافؤًا ناقصًا، وإبقاؤها بلا تصريح كان يعني كودًا لا يمرّ من
+  // هذه البوابة — فتُعلَن هنا بأسمائها، وأي مسار جديد بلا مستهلك يفشل.
+  const VIA_431_UI = new Map([
+    ['store/settings', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store/summary', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store/items', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store/listing', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store/listings-bulk', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store/photos', '4.3.1 store.html غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store-requests', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store-requests/count', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store-requests/candidates', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store-requests/accept', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['store-requests/reject', '4.3.1 store-requests غير موجودة في شجرة 4.2.0 — مستهلك S5'],
+    ['client-returnable-items', '4.3.1 POS bulk-return غير موجود في شجرة 4.2.0 — مستهلك S5'],
+  ]);
   const uncalled = [...known].filter((r) => {
     if (dbFetches.has(r) || dbPaths.has(r)) return false;
-    if (VIA_IPC.has(r) || VIA_TEMPLATE.has(r) || VIA_EXTERNAL.has(r)) return false;
+    if (VIA_IPC.has(r) || VIA_TEMPLATE.has(r) || VIA_EXTERNAL.has(r) || VIA_431_UI.has(r)) return false;
     return true;
   }).sort();
   assert.deepStrictEqual(uncalled, [], `مسارات منفَّذة لا تناديها الشجرة: ${uncalled.join(', ')}`);

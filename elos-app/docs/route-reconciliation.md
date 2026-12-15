@@ -10,10 +10,10 @@
 | البند | العدد |
 |---|---|
 | مسارات تناديها الشجرة | **382** |
-| نسجّلها | **350** |
-| لا نسجّلها | **32** |
+| نسجّلها | **351** |
+| لا نسجّلها | **31** |
 | — لم تُنفَّذ بعد | 0 |
-| — محجوبة على خدمة خارجية | 23 |
+| — محجوبة على خدمة خارجية | 22 |
 | — ليست مسارًا أصلًا (طباعة/تصدير) | 9 |
 | مسارات الإقلاع على elos-db | 46 |
 | منها مسجَّل | 46 |
@@ -80,7 +80,6 @@
 | `api/network/configure` | network-discovery.js | blocked on an external service — network |
 | `api/network/connected-clients` | settings.js | blocked on an external service — network |
 | `api/network/discover` | js/license-screen.js | blocked on an external service — network |
-| `api/network/local-ips` | network-discovery.js | blocked on an external service — network |
 | `api/network/pairing-pin` | settings.js | blocked on an external service — network |
 | `api/network/pairing-pin/regenerate` | settings.js | blocked on an external service — network |
 | `api/network/test-connection` | network-discovery.js | blocked on an external service — network |
@@ -121,6 +120,7 @@
 | `accessory-sale` | pos.js |
 | `account-adjustment-add` | clients.html |
 | `account-adjustment-delete` | clients.html |
+| `api/network/local-ips` | network-discovery.js |
 | `archive-device` | inventory.js |
 | `assets-add` | warehouse-assets.html |
 | `auth/logout` | spa/app.js |
