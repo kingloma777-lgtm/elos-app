@@ -8,7 +8,7 @@
  *     الجهاز + فاتورة الشراء + درج الكاشير (سحب من الخزنة عند العجز)،
  *     المحافظ/البنك، التراجع الكامل (عجز الخزنة + نقاط الفشل)
  *   · الإلغاء (سبب إجباري للديسكتوب) + إشعارات المالك (الطابور/التسليم)
- *   · البوابة: الصلاحيات وأشكال الأخطاء و501 للمسارات غير المنفّذة
+ *   · البوابة: الصلاحيات وأشكال الأخطاء و404 للفعل غير المعروف (501 للمعرّف المجرّد فقط)
  */
 
 const test = require('node:test');
@@ -950,7 +950,7 @@ test('p09 — pay: insufficient_funds ونقاط الفشل (500 pay_failed) ب�
 // ══════════════════════════════════════════════════════════════════
 // p10 — الإلغاء + إشعارات المالك + البوابة (501/403/404)
 // ══════════════════════════════════════════════════════════════════
-test('p10 — cancel (سبب إجباري/موبايل) + إشعارات المالك + البوابة و501', () => run(async (f) => {
+test('p10 — cancel (سبب إجباري/موبايل) + إشعارات المالك + البوابة و404/501', () => run(async (f) => {
   const mk = async (imei, extra = {}) => {
     const r = await f.call('held-purchases', 'POST', validBody(imei, extra));
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
@@ -1057,15 +1057,17 @@ test('p10 — cancel (سبب إجباري/موبايل) + إشعارات الم�
   assert.strictEqual(nullEv, null);
   assert.ok(f.db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'HELD_OWNER_NOTIFY'").get().n >= 3);
 
-  // ── البوابة: مسارات غير منفّذة → 501، أفعال خاطئة → 501 ──
+  // ── البوابة: PATCH على المعرّف المجرّد → 501، وفعل غير معروف/خاطئ → 404 ──
+  // (4.3.1 parity: held-purchases/:id/<action> falls through to
+  // 404 Route not found; only the bare-id wrong method stays 501 stub)
   const patch = await f.call(`held-purchases/${p3.id}`, 'PATCH', { x: 1 });
   assert.strictEqual(patch.status, 501);
   assert.strictEqual(patch.body.code, 'NOT_IMPLEMENTED');
   assert.strictEqual(patch.body.route, `held-purchases/${p3.id}`);
   const unknown = await f.call(`held-purchases/${p3.id}/unknown`, 'POST', {});
-  assert.strictEqual(unknown.status, 501);
-  assert.strictEqual(unknown.body.code, 'NOT_IMPLEMENTED');
+  assert.strictEqual(unknown.status, 404);
+  assert.deepStrictEqual(unknown.body, { error: `Route not found: held-purchases/${p3.id}/unknown` });
   const wrongMethod = await f.call(`held-purchases/${p3.id}/pay`, 'GET');
-  assert.strictEqual(wrongMethod.status, 501);
-  assert.strictEqual(wrongMethod.body.code, 'NOT_IMPLEMENTED');
+  assert.strictEqual(wrongMethod.status, 404);
+  assert.deepStrictEqual(wrongMethod.body, { error: `Route not found: held-purchases/${p3.id}/pay` });
 }));

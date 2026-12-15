@@ -72,7 +72,8 @@ async function fresh(fn) {
     return {
       status: res.status,
       type,
-      body: type.includes('json') ? await res.json() : await res.text(),
+      // QR عندهم content-type يجمع json وsvg معًا — الـsvg أولًا.
+      body: type.includes('svg') ? await res.text() : await res.json(),
     };
   };
 
@@ -119,7 +120,8 @@ test('t-INV-1 تغيير أسعار المخزون: الأثر الحقيقي، 
   assert.match(def.body.from, /^\d{4}-\d{2}-01$/);
 
   const bad = await call('inventory-cost-changes?from=xx&to=yy');
-  assert.strictEqual(bad.status, 200, 'تاريخ غير صالح يسقط على الافتراضي لا 500');
+  assert.strictEqual(bad.status, 400, 'تاريخ غير صالح 400 كما الأصل (dateParam)');
+  assert.match(bad.body.error, /صيغة التاريخ/);
 }));
 
 test('t-INV-2 الأماكن: DISTINCT بعدد الاستخدام، بلا محذوف، وبعزل الفرع', () => fresh(async ({ call, d }) => {

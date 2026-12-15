@@ -170,7 +170,7 @@ test('t-RP-6 قطعة مستخدمة في تذكرة: الحذف 409، والب�
 
   const del = await call(`repair-parts/${id}`, 'DELETE');
   assert.strictEqual(del.status, 409);
-  assert.match(del.body.error, /مستخدمة في تذاكر/);
+  assert.match(del.body.error, /ليها تاريخ \(1 تذكرة، 0 بيع، 0 بند شراء\)/);
   assert.ok(one(d, 'SELECT id FROM repair_parts WHERE id = ?', id), 'لم يُحذف');
 }));
 

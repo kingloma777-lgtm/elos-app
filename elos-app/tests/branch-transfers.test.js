@@ -78,7 +78,9 @@ async function fresh(fn, opts = {}) {
       text: async () => (body === null ? '' : JSON.stringify(body)),
       headers: new Map(as ? [['x-session-id', as]] : []),
     });
-    return { status: res.status, body: await res.json() };
+    const text = await res.text();
+    let parsed; try { parsed = JSON.parse(text); } catch (_) { parsed = { error: text }; }
+    return { status: res.status, body: parsed };
   };
 
   // صفوف فرع آخر تُزرع بـ`applying = 1` — المخرج الرسمي نفسه الذي يستخدمه

@@ -348,8 +348,12 @@ test('t166 — profit-statement: البيان من statement.js، لا نسخة 
     views.useBranch(0);
     const direct = computeStatement(f.app.db, (a) => `1=1`, '2000-01-01', '2999-12-31');
 
-    // (أ) نفس الكائن — لا حساب ثانٍ في المسار
-    assert.deepStrictEqual(body, JSON.parse(JSON.stringify(direct)));
+    // (أ) نفس الكائن — لا حساب ثانٍ في المسار. windows-fix: ردّ
+    // profit-statement عند الأصل بلا gross_margin (يُحسب للوحة فقط)
+    // فالمسار يحذفه من مخرَج البيان — الفرق الوحيد المعلن.
+    const { gross_margin: _gm, ...directRest } = JSON.parse(JSON.stringify(direct));
+    assert.ok(!('gross_margin' in body), 'لا gross_margin في ردّ البيان');
+    assert.deepStrictEqual(body, directRest);
 
     // (ب) الإيراد: ١٧٢٥٠ + ١٢٠ + ٥٢٠٠ + ٢٦٠٠ (تحصيل صيانة) + ٥٠ (عمولة) = ٢٥٢٢٠
     assert.strictEqual(body.total_revenue, 25220);
@@ -818,8 +822,10 @@ test('t177 — inventory/accessories: report_summary وpage وinventory-stats و
     assert.strictEqual(accSummary.status, 200);
     assert.strictEqual(accSummary.body.total, 1);
     assert.strictEqual(accSummary.body.totalQty, 10);
-    assert.strictEqual(accSummary.body.stockValue, 180, '١٠ × ١٨');
-    assert.strictEqual(accSummary.body.capitalCost, 180);
+    // windows-fix: stockValue عند الأصل يبقى 0 (رجل cost_price ميتة)
+    // وcapitalCost وحده يجمع ١٠ × ١٨ — غرابة منقولة حرفيًا.
+    assert.strictEqual(accSummary.body.stockValue, 0, 'stockValue ميت عند الأصل');
+    assert.strictEqual(accSummary.body.capitalCost, 180, '١٠ × ١٨');
     assert.strictEqual(accSummary.body.lowStock, 0, '١٠ > ٥');
     assert.deepStrictEqual(accSummary.body.categoryQty, { كابلات: 10 });
 
@@ -852,7 +858,12 @@ test('t177 — inventory/accessories: report_summary وpage وinventory-stats و
     assert.strictEqual(invStats.body.soldCost, 13000);
     assert.deepStrictEqual(invStats.body.products.map((p) => [p.name, p.qty, p.revenue]),
       [['iPhone 12', 1, 11500], ['iPhone 11', 1, 5750]]);
-    assert.deepStrictEqual(invStats.body.clients, [{ name: 'نقدي', count: 2, total: 17250, lastDate: '' }]);
+    // windows-fix: lastDate تاريخ آخر بيعة فعلي لا '' المخترعة قديمًا
+    assert.strictEqual(invStats.body.clients.length, 1);
+    assert.deepStrictEqual(
+      { name: invStats.body.clients[0].name, count: invStats.body.clients[0].count, total: invStats.body.clients[0].total },
+      { name: 'نقدي', count: 2, total: 17250 });
+    assert.match(invStats.body.clients[0].lastDate, /^\d{4}-\d{2}-\d{2}/, 'lastDate تاريخ حقيقي');
 
     const parts = await f.call('repair-parts?capital_summary=true');
     assert.strictEqual(parts.status, 200);
@@ -909,7 +920,10 @@ test('t178 — vat-report: ثلاثة أنواع ونسبة المرتجع · za
     assert.ok(returned, 'صفّ المرتجع موجود');
     assert.strictEqual(returned.taxable, 0);
     assert.strictEqual(returned.vat, 0);
-    assert.strictEqual(returned.vat_returned, 982.46);
+    // windows-fix: صفوف الفواتير عند الأصل بلا حقل vat_returned —
+    // المرتجع في المجاميع والأنواع فقط (أعلاه وأسفل).
+    assert.ok(!('vat_returned' in returned), 'لا vat_returned على صفّ الفاتورة');
+    assert.strictEqual(vat.body.by_kind.device.vat_returned, 982.46);
 
     // ── (ج) الأنواع واليوم ──
     assert.deepStrictEqual(Object.keys(vat.body.by_kind).sort(), ['accessory', 'device', 'repair_part']);

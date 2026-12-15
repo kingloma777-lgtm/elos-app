@@ -11,7 +11,7 @@
  *   · الختم: `cash_ledger.shift_id` + إغلاق `user_shifts` + `shift_closings`
  *   · حارس الرصيد السالب: وضع الدفعة (منع = تراجع كامل / تحذير = حدث سالب)
  *   · الاحتياطي العكسي (قاعدة بلا دفتر درج) + مسار بلا جلسة + عزل الفرع
- *   · البوابة: الصلاحيات (cash_ledger كتابة) و501 لغير POST
+ *   · البوابة: الصلاحيات (cash_ledger كتابة) و404 لغير POST
  */
 
 const test = require('node:test');
@@ -118,7 +118,7 @@ async function run(fn, opts) {
 
 const count = (f, sql, ...p) => Number(f.db.prepare(sql).get(...p).n || 0);
 
-test('s01 البوابة: صلاحية cash_ledger كتابة · 501 لغير POST · الحراس (درج فارغ)', async () => {
+test('s01 البوابة: صلاحية cash_ledger كتابة · 404 لغير POST · الحراس (درج فارغ)', async () => {
   await run(async (f) => {
     // دور بلا كتابة على دفتر الدرج → 403 من البوابة (شكل {error} بلا error_code)
     const r403 = await f.call('shift-close', 'POST', {}, f.sids.ledgerro);
@@ -126,11 +126,11 @@ test('s01 البوابة: صلاحية cash_ledger كتابة · 501 لغير PO
     assert.ok(r403.body.error);
     assert.strictEqual(r403.body.error_code, undefined);
 
-    // GET shift-close غير مسجَّل → 501 NOT_IMPLEMENTED
-    const r501 = await f.call('shift-close', 'GET', null, f.sids.owner);
-    assert.strictEqual(r501.status, 501);
-    assert.strictEqual(r501.body.code, 'NOT_IMPLEMENTED');
-    assert.strictEqual(r501.body.route, 'shift-close');
+    // GET shift-close: فعل خاطئ على عائلة منفّذة → 404 Route not found
+    // (4.3.1 parity, batch12 — لا 501 NOT_IMPLEMENTED)
+    const r404 = await f.call('shift-close', 'GET', null, f.sids.owner);
+    assert.strictEqual(r404.status, 404);
+    assert.deepStrictEqual(r404.body, { error: 'Route not found: shift-close' });
 
     // قاعدة بلا دفتر درج وبلا أرقام → 400 «الدرج فارغ»
     const r400 = await f.call('shift-close', 'POST', {});

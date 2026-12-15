@@ -37,7 +37,7 @@ const OPERATIONS = Object.freeze([
     output: '{ ips: Array<{ name: string, address: string }> }',
     errors: [],
     evidence: 'db.js:3304 → os.networkInterfaces()',
-    note: 'العملية حساب محلي خالص؛ معناها يبقى كاملًا بلا أي اتصال.',
+    note: 'العملية حساب محلي خالص؛ معناها يبقى كاملًا بلا أي اتصال. منفّذة الآن في `src/main/elos-db.js` (عامة محليًا بـGET لاكتشاف ما قبل الدخول، وHOST_ONLY في `src/net/pairing.js` فلا يقرأها جهاز فرعي عبر LAN).',
   },
   {
     route: 'api/network/current-config',

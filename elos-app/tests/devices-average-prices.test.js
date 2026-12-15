@@ -106,12 +106,14 @@ test('t-AVG-1: توحيد التكلفة والسعر على ثلاثة أجهز
   });
 });
 
-test('t-AVG-2: جهاز مباع في المجموعة ⇒ 400 ولا يُعدَّل أي جهاز', async () => {
+test('t-AVG-2: جهاز مباع في المجموعة ⇒ success:false ولا يُعدَّل أي جهاز', async () => {
   await fresh(async ({ d, call, cost }) => {
     const res = await call('devices/average-prices', 'POST', {
-      device_ids: [21, 24], avg_cost: 1200,
+      device_ids: [21, 24], avg_cost: 1200, avg_price: null,
     });
-    assert.strictEqual(res.status, 400, JSON.stringify(res.body));
+    // 4.3.1: الرفض 200 {success:false} لا 400.
+    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
+    assert.strictEqual(res.body.success, false);
     assert.match(res.body.error, /غير متاح/);
 
     assert.strictEqual(cost(21).purchase_cost, 1000, 'لا تعديل جزئي');
@@ -120,24 +122,27 @@ test('t-AVG-2: جهاز مباع في المجموعة ⇒ 400 ولا يُعدَ
   });
 });
 
-test('t-AVG-3: أقل من جهازين، أو بلا قيمة توحيد ⇒ 400', async () => {
+test('t-AVG-3: أقل من جهازين، أو بلا قيمة توحيد ⇒ success:false', async () => {
   await fresh(async ({ call }) => {
-    const one = await call('devices/average-prices', 'POST', { device_ids: [21], avg_cost: 1200 });
-    assert.strictEqual(one.status, 400);
+    const one = await call('devices/average-prices', 'POST', { device_ids: [21], avg_cost: 1200, avg_price: null });
+    assert.strictEqual(one.status, 200);
+    assert.strictEqual(one.body.success, false);
     assert.match(one.body.error, /جهازين على الأقل/);
 
     const none = await call('devices/average-prices', 'POST', { device_ids: [21, 22], avg_cost: null, avg_price: null });
-    assert.strictEqual(none.status, 400);
+    assert.strictEqual(none.status, 200);
+    assert.strictEqual(none.body.success, false);
     assert.match(none.body.error, /قيمة واحدة على الأقل/);
   });
 });
 
-test('t-AVG-4: معرّف غير موجود ⇒ 400 ولا كتابة', async () => {
+test('t-AVG-4: معرّف غير موجود ⇒ success:false ولا كتابة', async () => {
   await fresh(async ({ d, call, cost }) => {
     const res = await call('devices/average-prices', 'POST', {
-      device_ids: [21, 999], avg_price: 1800,
+      device_ids: [21, 999], avg_cost: null, avg_price: 1800,
     });
-    assert.strictEqual(res.status, 400);
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.success, false);
     assert.match(res.body.error, /غير موجودة/);
     assert.strictEqual(cost(21).expected_price, 1500);
     assert.strictEqual(d.prepare('SELECT COUNT(*) AS n FROM inventory_cost_changes').get().n, 0);
@@ -147,7 +152,7 @@ test('t-AVG-4: معرّف غير موجود ⇒ 400 ولا كتابة', async ()
 test('t-AVG-5: فرع آخر لا يُمسّ — النطاق على فرع الجلسة', async () => {
   await fresh(async ({ call, cost }) => {
     const res = await call('devices/average-prices', 'POST', {
-      device_ids: [21, 25], avg_cost: 1200,
+      device_ids: [21, 25], avg_cost: 1200, avg_price: null,
     });
     // الجهاز 25 موجود لكن في فرع 2 ⇒ الصف يُحدَّث للأول وحده
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
@@ -160,7 +165,7 @@ test('t-AVG-5: فرع آخر لا يُمسّ — النطاق على فرع ال
 test('t-AVG-6: السعر وحده لا يكتب بند إعادة تقييم، والتكلفة وحدها تكتبه', async () => {
   await fresh(async ({ d, call, cost }) => {
     const priceOnly = await call('devices/average-prices', 'POST', {
-      device_ids: [21, 22], avg_price: 1800,
+      device_ids: [21, 22], avg_cost: null, avg_price: 1800,
     });
     assert.strictEqual(priceOnly.status, 200, JSON.stringify(priceOnly.body));
     assert.strictEqual(cost(21).expected_price, 1800);
@@ -169,7 +174,7 @@ test('t-AVG-6: السعر وحده لا يكتب بند إعادة تقييم، 
       'تغيير السعر ليس إعادة تقييم مخزون');
 
     const costOnly = await call('devices/average-prices', 'POST', {
-      device_ids: [21, 22], avg_cost: 1100,
+      device_ids: [21, 22], avg_cost: 1100, avg_price: null,
     });
     assert.strictEqual(costOnly.status, 200, JSON.stringify(costOnly.body));
     assert.strictEqual(d.prepare('SELECT COUNT(*) AS n FROM inventory_cost_changes').get().n, 2);

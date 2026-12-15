@@ -41,6 +41,9 @@ async function fresh(fn) {
   auth.provision();
   auth.createUser({ username: 'owner', password: 'owner-1234', role: 'admin', branchId: 1 });
   auth.createUser({ username: 'cashier', password: 'cashier-1234', role: 'cashier', branchId: 1 });
+  // Unbound HQ admin (branchId 0): branch_scope oversight as in the original.
+  // The bound owner above is clamped to branch 1 (batch19 security).
+  auth.createUser({ username: 'hq', password: 'hq-1234', role: 'admin', branchId: 0 });
   const salesLedger = new SalesLedgerBackend({ db: app, views });
 
   // ── عملاء وموردون ومخزن ──
@@ -108,6 +111,7 @@ async function fresh(fn) {
   const sid = auth.login({ username: 'owner', password: 'owner-1234' }).sessionId;
   const sidCashier = auth.login({ username: 'cashier', password: 'cashier-1234' }).sessionId;
   const sidLimited = auth.login({ username: 'limited', password: 'limited-1234' }).sessionId;
+  const sidHq = auth.login({ username: 'hq', password: 'hq-1234' }).sessionId;
 
   const call = async (route, method = 'GET', body = null, session = sid) => {
     const headers = new Map();
@@ -122,7 +126,7 @@ async function fresh(fn) {
   };
 
   try {
-    return await fn({ app, d, call, sidCashier, sidLimited });
+    return await fn({ app, d, call, sidCashier, sidLimited, sidHq });
   } finally {
     app.close();
     cleanup(dir);
@@ -459,7 +463,7 @@ test('l08 — invoices: تجميع المصادر الثلاثة برقم الف
 // ══════════════════════════════════════════════════════════════════
 
 test('l09 — invoices: فلاتر from/to/search ونطاق الفرع', async () => {
-  await fresh(async ({ call }) => {
+  await fresh(async ({ call, sidHq }) => {
     const range = await call('invoices?from=2026-12-01&to=2026-12-02');
     assert.strictEqual(range.status, 200);
     assert.deepStrictEqual(range.body.map((x) => x.invoice_number), ['INV-101', 'INV-100']);
@@ -483,14 +487,22 @@ test('l09 — invoices: فلاتر from/to/search ونطاق الفرع', async 
     const byClient = await call('invoices?search=' + encodeURIComponent('عميل أول'));
     assert.deepStrictEqual(byClient.body.map((x) => x.invoice_number), ['INV-100']);
 
-    // نطاق الفرع: فرع 2 وحده، ثم الكل
-    const br2 = await call('invoices?branch_scope=2');
+    // نطاق الفرع: المستخدم المربوط بفرع 1 محصور فيه حتى مع branch_scope=2/all
+    // (batch19 security clamp — لا تسريب لفرع آخر)، وإشراف HQ غير المربوط كما الأصل
+    const boundBr2 = await call('invoices?branch_scope=2');
+    assert.deepStrictEqual(boundBr2.body.map((x) => x.invoice_number),
+      ['INV-104', 'INV-102', 'INV-101', 'INV-100', 'INV-105', 'INV-103'],
+      'bound user clamped to own branch, INV-200 not leaked');
+    const boundAll = await call('invoices?branch_scope=all');
+    assert.strictEqual(boundAll.body.length, 6, 'bound user: all does not widen scope');
+
+    const br2 = await call('invoices?branch_scope=2', 'GET', null, sidHq);
     assert.strictEqual(br2.status, 200);
     assert.deepStrictEqual(br2.body.map((x) => x.invoice_number), ['INV-200']);
     assert.strictEqual(br2.body[0].total_amount, 800);
     assert.strictEqual(br2.body[0].customer_name, 'عميل نقدي');
 
-    const all = await call('invoices?branch_scope=all');
+    const all = await call('invoices?branch_scope=all', 'GET', null, sidHq);
     assert.strictEqual(all.body.length, 7);
     assert.deepStrictEqual(all.body.map((x) => x.invoice_number),
       ['INV-104', 'INV-102', 'INV-200', 'INV-101', 'INV-100', 'INV-105', 'INV-103'],

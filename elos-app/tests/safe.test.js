@@ -33,7 +33,7 @@ const { createAuth } = require('../src/main/auth');
 const { createElosDb, ROUTES, ROUTES_METHOD } = require('../src/main/elos-db');
 const { tempDir, dbPaths, cleanup } = require('./helpers');
 
-const VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const VERBS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', '*']; // '*' = مسار بلا فحص فعل عند الأصل (method-agnostic)
 
 async function fresh(fn) {
   const dir = tempDir('elos-safe-');
@@ -366,7 +366,8 @@ test('t-SAFE-11: شكل مفاتيح السجل — كل مفتاح يحمل ف�
   //    والقياس (gap) يعدّه ناقصًا، فيظهر الفرق بين تقريرين لنفس الكود.
   const badMethodKeys = Object.keys(ROUTES_METHOD).filter((k) => {
     const parts = k.split(' ');
-    return parts.length !== 2 || !VERBS.includes(parts[0]) || !parts[1];
+    // '*' مشروع في ROUTES وحده — مفتاح ROUTES_METHOD بفعل حقيقي دائمًا
+    return parts.length !== 2 || !VERBS.includes(parts[0]) || parts[0] === '*' || !parts[1];
   });
   assert.deepStrictEqual(badMethodKeys, [], 'مفاتيح بلا فعل في ROUTES_METHOD');
 

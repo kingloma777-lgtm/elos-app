@@ -94,15 +94,16 @@ test('t-ACC-1 الإضافة: صفّ واحد، باركود في نطاق ال�
   });
   assert.strictEqual(r.status, 200, JSON.stringify(r.body));
   assert.strictEqual(r.body.success, true);
-  assert.strictEqual(r.body.message, 'تمت إضافة الإكسسوار بنجاح');
+  assert.strictEqual(r.body.message, 'تم إضافة "كابل Type-C" بنجاح');
 
   // الباركود الآلي: 500000 ≤ code < 900000 — نطاق الإكسسوار (db.js:26327)
   const code = Number(r.body.short_code);
   assert.ok(code >= 500000 && code < 900000, `short_code=${r.body.short_code} خارج النطاق`);
-  assert.strictEqual(r.body.barcode, r.body.short_code, 'الباركود يأخذ الرقم المختصر');
+  assert.strictEqual(r.body.barcode, undefined, 'الردّ بلا barcode كما الأصل');
 
   const acc = one(d, 'SELECT * FROM accessories WHERE id = ?', r.body.id);
   assert.strictEqual(acc.name, 'كابل Type-C');
+  assert.strictEqual(acc.barcode, r.body.short_code, 'باركود الصفّ يأخذ الرقم المختصر');
   assert.strictEqual(Number(acc.sale_price), 40);
   // الإضافة تكتب كل عمود بما أُرسل (db.js:26353): `sell_price` لم يُرسَل فبقي
   // صفرًا. هذا سلوك الأصل نفسه لا سهو نقل — وt-ACC-3 يُثبت أن التسعير
@@ -158,10 +159,10 @@ test('t-ACC-3 بلا سعر بيع: التسعير التلقائي يملأ ا�
   assert.strictEqual(Number(one(d, 'SELECT sale_price FROM accessories WHERE id = ?', sent.body.id).sale_price), 999);
 }));
 
-test('t-ACC-4 اسم فارغ ⇒ 400، ولا صفّ يُكتب', () => fresh(async ({ call, d }) => {
+test('t-ACC-4 اسم فارغ ⇒ 500 فارغ كما الأصل (Response بلا message)، ولا صفّ يُكتب', () => fresh(async ({ call, d }) => {
   const before = Number(one(d, 'SELECT COUNT(*) AS c FROM accessories').c);
   const r = await call('accessories', 'POST', { name: '   ' });
-  assert.strictEqual(r.status, 400);
+  assert.strictEqual(r.status, 500, JSON.stringify(r.body));
   assert.strictEqual(Number(one(d, 'SELECT COUNT(*) AS c FROM accessories').c), before);
 }));
 
@@ -301,11 +302,16 @@ test('t-ACC-10 توحيد الأسعار: صنفان على الأقل، وقي�
   const a = await call('accessories', 'POST', { name: 'أ', purchase_price: 10, sale_price: 20, quantity: 2 });
   const b = await call('accessories', 'POST', { name: 'ب', purchase_price: 30, sale_price: 40, quantity: 2 });
 
+  // 4.3.1: خطأ التحقق 200 {success:false} (json(obj,400) عندهم يتجاهل الحالة).
   const one_ = await call('accessories/average-prices', 'POST', { item_ids: [a.body.id] });
-  assert.strictEqual(one_.status, 400, 'صنف واحد مرفوض');
+  assert.strictEqual(one_.status, 200, 'صنف واحد مرفوض');
+  assert.strictEqual(one_.body.success, false);
 
-  const none = await call('accessories/average-prices', 'POST', { item_ids: [a.body.id, b.body.id] });
-  assert.strictEqual(none.status, 400, 'بلا قيمة مرفوض');
+  const none = await call('accessories/average-prices', 'POST', {
+    item_ids: [a.body.id, b.body.id], avg_purchase_price: null, avg_sale_price: null,
+  });
+  assert.strictEqual(none.status, 200, 'بلا قيمة مرفوض');
+  assert.strictEqual(none.body.success, false);
 
   const r = await call('accessories/average-prices', 'POST', {
     item_ids: [a.body.id, b.body.id], avg_purchase_price: 25, avg_sale_price: 50,
@@ -341,7 +347,8 @@ test('t-ACC-11 بلا جلسة 401، ودور بلا write 403 قبل أي كت�
 
 test('t-ACC-12 العزل بين الفروع: مخزن فرع آخر لا يُقبل، والصنف يُسجَّل في فرع صاحبه', () => fresh(async ({ call, d, auth }) => {
   auth.createUser({ username: 'tanta', password: 'tanta-1234', role: 'admin', branchId: 2 });
-  const tantaSid = auth.login({ username: 'tanta', password: 'tanta-1234' }).sessionId;
+  // بوابة فرع الجهاز (4.3.1): المربوط بفرع 2 يدخل من جهاز فرعه فقط.
+  const tantaSid = auth.login({ username: 'tanta', password: 'tanta-1234', deviceBranchId: 2 }).sessionId;
   assert.ok(tantaSid, 'دخول مستخدم فرع طنطا');
 
   // يطلب مخزن الرئيسية (1) وهو من فرع 2 ← يُستبدل بمخزن فرعه (2)

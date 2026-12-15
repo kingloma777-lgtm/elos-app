@@ -45,6 +45,7 @@ const { RepairBackend } = require('../backend/repairs');
 const { InventoryBackend } = require('../backend/inventory');
 const { DayBackend } = require('../backend/day');
 const { CHANNELS, registerIpc } = require('./ipc');
+const { registerPrintIpc } = require('./print');
 const { createElosDb } = require('./elos-db');
 const { createViews } = require('./db-views');
 const { createAuth, seedDemoUsers } = require('./auth');
@@ -705,6 +706,9 @@ function registerBridgeIpc() {
     if (!payload || !payload.global || !payload.method) return;
     countHit(payload.global, payload.method, payload.kind === 'implemented' ? 'implemented' : 'stub');
   });
+
+  // ── الطباعة: قائمة الطابعات والطباعة الصامتة (print.js) ─────────
+  registerPrintIpc({ ipcMain, BrowserWindow, app, log: console });
 
   // ── الدخول من شاشتهم ────────────────────────────────────────────
   // `js/login-screen.js:554` ينادي `authBridge.sendLoginAttempt({username,

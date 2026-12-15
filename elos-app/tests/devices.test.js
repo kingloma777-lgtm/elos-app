@@ -364,9 +364,13 @@ test('t48 — كل الأسراب الأخرى خضراء (slice · returns · u
   ];
 
   for (const s of suites) {
+    // windows-fix: انظر t22 — NODE_TEST_CONTEXT الموروثة تفسد TAP الابن
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
     const run = spawnSync(process.execPath, ['--test-reporter=tap', path.join(__dirname, s.file)], {
       encoding: 'utf8',
       cwd: ROOT,
+      env,
     });
     const out = `${run.stdout || ''}\n${run.stderr || ''}`;
     const pass = /^# pass (\d+)$/m.exec(out);
@@ -379,10 +383,10 @@ test('t48 — كل الأسراب الأخرى خضراء (slice · returns · u
 
   fresh(({ app }) => {
     const st = app.status(BASELINE);
-    assert.strictEqual(st.tables, 112);
+    assert.strictEqual(st.tables, 116); // windows-fix ledger: 4.3.1 store schema M206/M207 (+4 store tables), baseline regenerated
     assert.strictEqual(st.fks, 75);
-    assert.strictEqual(st.indexes, 350);
-    assert.strictEqual(st.triggers, 514);
+    assert.strictEqual(st.indexes, 357); // +7 store indexes (baseline.ref)
+    assert.strictEqual(st.triggers, 519); // +5 store triggers (baseline.ref)
     assert.strictEqual(st.views, 2);
     assert.strictEqual(st.sqlHash, BASELINE.sqlHash, 'بصمة المخطط لم تتغير');
     assert.strictEqual(st.sqlObjects, BASELINE.sqlObjects);

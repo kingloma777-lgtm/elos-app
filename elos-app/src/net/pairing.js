@@ -61,6 +61,12 @@ const PAIR_PER_MINUTE = 5;
  * الردّ 403 صريح باسم الحالة، لا 404 مُضلّل.
  */
 const HOST_ONLY = Object.freeze([
+  // عناوين المضيف نفسها: الأصل قصد حصرها بالـloopback (`isLoopbackRequest`)
+  // لكن فحصه ميّت على مسار HTTP (لا `socket` في كائن الطلب ⇒ عنوان فارغ
+  // يُسمح له)، فأي جهاز LAN كان يقرأ طوبولوجيا المضيف. هنا تُحفظ النية
+  // لا الثغرة: المسار عام محليًا عبر `elos-db://` (اكتشاف قبل الدخول)،
+  // وممنوع على جهاز فرعي مقترن عبر LAN — انحراف أمني متعمّد موثّق.
+  'api/network/local-ips',
   'api/network/pairing',
   'api/network/revoke',
   'api/network/block-client',

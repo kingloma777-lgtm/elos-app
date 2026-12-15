@@ -2,17 +2,17 @@
   "_source": "baseline.json",
   "_note": "مُولَّد بـ tools/sync-baseline.js — لا يُحرَّر باليد. القيم من baseline.json المعتمد.",
   "ref": {
-    "tables": 112,
+    "tables": 116,
     "fks": 75,
-    "indexes": 350,
-    "indexesExplicit": 318,
-    "indexesAuto": 32,
-    "triggers": 514,
+    "indexes": 357,
+    "indexesExplicit": 322,
+    "indexesAuto": 35,
+    "triggers": 519,
     "views": 2,
-    "statements": 940,
+    "statements": 953,
     "failures": 0,
     "integrity": "ok",
-    "sqlObjects": 946,
-    "sqlHash": "fbec7703ad7c66d47f0d4c3e71117f029f21153e2375b0133cf8b5181b589a6c"
+    "sqlObjects": 959,
+    "sqlHash": "d00079347733b8a8319b804400ce8cdca0b3c1aa66ada544216a00f5176f8b8c"
   }
 }

@@ -244,3 +244,7 @@ require('./temp-cleanup.test');
 
 // انحدار التكافؤ — دفعات 5..19 + E2E مقابل 4.3.1: سلوكيات وعزل فروع
 require('./parity-regression.test');
+
+// الطباعة — printBridge المرحلة A: قائمة الطابعات والطباعة الصامتة ببدائل Electron
+require('./print.test');
+require('./local-ips.test'); // windows-fix: api/network/local-ips

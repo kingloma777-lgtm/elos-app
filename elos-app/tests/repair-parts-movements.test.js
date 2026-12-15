@@ -335,11 +335,16 @@ test('t-RPM-9 توحيد الأسعار: قطعتان على الأقل، وال
   const a = await seedPart(call, { name: 'أ', unit_cost: 100, sell_price: 150, qty: 2 });
   const b = await seedPart(call, { name: 'ب', unit_cost: 120, sell_price: 170, qty: 2 });
 
+  // 4.3.1: خطأ التحقق 200 {success:false} لا 400.
   const short = await call('repair-parts/average-prices', 'POST', { item_ids: [a], avg_purchase_price: 110 });
-  assert.strictEqual(short.status, 400, 'قطعة واحدة ليست توحيدًا');
+  assert.strictEqual(short.status, 200, 'قطعة واحدة ليست توحيدًا');
+  assert.strictEqual(short.body.success, false);
 
-  const none = await call('repair-parts/average-prices', 'POST', { item_ids: [a, b] });
-  assert.strictEqual(none.status, 400, 'بلا قيمة لا شيء يُوحَّد');
+  const none = await call('repair-parts/average-prices', 'POST', {
+    item_ids: [a, b], avg_purchase_price: null, avg_sale_price: null,
+  });
+  assert.strictEqual(none.status, 200, 'بلا قيمة لا شيء يُوحَّد');
+  assert.strictEqual(none.body.success, false);
 
   const r = await call('repair-parts/average-prices', 'POST', {
     item_ids: [a, b], avg_purchase_price: 110, avg_sale_price: 160,
