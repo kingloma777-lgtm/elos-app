@@ -184,6 +184,23 @@ function serveRenderer() {
       });
     }
 
+    // ── مكتبة QR المحلية: مسار محجوز، ملفها في src/assets/vendor ──
+    // `settings.html:2220` و`employees.js:4787` يطلبان qrcode-generator
+    // 1.4.4 من CDN؛ لا نعدّل ملفيهما ولا نسمح بالشبكة — الاعتراض في
+    // blockNetwork يحوّل الطلب إلى هنا، والمصدر قرص لا إنترنت.
+    if (url.hostname === 'elos' && url.pathname === '/__qrcode-generator-1.4.4.js') {
+      try {
+        const body = await fs.promises.readFile(
+          path.join(ASSETS_DIR, 'vendor', 'qrcode-generator-1.4.4', 'qrcode.js')
+        );
+        return new Response(body, {
+          headers: { 'content-type': 'text/javascript; charset=utf-8', ...NO_STORE },
+        });
+      } catch (_err) {
+        return new Response('not found', { status: 404 });
+      }
+    }
+
     // الخطوط تُطلب من نفس أصل الصفحة (`app://elos/assets/…`) لأن Chromium
     // يرفض طلبات الخطوط عبر أصلين مختلفين مع المخططات المخصصة — رأس CORS
     // وحده لا يكفي. المسار القديم `app://assets/…` يبقى مقبولًا لمن يطلبه.
@@ -639,9 +656,10 @@ function createWindow(showWindow = true) {
 }
 
 /**
- * لا شبكة. كل http/https/ws يُلغى على مستوى الجلسة، باستثناء واحد:
- * ورقة خطوط Google — تُعترض وتُخدَم من القرص (src/assets/fonts) بدل أن
- * تخرج. ولو تعذّر الاعتراض يبقى الإلغاء قائمًا: الشاشة تعمل بخط النظام.
+ * لا شبكة. كل http/https/ws يُلغى على مستوى الجلسة، باستثناءين:
+ * ورقة خطوط Google ومكتبة qrcode-generator — تُعترضان وتُخدَمان من
+ * القرص (src/assets) بدل أن تخرجا. ولو تعذّر الاعتراض يبقى الإلغاء
+ * قائمًا: الشاشة تعمل بخط النظام وبلا رمز QR.
  */
 function blockNetwork() {
   session.defaultSession.webRequest.onBeforeRequest(
@@ -654,6 +672,12 @@ function blockNetwork() {
       // ── ورقة الخطوط: تُعترض إلى القرص بدل أن تخرج ──
       if (host === 'fonts.googleapis.com' && /\/css2?/.test(details.url)) {
         return callback({ redirectURL: `${APP_ORIGIN}/__fonts.css` });
+      }
+
+      // ── مكتبة QR: نفس الاعتراض — مضيف ومسار بعينهما، لا CDN عام ──
+      if (host === 'cdn.jsdelivr.net'
+        && url.pathname === '/npm/qrcode-generator@1.4.4/qrcode.min.js') {
+        return callback({ redirectURL: `${APP_ORIGIN}/__qrcode-generator-1.4.4.js` });
       }
 
       // ── خادمهم المحلي: `app.html:1846` يحوّل كل `elos-db://x` إلى

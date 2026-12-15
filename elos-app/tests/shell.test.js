@@ -219,7 +219,16 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
   assert.strictEqual(EXTERNAL_IN_NET.test('const base = `http://${req.headers.host}`'), false, 'قالب مقبول');
   assert.strictEqual(EXTERNAL_IN_NET.test("fetch('https://evil.example/x')"), true, 'مضيف خارجي مرفوض');
 
-  const ours = walk(SRC).filter((f) => !rel(f).startsWith('src/renderer/'));
+  // استثناء ثانٍ أضيق: مكتبة qrcode-generator المورّدة بايتًا ببايت تحت
+  // src/assets/vendor (بصمتها مثبّتة في qr-vendor.test.js) — ليست كودنا،
+  // ورابطها الوحيد غير المعلَّق هو xmlns الخاص بـSVG، لا طلب شبكة.
+  const QR_VENDOR = 'src/assets/vendor/qrcode-generator-1.4.4/qrcode.js';
+  const qrVendorLines = fs.readFileSync(path.join(SRC, 'assets', 'vendor', 'qrcode-generator-1.4.4', 'qrcode.js'), 'utf8')
+    .split('\n').filter((line) => !isComment(line) && probe(line));
+  assert.strictEqual(qrVendorLines.length, 1, `روابط المكتبة المورّدة: ${qrVendorLines.length}`);
+  assert.ok(qrVendorLines[0].includes('xmlns="http://www.w3.org/2000/svg"'), 'الرابط الوحيد هو xmlns');
+
+  const ours = walk(SRC).filter((f) => !rel(f).startsWith('src/renderer/') && rel(f) !== QR_VENDOR);
   assert.ok(ours.length > 10, `ملفاتنا: ${ours.length}`);
 
   const problems = [];
@@ -612,5 +621,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٦ (الجولة 17: نقطة البيع — pos-checkout) = 749.
   // + ٥ (الجولة 18: بيع قطعة الغيار من POS — repair-part-sale مع البيع للمورد) = 754.
   // + ١ (الجولة 19: t-FONT — تحميل الخطوط من نفس الأصل بلا CORS) = 755.
-  assert.strictEqual(count, 755, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٣ (t-QR: مكتبة QR مورّدة محليًا) + ١ (تنظيف المجلدات المؤقتة) = 759.
+  assert.strictEqual(count, 759, `عدد الاختبارات تغيّر: ${count}`);
 });
