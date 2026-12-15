@@ -1,3 +1,44 @@
+<%
+  // Everything below reads only what src/routes/operator.js already passes
+  // (stats, pendingPayments, expiring, newLeads, hub, planLabel). Guards keep
+  // the page rendering even if a field is missing — values fall back to 0/—.
+  const s = locals.stats || {};
+  const num = function (v) { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const pending = Array.isArray(locals.pendingPayments) ? pendingPayments : [];
+  const expiringList = Array.isArray(locals.expiring) ? expiring : [];
+  const leadsList = Array.isArray(locals.newLeads) ? newLeads : [];
+  const hubInfo = locals.hub || {};
+  const isOwner = locals.operator && operator.role === 'owner';
+
+  const annual = num(s.annual_active);
+  const lifetime = num(s.lifetime_active);
+  const trial = num(s.trial_active);
+  const expired = num(s.licences_expired);
+  const licenceTotal = annual + lifetime + trial + expired;
+  const pct = function (part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; };
+
+  // Donut geometry (r=42 → circumference ≈ 263.9). Segment lengths/offsets are
+  // SVG attributes, not inline styles, so the CSP stays untouched.
+  const CIRC = 263.9;
+  const segments = [
+    { label: 'سنوي ساري', value: annual, cls: 'seg-annual' },
+    { label: 'مدى الحياة', value: lifetime, cls: 'seg-lifetime' },
+    { label: 'تجربة شغّالة', value: trial, cls: 'seg-trial' },
+    { label: 'منتهي', value: expired, cls: 'seg-expired' },
+  ];
+  let segOffset = 0;
+  segments.forEach(function (seg) {
+    seg.len = licenceTotal > 0 ? (seg.value / licenceTotal) * CIRC : 0;
+    seg.offset = -segOffset;
+    segOffset += seg.len;
+  });
+
+  const attention = [];
+  if (num(s.payments_pending) > 0) attention.push({ n: num(s.payments_pending), text: 'دفعة مستنية التأكيد', href: '/op/payments?state=pending' });
+  if (num(s.expiring_30) > 0) attention.push({ n: num(s.expiring_30), text: 'ترخيص بينتهي خلال ٣٠ يوم', href: '/op/licences?expiring=30' });
+  if (num(s.leads_new) > 0) attention.push({ n: num(s.leads_new), text: 'طلب تجربة جديد', href: '/op/leads?state=new' });
+  if (num(s.suspended_accounts) > 0) attention.push({ n: num(s.suspended_accounts), text: 'حساب موقوف', href: '/op/accounts?status=suspended' });
+%>
 <%- include('../partials/panel-head', {
   title: 'الرئيسية',
   homeHref: '/op',
@@ -10,41 +51,141 @@
     <h1>الرئيسية</h1>
     <div class="sub">حالة تيمو دلوقتي: حسابات، تراخيص، دفعات مستنية، وطلبات جديدة.</div>
   </div>
-  <% if (operator.role === 'owner') { %>
+  <% if (isOwner) { %>
   <a class="btn" href="/op/accounts/new">حساب جديد</a>
   <% } %>
 </div>
 
 <% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
 
-<div class="stats">
-  <div class="stat stat-gold"><div class="k">الحسابات</div><div class="v"><%= stats.accounts %></div><div class="muted"><%= stats.branches %> فرع<%= stats.suspended_accounts ? ' · ' + stats.suspended_accounts + ' موقوف' : '' %></div></div>
-  <div class="stat"><div class="k">تراخيص سارية</div><div class="v"><%= Number(stats.annual_active) + Number(stats.lifetime_active) %></div><div class="muted"><%= stats.annual_active %> سنوي · <%= stats.lifetime_active %> مدى الحياة</div></div>
-  <div class="stat"><div class="k">تجارب شغّالة</div><div class="v"><%= stats.trial_active %></div><div class="muted"><%= stats.licences_expired %> ترخيص منتهي</div></div>
-  <div class="stat"><div class="k">بينتهي خلال ٣٠ يوم</div><div class="v"><%= stats.expiring_30 %></div><div class="muted"><a href="/op/licences?expiring=30">شوفهم</a></div></div>
-  <div class="stat stat-gold"><div class="k">إيراد مؤكد</div><div class="v"><%= helpers.money(stats.revenue_confirmed) %> <small>ج.م</small></div><div class="muted">الشهر ده: <%= helpers.money(stats.revenue_month) %> ج.م</div></div>
-  <div class="stat"><div class="k">دفعات قيد المراجعة</div><div class="v"><%= stats.payments_pending %></div><div class="muted"><a href="/op/payments?state=pending">راجعها</a></div></div>
-  <div class="stat"><div class="k">طلبات جديدة</div><div class="v"><%= stats.leads_new %></div><div class="muted">من <%= stats.leads_total %> طلب · <a href="/op/leads?state=new">افتح</a></div></div>
-  <div class="stat">
-    <div class="k">النسخ الاحتياطية السحابية</div>
-    <% if (hub.backups) { %>
-    <div class="v"><%= hub.backups.count %></div>
-    <div class="muted"><%= hub.backups.latest ? 'آخر نسخة ' + helpers.dateTime(hub.backups.latest) : '—' %><%= hub.health ? ' · ' + hub.health.branches + ' فرع متصل' : '' %></div>
+<% if (attention.length) { %>
+<section class="attention" aria-label="محتاج انتباهك">
+  <strong>محتاج انتباهك:</strong>
+  <% attention.forEach(function (a) { %>
+  <a class="attention-chip" href="<%= a.href %>"><b><%= a.n %></b> <%= a.text %></a>
+  <% }); %>
+</section>
+<% } else { %>
+<div class="alert alert-ok">مفيش حاجة مستنية دلوقتي: لا دفعات قيد المراجعة، ولا تراخيص قربت تنتهي، ولا طلبات جديدة.</div>
+<% } %>
+
+<div class="stats kpi-grid">
+  <div class="stat stat-gold kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'users' }) %></span>الحسابات</div>
+    <div class="v"><%= num(s.accounts) %></div>
+    <div class="muted"><%= num(s.branches) %> فرع<%= num(s.suspended_accounts) ? ' · ' + num(s.suspended_accounts) + ' موقوف' : '' %></div>
+    <div class="kpi-hint"><a href="/op/accounts">كل حسابات المحلات</a></div>
+  </div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>تراخيص سارية</div>
+    <div class="v"><%= annual + lifetime %></div>
+    <div class="muted"><%= annual %> سنوي · <%= lifetime %> مدى الحياة</div>
+    <div class="kpi-hint"><a href="/op/licences">إدارة التراخيص</a></div>
+  </div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'phone' }) %></span>تجارب شغّالة</div>
+    <div class="v"><%= trial %></div>
+    <div class="muted"><%= expired %> ترخيص منتهي</div>
+    <div class="kpi-hint">تابع التجربة قبل ما تخلص عشان تتحول لاشتراك.</div>
+  </div>
+  <div class="stat kpi<%= num(s.expiring_30) ? ' kpi-warn' : '' %>">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>بينتهي خلال ٣٠ يوم</div>
+    <div class="v"><%= num(s.expiring_30) %></div>
+    <div class="muted"><a href="/op/licences?expiring=30">شوفهم وكلّمهم واتساب</a></div>
+    <div class="kpi-hint">التجديد المبكر بيمنع توقف الفرع.</div>
+  </div>
+  <div class="stat stat-gold kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'chart' }) %></span>إيراد مؤكد</div>
+    <div class="v"><%= helpers.money(num(s.revenue_confirmed)) %> <small>ج.م</small></div>
+    <div class="muted">الشهر ده: <%= helpers.money(num(s.revenue_month)) %> ج.م</div>
+    <div class="kpi-hint">دفعات مؤكدة بس — المعلّقة والمستردة مش محسوبة.</div>
+  </div>
+  <div class="stat kpi<%= num(s.payments_pending) ? ' kpi-warn' : '' %>">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'register' }) %></span>دفعات قيد المراجعة</div>
+    <div class="v"><%= num(s.payments_pending) %></div>
+    <div class="muted"><a href="/op/payments?state=pending">راجعها وأكّدها</a></div>
+    <div class="kpi-hint">التأكيد بيطبّق الخطة على الترخيص فورًا.</div>
+  </div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'phone' }) %></span>طلبات جديدة</div>
+    <div class="v"><%= num(s.leads_new) %></div>
+    <div class="muted">من <%= num(s.leads_total) %> طلب · <a href="/op/leads?state=new">افتح</a></div>
+    <div class="kpi-hint">الرد السريع على واتساب بيزوّد التحويل.</div>
+  </div>
+  <div class="stat kpi">
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>النسخ الاحتياطية السحابية</div>
+    <% if (hubInfo.backups) { %>
+    <div class="v"><%= hubInfo.backups.count %></div>
+    <div class="muted"><%= hubInfo.backups.latest ? 'آخر نسخة ' + helpers.dateTime(hubInfo.backups.latest) : '—' %><%= hubInfo.health ? ' · ' + hubInfo.health.branches + ' فرع متصل' : '' %></div>
     <% } else { %>
     <div class="v">—</div><div class="muted">الهب مش مفعّل على السيرفر ده</div>
     <% } %>
+    <div class="kpi-hint"><a href="/op/diagnostics">تشخيص النظام</a></div>
   </div>
 </div>
 
+<section class="section-card charts-card" aria-label="مؤشرات سريعة">
+  <h2><span>مؤشرات سريعة</span><small class="help-hint">نسب محسوبة من نفس أرقام البطاقات فوق — مفيش بيانات إضافية.</small></h2>
+  <div class="charts">
+    <figure class="chart">
+      <figcaption>توزيع التراخيص (<%= licenceTotal %>)</figcaption>
+      <% if (licenceTotal > 0) { %>
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 100 100" role="img" aria-label="سنوي <%= annual %>، مدى الحياة <%= lifetime %>، تجارب <%= trial %>، منتهي <%= expired %>">
+          <circle class="donut-track" cx="50" cy="50" r="42" />
+          <% segments.forEach(function (seg) { if (seg.len > 0) { %>
+          <circle class="donut-seg <%= seg.cls %>" cx="50" cy="50" r="42"
+            stroke-dasharray="<%= seg.len.toFixed(2) %> <%= (CIRC - seg.len).toFixed(2) %>"
+            stroke-dashoffset="<%= seg.offset.toFixed(2) %>" />
+          <% } }); %>
+          <text class="donut-center" x="50" y="48"><%= annual + lifetime + trial %></text>
+          <text class="donut-sub" x="50" y="60">شغّال</text>
+        </svg>
+        <ul class="chart-legend">
+          <% segments.forEach(function (seg) { %>
+          <li><span class="legend-dot <%= seg.cls %>"></span><%= seg.label %>: <b><%= seg.value %></b> <small>(<%= pct(seg.value, licenceTotal) %>٪)</small></li>
+          <% }); %>
+        </ul>
+      </div>
+      <% } else { %>
+      <div class="empty-state"><strong>لسه مفيش تراخيص</strong><small>أول ما يتعمل حساب وترخيص، التوزيع هيظهر هنا.</small></div>
+      <% } %>
+    </figure>
+
+    <figure class="chart">
+      <figcaption>نسب تستحق المتابعة</figcaption>
+      <ul class="bar-list">
+        <li>
+          <div class="bar-head"><span>إيراد الشهر من إجمالي الإيراد المؤكد</span><b><%= pct(num(s.revenue_month), num(s.revenue_confirmed)) %>٪</b></div>
+          <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= pct(num(s.revenue_month), num(s.revenue_confirmed)) %> بالمئة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill bar-gold" x="0" y="0" width="<%= pct(num(s.revenue_month), num(s.revenue_confirmed)) %>" height="8" rx="4" /></svg>
+        </li>
+        <li>
+          <div class="bar-head"><span>طلبات جديدة من كل الطلبات</span><b><%= pct(num(s.leads_new), num(s.leads_total)) %>٪</b></div>
+          <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= pct(num(s.leads_new), num(s.leads_total)) %> بالمئة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill" x="0" y="0" width="<%= pct(num(s.leads_new), num(s.leads_total)) %>" height="8" rx="4" /></svg>
+        </li>
+        <li>
+          <div class="bar-head"><span>حسابات موقوفة من كل الحسابات</span><b><%= pct(num(s.suspended_accounts), num(s.accounts)) %>٪</b></div>
+          <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= pct(num(s.suspended_accounts), num(s.accounts)) %> بالمئة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill bar-danger" x="0" y="0" width="<%= pct(num(s.suspended_accounts), num(s.accounts)) %>" height="8" rx="4" /></svg>
+        </li>
+        <li>
+          <div class="bar-head"><span>تراخيص بتنتهي قريب من السارية والتجارب</span><b><%= pct(num(s.expiring_30), annual + lifetime + trial) %>٪</b></div>
+          <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= pct(num(s.expiring_30), annual + lifetime + trial) %> بالمئة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill bar-warn" x="0" y="0" width="<%= pct(num(s.expiring_30), annual + lifetime + trial) %>" height="8" rx="4" /></svg>
+        </li>
+      </ul>
+      <p class="help-hint">لو النسب دي صفر عشان لسه مفيش بيانات، ده طبيعي في البداية.</p>
+    </figure>
+  </div>
+</section>
+
 <div class="split">
   <div class="stack">
-    <section class="section-card">
+    <section class="section-card" id="pending-payments">
       <h2><span>دفعات مستنية التأكيد</span><small><a href="/op/payments?state=pending">الكل</a></small></h2>
       <div class="table-wrap">
-        <table>
+        <table data-search-placeholder="ابحث باسم المحل أو المرجع…">
           <thead><tr><th>المحل</th><th class="num">المبلغ</th><th>الخطة</th><th>المرجع</th><th>وصلت</th><th></th></tr></thead>
           <tbody>
-            <% pendingPayments.forEach(function (p) { %>
+            <% pending.forEach(function (p) { %>
             <tr>
               <td><a href="/op/accounts/<%= p.account_id %>"><%= p.shop_name %></a></td>
               <td class="num"><%= helpers.money(p.amount_egp) %></td>
@@ -52,17 +193,17 @@
               <td class="mono"><%= p.reference %></td>
               <td class="nowrap"><%= helpers.dateOnly(p.received_at) %></td>
               <td>
-                <% if (operator.role === 'owner') { %>
+                <% if (isOwner) { %>
                 <form method="post" action="/op/payments/<%= p.id %>/confirm">
                   <input type="hidden" name="_csrf" value="<%= csrf %>" />
                   <input type="hidden" name="back" value="/op" />
                   <button class="btn btn-sm" type="submit">تأكيد وتطبيق</button>
                 </form>
-                <% } else { %><span class="text-soft">للمالك</span><% } %>
+                <% } else { %><span class="text-soft" title="تأكيد الدفعات صلاحية المالك فقط">للمالك</span><% } %>
               </td>
             </tr>
             <% }); %>
-            <% if (!pendingPayments.length) { %><tr><td colspan="6" class="text-soft">مفيش دفعات مستنية.</td></tr><% } %>
+            <% if (!pending.length) { %><tr><td colspan="6"><span class="empty-state"><strong>مفيش دفعات مستنية</strong><small>أي دفعة جديدة هتظهر هنا لحد ما تتأكد وتتطبق على الترخيص.</small></span></td></tr><% } %>
           </tbody>
         </table>
       </div>
@@ -72,10 +213,10 @@
     <section class="section-card">
       <h2><span>تراخيص قربت تنتهي</span><small><a href="/op/licences?expiring=30">الكل</a></small></h2>
       <div class="table-wrap">
-        <table>
+        <table data-search-placeholder="ابحث باسم المحل أو الفرع…">
           <thead><tr><th>المحل / الفرع</th><th>الخطة</th><th>الانتهاء</th><th></th></tr></thead>
           <tbody>
-            <% expiring.forEach(function (l) { %>
+            <% expiringList.forEach(function (l) { %>
             <tr>
               <td><a href="/op/accounts/<%= l.account_id %>"><%= l.shop_name %></a><div class="muted"><%= l.branch_name %></div></td>
               <td><%= prices.plans[l.plan] ? prices.plans[l.plan].label_ar : l.plan %></td>
@@ -83,7 +224,7 @@
               <td><a class="btn btn-sm btn-ghost" href="<%= helpers.waLink(l.whatsapp, 'أهلًا ' + l.shop_name + '، ترخيص تيمو قرب ينتهي (' + helpers.dateOnly(l.expires_at) + '). تحب نجدد؟') %>" rel="noopener">واتساب</a></td>
             </tr>
             <% }); %>
-            <% if (!expiring.length) { %><tr><td colspan="4" class="text-soft">مفيش تراخيص بتنتهي خلال ٣٠ يوم.</td></tr><% } %>
+            <% if (!expiringList.length) { %><tr><td colspan="4"><span class="empty-state"><strong>مفيش تراخيص بتنتهي خلال ٣٠ يوم</strong><small>لما ترخيص يقرب ينتهي هيظهر هنا مع زر واتساب جاهز.</small></span></td></tr><% } %>
           </tbody>
         </table>
       </div>
@@ -94,17 +235,17 @@
     <section class="section-card">
       <h2><span>طلبات جديدة</span><small><a href="/op/leads?state=new">الكل</a></small></h2>
       <div class="table-wrap">
-        <table>
+        <table data-search-placeholder="ابحث باسم المحل أو المحافظة…">
           <thead><tr><th>المحل</th><th>الواتساب</th><th>وصل</th></tr></thead>
           <tbody>
-            <% newLeads.forEach(function (l) { %>
+            <% leadsList.forEach(function (l) { %>
             <tr>
               <td><%= l.shop_name %><div class="muted"><%= l.governorate || '' %></div></td>
               <td><a class="mono" href="<%= helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو') %>" rel="noopener"><%= l.whatsapp %></a></td>
               <td class="nowrap"><%= helpers.dateOnly(l.created_at) %></td>
             </tr>
             <% }); %>
-            <% if (!newLeads.length) { %><tr><td colspan="3" class="text-soft">مفيش طلبات جديدة.</td></tr><% } %>
+            <% if (!leadsList.length) { %><tr><td colspan="3"><span class="empty-state"><strong>مفيش طلبات جديدة</strong><small>طلبات التجربة من صفحة الموقع هتوصل هنا أول بأول.</small></span></td></tr><% } %>
           </tbody>
         </table>
       </div>
@@ -113,18 +254,19 @@
     <section class="section-card">
       <h2><span>روابط سريعة</span></h2>
       <div class="quick-links">
-        <a href="/op/accounts">الحسابات</a>
+        <a href="/op/accounts">حسابات المحلات</a>
         <a href="/op/payments">الدفعات</a>
         <a href="/op/licences">التراخيص والتجارب</a>
-        <a href="/op/leads">الطلبات</a>
-        <a href="/op/content">تحرير الصفحة</a>
-        <a href="/op/releases">النسخ</a>
-        <% if (operator.role === 'owner') { %>
+        <a href="/op/leads">طلبات التجربة</a>
+        <a href="/op/content">تحرير صفحة الموقع</a>
+        <a href="/op/releases">نسخ البرنامج</a>
+        <% if (isOwner) { %>
         <a href="/op/audit">سجل الحركات</a>
         <a href="/op/operators">المشغّلون والأدوار</a>
-        <a href="/op/diagnostics">التشخيص</a>
+        <a href="/op/diagnostics">تشخيص النظام</a>
         <% } %>
       </div>
+      <p class="help-hint">نصيحة: في أي جدول طويل اضغط «/» للبحث بسرعة في الصفوف المعروضة.</p>
     </section>
   </div>
 </div>

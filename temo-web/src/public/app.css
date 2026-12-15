@@ -1301,3 +1301,241 @@ td.actions-cell .inline-form select {
     padding: 0;
   }
 }
+
+/* ---------- dashboard UX: grouped nav, KPI cards, charts, table tools ----------
+   Same Temo identity: ink-teal #0a1215 sidebar, cream paper #f6f2ea,
+   gold #d7a13c for attention/money only. No inline styles anywhere —
+   chart geometry rides on SVG attributes, colours on classes below. */
+.skip-link {
+  position: absolute;
+  inset-block-start: -4rem;
+  inset-inline-start: 1rem;
+  z-index: 50;
+  background: #0a1215;
+  color: #f6f2ea;
+  padding: 0.5rem 1rem;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  transition: inset-block-start 0.15s ease;
+}
+.skip-link:focus { inset-block-start: 0; text-decoration: none; }
+
+.panel-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #d7a13c;
+  border: 1px solid rgba(215, 161, 60, 0.5);
+  border-radius: 999px;
+  padding: 0.05rem 0.5rem;
+  white-space: nowrap;
+}
+.nav-group {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #7e8f97;
+  padding: 0.85rem 0.7rem 0.25rem;
+}
+.nav-group:first-child { padding-block-start: 0.15rem; }
+.panel-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.nav-icon { display: inline-grid; place-items: center; flex: none; }
+.nav-icon svg {
+  width: 17px; height: 17px;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  opacity: 0.85;
+}
+.panel-nav a.is-active .nav-icon svg { opacity: 1; color: #d7a13c; }
+.panel-nav a:focus-visible,
+.quick-links a:focus-visible,
+.attention-chip:focus-visible {
+  outline: 2px solid #d7a13c;
+  outline-offset: 2px;
+}
+.who-name { color: #cfd8dc; font-weight: 600; overflow-wrap: anywhere; }
+.who-hint { font-size: 0.74rem; color: #71838c; line-height: 1.6; }
+
+.panel-foot {
+  margin-block-start: 2rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.2rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+}
+.panel-foot-hint { flex: 1 1 16rem; }
+
+.help-hint {
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+  margin-block: 0.4rem 0.8rem;
+}
+.section-card > h2 .help-hint { margin: 0; font-weight: 500; }
+.text-warn { color: var(--warn); font-weight: 700; }
+
+/* attention strip (operator home) */
+.attention {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  background: var(--warn-tint);
+  border: 1px solid #ecdcb6;
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1rem;
+  margin-block-end: 1rem;
+  font-size: 0.9rem;
+  color: var(--warn);
+}
+.attention-chip {
+  background: #fff;
+  border: 1px solid rgba(215, 161, 60, 0.55);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.18rem 0.75rem;
+  font-size: 0.86rem;
+}
+.attention-chip b { color: #8d6415; font-variant-numeric: tabular-nums; }
+.attention-chip:hover { border-color: #d7a13c; text-decoration: none; }
+
+/* KPI cards */
+.kpi .k {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.kpi-icon { display: inline-grid; place-items: center; color: var(--accent); }
+.kpi-icon svg {
+  width: 15px; height: 15px;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.stat-gold .kpi-icon { color: #a97c28; }
+.kpi-warn { border-color: rgba(215, 161, 60, 0.7); background: linear-gradient(180deg, #fdf6e3, #fff); }
+.kpi-warn .v { color: #8d6415; }
+.kpi-hint { font-size: 0.78rem; color: var(--ink-faint); margin-block-start: 0.25rem; line-height: 1.6; }
+.kpi .bar { margin-block-start: 0.45rem; }
+
+/* charts */
+.charts-card { margin-block-end: 1rem; }
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1.6rem;
+  align-items: start;
+}
+.chart { margin: 0; min-width: 0; }
+.chart figcaption { font-weight: 700; font-size: 0.92rem; margin-block-end: 0.7rem; }
+.donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.donut { width: 132px; height: 132px; flex: none; transform: rotate(-90deg); }
+.donut-track { fill: none; stroke: var(--line-soft); stroke-width: 13; }
+.donut-seg { fill: none; stroke-width: 13; }
+.seg-annual { stroke: #0e5a55; }
+.seg-lifetime { stroke: #d7a13c; }
+.seg-trial { stroke: #8fb8b2; }
+.seg-expired { stroke: #c9bda6; }
+.donut-center {
+  font-size: 1.35rem; font-weight: 800; fill: var(--ink);
+  text-anchor: middle; transform: rotate(90deg); transform-origin: 50px 50px;
+}
+.donut-sub {
+  font-size: 0.55rem; fill: var(--ink-faint);
+  text-anchor: middle; transform: rotate(90deg); transform-origin: 50px 50px;
+}
+.chart-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; font-size: 0.88rem; }
+.chart-legend b { font-variant-numeric: tabular-nums; }
+.legend-dot {
+  display: inline-block;
+  width: 0.65rem; height: 0.65rem;
+  border-radius: 3px;
+  margin-inline-end: 0.45rem;
+  background: var(--line);
+}
+.legend-dot.seg-annual { background: #0e5a55; }
+.legend-dot.seg-lifetime { background: #d7a13c; }
+.legend-dot.seg-trial { background: #8fb8b2; }
+.legend-dot.seg-expired { background: #c9bda6; }
+
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.85rem; }
+.bar-head {
+  display: flex; justify-content: space-between; gap: 1rem;
+  font-size: 0.86rem; color: var(--ink-soft); margin-block-end: 0.25rem;
+}
+.bar-head b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bar { display: block; width: 100%; height: 8px; }
+.bar-track { fill: var(--line-soft); }
+.bar-fill { fill: #0e5a55; }
+.bar-gold { fill: #d7a13c; }
+.bar-warn { fill: #c98a2d; }
+.bar-danger { fill: #b0655a; }
+
+/* empty states (server-rendered and JS no-match share the look) */
+.empty-state {
+  display: grid;
+  gap: 0.15rem;
+  justify-items: center;
+  text-align: center;
+  padding: 1.1rem 1rem;
+  color: var(--ink-soft);
+}
+.empty-state strong { color: var(--ink); }
+.empty-state small { max-width: 42ch; }
+td .empty-state { padding: 0.9rem 0.5rem; }
+tr:hover .empty-state { background: transparent; }
+
+/* client-side table tools (injected by app.js only) */
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.7rem;
+  margin-block-end: 0.6rem;
+}
+.table-search,
+.table-filter {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 0.42rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--ink);
+}
+.table-search { flex: 1 1 14rem; max-inline-size: 22rem; }
+.table-search:focus,
+.table-filter:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.table-count { font-size: 0.8rem; color: var(--ink-faint); margin-inline-start: auto; }
+.table-pager {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-block-start: 0.6rem;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+.table-pager[hidden] { display: none; }
+.table-page-info { font-variant-numeric: tabular-nums; }
+tbody tr[hidden] { display: none; }
+
+.quick-actions-card { margin-block-end: 0.4rem; }
+.branch-card > h2 { flex-wrap: wrap; }
+
+@media (max-width: 960px) {
+  .charts { grid-template-columns: 1fr; }
+  /* Sidebar collapses to a top bar: group headings would break the row of
+     links, so hide them and keep icon+label chips. */
+  .nav-group, .who-hint, .panel-tag { display: none; }
+  .panel-nav { overflow-x: auto; padding-block-end: 0.2rem; }
+  .panel-nav a { white-space: nowrap; }
+}
+@media print {
+  .table-tools, .table-pager, .panel-foot, .skip-link, .attention { display: none !important; }
+  tbody tr[hidden] { display: table-row; }
+}
