@@ -14,6 +14,7 @@
  *   POST   /accessories/average-prices      db.js:26736
  *   POST   /accessory-movements             db.js:30030
  *   DELETE /accessory-movements/:id         db.js:31576
+ *   POST   /accessories/:id/damage          db.js:5501 (تعليم تالف/هالك)
  *
  * القواعد الجوهرية المنقولة:
  *   · **الباركود**: نطاق `short_code` للإكسسوار 500000–899999. الباركود
@@ -975,6 +976,81 @@ class AccessoryBackend {
       if (e instanceof BackendError) throw e;
       throw new Error('فشل حذف التوريد: ' + (e && e.message));
     }
+  }
+
+  /**
+   * POST /accessories/:id/damage — تعليم كمية تالفة/هالكة (db.js:5501).
+   *
+   * التلف ليس نقدًا خرج: لا حركة خزنة، والخسارة = الكمية × تكلفة الشراء
+   * الحالية تُسجَّل في `damaged_items` وحركة `damaged` فقط.
+   * فروق مقصودة عن الأصل (عزل فروع): الصنف لازم يكون نشطًا وفي فرع
+   * الجهاز (والمربوط بغيره لا يراه) وإلا 404 كأنه غير موجود —
+   * لا تسريب ولا كتابة على مخزون فرع آخر. الكمية عدد صحيح موجب صارم.
+   */
+  damage(rawId, payload = {}, actor = {}) {
+    const db = this.conn;
+    const id = posInt(rawId, 'معرّف الإكسسوار غير صالح', 'id');
+    const qtyRaw = payload ? payload.qty : undefined;
+    const qty = strictNum(qtyRaw);
+    if (!Number.isInteger(qty) || qty <= 0 || !isValidQty(qty)) {
+      throw new ValidationError('accessories/damage', 'qty', 'الكمية التالفة لازم تكون عددًا صحيحًا أكبر من صفر');
+    }
+    // فرع الكتابة هو فرع الجهاز (حارس الفروع في القاعدة يرفض غيره)؛
+    // والمربوط بفرع مختلف لا يرى الصنف أصلًا.
+    const branch = currentBranchId(db);
+    if (Number(actor && actor.branchId) > 0 && Number(actor.branchId) !== branch) {
+      throw new NotFoundError('accessories/damage', 'accessory', 'الإكسسوار غير موجود');
+    }
+    const acc = db.prepare(
+      'SELECT * FROM accessories WHERE id = ? AND branch_id = ? AND COALESCE(is_active, 1) = 1'
+    ).get(id, branch);
+    if (!acc) throw new NotFoundError('accessories/damage', 'accessory', 'الإكسسوار غير موجود');
+    const available = Number(acc.quantity) || 0;
+    if (qty > available) {
+      throw new ValidationError('accessories/damage', 'qty',
+        `الكمية التالفة (${qty}) أكبر من المتاح (${available})`);
+    }
+    const heldBlock = decrementBlockResponse(db, [{ kind: 'accessory', itemId: id, qty }]);
+    if (heldBlock) return heldBlock;
+
+    const dp = this._moneyDp();
+    const unitCost = roundMoney(Number(acc.purchase_price) || 0, dp);
+    const loss = roundMoney(unitCost * qty, dp);
+    const remaining = available - qty;
+    const reason = sanitizeText(payload && payload.reason, 200) || null;
+    const username = sanitizeText(actor && actor.username, 100) || null;
+
+    this._tx(() => {
+      // شرط الكمية داخل التحديث نفسه: لا مخزون سالب مهما تغيّر الصف بين
+      // القراءة والكتابة.
+      const upd = db.prepare(
+        'UPDATE accessories SET quantity = quantity - ? WHERE id = ? AND branch_id = ? AND quantity >= ?'
+      ).run(qty, id, branch, qty);
+      if (!upd.changes) {
+        throw new ValidationError('accessories/damage', 'qty', 'الكمية المتاحة تغيّرت — حدّث الصفحة وحاول تاني');
+      }
+      db.prepare(`
+        INSERT INTO accessory_movements
+          (accessory_id, type, quantity, quantity_before, quantity_after,
+           unit_price, total_price, reference_type, notes, reason,
+           user_id, username, branch_id)
+        VALUES (?, 'damaged', ?, ?, ?, ?, ?, 'damage', ?, ?, ?, ?, ?)
+      `).run(id, qty, available, remaining, unitCost, loss,
+        reason ? `تالف/هالك — ${reason}` : 'تالف/هالك', reason,
+        this._userIdOrNull(actor && actor.userId), username, branch);
+      db.prepare(`
+        INSERT INTO damaged_items
+          (item_type, item_id, item_name, qty, unit_cost, total_loss,
+           reason, warehouse_id, created_by, branch_id)
+        VALUES ('accessory', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, acc.name, qty, unitCost, loss, reason,
+        acc.warehouse_id || null, username, branch);
+    });
+
+    this._audit('ACCESSORY_DAMAGED', {
+      accessory_id: id, name: acc.name, qty, loss, reason,
+    }, actor && actor.userId);
+    return { ok: true, loss, remaining };
   }
 
   /**

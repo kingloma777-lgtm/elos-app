@@ -42,7 +42,7 @@ const {
   ValidationError,
   NotFoundError,
 } = require('./errors');
-const { moneyDp, roundMoney, isValidMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney, strictNum } = require('./money');
 const { posInt, sanitizeText, reqStr, num } = require('./text');
 const { normalizeBrand } = require('./brands');
 const { autoSellPrice } = require('./auto-price');
@@ -1027,6 +1027,237 @@ class DeviceBackend {
       skus: this._skusOfDevices(results.map((r) => r.id)),
       errors: errors.length > 0 ? errors : undefined,
     };
+  }
+
+  /**
+   * POST /update-device — db.js:10977 · التعديل العام من شاشة المخزون
+   * (`inventory.js`) واستعادة الأرشيف (`archive.html`: `{id, status}`).
+   *
+   * جزئي: الحقول المرسلة فقط. فروق مقصودة عن الأصل (ثوابت مال/مخزون):
+   *   · الجهاز لازم يكون في فرع الجهاز، والمربوط بفرع آخر لا يراه (404).
+   *   · انتقالات الحالة لا تخترع بيعًا/أرشفة/تلفًا/إرجاعًا — لها مساراتها
+   *     المالية. المسموح: نفس الحالة، الاستعادة إلى `in_stock`، و
+   *     `in_stock`↔`reserved` لغير المحجوز لفاتورة معلّقة.
+   *   · تكلفة/IMEI جهاز خارج المخزون لا تُعدَّل إلا مع استعادته في نفس
+   *     الطلب — وإلا تغيّر تاريخ بيعة قائمة بأثر رجعي.
+   *   · مال/حالة/شرط غير صالح = 400 صريحة، لا كتابة NaN/سالب.
+   * تغيير التكلفة يمرّ بـ`trackCostChange` كما في الأصل.
+   */
+  updateDevice(payload = {}, actor = {}) {
+    const p = payload || {};
+    const db = this.conn;
+    const id = posInt(p.id, 'رقم الجهاز غير صحيح', 'id');
+    const branch = Number(currentBranchId(db)) || 1;
+    if (Number(actor && actor.branchId) > 0 && Number(actor.branchId) !== branch) {
+      throw new NotFoundError('update-device', 'device', 'الجهاز غير موجود');
+    }
+    const device = db.prepare('SELECT * FROM devices WHERE id = ? AND branch_id = ?').get(id, branch);
+    if (!device) throw new NotFoundError('update-device', 'device', 'الجهاز غير موجود');
+
+    const has = (k) => p[k] !== undefined;
+    const updates = {}; // column -> value
+    const textOrNull = (v, max) => {
+      if (v === null) return null;
+      const s = sanitizeText(String(v), max);
+      return s === '' ? null : s;
+    };
+
+    if (has('type')) {
+      const t = normalizeBrand(sanitizeText(String(p.type ?? ''), 100));
+      if (!t) throw new ValidationError('update-device', 'type', 'نوع الجهاز مطلوب');
+      updates.type = t;
+    }
+    if (has('model')) {
+      const m = sanitizeText(String(p.model ?? ''), 200);
+      if (!m) throw new ValidationError('update-device', 'model', 'الموديل مطلوب');
+      updates.model = m;
+    }
+    for (const [field, max] of [['storage', 50], ['ram', 50], ['color', 100],
+      ['source', 100], ['source_name', 200]]) {
+      if (has(field)) updates[field] = textOrNull(p[field], max);
+    }
+    if (has('condition')) {
+      const c = String(p.condition ?? '').trim();
+      if (!CONDITIONS.includes(c)) {
+        throw new ValidationError('update-device', 'condition',
+          `«condition» يجب أن يكون أحد: ${CONDITIONS.join(' · ')}`);
+      }
+      updates.condition = c;
+    }
+    for (const field of ['imei1', 'imei2']) {
+      if (has(field)) updates[field] = textOrNull(p[field], 64);
+    }
+    for (const field of ['purchase_cost', 'expected_price', 'wholesale_price', 'ntra_tax']) {
+      if (!has(field)) continue;
+      if (!isValidMoney(p[field])) {
+        throw new ValidationError('update-device', field, 'سعر أو تكلفة الجهاز غير صالحة');
+      }
+      updates[field] = this._money(strictNum(p[field]));
+    }
+    // `selling_price` اسم قديم لـ`expected_price` عندهم.
+    if (!has('expected_price') && has('selling_price')) {
+      if (!isValidMoney(p.selling_price)) {
+        throw new ValidationError('update-device', 'selling_price', 'سعر أو تكلفة الجهاز غير صالحة');
+      }
+      updates.expected_price = this._money(strictNum(p.selling_price));
+    }
+    if (has('battery_health')) {
+      if (p.battery_health === null || p.battery_health === '') {
+        updates.battery_health = null;
+      } else {
+        const bh = strictNum(p.battery_health);
+        if (bh === null || bh < 0 || bh > 100) {
+          throw new ValidationError('update-device', 'battery_health', 'صحة البطارية لازم تكون بين 0 و100');
+        }
+        updates.battery_health = Math.round(bh);
+      }
+    }
+    // دورات الشحن تُعاد حسابها لو وصلت أو تغيّر النوع/الشرط (قاعدة أبل المستعمل).
+    if (has('battery_cycles') || has('type') || has('condition')) {
+      updates.battery_cycles = normalizeBatteryCycles(
+        has('battery_cycles') ? p.battery_cycles : device.battery_cycles,
+        updates.type !== undefined ? updates.type : device.type,
+        updates.condition !== undefined ? updates.condition : device.condition);
+    }
+    if (has('has_box') || has('box_status')) {
+      const v = has('has_box') ? p.has_box : p.box_status;
+      updates.has_box = (v === 1 || v === true || v === '1' || v === 'with_box') ? 1 : 0;
+    }
+    if (has('notes')) {
+      updates.notes = p.notes === null ? null
+        : (String(p.notes).trim() === '' ? null : String(p.notes).trim().slice(0, 2000));
+    }
+    if (has('location')) {
+      // تُرسل دائمًا من شاشة المخزون حتى فارغة — الفارغ مسح مقصود.
+      updates.location = normalizeLocation(p.location) || null;
+    }
+    if (has('warehouse_id')) {
+      if (p.warehouse_id === null || p.warehouse_id === '') {
+        updates.warehouse_id = null;
+      } else {
+        const wid = posInt(p.warehouse_id, 'المخزن غير صالح', 'warehouse_id');
+        const w = db.prepare(
+          'SELECT id FROM warehouses WHERE id = ? AND branch_id = ? AND COALESCE(is_active, 1) = 1'
+        ).get(wid, branch);
+        if (!w) throw new ValidationError('update-device', 'warehouse_id', 'المخزن غير موجود في هذا الفرع');
+        updates.warehouse_id = wid;
+      }
+    }
+    // خانات الماكينة: فقط لو وصلت واحدة منها ({} في الموبايل = لا لمس).
+    const machineKeys = ['machine_category', 'thread_count', 'power_type', 'needle_type', 'motor_condition'];
+    if (machineKeys.some(has)) {
+      const mf = machineFields(p);
+      for (const k of machineKeys) if (has(k)) updates[k] = mf[k];
+    }
+
+    // ── الحالة ──
+    const STATUSES = ['in_stock', 'sold', 'reserved', 'returned', 'scrapped', 'archived'];
+    const OUT = ['sold', 'returned', 'scrapped', 'archived'];
+    let finalStatus = device.status;
+    if (has('status')) {
+      const st = String(p.status ?? '').trim();
+      if (!STATUSES.includes(st)) {
+        throw new ValidationError('update-device', 'status', 'حالة الجهاز غير صحيحة');
+      }
+      if (st !== device.status) {
+        if (device.held_invoice_id != null) {
+          const held = deviceHeldResponse(db, device);
+          if (held) throw new BackendError('E_CONFLICT', held.body.error, held.body);
+        }
+        const allowed = st === 'in_stock'
+          || (device.status === 'in_stock' && st === 'reserved')
+          || (device.status === 'reserved' && st === 'in_stock');
+        if (!allowed) {
+          throw new ValidationError('update-device', 'status',
+            'تغيير الحالة ده له مساره الخاص (بيع/أرشفة/تلف/إرجاع) — التعديل العام للاستعادة للمخزون بس');
+        }
+        updates.status = st;
+        finalStatus = st;
+      }
+    }
+
+    // ── هوية/تكلفة جهاز خارج المخزون ──
+    const finalImei1 = updates.imei1 !== undefined ? updates.imei1 : device.imei1;
+    const finalImei2 = updates.imei2 !== undefined ? updates.imei2 : device.imei2;
+    if (finalImei1 && finalImei2
+        && String(finalImei1).toLowerCase() === String(finalImei2).toLowerCase()) {
+      throw new ValidationError('update-device', 'imei2', 'IMEI 1 و IMEI 2 متطابقين — راجع الأرقام');
+    }
+    const imeiChanged = (updates.imei1 !== undefined && updates.imei1 !== device.imei1)
+      || (updates.imei2 !== undefined && updates.imei2 !== device.imei2);
+    const costChanged = updates.purchase_cost !== undefined
+      && Math.abs(updates.purchase_cost - (Number(device.purchase_cost) || 0)) > 0.0005;
+    if (OUT.includes(finalStatus) && (imeiChanged || costChanged)) {
+      throw new ValidationError('update-device', 'status',
+        'الجهاز خارج المخزون — استعده للمخزون الأول قبل تعديل الـIMEI أو التكلفة');
+    }
+    // تكرار IMEI: عند تغيير الهوية أو الاستعادة للمخزون. النطاق كما في
+    // الإضافة (HQ عام، غيره فرعه) مع استبعاد الجهاز نفسه.
+    const restoring = OUT.includes(device.status) && finalStatus === 'in_stock';
+    if (imeiChanged || restoring) {
+      for (const imei of [finalImei1, finalImei2]) {
+        if (!imei) continue;
+        const dup = db.prepare(`
+          SELECT id, model FROM devices
+          WHERE id <> ? AND (imei1 = ? COLLATE NOCASE OR imei2 = ? COLLATE NOCASE)
+            AND status NOT IN ('sold','archived','scrapped','returned')${this._dupScope()}
+        `).get(id, imei, imei);
+        if (dup) {
+          throw new BackendError('E_CONFLICT',
+            `IMEI موجود بالفعل في المخزون: ${imei} (${dup.model})`, { status: 409 });
+        }
+      }
+    }
+
+    // ── الباركود ──
+    if (p.regenerate_short_code === true || p.regenerate_short_code === 1) {
+      const last = db.prepare(`
+        SELECT MAX(CAST(short_code AS INTEGER)) AS max_code FROM devices
+        WHERE short_code IS NOT NULL AND short_code != '' AND short_code NOT LIKE 'DV%'
+          AND CAST(short_code AS INTEGER) >= 1 AND CAST(short_code AS INTEGER) < 500000
+          AND short_code GLOB '[0-9]*' AND short_code NOT GLOB '*[^0-9]*'
+      `).get();
+      let next = (last && last.max_code ? Number(last.max_code) : 0) + 1;
+      // لا نولّد كودًا مستخدمًا في نطاق الرؤية، ولا نتجاوز نطاق الأجهزة.
+      while (next < 500000
+          && db.prepare(`SELECT id FROM devices WHERE id <> ? AND short_code = ?${this._dupScope()}`)
+            .get(id, String(next).padStart(6, '0'))) next += 1;
+      if (next >= 500000) {
+        throw new BackendError('E_CONFLICT', 'نطاق باركود الأجهزة خلص — اكتب باركود يدوي', { status: 409 });
+      }
+      updates.short_code = String(next).padStart(6, '0');
+    } else if (has('short_code') && p.short_code !== null) {
+      const code = sanitizeText(String(p.short_code), 50);
+      if (!code) throw new ValidationError('update-device', 'short_code', 'الباركود فاضي');
+      if (code !== device.short_code) {
+        const taken = db.prepare(
+          `SELECT id FROM devices WHERE id <> ? AND short_code = ?${this._dupScope()}`
+        ).get(id, code);
+        if (taken) {
+          throw new BackendError('E_CONFLICT', `الباركود ${code} موجود مسبقاً`, { status: 409 });
+        }
+      }
+      updates.short_code = code;
+    }
+
+    const cols = Object.keys(updates);
+    if (!cols.length) return { success: true, message: 'لا توجد تغييرات' };
+
+    const sql = `UPDATE devices SET ${cols.map((c) => `${c} = ?`).join(', ')},
+                   updated_at = datetime('now', 'localtime')
+                 WHERE id = ? AND branch_id = ?`;
+    const values = [...cols.map((c) => updates[c]), id, branch];
+    this._tx(() => {
+      if (costChanged) {
+        trackCostChange(db, {
+          type: 'device', ids: [id], source: 'edit', user: (actor && actor.username) || 'system',
+        }, () => db.prepare(sql).run(...values));
+      } else {
+        db.prepare(sql).run(...values);
+      }
+    });
+    this._audit('DEVICE_UPDATED', { device_id: id, changes: updates }, actor && actor.userId);
+    return { success: true };
   }
 
   _audit(action, details, userId) {

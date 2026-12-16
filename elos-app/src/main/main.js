@@ -207,7 +207,7 @@ function serveRenderer() {
     }
 
     // ── أيقونة تيمو: بديل شعار البائع، تُخدم من الكود المملوك ──
-    if (url.hostname === 'elos' && url.pathname === '/__owned/temo-icon.svg') {
+    if (url.hostname === 'elos' && (url.pathname === '/__owned/temo-icon.svg' || url.pathname === '/favicon.ico')) {
       return new Response(TEMO_ICON_SVG, {
         headers: { 'content-type': 'image/svg+xml', ...NO_STORE },
       });
@@ -218,7 +218,7 @@ function serveRenderer() {
       const name = path.basename(decodeURIComponent(url.pathname));
       const ownedSubdir = {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
-        'badge.js': 'store', 'reset.js': 'reset',
+        'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -260,7 +260,8 @@ function serveRenderer() {
       if (rel === '/app.html') {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
-          '<script src="app://elos/__owned/badge.js"></script></body>'
+          '<script src="app://elos/__owned/ui-guard.js"></script>'
+          + '<script src="app://elos/__owned/badge.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },

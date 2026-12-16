@@ -252,6 +252,7 @@ require('./store-ui.test'); // S5: واجهة المتجر المملوكة
 // الهب: نسخة مشفرة + مزامنة فروع + نبض (عقد temo-web HUB-API)
 require('./hub.test');
 require('./brand-scrub.test'); // تطهير هوية الشركة الأم
+require('./ui-guard.test'); // حارس واجهة: stack/تنقّل/حقل مخفي
 require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
 require('./mobile-link.test'); // ربط الموبايل وبريد المحل /mobile-link/*
 require('./branch-sync.test'); // مزامنة الفروع branch-sync/* عبر الهب
@@ -262,3 +263,6 @@ require('./audit-b.test'); // Audit-B: تحقق نظام/نماذج سطح ال�
 require('./audit-456.test'); // Audit-456: صيانة/توريد/خزنة/شركاء/موظفين
 require('./audit-d78.test'); // Audit-D78: فروع/مزامنة/هب/نسخ + مصادقة/ترخيص/استعادة/موبايل
 require('./violent-audit-1-3.test'); // Violent audit 1-3: POS/مخزون/عملاء وأقساط
+require('./account-vouchers.test'); // سندات الحسابات: قيود/قبض/صرف مسجَّلة بأفعالها + كنس الريندرر
+require('./repair-ticket-actions.test'); // أفعال التذكرة التسعة: تعديل/فاتورة/قطع/ولاء/مرتجع/تعديل دفعة
+require('./purchase-invoices-writes.test'); // تلف إكسسوار/تعديل جهاز/فواتير توريد/حذف توريد
