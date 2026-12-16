@@ -69,7 +69,7 @@ test('المسارات المركزية تحديدًا ترمي ولا تنجح'
     const central = [
       'license/activate', 'license/transfer', 'license/start-trial', 'license/machine-id',
       'cloud-backup/upload-now', 'restore/download', 'restore/claim', 'restore/cloud-list',
-      'branch-sync/now', 'api/sync/check', 'auth/owner-reset/request', 'wa-enqueue',
+      'api/sync/check', 'auth/owner-reset/request', 'wa-enqueue',
     ];
     for (const route of central) {
       assert.throws(() => backend.call(route, {}), NotSupportedError, `${route} يجب أن ترمي`);

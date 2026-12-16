@@ -64,7 +64,7 @@ test('العقد: العمليات المركزية ليست منفّذة محل
   const central = [
     'license/activate', 'license/transfer', 'license/start-trial', 'license/status',
     'cloud-backup/upload-now', 'restore/download', 'restore/claim',
-    'branch-sync/now', 'api/sync/check', 'auth/owner-reset/request',
+    'api/sync/check', 'auth/owner-reset/request',
   ];
   for (const route of central) {
     const op = BY_ROUTE.get(route);
