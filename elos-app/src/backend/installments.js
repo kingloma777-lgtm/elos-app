@@ -33,7 +33,7 @@ const {
   BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError, CODES,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, roundMoney, isValidMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney, strictNum, strictId } = require('./money');
 const { currentBranchId } = require('./settings');
 const { reqStr, num, posInt, posNum } = require('./text');
 const { deleteWithTombstones } = require('./cloud-tombstones');
@@ -91,6 +91,9 @@ class InstallmentBackend {
 
   /** هل فرع العرض هو الرئيسي — `isHqDevice()` عندهم (db.js:286). */
   _isHq() {
+    // Violent-audit: مربوط بفرع الرئيسي ليس مشرف HQ — كان يرى أقساط
+    // كل الفروع (اسم/رقم) وينشئ خططًا لعملاء فروع أخرى.
+    if (this.views && typeof this.views.boundBranch === 'function' && this.views.boundBranch()) return false;
     if (this.views && typeof this.views.isHq === 'function') return Boolean(this.views.isHq());
     try {
       const row = this.conn.prepare('SELECT is_hq FROM branches WHERE id = ?').get(this._branch());
@@ -153,9 +156,18 @@ class InstallmentBackend {
   createPlan(p = {}) {
     const clientId = posInt(p.client_id, 'معرف العميل مطلوب', 'client_id');
     const totalAmount = posNum(p.total_amount, 'المبلغ الإجمالي مطلوب', 'total_amount');
+    if (p.down_payment !== undefined && !isValidMoney(p.down_payment)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'مبلغ خطة الأقساط غير صالح');
+    }
     const downPayment = num(p.down_payment, 0);
     const installmentsCount = posInt(p.installments_count, 'عدد الأقساط مطلوب', 'installments_count');
     const frequency = p.frequency || 'monthly';
+    if (!['monthly', 'weekly'].includes(frequency)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'دورية الأقساط غير صحيحة');
+    }
+    if (p.sale_id !== undefined && p.sale_id !== null && p.sale_id !== '' && strictId(p.sale_id) === null) {
+      throw new BackendError(CODES.INVALID_INPUT, 'معرف البيع غير صحيح');
+    }
     const startDate = reqStr(p.start_date, 'تاريخ أول قسط مطلوب', 'start_date');
     const saleId = p.sale_id || null;
     const saleType = p.sale_type || 'device';
@@ -175,8 +187,13 @@ class InstallmentBackend {
     if (installmentsCount < 1 || installmentsCount > 120) {
       throw new BackendError(CODES.INVALID_INPUT, 'عدد الأقساط غير صحيح');
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)
-        || Number.isNaN(new Date(startDate + 'T00:00:00').getTime())) {
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+    const parsedDate = dateParts ? new Date(startDate + 'T00:00:00') : null;
+    if (!dateParts || Number.isNaN(parsedDate.getTime())
+        || parsedDate.getFullYear() !== Number(dateParts[1])
+        || parsedDate.getMonth() + 1 !== Number(dateParts[2])
+        || parsedDate.getDate() !== Number(dateParts[3])
+        || Number(dateParts[1]) < 2000 || Number(dateParts[1]) > 2100) {
       throw new BackendError(CODES.INVALID_INPUT, 'تاريخ أول قسط غير صحيح');
     }
     const client = this.conn.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
@@ -225,9 +242,10 @@ class InstallmentBackend {
         );
 
         this.conn.prepare(`
-          INSERT INTO installment_payments (plan_id, installment_number, due_date, amount, status, reminder_id)
-          VALUES (?, ?, ?, ?, 'pending', ?)
-        `).run(id, i + 1, dueDateStr, amount, reminderResult.lastInsertRowid);
+          INSERT INTO installment_payments (plan_id, installment_number, due_date, amount, status, reminder_id, branch_id)
+          VALUES (?, ?, ?, ?, 'pending', ?, ?)
+        `).run(id, i + 1, dueDateStr, amount, reminderResult.lastInsertRowid,
+          Number(client.branch_id) || this._viewBranch());
       }
       return id;
     });
@@ -322,7 +340,7 @@ class InstallmentBackend {
     const session = actor || {};
     const payment = this.conn.prepare(`
       SELECT ip.*, ipl.client_id, ipl.invoice_number, ipl.id as plan_id, ipl.installments_count,
-             ipl.sale_id, ipl.late_fee_per_day, c.name as client_name
+             ipl.sale_id, ipl.late_fee_per_day, ipl.branch_id AS plan_branch_id, c.name as client_name
       FROM installment_payments ip
       JOIN installment_plans ipl ON ipl.id = ip.plan_id
       LEFT JOIN clients c ON c.id = ipl.client_id
@@ -330,11 +348,29 @@ class InstallmentBackend {
     `).get(paymentId);
 
     if (!payment) throw new BackendError(CODES.NOT_FOUND, 'القسط غير موجود');
+    const boundPay = Number(session.branchId) || 0;
+    if (boundPay && Number(payment.plan_branch_id) !== boundPay) {
+      throw new BackendError(CODES.NOT_FOUND, 'القسط غير موجود');
+    }
     if (payment.status === 'paid') throw new BackendError(CODES.INVALID_INPUT, 'هذا القسط مدفوع بالفعل');
 
-    const paymentMethod = p.payment_method || 'cash';
+    const paymentMethod = String(p.payment_method || 'cash').trim().toLowerCase();
+    if (!['cash', 'card', 'transfer', 'check', 'bank', 'wallet', 'mobile_wallet', 'instapay', 'visa'].includes(paymentMethod)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'طريقة الدفع غير صحيحة');
+    }
     const walletType = p.wallet_type || paymentMethod;
-    const walletId = p.wallet_id ? parseInt(p.wallet_id, 10) : null;
+    if (!['cash', 'card', 'transfer', 'check', 'bank', 'wallet', 'mobile_wallet', 'instapay', 'visa'].includes(String(walletType).trim().toLowerCase())) {
+      throw new BackendError(CODES.INVALID_INPUT, 'نوع المحفظة غير صحيح');
+    }
+    if (p.wallet_id !== undefined && p.wallet_id !== null && p.wallet_id !== '' && strictId(p.wallet_id) === null) {
+      throw new BackendError(CODES.INVALID_INPUT, 'معرف المحفظة غير صحيح');
+    }
+    const walletId = p.wallet_id ? strictId(p.wallet_id) : null;
+    if (walletId !== null) {
+      const w = this.conn.prepare('SELECT id FROM payment_wallets WHERE id = ? AND is_active = 1 AND branch_id = ?')
+        .get(walletId, Number(payment.plan_branch_id) || this._viewBranch());
+      if (!w) throw new BackendError(CODES.NOT_FOUND, 'المحفظة غير موجودة أو معطلة');
+    }
     const fromPos = p.from_pos === true;
 
     const dp = this._dp();
@@ -346,8 +382,12 @@ class InstallmentBackend {
     const daysLate = Math.max(0, Math.round((new Date(todayStr) - new Date(payment.due_date)) / msPerDay));
     const perDay = Number(payment.late_fee_per_day || 0);
     const computedLateFee = r(daysLate * perDay);
+    if (p.late_fee !== undefined && p.late_fee !== null && p.late_fee !== ''
+        && !isValidMoney(p.late_fee)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'غرامة التأخير غير صالحة');
+    }
     const lateFeeRaw = (p.late_fee !== undefined && p.late_fee !== null && p.late_fee !== '')
-      ? Math.max(0, Number(p.late_fee) || 0)
+      ? strictNum(p.late_fee)
       : computedLateFee;
 
     // 💵 السداد الجزئي: `amount` = الجزء المحصّل من أصل القسط.
@@ -359,7 +399,10 @@ class InstallmentBackend {
     const carryForward = p.carry_forward === true;
     let carryExtra = 0;
     if (p.amount !== undefined && p.amount !== null && p.amount !== '') {
-      principal = r(Number(p.amount));
+      if (!isValidMoney(p.amount, { positive: true })) {
+        throw new BackendError(CODES.INVALID_INPUT, 'المبلغ المحصّل لازم يكون أكبر من صفر');
+      }
+      principal = r(strictNum(p.amount));
       if (!isFinite(principal) || principal <= 0) {
         throw new BackendError(CODES.INVALID_INPUT, 'المبلغ المحصّل لازم يكون أكبر من صفر');
       }
@@ -755,8 +798,13 @@ class InstallmentBackend {
     const notes = p.notes || '';
 
     // 🛡️ Audit-A: تاريخ غير صالح وعميل/جهاز فرع آخر.
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)
-        || Number.isNaN(new Date(startDate + 'T00:00:00').getTime())) {
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
+    const parsedDate = dateParts ? new Date(startDate + 'T00:00:00') : null;
+    if (!dateParts || Number.isNaN(parsedDate.getTime())
+        || parsedDate.getFullYear() !== Number(dateParts[1])
+        || parsedDate.getMonth() + 1 !== Number(dateParts[2])
+        || parsedDate.getDate() !== Number(dateParts[3])
+        || Number(dateParts[1]) < 2000 || Number(dateParts[1]) > 2100) {
       throw new BackendError(CODES.INVALID_INPUT, 'تاريخ أول قسط غير صحيح');
     }
     for (const f of ['down_payment', 'admin_fees', 'discount', 'annual_rate', 'principal']) {

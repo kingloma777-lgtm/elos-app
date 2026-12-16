@@ -128,7 +128,7 @@ const fullPayload = () => ({
   notes: 'ملاحظة البيع', is_wholesale: false,
 });
 
-test('r01 البوابة + التحقق + الأخطاء الخام والمغلّفة + سياسة الخسارة + سلوك quantity || 1', async () => {
+test('r01 البوابة + التحقق + الأخطاء الخام والمغلّفة + سياسة الخسارة + رفض quantity=0', async () => {
   await run(async (f) => {
     const d = f.db;
     // صلاحية repairs كتابة مطلوبة (الأصل يستدعي requirePermission(..., 'repair-parts', 'POST')
@@ -171,16 +171,11 @@ test('r01 البوابة + التحقق + الأخطاء الخام والمغل
       'البيع بالخسارة غير مسموح — "شاشة" سعره أقل من التكلفة (يمكن تغيير ذلك من الإعدادات)');
     d.prepare("DELETE FROM settings WHERE key = 'lossSalePolicy'").run();
 
-    // سلوك الأصل الحرفي: quantity = 0 كاذبة → quantity || 1 = 1 (بيعة ناجحة)
+    // Violent-audit: quantity=0 الصريحة ليست 1 — كانت تبيع قطعة بلا كمية.
     const q = await f.call('repair-part-sale', 'POST', { part_id: 1, quantity: 0, unit_price: 600 });
-    assert.strictEqual(q.status, 200, JSON.stringify(q.body));
-    assert.strictEqual(q.body.quantity, 1);
-    assert.strictEqual(q.body.total_price, 600);
-    assert.strictEqual(q.body.paid_amount, 600);
-    assert.strictEqual(q.body.remaining, 0);
-    assert.strictEqual(q.body.profit, 300);
-    assert.strictEqual(d.prepare('SELECT qty FROM repair_parts WHERE id = 1').get().qty, 5);
-    assert.strictEqual(f.count('SELECT COUNT(*) n FROM repair_parts_pos_sales'), 1);
+    assert.strictEqual(q.status, 400, JSON.stringify(q.body));
+    assert.strictEqual(d.prepare('SELECT qty FROM repair_parts WHERE id = 1').get().qty, 6);
+    assert.strictEqual(f.count('SELECT COUNT(*) n FROM repair_parts_pos_sales'), 0);
   });
 });
 

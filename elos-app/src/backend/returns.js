@@ -41,7 +41,7 @@ const {
   ValidationError,
   NotFoundError,
 } = require('./errors');
-const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
+const { moneyDp, moneyEpsilon, roundMoney, strictNum, strictId } = require('./money');
 const { ensureWalletId, walletTypeFor, walletBalance } = require('./wallets');
 const { withTransaction } = require('./tx');
 const { nextInvoiceNumber } = require('./counters');
@@ -1173,10 +1173,13 @@ class ReturnBackend {
 
     const _deferredReturnReq = p.is_deferred_return === true;
     const pickRefund = (requested, maxRefund) => {
-      if (_deferredReturnReq || requested === undefined || requested === null || requested === '') return maxRefund;
-      const n = Number(requested);
-      if (!Number.isFinite(n)) return maxRefund;
-      return round(Math.min(maxRefund, Math.max(0, n)));
+      if (_deferredReturnReq || requested === undefined) return maxRefund;
+      const n = strictNum(requested);
+      if (n === null || n < 0) throw routeError(400, 'مبلغ الاسترداد غير صالح');
+      // Violent-audit: فوق السقف كان يُقصّ صامتًا فيتحول الفرق رسومًا
+      // بلا علم الكاشير — الرفض الصريح كما في شريحة المرتجع (§5.2).
+      if (n > maxRefund + 0.01) throw routeError(400, 'مبلغ الاسترداد أكبر من المستحق');
+      return round(Math.min(maxRefund, n));
     };
 
     // 🛡️ Audit-A: بنود مكررة في نفس الطلب كانت تُعالج مرتين (استرداد
@@ -1190,13 +1193,15 @@ class ReturnBackend {
         const key = `${ri.item_type}:${ri.sale_id}`;
         if (seenLines.has(key)) throw routeError(400, 'بند مرتجع مكرر في نفس الطلب');
         seenLines.add(key);
-        if (ri.refund_amount !== undefined && ri.refund_amount !== null && ri.refund_amount !== ''
-            && !(Number(ri.refund_amount) >= 0)) {
+        if (strictId(ri.sale_id) === null) throw routeError(400, 'بند مرتجع غير صالح');
+        if (ri.refund_amount !== undefined
+            && (strictNum(ri.refund_amount) === null || strictNum(ri.refund_amount) < 0)) {
           throw routeError(400, 'مبلغ الاسترداد غير صالح');
         }
-        if (ri.return_quantity !== undefined && ri.return_quantity !== null && ri.return_quantity !== ''
-            && !Number.isInteger(Number(ri.return_quantity))) {
-          throw routeError(400, 'كمية المرتجع يجب أن تكون عددًا صحيحًا');
+        // Violent-audit: كمية 0/''/null/true كانت تسقط إلى «المتاح كله»
+        // (Number(x)||available) فيُرجع الكل ويُسترد كاملًا بلا قصد.
+        if (ri.return_quantity !== undefined && strictId(ri.return_quantity) === null) {
+          throw routeError(400, 'كمية المرتجع يجب أن تكون عددًا صحيحًا أكبر من صفر');
         }
       }
     }

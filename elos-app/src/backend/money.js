@@ -114,21 +114,42 @@ function moneyEpsilon(dp) {
  */
 const MAX_MONEY = 1_000_000_000;
 
+/**
+ * 🛡️ Violent-audit 1-3: تحويل رقمي صارم عند حدود الكتابة.
+ * `Number()` وحده كان يقبل true→1 و[]→0 و'0x10'→16 و'1e15' و'  '→0
+ * فيدخل مال/مخزون من قيمة ليست رقمًا أصلًا. المقبول: رقم منتهٍ، أو
+ * نصّ عشري صريح (أرقام ونقطة اختيارية) كما ترسله النماذج.
+ * يرجع الرقم أو null.
+ */
+function strictNum(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string') {
+    const s = value.trim();
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** معرّف صارم: عدد صحيح موجب بلا اقتطاع (1.5 و'1 OR 1=1' ليسا 1). */
+function strictId(value) {
+  const n = strictNum(value);
+  return n !== null && Number.isInteger(n) && n > 0 ? n : null;
+}
+
 /** رقم مالي صالح: منتهٍ، غير سالب (أو موجب صراحةً)، وداخل السقف. */
 function isValidMoney(value, { positive = false } = {}) {
-  if (value === null || value === undefined || value === '') return false;
-  if (typeof value === 'boolean' || Array.isArray(value) || typeof value === 'object') return false;
-  const n = Number(value);
-  if (!Number.isFinite(n)) return false;
+  const n = strictNum(value);
+  if (n === null) return false;
   return (positive ? n > 0 : n >= 0) && n <= MAX_MONEY;
 }
 
 /** كمية أصناف منفصلة: عدد صحيح داخل سقف معقول (لا كسور مخزون). */
 const MAX_QTY = 1_000_000;
 function isValidQty(value, { positive = true } = {}) {
-  if (value === null || value === undefined || value === '') return false;
-  if (typeof value === 'boolean' || Array.isArray(value) || typeof value === 'object') return false;
-  const n = Number(value);
+  const n = strictNum(value);
+  if (n === null) return false;
   return Number.isInteger(n) && (positive ? n > 0 : n >= 0) && n <= MAX_QTY;
 }
 
@@ -137,6 +158,8 @@ module.exports = {
   MAX_QTY,
   isValidMoney,
   isValidQty,
+  strictNum,
+  strictId,
   moneyDp,
   moneyDpFor,
   moneyScale,

@@ -159,10 +159,10 @@ test('t-ACC-3 بلا سعر بيع: التسعير التلقائي يملأ ا�
   assert.strictEqual(Number(one(d, 'SELECT sale_price FROM accessories WHERE id = ?', sent.body.id).sale_price), 999);
 }));
 
-test('t-ACC-4 اسم فارغ ⇒ 500 فارغ كما الأصل (Response بلا message)، ولا صفّ يُكتب', () => fresh(async ({ call, d }) => {
+test('t-ACC-4 اسم فارغ ⇒ 400 واضح (Violent-audit)، ولا صفّ يُكتب', () => fresh(async ({ call, d }) => {
   const before = Number(one(d, 'SELECT COUNT(*) AS c FROM accessories').c);
   const r = await call('accessories', 'POST', { name: '   ' });
-  assert.strictEqual(r.status, 500, JSON.stringify(r.body));
+  assert.strictEqual(r.status, 400, JSON.stringify(r.body));
   assert.strictEqual(Number(one(d, 'SELECT COUNT(*) AS c FROM accessories').c), before);
 }));
 

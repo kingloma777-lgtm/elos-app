@@ -35,6 +35,7 @@ const { withTransaction } = require('./tx');
 const { currentBranchId, readSetting, writeSetting } = require('./settings');
 const { sanitizeName, sanitizePhone, sanitizeNotes } = require('./text');
 const { assertLineWithinLimits, PermissionError, EPS } = require('./discount-guard');
+const { isValidMoney, isValidQty, strictNum, strictId } = require('./money');
 
 // ───────────────────────────── الساعة (قابلة للتبديل في التستات) ─────────────
 let _nowMs = () => Date.now();
@@ -374,16 +375,25 @@ class HeldInvoicesBackend {
       const l = raw || {};
       const kind = l.kind;
       if (!['device', 'accessory', 'repair_part'].includes(kind)) throw new HeldError('validation', 'نوع صنف غير معروف', 400, { kind });
-      const itemId = Number(l.item_id);
-      if (!Number.isInteger(itemId) || itemId <= 0) throw new HeldError('validation', 'رقم الصنف غير صحيح', 400);
-      const qty = kind === 'device' ? 1 : Number(l.qty == null ? 1 : l.qty);
-      if (!(qty > 0) || (kind === 'accessory' && !Number.isInteger(qty))) throw new HeldError('validation', 'الكمية غير صحيحة', 400, { line: lineNo });
-      const priceMode = l.price_mode === 'wholesale' ? 'wholesale' : 'retail';
-      const discount = l.discount == null ? 0 : Number(l.discount);
-      const extraFees = l.extra_fees == null ? 0 : Number(l.extra_fees);
-      if (!Number.isFinite(discount) || discount < 0 || !Number.isFinite(extraFees) || extraFees < 0) {
-        throw new HeldError('validation', 'الخصم أو الرسوم غير صحيحة', 400, { line: lineNo });
+      const itemId = strictId(l.item_id);
+      if (itemId === null) throw new HeldError('validation', 'رقم الصنف غير صحيح', 400);
+      // Violent-audit: qty null/true/'0x10' كانت تُحوَّل بصمت (1/1/16).
+      // الغائب وحده يعني 1؛ الحاضر لازم كمية صحيحة صريحة.
+      if (kind !== 'device' && l.qty !== undefined && !isValidQty(l.qty)) {
+        throw new HeldError('validation', 'الكمية غير صحيحة', 400, { line: lineNo });
       }
+      if (kind === 'device' && l.qty !== undefined && !(isValidQty(l.qty) && strictNum(l.qty) === 1)) {
+        throw new HeldError('validation', 'الكمية غير صحيحة', 400, { line: lineNo });
+      }
+      const qty = kind === 'device' ? 1 : (l.qty === undefined ? 1 : strictNum(l.qty));
+      const priceMode = l.price_mode === 'wholesale' ? 'wholesale' : 'retail';
+      for (const f of ['discount', 'extra_fees']) {
+        if (l[f] !== undefined && l[f] !== null && l[f] !== '' && !isValidMoney(l[f])) {
+          throw new HeldError('validation', 'الخصم أو الرسوم غير صحيحة', 400, { line: lineNo });
+        }
+      }
+      const discount = l.discount == null || l.discount === '' ? 0 : strictNum(l.discount);
+      const extraFees = l.extra_fees == null || l.extra_fees === '' ? 0 : strictNum(l.extra_fees);
       if (kind === 'device') {
         if (seenDevices.has(itemId)) throw new HeldError('validation', 'جهاز مكرّر في الفاتورة', 400, { item_id: itemId });
         seenDevices.add(itemId);
@@ -403,16 +413,16 @@ class HeldInvoicesBackend {
         if (priceMode === 'wholesale' && !(cat.wholesale > 0)) {
           throw new HeldError('price_mismatch', 'الصنف ده مالوش سعر جملة مسجّل', 403, { line: lineNo, kind, item_id: itemId });
         }
-        const sent = Number(l.base_price);
-        if (!Number.isFinite(sent) || Math.abs(sent - base) > EPS) {
+        const sent = strictNum(l.base_price);
+        if (sent === null || !isValidMoney(sent) || Math.abs(sent - base) > EPS) {
           throw new HeldError('price_mismatch', 'السعر اتغيّر على الكمبيوتر — حدّث القايمة', 403, { line: lineNo, kind, item_id: itemId, sent: l.base_price, registered: base });
         }
       }
       // سعر الوحدة: الموبايل = الأساسي دائمًا؛ الديسكتوب ممكن يبعت سعر معدّل
       let unitPrice = base;
       if (!o.mobile && l.unit_price != null && l.unit_price !== '') {
-        unitPrice = Number(l.unit_price);
-        if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new HeldError('validation', 'السعر غير صحيح', 400, { line: lineNo });
+        if (!isValidMoney(l.unit_price)) throw new HeldError('validation', 'السعر غير صحيح', 400, { line: lineNo });
+        unitPrice = strictNum(l.unit_price);
       }
       if (discount > unitPrice * qty + EPS) throw new HeldError('validation', 'الخصم أكبر من السعر', 400, { line: lineNo });
 
@@ -612,16 +622,20 @@ class HeldInvoicesBackend {
 
     // V8 — العميل
     const customer = p.customer || {};
-    const clientId = customer.client_id != null && customer.client_id !== '' ? Number(customer.client_id) : (p.client_id != null && p.client_id !== '' ? Number(p.client_id) : null);
-    if (clientId != null) {
-      if (!Number.isInteger(clientId) || clientId <= 0 || !conn.prepare('SELECT 1 FROM clients WHERE id = ?').get(clientId)) {
+    const rawClientId = customer.client_id != null && customer.client_id !== '' ? customer.client_id : (p.client_id != null && p.client_id !== '' ? p.client_id : null);
+    const clientId = rawClientId == null ? null : strictId(rawClientId);
+    if (rawClientId != null) {
+      if (clientId === null || !conn.prepare('SELECT 1 FROM clients WHERE id = ?').get(clientId)) {
         throw new HeldError('validation', 'العميل مش موجود', 400);
       }
     }
     const custName = customer.name || p.customer_name ? sanitizeName(String(customer.name || p.customer_name), 100) : null;
     const custPhone = customer.phone || p.customer_phone ? sanitizePhone(String(customer.phone || p.customer_phone)) : null;
-    const globalDiscount = Number(p.global_discount) || 0;
-    if (globalDiscount < 0) throw new HeldError('validation', 'الخصم العام غير صحيح', 400);
+    if (p.global_discount !== undefined && p.global_discount !== null && p.global_discount !== ''
+        && !isValidMoney(p.global_discount)) {
+      throw new HeldError('validation', 'الخصم العام غير صحيح', 400);
+    }
+    const globalDiscount = p.global_discount == null || p.global_discount === '' ? 0 : strictNum(p.global_discount);
 
     const actor = this.actorOf(session);
     let result;
@@ -811,8 +825,12 @@ class HeldInvoicesBackend {
         if (l.kind === 'device') this.releaseDevice(l.item_id, id);
         this.addEvent(id, 'line_dropped', actor, { line_no: lineNo, label: l.label, reason: p.reason || null });
       } else {
-        const unit = p.unit_price != null && p.unit_price !== '' ? Number(p.unit_price) : l.unit_price;
-        const disc = p.discount != null && p.discount !== '' ? Number(p.discount) : l.discount;
+        if ((p.unit_price != null && p.unit_price !== '' && !isValidMoney(p.unit_price))
+            || (p.discount != null && p.discount !== '' && !isValidMoney(p.discount))) {
+          throw new HeldError('validation', 'السعر أو الخصم غير صحيح', 400);
+        }
+        const unit = p.unit_price != null && p.unit_price !== '' ? strictNum(p.unit_price) : l.unit_price;
+        const disc = p.discount != null && p.discount !== '' ? strictNum(p.discount) : l.discount;
         if (!Number.isFinite(unit) || unit < 0 || !Number.isFinite(disc) || disc < 0 || disc > unit * l.qty + EPS) {
           throw new HeldError('validation', 'السعر أو الخصم غير صحيح', 400);
         }

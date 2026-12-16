@@ -182,12 +182,10 @@ test('q01 البوابة + التحقق + الأخطاء الخام والمغل
       400, 'فشل إتمام البيع (تم التراجع عن كل العملية): الإكسسوار غير موجود');
     await expect({ items: [{ kind: 'repair_part', part_id: 99, quantity: 1, unit_price: 100, total_price: 100, paid_amount: 100 }] },
       400, 'فشل إتمام البيع (تم التراجع عن كل العملية): قطعة الغيار غير موجودة');
-    // ⚠️ مطابقة سلوك الأصل: posInt/posNum داخل المعاملة يرمون Response بلا message
-    //     فيسقط الشرط `txError.message.startsWith` بـ500 — نفس رسالة المحرّك.
-    await expect({ items: [{ kind: 'device', id: 'abc', price: 100 }] }, 500,
-      'Cannot read properties of undefined (reading \'startsWith\')');
-    await expect({ items: [{ kind: 'device', id: 1, price: 0 }] }, 500,
-      'Cannot read properties of undefined (reading \'startsWith\')');
+    // Violent-audit: إدخال خاطئ (معرّف/سعر صفر) كان يردّ 500 TypeError
+    // مطابقةً لعيب الأصل — الآن 400 واضح والتراجع كامل كما كان.
+    await expect({ items: [{ kind: 'device', id: 'abc', price: 100 }] }, 400, 'invalid_id');
+    await expect({ items: [{ kind: 'device', id: 1, price: 0 }] }, 400, 'سعر غير صالح');
 
     // أي فشل = تراجع كامل: لا صف بيع ولا درج
     assert.strictEqual(f.count('SELECT COUNT(*) n FROM sales'), 0);

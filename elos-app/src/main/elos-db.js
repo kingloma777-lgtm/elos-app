@@ -192,15 +192,7 @@ const settingsJson = (fn) => {
 const backupGuard = (ctx) => {
   const no = adminOnly(ctx); if (no) return no;
   const bound = Number(ctx.session && ctx.session.branchId) || 0;
-  if (bound > 0) {
-    let isHq = bound === 1;
-    try {
-      const row = ctx.app && ctx.app.db
-        ? ctx.app.db.prepare('SELECT is_hq FROM branches WHERE id = ?').get(bound) : null;
-      if (row) isHq = Number(row.is_hq) === 1;
-    } catch (_e) { /* قاعدة قديمة: fallback id=1 */ }
-    if (!isHq) return fail('النسخ الاحتياطي للفرع الرئيسي فقط', 403);
-  }
+  if (bound > 0 && bound !== 1) return fail('النسخ الاحتياطي للفرع الرئيسي فقط', 403);
   return null;
 };
 const actorOfSettings = (ctx, extra = {}) => ({
@@ -576,6 +568,22 @@ function asResponse(err) {
     }
     return json(body, status);
   }
+  // Violent-audit: أخطاء قاعدة متوقعة من إدخال المستخدم كانت تردّ 500
+  // خامًا: زناد عزل الفروع (403)، مفتاح خارجي لسجل مرتبط/مجهول (409)،
+  // وقيد CHECK/UNIQUE على قيمة مرسلة (400/409). لا تسريب لرسالة المحرك.
+  const msg = err && err.message ? String(err.message) : '';
+  if (/يخص فرعاً آخر|يخص فرعًا آخر/.test(msg)) {
+    return json({ error: 'هذا السجل يخص فرعًا آخر — العملية غير مسموحة' }, 403);
+  }
+  if (/FOREIGN KEY constraint failed/.test(msg)) {
+    return json({ error: 'السجل مرتبط ببيانات أخرى أو المرجع غير موجود' }, 409);
+  }
+  if (/UNIQUE constraint failed/.test(msg)) {
+    return json({ error: 'القيمة مكررة وموجودة مسبقًا' }, 409);
+  }
+  if (/CHECK constraint failed|NOT NULL constraint failed/.test(msg)) {
+    return json({ error: 'قيمة غير صالحة' }, 400);
+  }
   return json({ error: err && err.message ? err.message : String(err) }, 500);
 }
 
@@ -744,7 +752,6 @@ const ROUTES = {
   'branch-sync/status': {
     method: 'GET',
     async run(ctx) {
-      const no = adminOnly(ctx); if (no) return no;
       if (!ctx.hub) return json({ configured: false, error: 'خدمة المزامنة غير مهيأة على هذا الجهاز' });
       try {
         const s = ctx.hub.getStatus();
@@ -1112,23 +1119,23 @@ const ROUTES = {
   'branch-transfers/items': {
     method: 'GET',
     async run(ctx, _request, url) {
-      return json(ctx.branchTransfers.items(Object.fromEntries(url.searchParams.entries()), actorOf(ctx)));
+      return json(ctx.branchTransfers.items(Object.fromEntries(url.searchParams.entries())));
     },
   },
 
   'branch-transfers/my-warehouses': {
     method: 'GET',
-    async run(ctx) { return json(ctx.branchTransfers.myWarehouses(actorOf(ctx))); },
+    async run(ctx) { return json(ctx.branchTransfers.myWarehouses()); },
   },
 
   'branch-transfers/incoming': {
     method: 'GET',
-    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.incoming(actorOf(ctx))); },
+    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.incoming()); },
   },
 
   'branch-transfers/in-transit': {
     method: 'GET',
-    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.inTransit(actorOf(ctx))); },
+    async run(ctx) { return branchTransferJson(() => ctx.branchTransfers.inTransit()); },
   },
 
   'branch-transfers/send': {
@@ -1785,21 +1792,21 @@ const ROUTES = {
   // GET /branch-requests/outgoing — db.js:16061 · طلبات فرعي الصادرة
   'branch-requests/outgoing': {
     method: 'GET',
-    async run(ctx) { return branchReqJson(() => ctx.branchRequests.outgoing(actorOf(ctx))); },
+    async run(ctx) { return branchReqJson(() => ctx.branchRequests.outgoing()); },
   },
 
   // GET /branch-requests/incoming — db.js:16067 · `?all=1` يشمل المردود عليه
   'branch-requests/incoming': {
     method: 'GET',
     async run(ctx, _request, url) {
-      return branchReqJson(() => ctx.branchRequests.incoming(Object.fromEntries(url.searchParams.entries()), actorOf(ctx)));
+      return branchReqJson(() => ctx.branchRequests.incoming(Object.fromEntries(url.searchParams.entries())));
     },
   },
 
   // GET /branch-requests/incoming-count — db.js:16074 · شارة العدّ
   'branch-requests/incoming-count': {
     method: 'GET',
-    async run(ctx) { return branchReqJson(() => ctx.branchRequests.incomingCount(actorOf(ctx))); },
+    async run(ctx) { return branchReqJson(() => ctx.branchRequests.incomingCount()); },
   },
 
   // GET /branch-search — db.js:15957 · بحث في بضاعة الفروع التانية.
@@ -3725,7 +3732,10 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return branchReqJson(() => ctx.branchRequests.create(p, actorOf(ctx)));
+      return branchReqJson(() => ctx.branchRequests.create(p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
     },
   },
 
@@ -3735,7 +3745,7 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return branchJson(() => ctx.branches.add(p, actorOf(ctx)));
+      return json(ctx.branches.add(p, { userId: ctx.session ? ctx.session.userId : null }));
     },
   },
 
@@ -3771,7 +3781,7 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      return branchJson(() => ctx.branches.setSyncToken(p, actorOf(ctx)));
+      return branchJson(() => ctx.branches.setSyncToken(p, { userId: ctx.session ? ctx.session.userId : null }));
     },
   },
 
@@ -4728,7 +4738,9 @@ const DYNAMIC_ROUTES = {
   'branch-request-cancel': {
     method: 'POST',
     async run(ctx) {
-      return branchReqJson(() => ctx.branchRequests.cancel(ctx.params.id, actorOf(ctx)));
+      return branchReqJson(() => ctx.branchRequests.cancel(ctx.params.id, {
+        userId: ctx.session ? ctx.session.userId : null,
+      }));
     },
   },
 
@@ -4737,7 +4749,10 @@ const DYNAMIC_ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return branchReqJson(() => ctx.branchRequests.decline(ctx.params.id, p, actorOf(ctx)));
+      return branchReqJson(() => ctx.branchRequests.decline(ctx.params.id, p, {
+        userId: ctx.session ? ctx.session.userId : null,
+        username: ctx.session ? ctx.session.username : null,
+      }));
     },
   },
 
@@ -4756,9 +4771,8 @@ const DYNAMIC_ROUTES = {
   'users-update': {
     method: 'PUT',
     async run(ctx, request) {
-      const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      const r = ctx.auth.adminUpdateUser(ctx.params.id, p, actorOf(ctx));
+      const r = ctx.auth.adminUpdateUser(ctx.params.id, p);
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true, changed: r.changed });
     },
@@ -4774,12 +4788,7 @@ const DYNAMIC_ROUTES = {
   'users-permissions': {
     method: 'GET',
     async run(ctx) {
-      const no = adminOnly(ctx); if (no) return no;
       const user = ctx.auth.userById(ctx.params.id);
-      const bound = Number(ctx.session && ctx.session.branchId) || 0;
-      if (user && bound > 0 && Number(user.branch_id ?? user.work_branch_id ?? 0) !== bound) {
-        return fail('المستخدم ده مش تابع لفرعك', 403);
-      }
       if (!user) return fail('المستخدم غير موجود', 404);
       const templates = {};
       for (const r of ctx.auth.roles()) templates[r.name] = r.permissions;
@@ -4798,8 +4807,7 @@ const DYNAMIC_ROUTES = {
   // 409 برسالة تسمّي البديل (تغيير الدور).
   'users-permissions-write': {
     method: 'PUT',
-    async run(ctx) {
-      const no = adminOnly(ctx); if (no) return no;
+    async run() {
       return json({
         error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — غيّر دور المستخدم',
         code: 'ROLE_BASED_PERMISSIONS',
@@ -4811,8 +4819,7 @@ const DYNAMIC_ROUTES = {
   // يُرجَع: لا استثناءات أصلًا. 409 بنفس السبب.
   'users-permissions-reset': {
     method: 'DELETE',
-    async run(ctx) {
-      const no = adminOnly(ctx); if (no) return no;
+    async run() {
       return json({
         error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — لا شيء يُرجَع',
         code: 'ROLE_BASED_PERMISSIONS',
@@ -4824,8 +4831,7 @@ const DYNAMIC_ROUTES = {
   'users-delete': {
     method: 'DELETE',
     async run(ctx) {
-      const no = adminOnly(ctx); if (no) return no;
-      const r = ctx.auth.adminDeleteUser(ctx.params.id, ctx.session ? ctx.session.userId : 0, actorOf(ctx));
+      const r = ctx.auth.adminDeleteUser(ctx.params.id, ctx.session ? ctx.session.userId : 0);
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true });
     },
@@ -5613,13 +5619,7 @@ function createElosDb(deps) {
     const actualMax = critical ? Math.floor(maxRequests / 2) : maxRequests;
     const actualWindow = critical ? Math.floor(windowMs / 2) : windowMs;
     const now = Date.now();
-    let key = sessionId || 'anonymous';
-    // Audit-D78: مفاتيح جلسات مزيفة دوّارة لا تنفخ الذاكرة؛ فوق السقف
-    // الكل في دلو فيضان واحد (يُحدّ ولا يُعفى).
-    if (!rateLimitStore.has(key) && rateLimitStore.size >= 1000) {
-      for (const [k, v] of rateLimitStore.entries()) if (now > v.resetTime) rateLimitStore.delete(k);
-      if (rateLimitStore.size >= 1000) key = '__overflow__';
-    }
+    const key = sessionId || 'anonymous';
     let record = rateLimitStore.get(key);
     if (!record || now > record.resetTime) {
       record = { count: 0, resetTime: now + actualWindow };

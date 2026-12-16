@@ -34,6 +34,7 @@ const { deleteWithTombstones } = require('./cloud-tombstones');
 const { posInt, reqStr, sanitizeNotes, sanitizeText } = require('./text');
 const { currentBranchId } = require('./settings');
 const live = require('./stocktake-live');
+const { isValidQty, strictNum } = require('./money');
 
 /** مقطع الفرع في الأرقام النصّية — الفرع 1 بلا مقطع (db.js:233). */
 function branchSegment(branchId) {
@@ -430,7 +431,13 @@ class StocktakeBackend {
     // 📸 «كمية السيستم» = الحية لحظة العد، لا لحظة فتح الجرد.
     item.system_quantity = live.snapshotAtCount(this.conn, item);
 
-    const countedQuantity = p.counted_quantity !== undefined ? parseInt(p.counted_quantity, 10) : null;
+    // Violent-audit: parseInt كان يقتطع 1.5→1 ويقبل السالب/الضخم،
+    // وNaN يصل القاعدة. الحاضر لازم عدّ صحيح غير سالب؛ null/الغائب = غير معدود.
+    if (p.counted_quantity !== undefined && p.counted_quantity !== null
+        && !isValidQty(p.counted_quantity, { positive: false })) {
+      throw new ValidationError('stocktake-item-update', 'counted_quantity', 'الكمية المعدودة غير صحيحة');
+    }
+    const countedQuantity = p.counted_quantity == null ? null : strictNum(p.counted_quantity);
     const varianceReason = p.variance_reason ? sanitizeText(p.variance_reason, 200) : null;
     const notes = p.notes ? sanitizeNotes(p.notes) : null;
 
@@ -454,7 +461,11 @@ class StocktakeBackend {
   count(id, p, actor) {
     posInt(id, 'معرف الجرد غير صحيح');
     const barcode = reqStr(p.barcode, 'الباركود مطلوب');
-    const quantity = parseInt(p.quantity, 10) || 1;
+    // Violent-audit: 0/''/null/true كانت تصير 1 والسالب ينقص العدّ.
+    if (p.quantity !== undefined && !isValidQty(p.quantity)) {
+      throw new ValidationError('stocktake-count', 'quantity', 'كمية العدّ غير صحيحة');
+    }
+    const quantity = p.quantity === undefined ? 1 : strictNum(p.quantity);
     return this._wrap('فشل عد الصنف: ', () => this._count(id, barcode, quantity, actor));
   }
   _count(id, barcode, quantity, actor) {

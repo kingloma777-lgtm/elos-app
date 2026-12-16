@@ -144,6 +144,9 @@ function createViews({ app }) {
     return branchOverride;
   }
 
+  /** فرع المستخدم المربوط (0 = غير مربوط/HQ مشرف). */
+  function boundBranch() { return branchOverride; }
+
   function currentBranch() {
     if (branchOverride) return branchOverride;
     const row = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
@@ -6041,6 +6044,7 @@ function createViews({ app }) {
     scope,
     skuKey,
     useBranch,
+    boundBranch,
     readSetting,
     clientBalanceSQL,
     settings,
