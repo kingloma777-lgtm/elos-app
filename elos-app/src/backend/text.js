@@ -43,6 +43,7 @@ function unescapeHtmlFully(value) {
  */
 function sanitizeText(str, maxLength = 500) {
   if (str === null || str === undefined) return '';
+  if (typeof str !== 'string' && typeof str !== 'number') return '';
   let s = unescapeHtmlFully(String(str).trim());
   let prev;
   do {
@@ -67,7 +68,7 @@ function sanitizeText(str, maxLength = 500) {
  * بلا ترميز — وإلا قرأ الكاشير `&amp;` في ملاحظته.
  */
 function sanitizeNotes(notes, maxLength = 2000) {
-  if (!notes) return '';
+  if (!notes || (typeof notes !== 'string' && typeof notes !== 'number')) return '';
   let s = String(notes).trim();
   s = s.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
   s = s.replace(/on\w+\s*=/gi, '');
@@ -79,7 +80,7 @@ function sanitizeNotes(notes, maxLength = 2000) {
  * والمسافات، والباقي يُحذف. القصّ ١٠٠ افتراضيًا.
  */
 function sanitizeName(name, maxLength = 100) {
-  if (!name) return '';
+  if (!name || (typeof name !== 'string' && typeof name !== 'number')) return '';
   let s = String(name).trim();
   s = s.replace(/[^\u0600-\u06FF\u0750-\u077F\w\s\-.\s]/g, '');
   return s.substring(0, maxLength);
@@ -87,7 +88,7 @@ function sanitizeName(name, maxLength = 100) {
 
 /** `sanitizePhone` — context.js:309. أرقام و`+-` ومسافات فقط، ٢٠ حرفًا. */
 function sanitizePhone(phone) {
-  if (!phone) return '';
+  if (!phone || (typeof phone !== 'string' && typeof phone !== 'number')) return '';
   return String(phone).replace(/[^\d+\-\s]/g, '').trim().substring(0, 20);
 }
 
@@ -103,7 +104,10 @@ function sanitizeEnum(value, allowedValues, defaultValue = '') {
 
 /** `reqStr` — context.js:82. نصّ غير فارغ أو خطأ 400. */
 function reqStr(value, message, field = 'value') {
-  const s = String(value || '').trim();
+  // Type-strict: an object/array/boolean must not coerce to
+  // '[object Object]'/'true' and be stored as a name.
+  if (typeof value !== 'string') throw new ValidationError('input', field, message);
+  const s = value.trim();
   if (!s) throw new ValidationError('input', field, message);
   return s;
 }

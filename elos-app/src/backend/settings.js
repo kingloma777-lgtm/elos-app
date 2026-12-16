@@ -168,7 +168,7 @@ function validateSettingValue(key, valueStr) {
   // بريد ربط الموبايل: حتى المدير لا يكتب قيمة ليست بريدًا من الباب
   // العام (المسار المخصّص set-login يتحقق؛ هنا لا يمرّ ما يفسده).
   if (String(key).toLowerCase() === 'mobile_link_email' && valueStr.trim()
-      && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valueStr.trim())) {
+      && !/^[A-Za-z0-9.!#$%&*+/=?^_{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(valueStr.trim())) {
     throw new ValidationError('settings', key, 'البريد الإلكتروني غير صحيح');
   }
   // أمر فتح الدرج من قائمة الشاشة وحدها — لا نص حر يُبثّ للطابعة.
@@ -196,9 +196,38 @@ function guardSettingKeys(keys, actor = {}) {
     if (role !== 'admin') throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
   }
   const bound = Number(actor.branchId) || 0;
-  if (bound > 0 && bound !== 1 && keys.some((k) => !BRANCH_SCOPED_SETTINGS.has(k))) {
+  // Any branch-bound actor (HQ-bound included) writes only branch-scoped
+  // keys; company-wide keys need the unbound company admin. An HQ-bound
+  // admin is branch-bound for users/sessions, so settings must match.
+  if (bound > 0 && keys.some((k) => !BRANCH_SCOPED_SETTINGS.has(k))) {
     throw new ForbiddenError('settings', 'إعدادات الشركة للفرع الرئيسي فقط');
   }
+}
+
+/** Bounded, type-strict setting entries: object/array values must not
+ * be coerced to '[object Object]', and key/count size is capped so a
+ * hostile batch cannot bloat settings + audit. Validates ALL entries
+ * before any write, so a bad batch writes nothing. */
+function validatedEntries(p) {
+  const entries = Object.entries(p);
+  if (entries.length > 100) {
+    throw new ValidationError('settings', 'payload', 'عدد الإعدادات كبير جدًا');
+  }
+  return entries.map(([key, value]) => {
+    if (!key || key.length > 128 || /[\u0000-\u001f\u007f]/.test(key)) {
+      throw new ValidationError('settings', 'key', 'مفتاح الإعداد غير صحيح');
+    }
+    if (value !== null && typeof value === 'object') {
+      throw new ValidationError('settings', key, 'قيمة الإعداد غير صحيحة');
+    }
+    if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) {
+      throw new ValidationError('settings', key, 'قيمة الإعداد غير صحيحة');
+    }
+    const valueStr = typeof value === 'boolean' ? value.toString()
+      : value === null ? '' : String(value);
+    validateSettingValue(key, valueStr);
+    return [key, valueStr];
+  });
 }
 
 /** فئات المصروفات — نفس تصنيف الأصل (أي قيمة أخرى تسقط على `operating`). */
@@ -242,7 +271,15 @@ class SettingsBackend {
     }
 
     guardSettingKeys([key], actor);
-    const valueStr = typeof p.value === 'boolean' ? p.value.toString() : String(p.value);
+    if (key.length > 128 || /[\u0000-\u001f\u007f]/.test(key)
+        || (p.value !== null && typeof p.value === 'object')
+        || (p.value !== null && !['string', 'number', 'boolean'].includes(typeof p.value))
+        || (p.category !== undefined && (typeof p.category !== 'string' || p.category.length > 64))
+        || (p.description !== undefined && (typeof p.description !== 'string' || p.description.length > 500))) {
+      throw new ValidationError('settings', key, 'قيمة الإعداد غير صحيحة');
+    }
+    const valueStr = typeof p.value === 'boolean' ? p.value.toString()
+      : p.value === null ? '' : String(p.value);
     validateSettingValue(key, valueStr);
 
     return this._tx(() => {
@@ -293,14 +330,13 @@ class SettingsBackend {
     }
 
     guardSettingKeys(Object.keys(p), actor);
+    const entries = validatedEntries(p);
 
     const hasCountry = Object.prototype.hasOwnProperty.call(p, 'country');
     const countryBefore = hasCountry ? String(readSetting('country', this.conn) || '') : '';
 
     return this._tx(() => {
-      for (const [key, value] of Object.entries(p)) {
-        const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
-        validateSettingValue(key, valueStr);
+      for (const [key, valueStr] of entries) {
         writeSetting(this.conn, key, valueStr, undefined, undefined, actor.branchId);
       }
 
@@ -398,7 +434,7 @@ class SettingsBackend {
     // مسارها المحروس set-login) وsync*/السرّية. زرعها هنا كان يفتح
     // بابًا خلفيًا قبل وجود أي حساب.
     const forbiddenKey = (k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k)
-      || /^mobile_link_/i.test(String(k)) || String(k) === 'cashDrawerCommand'
+      || /^mobile_/i.test(String(k)) || isDedicatedAdminSettingKey(k)
       || String(k) === 'network_pairing_pin';
     if (Object.keys(p).some(forbiddenKey)) {
       throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
@@ -407,15 +443,7 @@ class SettingsBackend {
     // تحقق القيم **قبل** أي كتابة: كائن/مصفوفة لا تتحول إلى
     // '[object Object]'، وضريبة سالبة/دولة وهمية/قيمة ضخمة تُرفض
     // بنفس قواعد حفظ الإعدادات العادي.
-    const entries = Object.entries(p).map(([key, value]) => {
-      if (value !== null && typeof value === 'object') {
-        throw new ValidationError('settings', key, 'قيمة الإعداد غير صحيحة');
-      }
-      const valueStr = typeof value === 'boolean' ? value.toString()
-        : value === null ? '' : String(value);
-      validateSettingValue(key, valueStr);
-      return [key, valueStr];
-    });
+    const entries = validatedEntries(p);
 
     return this._tx(() => {
       for (const [key, valueStr] of entries) {

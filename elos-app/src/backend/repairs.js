@@ -2004,8 +2004,16 @@ class RepairBackend {
       args.device_passcode = p.device_passcode ? sanitizeText(p.device_passcode, 50) : null;
     }
     if (p.package_price !== undefined) {
-      sets.push('package_price = @package_price');
-      args.package_price = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
+      const price = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
+      const collected = Number(this.conn.prepare(
+        'SELECT COALESCE(SUM(amount),0) AS s FROM repair_payments WHERE ticket_id = ?'
+      ).get(ticket.id).s) || 0;
+      if (price < collected) {
+        throw new ConflictError('repairs',
+          'لا يمكن خفض سعر الصيانة عن المبلغ المحصّل بالفعل');
+      }
+      sets.push('package_price = @package_price', 'total_cost = @package_price');
+      args.package_price = price;
     }
     if (p.warranty_days !== undefined) {
       sets.push('warranty_days = @warranty_days');
@@ -2251,6 +2259,9 @@ class RepairBackend {
     const ticket = this._ticket(id);
     const lock = checkRepairTicketLock(this.conn, ticket, a);
     if (lock) throw new ConflictError('repairs', lock);
+    if (['cancelled', 'refunded'].includes(ticket.status)) {
+      throw new ConflictError('repairs', 'التذكرة ملغية — مينفعش تستلم عليها');
+    }
 
     const amount = num(p.amount, 0);
     if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');

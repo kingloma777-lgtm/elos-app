@@ -16,7 +16,7 @@ const KEYS = [
   'mobile_link_shop_id', 'mobile_link_qr_token_hash', 'mobile_link_qr_expires_at',
   'mobile_link_invites', 'mobile_link_code_guard',
 ];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[A-Za-z0-9.!#$%&*+/=?^_{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 const RESERVED = /@(elos-mobile\.app|temo-mobile\.app)$/i;
 
 function branchOf(db, actor = {}) {
@@ -59,9 +59,14 @@ function status(db, actor = {}) {
     recoveryReady: !!email && !generated && EMAIL_RE.test(email),
   };
 }
+const plainBody = (b) => (b && typeof b === 'object' && !Array.isArray(b) ? b : null);
 function setLogin(db, body = {}, actor = {}) {
-  const email = String(body.email || '').trim().toLowerCase();
-  const password = String(body.password || '');
+  body = plainBody(body);
+  if (!body || typeof body.email !== 'string' || typeof body.password !== 'string') {
+    return { status: 400, json: { success: false, error: 'صيغة البريد الإلكتروني غير صحيحة' } };
+  }
+  const email = body.email.trim().toLowerCase();
+  const password = body.password;
   if (email.length > 254 || password.length > 256) return { status: 400, json: { success: false, error: 'البريد أو كلمة المرور طويل جدًا' } };
   if (!EMAIL_RE.test(email)) return { status: 400, json: { success: false, error: 'صيغة البريد الإلكتروني غير صحيحة' } };
   if (RESERVED.test(email)) return { status: 400, json: { success: false, error: 'هذا النطاق محجوز للحسابات المولّدة تلقائياً' } };
@@ -109,9 +114,18 @@ function legacyCredentials() {
   return { status: 400, json: { success: false, error: 'بيانات الدخول القديمة غير متاحة في تيمو لأسباب أمنية — استخدم كود QR الجديد' } };
 }
 function readInvites(db, branchId) {
-  try { return JSON.parse(read(db, branchId, 'mobile_link_invites') || '[]'); } catch (_e) { return []; }
+  // Corrupt invites setting must fail closed as empty, never throw
+  // (.filter/.find on a parsed object/string) and never resurrect codes.
+  try {
+    const parsed = JSON.parse(read(db, branchId, 'mobile_link_invites') || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((i) => i && typeof i === 'object' && !Array.isArray(i)
+      && typeof i.codeHash === 'string' && i.codeHash.length === 64);
+  } catch (_e) { return []; }
 }
 function invite(db, body = {}, actor = {}, now = Date.now()) {
+  body = plainBody(body);
+  if (!body) return { status: 400, json: { success: false, error: 'اختر الموظف' } };
   const branchId = branchOf(db, actor);
   const employeeId = Number(body.employeeId || body.employee_id);
   if (!Number.isInteger(employeeId) || employeeId <= 0) {
@@ -167,13 +181,19 @@ function invite(db, body = {}, actor = {}, now = Date.now()) {
   };
 }
 function linkByCode(db, body = {}, actor = {}, now = Date.now()) {
-  const code = String(body.code || '').trim().toUpperCase();
-  if (!code || code.length < 6) {
+  body = plainBody(body);
+  const code = body && typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+  if (!code || code.length < 6 || code.length > 32) {
     return { status: 400, json: { success: false, error: 'كود غير صالح. يجب أن يكون 6 أحرف.' } };
   }
   const branchId = branchOf(db, actor);
   let guard = { fails: 0, lockedUntil: 0 };
-  try { guard = { ...guard, ...JSON.parse(read(db, branchId, 'mobile_link_code_guard') || '{}') }; } catch (_e) {}
+  try {
+    const parsed = JSON.parse(read(db, branchId, 'mobile_link_code_guard') || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      guard = { fails: Number(parsed.fails) || 0, lockedUntil: Number(parsed.lockedUntil) || 0 };
+    }
+  } catch (_e) {}
   if (Number(guard.lockedUntil) > now) {
     return { status: 429, json: { success: false, error: 'محاولات كتير غلط. استنى 15 دقيقة وحاول تاني.' } };
   }
