@@ -249,6 +249,9 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
     'src/main/brand-scrub.js — const TEMO_ICON_SVG = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\'',
     "src/main/brand-scrub.js — const waLink = cfg.whatsapp ? `https://wa.me/${cfg.whatsapp}` : '#';",
     'src/main/password-reset.js — const url = `https://${RESET_HOST}${pathname}`;',
+    // عنوان خادم ترخيص تيمو الافتراضي المثبّت (يُستبدل من البيئة/الإعداد
+    // فقط) — ليس نداءً من هذا السطر؛ النقل الفعلي في عميل الترخيص.
+    "src/main/licence.js — baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || 'https://inseka.net',",
   ]);
   const storeHttpsSeen = [];
   const problems = [];
@@ -263,7 +266,7 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
       }
     });
   }
-  assert.strictEqual(storeHttpsSeen.length, 6, 'أسطر https المعلنة فقط');
+  assert.strictEqual(storeHttpsSeen.length, 7, 'أسطر https المعلنة فقط');
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
