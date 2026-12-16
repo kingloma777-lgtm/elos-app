@@ -13,22 +13,25 @@
  *     -> 400/401/403 كود غير صحيح/منتهي (attempts_left اختياري)
  *     -> 429 / 503 كما فوق
  *
- * أين الثقة؟ سطح المكتب لا يملك مفتاح الخادم العام، فلا يتحقق من توقيع
- * التوكن محليًا — ولا يدّعي ذلك. الثقة تأتي من ثلاثة قيود معًا:
+ * أين الثقة؟ التوكن مغلف Ed25519 موقّع من الخادم ويُتحقق منه محليًا
+ * بمجموعة الثقة المحمولة نفسها (kind/email_hash/exp/jti)، فوق قيود:
  *   1) الشبكة من عملية main وحدها، إلى مضيف واحد مثبّت في الكود
  *      (inseka.net عبر HTTPS، بلا إعادة توجيه، بلا تجاوز من البيئة).
  *   2) التوكن يُقبل فقط لأنه وصل في ردّ verify ناجح داخل هذه الجلسة،
  *      ويبقى في ذاكرة main: لا يصل للريندرر أبدًا، ولا يُقبل منه أبدًا.
  *   3) استعمال واحد وسقف محلي ١٠ دقائق من لحظة التحقق، أيهما أقصر
  *      مع expires_in إن أرسله الخادم.
- * لو نشر الخادم مفتاحًا عامًا لاحقًا يُضاف التحقق من التوقيع والادعاءات
- * (email/exp) فوق هذه القيود لا بدلًا عنها.
+ * وبريد المحل المربوط على الجهاز شرط مغلق: غير مضبوط = لا استعادة
+ * بريدية (كود محل آخر لا يفتح هذا الجهاز)، والبديل دعم تيمو.
  *
  * التطبيق محلي بالكامل: كلمة المرور الجديدة تُكتب في قاعدة الجهاز عبر
  * auth.resetPasswordByEmail (حسابات مدير نشطة فقط، إلغاء كل جلسات
  * الحساب، فكّ قفل المحاولات، سجل تدقيق بلا بريد/كود/توكن).
  * لا شيء يُسجَّل هنا: لا بريد، لا كود، لا توكن، لا كلمة مرور.
  */
+
+const crypto = require('node:crypto');
+const { verifyEnvelope } = require('../backend/licence-client');
 
 const RESET_HOST = 'inseka.net';
 const REQUEST_PATH = '/api/password-reset/request';
@@ -75,7 +78,7 @@ function retryAfterSec(res, body) {
  *   getAuth — كسول: قاعدة الجهاز تُفتح عند الحاجة كما في مسار الدخول.
  *   fetchImpl — للاختبار فقط؛ في المنتج fetch عملية main نفسه.
  */
-function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now() } = {}) {
+function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now(), trust = null } = {}) {
   if (typeof getAuth !== 'function') throw new Error('getAuth مطلوبة');
   // بوابة الشبكة تمنع fetch( خارج net/ نصيًا؛ النداء عبر مرجع محقون كما
   // في hub-client، والوجهة مثبّتة أدناه فلا يتحول المرجع إلى باب مفتوح.
@@ -88,16 +91,36 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
   let requestInFlight = null;
   let verifyInFlight = null;
 
-  // H4: البريد المتحقق منه يجب أن يكون بريد ربط المحل نفسه إن كان
-  // مضبوطًا على هذا الجهاز — كود وصل لبريد آخر (حساب خادم آخر) لا
-  // يعيد تعيين مدير هذا المحل. غير مضبوط = لا ربط محلي يُفرض.
+  // ربط مغلق: بريد المحل المضبوط على الجهاز شرط. غير مضبوط أو غير
+  // مقروء = رفض — كود بريد محل آخر لا يعيد تعيين مدير هذا الجهاز.
   function emailBoundToShop(clean) {
     try {
       const auth = getAuth();
       const shop = auth && typeof auth.shopLinkEmail === 'function'
         ? auth.shopLinkEmail() : null;
-      return !shop || String(shop).trim().toLowerCase() === clean;
-    } catch (_e) { return true; }
+      return Boolean(shop) && String(shop).trim().toLowerCase() === clean;
+    } catch (_e) { return false; }
+  }
+
+  const usedJti = new Set();
+  function verifyResetToken(token, clean) {
+    let envelope;
+    try {
+      envelope = JSON.parse(Buffer.from(String(token), 'base64url').toString('utf8'));
+    } catch (_e) { return null; }
+    let keySet = trust;
+    if (!keySet) {
+      try { keySet = require('../backend/trust').loadKeySet(); } catch (_e) { return null; }
+    }
+    const payload = verifyEnvelope(envelope, keySet);
+    if (!payload || payload.kind !== 'password_reset') return null;
+    const emailHash = crypto.createHash('sha256')
+      .update('temo-pwreset-email:' + clean).digest('hex');
+    if (payload.email_hash !== emailHash) return null;
+    const exp = Date.parse(payload.expires_at || '');
+    if (!Number.isFinite(exp) || exp <= clock()) return null;
+    if (!payload.jti || usedJti.has(payload.jti)) return null;
+    return payload;
   }
 
   async function post(pathname, payload) {
@@ -225,10 +248,18 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
           error: 'البريد ده مش بريد المحل المسجّل على الجهاز ده. استخدم بريد المحل أو كلّم دعم تيمو.',
         };
       }
+      const claims = verifyResetToken(token, clean);
+      if (!claims) {
+        return {
+          ok: false, code: 'SERVER_ERROR',
+          error: 'ردّ خادم تيمو ما اتحققش منه. حاول تاني بعد شوية.',
+        };
+      }
       const serverTtl = Number(r.body.expires_in) > 0 ? Number(r.body.expires_in) * 1000 : TOKEN_TTL_MS;
       pending = {
         email: clean,
         token,
+        jti: claims.jti,
         expiresAt: clock() + Math.min(TOKEN_TTL_MS, serverTtl),
       };
       verifyFailures = 0;
@@ -287,6 +318,7 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
         error: (res && res.error) || 'الحساب ده غير متاح للاستعادة على الجهاز ده.',
       };
     }
+    usedJti.add(pending.jti);
     pending = null; // استعمال واحد: نجاح التطبيق يستهلك التوكن
     verifyFailures = 0;
     return { ok: true, username: res.username, sessionsKilled: res.sessionsKilled };

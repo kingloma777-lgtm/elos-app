@@ -108,7 +108,7 @@ function harness(fn, opts = {}) {
   const devices = new DeviceBackend({ db: app });
 
   const ipc = fakeIpc();
-  registerIpc(ipc, { backend: () => ({ app, slice, returns, devices }) });
+  registerIpc(ipc, { session: () => ({ userId: 1, username: 'owner', role: 'admin' }), backend: () => ({ app, slice, returns, devices }) });
 
   try {
     return fn({ ipc, app, slice, returns, devices, dbPath, dir });

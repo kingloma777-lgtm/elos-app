@@ -172,7 +172,7 @@ test('t68 — المخزون عبر IPC: أعمدة البائع جاهزة، و
     const it = slice.createItem({ name: 'كابل شحن Type-C', purchasePrice: 25, salePrice: 40, openingQty: 10 });
 
     const ipc = fakeIpc();
-    registerIpc(ipc, { backend: () => ({ app, slice, returns, devices, clients, inventory }) });
+    registerIpc(ipc, { session: () => ({ userId: 1, username: 'owner', role: 'admin' }), backend: () => ({ app, slice, returns, devices, clients, inventory }) });
 
     const res = ipc.invoke(CHANNELS.inventoryList, { kind: 'all', q: '', inStockOnly: true });
     assert.strictEqual(res.ok, true, JSON.stringify(res));

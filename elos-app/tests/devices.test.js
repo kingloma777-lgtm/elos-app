@@ -299,7 +299,7 @@ test('t47 — قيد بيع الجهاز يحمل wallet_id مثل مسار ال
     assert.strictEqual(wallet2, 2, 'الثانية #2 — رقم مختلف فعلًا');
 
     const ipc = fakeIpc();
-    registerIpc(ipc, { backend: () => ({ app, slice, returns, devices }) });
+    registerIpc(ipc, { session: () => ({ userId: 1, username: 'owner', role: 'admin' }), backend: () => ({ app, slice, returns, devices }) });
 
     const made = ipc.invoke(CHANNELS.deviceCreate, PHONE);
     assert.strictEqual(made.ok, true, JSON.stringify(made));

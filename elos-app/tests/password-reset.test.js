@@ -13,6 +13,24 @@ const {
 const { PARENT_PATTERNS, scrubBrand, supportConfig } = require('../src/main/brand-scrub');
 const { validEmail, validCode, policyError } = require('../src/owned-ui/reset/reset');
 const { tempDir, dbPaths, cleanup } = require('./helpers');
+const crypto = require('node:crypto');
+const { kidOf } = require('../src/backend/trust');
+const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+const KID = kidOf(publicKey);
+const TRUST = { get: (kid) => (kid === KID ? publicKey : null) };
+function signedToken(email = 'owner@shop.example') {
+  const payload = {
+    kind: 'password_reset', v: 1, account_id: 1, licence_id: null,
+    email_hash: crypto.createHash('sha256').update('temo-pwreset-email:' + email).digest('hex'),
+    request_id: 1, jti: crypto.randomBytes(16).toString('hex'),
+    issued_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 600000).toISOString(),
+  };
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.sign(null, Buffer.from(body), privateKey).toString('base64url');
+  return Buffer.from(JSON.stringify({ alg: 'Ed25519', kid: KID, payload: body, sig })).toString('base64url');
+}
+const mkSvc = (opts) => createPasswordReset({ trust: TRUST, ...opts });
 
 const ROOT = path.join(__dirname, '..');
 
@@ -23,6 +41,8 @@ function fixture() {
   app.db.prepare(
     "INSERT INTO branches (id, code, name, phone, is_hq, is_active) VALUES (1, 'HQ', 'الرئيسي', '0100', 1, 1)"
   ).run();
+  app.db.prepare("INSERT INTO settings (branch_id, key, value, category) VALUES (1,'mobile_link_email','owner@shop.example','general')").run();
+  app.db.prepare("INSERT OR IGNORE INTO sync_control (id, branch_id) VALUES (1,1)").run();
   const auth = createAuth({ app });
   auth.provision();
   const owner = auth.createUser({
@@ -58,14 +78,14 @@ function mockFetch(queue) {
   return { calls, fetchImpl };
 }
 const okRequest = { status: 202, body: { ok: true } };
-const okVerify = { status: 200, body: { reset_token: 'signed-token-xyz', expires_in: 600 } };
+const okVerify = () => ({ status: 200, body: { reset_token: signedToken(), expires_in: 600 } });
 
 test('reset request: مضيف مثبّت ورد محايد وتهدئة محلية بعد النجاح', async () => {
   const f = fixture();
   try {
     const { calls, fetchImpl } = mockFetch([okRequest]);
     let t = 1000000;
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl, clock: () => t });
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl, clock: () => t });
     const bad = await svc.request('not-an-email');
     assert.strictEqual(bad.code, 'BAD_EMAIL');
     assert.strictEqual(calls.length, 0, 'بريد فاسد لا يخرج للشبكة');
@@ -81,7 +101,7 @@ test('reset request: مضيف مثبّت ورد محايد وتهدئة محلي
     assert.strictEqual(calls.length, 1, 'التهدئة المحلية تمنع إغراق البريد');
     t += 31000;
     const { fetchImpl: fetch2 } = mockFetch([okRequest]);
-    const svc2 = createPasswordReset({ getAuth: () => f.auth, fetchImpl: fetch2, clock: () => t });
+    const svc2 = mkSvc({ getAuth: () => f.auth, fetchImpl: fetch2, clock: () => t });
     assert.strictEqual((await svc2.request('owner@shop.example')).ok, true);
   } finally { f.close(); }
 });
@@ -89,7 +109,7 @@ test('reset request: مضيف مثبّت ورد محايد وتهدئة محلي
 test('reset request: 503 بريد غير مهيأ و429 وأوفلاين و500 — أخطاء صادقة', async () => {
   const f = fixture();
   try {
-    const mk = (q) => createPasswordReset({ getAuth: () => f.auth, fetchImpl: mockFetch(q).fetchImpl });
+    const mk = (q) => mkSvc({ getAuth: () => f.auth, fetchImpl: mockFetch(q).fetchImpl });
     const notConfigured = await mk([{ status: 503, body: { code: 'EMAIL_NOT_CONFIGURED' } }])
       .request('owner@shop.example');
     assert.strictEqual(notConfigured.ok, false);
@@ -119,14 +139,14 @@ test('reset verify+apply: توكن لا يخرج، كلمة جديدة، جلس�
     assert.strictEqual(login.ok, true);
     f.app.db.prepare('UPDATE auth_users SET failed_attempts = 5, locked_until = ? WHERE id = ?')
       .run(Date.now() + 30 * 60 * 1000, f.owner.id);
-    const { calls, fetchImpl } = mockFetch([okRequest, okVerify]);
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl });
+    const { calls, fetchImpl } = mockFetch([okRequest, okVerify()]);
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl });
     await svc.request('owner@shop.example');
     const verified = await svc.verify('owner@shop.example', '123456');
     assert.strictEqual(verified.ok, true);
     assert.strictEqual(calls[1].url, 'https://inseka.net/api/password-reset/verify');
     assert.deepStrictEqual(calls[1].body, { email: 'owner@shop.example', code: '123456' });
-    assert.ok(!JSON.stringify(verified).includes('signed-token-xyz'), 'التوكن لا يصل للريندرر');
+    assert.ok(!JSON.stringify(verified).includes('reset_token'), 'التوكن لا يصل للريندرر');
     assert.deepStrictEqual(verified.admins.map((a) => a.username), ['owner'],
       'مديرون نشطون فقط — لا كاشير ولا معطّل');
     const weak = await svc.apply({ userId: f.owner.id, newPassword: 'short' });
@@ -147,9 +167,9 @@ test('reset verify+apply: توكن لا يخرج، كلمة جديدة، جلس�
 test('reset apply: بلا تحقق أو بعد انتهاء السقف المحلي أو لهدف غير مدير يُرفض', async () => {
   const f = fixture();
   try {
-    const { fetchImpl } = mockFetch([okVerify, okVerify]);
+    const { fetchImpl } = mockFetch([okVerify(), okVerify()]);
     let t = 5000000;
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl, clock: () => t });
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl, clock: () => t });
     const noToken = await svc.apply({ userId: f.owner.id, newPassword: 'new-pass-9' });
     assert.strictEqual(noToken.code, 'NO_VERIFIED_TOKEN');
     await svc.verify('owner@shop.example', '123456');
@@ -169,7 +189,7 @@ test('reset verify: كود فاسد لا يخرج، وخمس محاولات غل
   try {
     const wrong = { status: 401, body: { code: 'INVALID_CODE', attempts_left: 2 } };
     const { calls, fetchImpl } = mockFetch([wrong, wrong, wrong, wrong, wrong]);
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl });
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl });
     assert.strictEqual((await svc.verify('owner@shop.example', '12ab')).code, 'BAD_CODE');
     assert.strictEqual(calls.length, 0);
     for (let i = 0; i < 5; i += 1) {
@@ -187,7 +207,7 @@ test('reset verify: رد ناجح بلا reset_token لا يُعامل كنجا�
   const f = fixture();
   try {
     const { fetchImpl } = mockFetch([{ status: 200, body: { ok: true } }]);
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl });
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl });
     const r = await svc.verify('owner@shop.example', '123456');
     assert.strictEqual(r.ok, false);
     assert.strictEqual(r.code, 'SERVER_ERROR');
@@ -200,7 +220,7 @@ test('reset IPC: من شاشة الدخول فقط، وأي إطار آخر مر
   const f = fixture();
   try {
     const { fetchImpl } = mockFetch([okRequest]);
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl });
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl });
     const handlers = new Map();
     registerPasswordResetIpc({ handle: (ch, fn) => handlers.set(ch, fn) }, svc);
     assert.deepStrictEqual([...handlers.keys()].sort(), [

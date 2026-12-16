@@ -157,17 +157,30 @@ class DrawerBackend {
   // POST /transfer-to-cash-drawer — db.js:18461
   // ══════════════════════════════════════════════════════════════════
   /**
-   * تحويل من محفظة الخزنة إلى الدرج — **بلا بوابة صلاحية** في الأصل، لأن
-   * المستدعي هو نقطة البيع نفسها (شراء جهاز من زبون).
+   * تحويل من محفظة الخزنة إلى الدرج — في الأصل **بلا بوابة صلاحية** وباسم
+   * يرسله الجسم، فيستطيع أي كاشير إخراج مال من الخزنة منسوبًا لغيره.
+   * هنا نفس سياسة `safeToDrawer` صراحةً: مدير الجلسة، أو غيره بباسورد
+   * المدير؛ والهوية من الجلسة (`actor`) وحدها — `user_id`/`username`
+   * في الجسم يُتجاهلان تمامًا.
    */
-  transferToDrawer(payload = {}) {
+  transferToDrawer(payload = {}, actor = {}) {
     const p = payload;
     const amount = posNum(p.amount, 'المبلغ غير صحيح');
     const walletId = p.wallet_id ? posInt(p.wallet_id, 'معرف المحفظة غير صحيح') : null;
     const walletType = p.wallet_type || 'cash';
     const notes = p.notes || '';
-    const userId = p.user_id || null;
-    const username = p.username || 'system';
+    const userId = actor && actor.userId ? actor.userId : null;
+    const username = (actor && actor.username) || null;
+    if (!userId && !username) {
+      throw new ForbiddenError('drawer', 'مطلوب تسجيل الدخول لإتمام العملية');
+    }
+    const isAdmin = String(actor.role) === 'admin';
+    if (!isAdmin) {
+      if (!p.admin_password) throw new ForbiddenError('drawer', 'مطلوب باسورد المدير لإتمام العملية');
+      if (!this._adminPasswordOk(p.admin_password, actor)) {
+        throw new ForbiddenError('drawer', 'باسورد المدير غير صحيح');
+      }
+    }
 
     const w = this._resolve(walletId, walletType);
     const label = WALLET_NAMES[w.type] || 'المحفظة';
@@ -181,13 +194,13 @@ class DrawerBackend {
       this.conn.prepare(`
         INSERT INTO safe_transactions(type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, affects_capital, affects_profit, created_by)
         VALUES ('withdrawal', 'to_cash_drawer', ?, 'تحويل لدرج الكاش', ?, 'cash', ?, ?, 0, 0, ?)
-      `).run(amount, notes || `تحويل من ${label} لدرج نقطة البيع`, w.type, w.id, username);
+      `).run(amount, notes || `تحويل من ${label} لدرج نقطة البيع`, w.type, w.id, username || 'system');
 
       // 2. داخل في الدرج
       this.conn.prepare(`
         INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
         VALUES ('in', ?, 'safe_withdraw', ?, ?, ?, ?, ?)
-      `).run(amount, notes || `تحويل من الخزنة (${label})`, w.type, w.id, userId, username);
+      `).run(amount, notes || `تحويل من الخزنة (${label})`, w.type, w.id, userId, username || 'system');
 
       return { status: 'ok' };
     });
@@ -199,7 +212,10 @@ class DrawerBackend {
       );
     }
 
-    this._audit('TRANSFER_TO_CASH_DRAWER', { amount, wallet_id: w.id, wallet_type: w.type });
+    this._audit('TRANSFER_TO_CASH_DRAWER', {
+      amount, wallet_id: w.id, wallet_type: w.type,
+      authorizedBy: isAdmin ? username : 'admin_password',
+    }, userId);
     return { ok: true, amount, wallet_id: w.id, wallet_type: w.type };
   }
 

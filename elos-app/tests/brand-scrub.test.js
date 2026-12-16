@@ -75,3 +75,19 @@ test('packaging: config runtime داخل الحزمة وعنوان الترخي�
   const preload = fs.readFileSync(path.join(ROOT, 'src/preload/preload.js'), 'utf8');
   assert.ok(!preload.includes("stub('authBridge', 'minimizeWindow'"), 'زر تصغير صامت باقٍ');
 });
+test('brand-scrub: طباعة معرّف الجلسة في كونسول الريندرر محجوبة والتخزين باقٍ', () => {
+  const src = [
+    "console.log('[FETCH] 🔑 Session header added:', sessionId.substring(0, 16) + '...');",
+    "Logger.log('[SESSION] ✅ Request:', { sessionId: sessionId.substring(0, 16) + '...' });",
+    "Logger.log('[App] ✅ Session found:', sessionId.substring(0, 16) + '...');",
+    "console.log('owner-login-ok:' + JSON.stringify({ sessionId: d.sessionId, user: d.user }));",
+    "localStorage.setItem('sessionId', data.sessionId);",
+    "options.headers['x-session-id'] = sessionId;",
+  ].join('\n');
+  const out = scrubBrand(src, supportConfig({}));
+  assert.ok(!out.includes('sessionId.substring'), 'بقي مقطع جلسة مطبوع');
+  assert.ok(!out.includes('sessionId: d.sessionId'), 'بقيت جلسة كاملة مطبوعة');
+  assert.strictEqual(out.split("'<redacted>'").length - 1, 4);
+  assert.ok(out.includes("localStorage.setItem('sessionId', data.sessionId)"), 'التخزين لا يُلمس');
+  assert.ok(out.includes("options.headers['x-session-id'] = sessionId"), 'الهيدر لا يُلمس');
+});

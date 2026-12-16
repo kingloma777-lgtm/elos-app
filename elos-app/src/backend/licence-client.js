@@ -39,6 +39,79 @@ const SCHEMA = [
 const STOP_STATUSES = new Set(['suspended', 'revoked', 'expired']);
 const KNOWN_STATUSES = new Set(['active', 'trial', 'suspended', 'revoked', 'expired']);
 
+/** `issued_at` كما يرسله الخادم (ISO) أو رقمًا: ميلي ثانية، وإلا null. */
+function parseIssuedAt(payload) {
+  const v = payload && payload.issued_at;
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string' && v) {
+    const t = Date.parse(v);
+    return Number.isFinite(t) ? t : null;
+  }
+  return null;
+}
+
+/**
+ * ربط المغلّف بهذا النداء — قبل الحفظ، لا بعده (Audit F3).
+ *
+ * التوقيع وحده لا يكفي: مغلّف صحيح التوقيع لجهاز آخر أو لمفتاح آخر، أو
+ * مغلّف قديم أُعيد تشغيله، كان يُحفظ فوق آخر حالة صالحة فيسمّمها — إيقاف
+ * جهاز غيرنا يقفل درجنا، أو جواب «active» قديم يمحو إيقافًا أحدث. فلا يُحفظ
+ * إلا مغلّف يثبت أنه جواب عن **هذا** النداء:
+ *
+ *   · `device_fingerprint` في الحمولة = بصمة هذا الجهاز المرسلة؛
+ *   · `licence_key` في الحمولة = المفتاح المرسل (وفي التجربة، حيث لا مفتاح
+ *     مرسلًا، يجب أن تحمل الحمولة مفتاحًا — به تنبض لاحقًا)؛
+ *   · `status` حالة معروفة، ونهاية صالحة التاريخ حيث تلزم نهاية؛
+ *   · `issued_at` صالح ولا يسبق آخر مغلّف محفوظ لنفس المفتاح (monotonic:
+ *     إعادة تشغيل جواب أقدم لا تمحو جوابًا أحدث؛ مفتاح مختلف صراحةً من
+ *     المستخدم يبدأ خطًّا جديدًا، فلا يُحبس بزمن مفتاح غيره).
+ *
+ * وحالات الإيقاف (suspended/revoked/expired) لا تُرفض لفساد تاريخ نهاية:
+ * جواب الإيقاف الموقّع المربوط يجب أن يصل ويُحفظ، لا أن يُردّ فيبقى البيع.
+ *
+ * @returns {{ok:true, issuedAt:number}|{ok:false, reason:string}}
+ */
+function verifyBinding(payload, { fingerprint = null, licenceKey = null, lastGood = null, storedKey = null } = {}) {
+  if (!payload || typeof payload !== 'object') return { ok: false, reason: 'unverifiable' };
+  if (payload.kind !== 'licence.answer') return { ok: false, reason: 'kind-mismatch' };
+  if (!KNOWN_STATUSES.has(String(payload.status))) return { ok: false, reason: 'status:unknown' };
+  if (!fingerprint || !payload.device_fingerprint
+    || String(payload.device_fingerprint) !== String(fingerprint)) {
+    return { ok: false, reason: 'device-mismatch' };
+  }
+  if (!payload.licence_key || typeof payload.licence_key !== 'string') {
+    return { ok: false, reason: 'key-mismatch' };
+  }
+  if (licenceKey && String(payload.licence_key) !== String(licenceKey)) {
+    return { ok: false, reason: 'key-mismatch' };
+  }
+
+  if (!STOP_STATUSES.has(String(payload.status))) {
+    for (const field of ['trial_ends_at', 'expires_at']) {
+      const v = payload[field];
+      if (v !== null && v !== undefined && v !== '' && !Number.isFinite(Date.parse(v))) {
+        return { ok: false, reason: 'invalid-expiry' };
+      }
+    }
+    const end = endOf(payload);
+    if (!end && !(payload.status === 'active' && payload.plan === 'lifetime')) {
+      // «active» بلا نهاية وليس مدى الحياة، أو تجربة بلا نهاية: حمولة لا
+      // يصدرها الخادم (هو يسمّيها expired)، فلا تُحفظ بيعًا أبديًا.
+      return { ok: false, reason: 'invalid-expiry' };
+    }
+  }
+
+  const issuedAt = parseIssuedAt(payload);
+  if (issuedAt === null) return { ok: false, reason: 'invalid-issued-at' };
+  const prevKey = (lastGood && lastGood.licence_key) || storedKey || null;
+  const prevIssuedAt = parseIssuedAt(lastGood);
+  if (prevIssuedAt !== null && prevKey
+    && String(prevKey) === String(payload.licence_key) && issuedAt < prevIssuedAt) {
+    return { ok: false, reason: 'stale-envelope' };
+  }
+  return { ok: true, issuedAt };
+}
+
 /**
  * متى ينتهي هذا الترخيص، وبأي اسم يُقال ذلك.
  *
@@ -218,9 +291,12 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
     };
   }
 
-  function saveVerified(envelope, payload, key, fingerprint) {
+  function saveVerified(envelope, payload, key, fingerprint, issuedAt) {
     provision();
     const at = Date.now();
+    // عمود issued_at هو زمن إصدار الخادم من الحمولة المربوطة، لا زمن الحفظ
+    // المحلي: عليه يقوم فحص الرتابة، وزمن الحفظ يكذب عند إعادة التشغيل.
+    const issued = Number.isFinite(issuedAt) ? issuedAt : (parseIssuedAt(payload) ?? at);
     conn
       .prepare(
         `INSERT INTO licence_state (id, envelope, payload, licence_key, fingerprint, issued_at, updated_at)
@@ -233,7 +309,12 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
            issued_at   = excluded.issued_at,
            updated_at  = excluded.updated_at`
       )
-      .run(JSON.stringify(envelope), JSON.stringify(payload), key || null, fingerprint || null, at, at);
+      .run(
+        JSON.stringify(envelope), JSON.stringify(payload),
+        (payload && payload.licence_key) || key || null,
+        (payload && payload.device_fingerprint) || fingerprint || null,
+        issued, at
+      );
   }
 
   /**
@@ -292,72 +373,150 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
   }
 
   /**
-   * يفعّل مفتاحًا، ويحفظ الحمولة إن تحقّقت، ويعيد القرار.
-   * `sells` هنا يعني: هل يجوز البيع بعد هذه المحاولة.
+   * حسم جواب نداء واحد (تفعيل/نبضة/تجربة) — Audit F2/F3.
+   *
+   * لا يُحفظ إلا مغلّف تحقّق توقيعه **وربطه** بهذا النداء (`verifyBinding`):
+   * بصمة هذا الجهاز، المفتاح المرسل، حالة معروفة، نهاية صالحة، و`issued_at`
+   * لا يسبق المحفوظ لنفس المفتاح. مغلّف جهاز/مفتاح آخر أو أقدم يُرفض ولا
+   * يسمّم الحالة، وجواب إيقاف موقّع مربوط (suspended/revoked) يحلّ محلّ
+   * الحالة كما يجب.
+   *
+   * والنتيجة مميّزة دائمًا بـ `outcome`/`accepted` حتى لا يُقرأ الرجوع إلى
+   * آخر حالة صالحة نجاحًا لهذا النداء: `sell`/`payload` يصفان حكم الدرج
+   * (قد يبيع على آخر ما تحقّق)، و`accepted:true` وحدها تعني أن جواب هذا
+   * النداء قُبل وحُفظ. Outcomes: accepted | fallback-last-good | no-answer
+   * | rejected-binding | rejected-unverifiable | device-conflict.
+   */
+  function settle(out, { expectedKey = null, fingerprint = null, effectiveNow }) {
+    const state = readState();
+    const lastGood = verifiedOr(state);
+    // حكم الرجوع يُقاس على المفتاح المحفوظ لا المرسل: تجربة مفتاح خاطئ
+    // بلا شبكة لا توقف بيع ترخيص قائم صالح.
+    const fallback = {
+      trust,
+      lastGood,
+      effectiveNow,
+      fingerprint: fingerprint || (state && state.fingerprint) || null,
+      licenceKey: (state && state.licenceKey) || null,
+    };
+
+    if (!out.ok) {
+      // غياب الجواب (انقطاع/مهلة/٥٠٠/٤٢٩/٤٠٩): الحالة المحفوظة كما هي.
+      return {
+        ...decide({ envelope: null, ...fallback }),
+        transport: out.kind,
+        accepted: false,
+        outcome: out.kind === 'device-conflict'
+          ? 'device-conflict'
+          : (lastGood ? 'fallback-last-good' : 'no-answer'),
+        rejected: null,
+        // 409 ليس منعًا: الجهاز القديم يظل يبيع حتى يقرّر إنسان.
+        conflict: out.kind === 'device-conflict' ? out.body : null,
+      };
+    }
+
+    const verified = verifyEnvelope(out.envelope, trust);
+    if (!verified) {
+      return {
+        ...decide({ envelope: out.envelope, ...fallback }),
+        transport: 'answer',
+        accepted: false,
+        outcome: lastGood ? 'fallback-last-good' : 'rejected-unverifiable',
+        rejected: 'unverifiable',
+        conflict: null,
+      };
+    }
+
+    const binding = verifyBinding(verified, {
+      fingerprint,
+      licenceKey: expectedKey,
+      lastGood,
+      storedKey: state && state.licenceKey,
+    });
+    if (!binding.ok) {
+      // موقّع لكنه ليس جواب هذا النداء: لا يُحفظ، ولا يحكم — الحكم لآخر
+      // ما تحقّق، والسبب المُعلن سبب الرفض حتى لا يبدو نجاحًا.
+      return {
+        ...decide({ envelope: null, ...fallback }),
+        reason: binding.reason,
+        transport: 'answer',
+        accepted: false,
+        outcome: 'rejected-binding',
+        rejected: binding.reason,
+        conflict: null,
+      };
+    }
+
+    saveVerified(out.envelope, verified, verified.licence_key, fingerprint, binding.issuedAt);
+    return {
+      ...decide({
+        envelope: out.envelope,
+        trust,
+        lastGood,
+        effectiveNow,
+        fingerprint,
+        licenceKey: verified.licence_key,
+      }),
+      payload: verified,
+      transport: 'answer',
+      accepted: true,
+      outcome: 'accepted',
+      rejected: null,
+      conflict: null,
+    };
+  }
+
+  /**
+   * يفعّل مفتاحًا، ويحفظ الحمولة إن تحقّقت وارتبطت بالمفتاح والجهاز.
+   * `sell` يعني: هل يجوز البيع بعد هذه المحاولة؛ و`accepted` وحدها تعني
+   * أن هذا المفتاح فُعّل فعلًا الآن.
    */
   async function activate({ key, fingerprint, installId, hardware: hardwareParts }) {
-    const state = readState();
     const effectiveNow = clock ? clock.observe().effectiveNow : Date.now();
     const out = await post('/api/licence/activate', {
       key,
       ...deviceFields({ fingerprint, installId, hardware: hardwareParts }),
     });
-
-    if (out.ok) {
-      const verified = verifyEnvelope(out.envelope, trust);
-      if (verified) saveVerified(out.envelope, verified, key, fingerprint);
-    }
-
-    const decision = decide({
-      envelope: out.ok ? out.envelope : null,
-      trust,
-      lastGood: verifiedOr(state),
-      effectiveNow,
-      fingerprint: fingerprint || null,
-    });
-
-    return {
-      ...decision,
-      transport: out.ok ? 'answer' : out.kind,
-      // 409 ليس منعًا: الجهاز القديم يظل يبيع حتى يقرّر إنسان.
-      conflict: out.kind === 'device-conflict' ? out.body : null,
-    };
-  }
-
-  /** نبضة. نفس القاعدة: لا جواب ⇒ بِع. */
-  async function heartbeat({ key, fingerprint, installId, hardware: hardwareParts }) {
-    const state = readState();
-    const effectiveNow = clock ? clock.observe().effectiveNow : Date.now();
-    const out = await post('/api/licence/heartbeat', {
-      key: key || (state && state.licenceKey),
-      ...deviceFields({
-        fingerprint: fingerprint || (state && state.fingerprint),
-        installId,
-        hardware: hardwareParts,
-      }),
-    });
-
-    if (out.ok) {
-      const verified = verifyEnvelope(out.envelope, trust);
-      if (verified) saveVerified(out.envelope, verified, key, fingerprint);
-    }
-
-    const decision = decide({
-      envelope: out.ok ? out.envelope : null,
-      trust,
-      lastGood: verifiedOr(readState()),
-      effectiveNow,
-    });
-
-    return { ...decision, transport: out.ok ? 'answer' : out.kind, conflict: out.kind === 'device-conflict' ? out.body : null };
+    return settle(out, { expectedKey: key || null, fingerprint: fingerprint || null, effectiveNow });
   }
 
   /**
-   * بدء التجربة. نفس مسار التفعيل تمامًا بعد الردّ: تحقّق، احفظ، قرّر.
+   * نبضة. نفس القاعدة: لا جواب ⇒ الحالة المحفوظة كما هي (بيعٌ إن كانت
+   * تبيع، وإيقافٌ إن كانت موقوفة)، وجواب إيقاف موقّع مربوط يحلّ محلّها.
+   * بلا مفتاح محفوظ لا نداء أصلًا: النبضة لا تربط جهازًا ولا تُنشئ ترخيصًا.
+   */
+  async function heartbeat({ key, fingerprint, installId, hardware: hardwareParts } = {}) {
+    const state = readState();
+    const effectiveKey = key || (state && state.licenceKey) || null;
+    const effectiveFingerprint = fingerprint || (state && state.fingerprint) || null;
+    const effectiveNow = clock ? clock.observe().effectiveNow : Date.now();
+    if (!effectiveKey) {
+      return {
+        ...decide({
+          envelope: null, trust, lastGood: verifiedOr(state), effectiveNow,
+          fingerprint: effectiveFingerprint,
+        }),
+        transport: 'skipped',
+        accepted: false,
+        outcome: 'skipped-no-key',
+        rejected: null,
+        conflict: null,
+      };
+    }
+    const out = await post('/api/licence/heartbeat', {
+      key: effectiveKey,
+      ...deviceFields({ fingerprint: effectiveFingerprint, installId, hardware: hardwareParts }),
+    });
+    return settle(out, { expectedKey: effectiveKey, fingerprint: effectiveFingerprint, effectiveNow });
+  }
+
+  /**
+   * بدء التجربة. نفس مسار التفعيل تمامًا بعد الردّ: تحقّق، اربط، احفظ، قرّر.
    *
    * لا يوجد «مسار تجربة» منفصل في هذا الملف، ولا في القرار. الخادم يردّ
    * بظرف موقّع كأي ظرف، ونحن نتحقق منه ونحفظه ونقارن تاريخه بالوقت الفعّال.
-   * لو كان للتجربة مسار ثانٍ لكان أول ما يتباعد عنه.
+   * لو كان للتجربة مسار ثانٍ لكان أول ما يتباعد عنه. ولا مفتاح مرسلًا هنا،
+   * فالربط يطلب مفتاحًا داخل الحمولة وبصمة هذا الجهاز.
    */
   async function startTrial({ fingerprint, installId, hardware: hardwareParts, appVersion }) {
     const effectiveNow = clock ? clock.observe().effectiveNow : Date.now();
@@ -365,27 +524,17 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
       ...deviceFields({ fingerprint, installId, hardware: hardwareParts }),
       app_version: appVersion || null,
     });
-
-    let verified = null;
-    if (out.ok) {
-      verified = verifyEnvelope(out.envelope, trust);
-      if (verified) saveVerified(out.envelope, verified, verified.licence_key || null, fingerprint);
-    }
-
-    const decision = decide({
-      envelope: out.ok ? out.envelope : null,
-      trust,
-      lastGood: verifiedOr(readState()),
-      effectiveNow,
-    });
-
+    const result = settle(out, { expectedKey: null, fingerprint: fingerprint || null, effectiveNow });
     return {
-      ...decision,
-      transport: out.ok ? 'answer' : out.kind,
+      ...result,
       // الخادم يقول هل هذه تجربة جديدة أم التجربة القائمة. الشاشة تحتاج
-      // تعرف، والقرار لا يتغيّر بها.
-      reused: out.headers ? out.headers.get('x-temo-trial-reused') === '1' : null,
-      trialEndsAt: verified ? verified.trial_ends_at || null : null,
+      // تعرف، والقرار لا يتغيّر بها — ولا تُقال إلا عن جواب قُبل فعلًا.
+      reused: result.accepted && out.headers
+        ? out.headers.get('x-temo-trial-reused') === '1'
+        : null,
+      trialEndsAt: result.accepted && result.payload
+        ? result.payload.trial_ends_at || null
+        : null,
     };
   }
 
@@ -463,4 +612,4 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
   };
 }
 
-module.exports = { createLicenceClient, decide, verifyEnvelope, endOf, STOP_STATUSES };
+module.exports = { createLicenceClient, decide, verifyEnvelope, verifyBinding, endOf, STOP_STATUSES };

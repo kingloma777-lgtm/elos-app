@@ -246,7 +246,7 @@ test('t66 — الدليل عبر IPC: بحث عربي مُطبَّع، صفوف
     clients.create({ name: 'سعيد', phone: '01223334445' });
 
     const ipc = fakeIpc();
-    registerIpc(ipc, { backend: () => ({ app, slice, returns, devices, clients, inventory }) });
+    registerIpc(ipc, { session: () => ({ userId: 1, username: 'owner', role: 'admin' }), backend: () => ({ app, slice, returns, devices, clients, inventory }) });
 
     // (أ) البحث بالتطبيع العربي
     const found = ipc.invoke(CHANNELS.clientList, { q: 'احمد' });

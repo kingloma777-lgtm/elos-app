@@ -969,6 +969,23 @@ app.whenReady().then(() => {
   // ── كل القنوات في مكان واحد: القائمة من ipc.js، والتنفيذ من نفس الملف ──
   registerIpc(ipcMain, { backend, status: safeStatus });
 
+  // ── نبضة الترخيص (Audit F2): عند الإقلاع وكل بضع ساعات، ما دام مفتاح
+  // محفوظ. غير حاجبة: تُطلق ولا تُنتظر، فالإقلاع وفتح النافذة لا يقفان
+  // على شبكة، وسياسة البوابة كما هي لم تُمسّ. فشل النقل يبقي آخر حالة
+  // متحققة؛ وجواب إيقاف موقّع مربوط يحلّ محلّها في الحالة المحفوظة.
+  if (!SMOKE) {
+    try {
+      backend().licence.startHeartbeat({
+        onResult: (out) => process.stderr.write(
+          `[licence] heartbeat outcome=${out.outcome} reason=${out.reason || '-'} sell=${out.sell}\n`
+        ),
+        onError: (err) => console.error('[licence] heartbeat:', err && err.message ? err.message : err),
+      });
+    } catch (err) {
+      console.error('[licence] heartbeat not started:', err && err.message ? err.message : err);
+    }
+  }
+
   // المرحلة 19 — S1: نسخة يومية تلقائية في مجموعة متدحرجة. المؤقّت `unref`
   // فلا يمنع الخروج، وفشلها لا يُسقِط التطبيق — التاجر يبيع، والنسخة تُعاد.
   try {

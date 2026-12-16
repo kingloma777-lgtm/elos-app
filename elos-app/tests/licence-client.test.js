@@ -58,13 +58,23 @@ function fresh() {
   return { dir, app, clock };
 }
 
-const ACTIVE = {
-  v: 1,
-  kind: 'licence.answer',
-  status: 'active',
-  licence_id: 12,
-  expires_at: '2099-01-01T00:00:00.000Z',
-};
+// حمولة مربوطة كما يصدرها الخادم فعلًا: المفتاح والبصمة وزمن الإصدار
+// داخل التوقيع. الافتراضية مربوطة بنداء t190 (TMO-X على fp-1).
+function activeFor(key, fingerprint, extra = {}) {
+  return {
+    v: 1,
+    kind: 'licence.answer',
+    status: 'active',
+    licence_id: 12,
+    licence_key: key,
+    device_fingerprint: fingerprint,
+    issued_at: new Date().toISOString(),
+    expires_at: '2099-01-01T00:00:00.000Z',
+    ...extra,
+  };
+}
+
+const ACTIVE = activeFor('TMO-X', 'fp-1');
 
 test('t185 — حمولة سليمة حالتها active: البيع مسموح', () => {
   const decision = decide({
@@ -189,7 +199,7 @@ test('t191 — التفعيل يحفظ الحمولة، وstatus يجيب بلا
       app,
       baseUrl: 'https://example.test',
       trust,
-      transport: async () => response(200, envelopeFor(ACTIVE)),
+      transport: async () => response(200, envelopeFor(activeFor('TMO-AAAA', 'fp-9'))),
       clock,
     });
 
@@ -209,4 +219,278 @@ test('t191 — التفعيل يحفظ الحمولة، وstatus يجيب بلا
     app.close();
     cleanup(dir);
   }
+});
+
+// ──────────────────────────────────────────────────────────────────
+// Audit F2/F3 — ربط المغلّف قبل الحفظ، ونبضة تُنادى فعلًا
+// ──────────────────────────────────────────────────────────────────
+
+function clientWith(app, clock, transport) {
+  return createLicenceClient({ app, baseUrl: 'https://example.test', trust, transport, clock });
+}
+
+test('F3 — مغلّف موقّع لجهاز آخر أو مفتاح آخر لا يُحفظ ولا يسمّم الحالة', async () => {
+  const { dir, app, clock } = fresh();
+  try {
+    let payload = activeFor('TMO-X', 'fp-1');
+    const client = clientWith(app, clock, async () => response(200, envelopeFor(payload)));
+
+    const good = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+    assert.strictEqual(good.outcome, 'accepted');
+    assert.strictEqual(good.accepted, true);
+
+    // إيقاف موقّع صحيح — لكن لجهاز غيرنا. توقيعه لا يجعله جوابنا.
+    payload = activeFor('TMO-X', 'fp-other', { status: 'revoked' });
+    const wrongDevice = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+    assert.strictEqual(wrongDevice.outcome, 'rejected-binding');
+    assert.strictEqual(wrongDevice.rejected, 'device-mismatch');
+    assert.strictEqual(wrongDevice.accepted, false);
+    assert.strictEqual(wrongDevice.sell, true, 'الحكم لآخر ما تحقّق، لا لمغلّف غيرنا');
+    assert.strictEqual(client.readState().payload.status, 'active', 'الحالة لم تُسمّم');
+    assert.strictEqual(client.status().sell, true);
+
+    // ومغلّف لمفتاح آخر غير المرسل.
+    payload = activeFor('TMO-OTHER', 'fp-1', { status: 'suspended' });
+    const wrongKey = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+    assert.strictEqual(wrongKey.outcome, 'rejected-binding');
+    assert.strictEqual(wrongKey.rejected, 'key-mismatch');
+    assert.strictEqual(client.readState().licenceKey, 'TMO-X');
+    assert.strictEqual(client.readState().payload.status, 'active');
+  } finally {
+    app.close();
+    cleanup(dir);
+  }
+});
+
+test('F3 — حمولة ناقصة الربط أو مجهولة الحالة أو فاسدة النهاية لا تُحفظ أصلًا', async () => {
+  const cases = [
+    ['بلا بصمة', { device_fingerprint: null }, 'device-mismatch'],
+    ['بلا مفتاح', { licence_key: null }, 'key-mismatch'],
+    ['بلا issued_at', { issued_at: null }, 'invalid-issued-at'],
+    ['issued_at فاسد', { issued_at: 'ليس تاريخًا' }, 'invalid-issued-at'],
+    ['حالة مجهولة', { status: 'weird' }, 'status:unknown'],
+    ['نهاية فاسدة', { expires_at: 'ليس تاريخًا' }, 'invalid-expiry'],
+    ['active بلا نهاية وليس مدى الحياة', { expires_at: null }, 'invalid-expiry'],
+    ['نوع غريب', { kind: 'something.else' }, 'kind-mismatch'],
+  ];
+  for (const [name, extra, reason] of cases) {
+    const { dir, app, clock } = fresh();
+    try {
+      const payload = activeFor('TMO-X', 'fp-1', extra);
+      const client = clientWith(app, clock, async () => response(200, envelopeFor(payload)));
+      const out = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+      assert.strictEqual(out.outcome, 'rejected-binding', name);
+      assert.strictEqual(out.rejected, reason, name);
+      assert.strictEqual(out.accepted, false, name);
+      assert.strictEqual(client.readState(), null, `${name}: لا شيء يُحفظ`);
+    } finally {
+      app.close();
+      cleanup(dir);
+    }
+  }
+});
+
+test('F2/F3 — نبضة: الأقدم يُرفض، وإيقاف أحدث موقّع يحلّ محلّ الحالة، والانقطاع يبقيها', async () => {
+  const { dir, app, clock } = fresh();
+  try {
+    const t0 = Date.now();
+    let payload = activeFor('TMO-X', 'fp-1', { issued_at: new Date(t0).toISOString() });
+    let offline = false;
+    const client = clientWith(app, clock, async () => {
+      if (offline) throw Object.assign(new Error('offline'), { code: 'ECONNREFUSED' });
+      return response(200, envelopeFor(payload));
+    });
+
+    const good = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+    assert.strictEqual(good.outcome, 'accepted');
+    assert.strictEqual(client.readState().issuedAt, t0, 'عمود issued_at زمن الخادم لا زمن الحفظ');
+
+    // إعادة تشغيل جواب أقدم (ولو كان إيقافًا): لا يمحو الأحدث.
+    payload = activeFor('TMO-X', 'fp-1', {
+      status: 'revoked', issued_at: new Date(t0 - 60_000).toISOString(),
+    });
+    const stale = await client.heartbeat({ fingerprint: 'fp-1' });
+    assert.strictEqual(stale.outcome, 'rejected-binding');
+    assert.strictEqual(stale.rejected, 'stale-envelope');
+    assert.strictEqual(stale.sell, true);
+    assert.strictEqual(client.readState().payload.status, 'active');
+
+    // إيقاف أحدث موقّع مربوط: يحلّ محلّ الحالة ويوقف.
+    payload = activeFor('TMO-X', 'fp-1', {
+      status: 'revoked', issued_at: new Date(t0 + 60_000).toISOString(),
+    });
+    const revoked = await client.heartbeat({ fingerprint: 'fp-1' });
+    assert.strictEqual(revoked.outcome, 'accepted');
+    assert.strictEqual(revoked.sell, false);
+    assert.strictEqual(revoked.reason, 'status:revoked');
+    assert.strictEqual(client.readState().payload.status, 'revoked');
+    assert.strictEqual(client.gate().allow, false);
+
+    // ثم ينقطع النقل: آخر حالة متحققة تبقى — لا تُفتح ولا تُمحى.
+    offline = true;
+    const kept = await client.heartbeat({ fingerprint: 'fp-1' });
+    assert.strictEqual(kept.outcome, 'fallback-last-good');
+    assert.strictEqual(kept.accepted, false);
+    assert.strictEqual(kept.sell, false, 'الإيقاف المحفوظ لا يلغيه انقطاع');
+    assert.strictEqual(client.readState().payload.status, 'revoked');
+  } finally {
+    app.close();
+    cleanup(dir);
+  }
+});
+
+test('F3 — فشل النقل رجوعٌ مميّز لا نجاح كاذب، بلا حالة وبها', async () => {
+  const { dir, app, clock } = fresh();
+  try {
+    let offline = true;
+    const client = clientWith(app, clock, async () => {
+      if (offline) throw Object.assign(new Error('offline'), { code: 'ECONNREFUSED' });
+      return response(200, envelopeFor(activeFor('TMO-X', 'fp-1')));
+    });
+
+    const noAnswer = await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' });
+    assert.strictEqual(noAnswer.outcome, 'no-answer');
+    assert.strictEqual(noAnswer.accepted, false);
+    assert.strictEqual(noAnswer.sell, true, 'غياب الجواب لا يوقف بيعًا');
+
+    offline = false;
+    assert.strictEqual((await client.activate({ key: 'TMO-X', fingerprint: 'fp-1' })).outcome, 'accepted');
+
+    // مفتاح جديد بلا شبكة: الدرج يبيع على القديم، لكن هذا النداء لم ينجح.
+    offline = true;
+    const fallback = await client.activate({ key: 'TMO-NEW', fingerprint: 'fp-1' });
+    assert.strictEqual(fallback.outcome, 'fallback-last-good');
+    assert.strictEqual(fallback.accepted, false, 'لا نجاح كاذب على حساب حالة قديمة');
+    assert.strictEqual(fallback.sell, true);
+    assert.strictEqual(fallback.payload.licence_key, 'TMO-X');
+    assert.strictEqual(client.readState().licenceKey, 'TMO-X', 'المفتاح الجديد لم يُحفظ');
+  } finally {
+    app.close();
+    cleanup(dir);
+  }
+});
+
+test('F3 — التجربة مربوطة بالجهاز وتحمل مفتاحها، وإلا رُفضت بلا حفظ', async () => {
+  const { dir, app, clock } = fresh();
+  try {
+    const ends = new Date(Date.now() + 7 * 86400000).toISOString();
+    let payload = activeFor('TMO-TRIAL', 'fp-other', {
+      status: 'trial', plan: 'trial', trial_ends_at: ends, expires_at: ends,
+    });
+    const client = clientWith(app, clock, async () =>
+      response(200, envelopeFor(payload), { 'x-temo-trial-reused': '1' }));
+
+    const wrongDevice = await client.startTrial({ fingerprint: 'fp-1' });
+    assert.strictEqual(wrongDevice.outcome, 'rejected-binding');
+    assert.strictEqual(wrongDevice.rejected, 'device-mismatch');
+    assert.strictEqual(wrongDevice.trialEndsAt, null, 'لا نهاية تُقال عن جواب مرفوض');
+    assert.strictEqual(wrongDevice.reused, null);
+    assert.strictEqual(client.readState(), null);
+
+    payload = { ...payload, device_fingerprint: 'fp-1', licence_key: null };
+    const noKey = await client.startTrial({ fingerprint: 'fp-1' });
+    assert.strictEqual(noKey.outcome, 'rejected-binding');
+    assert.strictEqual(noKey.rejected, 'key-mismatch');
+    assert.strictEqual(client.readState(), null);
+
+    payload = { ...payload, licence_key: 'TMO-TRIAL' };
+    const good = await client.startTrial({ fingerprint: 'fp-1' });
+    assert.strictEqual(good.outcome, 'accepted');
+    assert.strictEqual(good.trialEndsAt, ends);
+    assert.strictEqual(good.reused, true);
+    assert.strictEqual(client.readState().licenceKey, 'TMO-TRIAL', 'مفتاح التجربة محفوظ للنبض');
+  } finally {
+    app.close();
+    cleanup(dir);
+  }
+});
+
+test('F2 — نبضة بلا مفتاح لا تنادي الشبكة أصلًا', async () => {
+  const { dir, app, clock } = fresh();
+  try {
+    let calls = 0;
+    const client = clientWith(app, clock, async () => { calls += 1; return response(200, {}); });
+    const out = await client.heartbeat({ fingerprint: 'fp-1' });
+    assert.strictEqual(out.outcome, 'skipped-no-key');
+    assert.strictEqual(out.accepted, false);
+    assert.strictEqual(calls, 0);
+  } finally {
+    app.close();
+    cleanup(dir);
+  }
+});
+
+test('F2 — المجدوِل: نبضة إقلاع فورية، دورية، بلا مفتاح لا نداء، بلا تراكب، ولا يرمي', async () => {
+  const { startLicenceHeartbeat } = require('../src/main/licence');
+  const identity = () => ({ fingerprint: 'fp-1', installId: 'i1', hardware: ['h'] });
+  let intervalFn = null;
+  let cleared = null;
+  const timers = {
+    setIntervalImpl: (fn) => { intervalFn = fn; return { unref() {} }; },
+    clearIntervalImpl: (t) => { cleared = t; },
+  };
+
+  // بمفتاح: نبضة الإقلاع تنادي فورًا دون انتظار، والدورية تنادي ثانية.
+  let beats = 0;
+  const results = [];
+  const withKey = startLicenceHeartbeat({
+    client: {
+      readState: () => ({ licenceKey: 'TMO-X' }),
+      heartbeat: async (args) => { beats += 1; assert.strictEqual(args.key, 'TMO-X'); return { outcome: 'accepted' }; },
+    },
+    identity,
+    intervalMs: 1000,
+    onResult: (out) => results.push(out.outcome),
+    ...timers,
+  });
+  await withKey.tick();
+  assert.strictEqual(beats, 1, 'نبضة الإقلاع حدثت');
+  intervalFn();
+  await withKey.tick();
+  assert.strictEqual(beats, 2, 'النبضة الدورية حدثت');
+  assert.deepStrictEqual(results, ['accepted', 'accepted']);
+  withKey.stop();
+  assert.ok(cleared, 'stop يلغي المؤقّت');
+
+  // بلا مفتاح: لا نداء شبكة.
+  let noKeyBeats = 0;
+  const noKey = startLicenceHeartbeat({
+    client: {
+      readState: () => null,
+      heartbeat: async () => { noKeyBeats += 1; },
+    },
+    identity,
+    ...timers,
+  });
+  await noKey.tick();
+  intervalFn();
+  await noKey.tick();
+  assert.strictEqual(noKeyBeats, 0);
+  noKey.stop();
+
+  // تراكب: نبضة بطيئة تُسقط المتزامنة معها، والفشل يُبتلع إلى onError.
+  let slowBeats = 0;
+  let release;
+  const errors = [];
+  const slow = startLicenceHeartbeat({
+    client: {
+      readState: () => ({ licenceKey: 'TMO-X' }),
+      heartbeat: async () => {
+        slowBeats += 1;
+        await new Promise((r) => { release = r; });
+        throw new Error('boom');
+      },
+    },
+    identity,
+    onError: (err) => errors.push(err.message),
+    ...timers,
+  });
+  const first = slow.tick();
+  const second = slow.tick();
+  assert.strictEqual(first, second, 'نفس النبضة الجارية، لا ثانية فوقها');
+  release();
+  await first;
+  assert.strictEqual(slowBeats, 1);
+  assert.deepStrictEqual(errors, ['boom'], 'الفشل يُعلَن ولا يرمي');
+  slow.stop();
 });
