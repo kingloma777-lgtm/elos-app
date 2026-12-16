@@ -1,0 +1,42 @@
+# Temo packaged build — client installer.
+# Auto-update is intentionally OFF (publish: null) until an updater
+# service exists. Never fake update success.
+appId: com.temo.app
+productName: Temo
+copyright: Copyright © Temo
+asar: true
+# SQLite is node:sqlite (built into Electron's Node) — no native module
+# to rebuild or unpack. If a native dependency is ever added, list it
+# under asarUnpack and rebuild it for Electron before packaging.
+files:
+  - src/**
+  - package.json
+  - "!src/**/*.map"
+  - "!tests/**"
+  - "!tools/**"
+  - "!docs/**"
+  - "!data/**"
+  - "!artifacts/**"
+  - "!**/*.md"
+directories:
+  buildResources: build
+  output: dist
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+  artifactName: Temo-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Temo
+  unicode: true
+  # Arabic installer UI (NSIS language id 1025 = Arabic).
+  language: "1025"
+  deleteAppDataOnUninstall: false
+publish: null
