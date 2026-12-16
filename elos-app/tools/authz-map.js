@@ -37,10 +37,23 @@ function referenceRoot() {
     path.join(ROOT, '..', '..', 'elos-full'), // بعد انتقال المستودع مجلّدًا أعمق
   ].filter(Boolean);
   for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'db', 'middleware.js'))) return dir;
+    if (!fs.existsSync(path.join(dir, 'db', 'middleware.js'))) continue;
+    // المرجع الوظيفي 4.3.1 فقط: شجرة أقدم (4.2.0) تعطي خريطة مختلفة
+    // بصمت، فنتحقق من الإصدار المعلن قبل أي قراءة.
+    let version = null;
+    try {
+      version = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version;
+    } catch (_e) { /* لا package.json مقروء */ }
+    if (version !== '4.3.1') {
+      throw new Error(
+        `شجرة المرجع في ${dir} إصدارها ${version || 'غير معروف'} وليست 4.3.1. ` +
+          'اضبط ELOS_REFERENCE_ROOT على استخراج 4.3.1 للقراءة فقط (المجلد الذي يحوي db/middleware.js وpackage.json بإصدار 4.3.1).'
+      );
+    }
+    return dir;
   }
   throw new Error(
-    'لم أجد شجرة مرجعهم. اضبط ELOS_REFERENCE_ROOT على المجلّد الذي يحوي db/middleware.js. ' +
+    'لم أجد شجرة مرجعهم. اضبط ELOS_REFERENCE_ROOT على استخراج ELOS 4.3.1 للقراءة فقط (المجلّد الذي يحوي db/middleware.js). ' +
       'جُرّبت: ' + candidates.join(' · ')
   );
 }
@@ -57,7 +70,9 @@ const JSON_OUT = path.join(ROOT, 'src', 'main', 'authz.gen.json');
 // أدوات قراءة
 // ══════════════════════════════════════════════════════════════════
 
-const read = (p) => fs.readFileSync(p, 'utf8');
+// مرجع 4.3.1 المستخرج من asar نهايات أسطره CRLF؛ بلا تطبيع يفشل
+// البحث عن '\n}\n' فتختفي قواعد getResourceFromRoute كلها بصمت.
+const read = (p) => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 /** رقم السطر (١-based) لأول موضع يطابق `re` في `src`. */
 function lineOf(src, re) {

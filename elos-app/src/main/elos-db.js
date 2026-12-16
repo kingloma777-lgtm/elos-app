@@ -4932,9 +4932,8 @@ const DYNAMIC_ROUTES = {
   //
   // عندهم: `{success, permissions, isCustom, roleTemplate, availableTemplates}`
   // — و`permissions` تُقرأ من `user_permissions` إن وُجد صفّ، وإلا قالب الدور.
-  // عندنا: النموذج **بالأدوار** (المرحلة 13)، فلا استثناءات فردية ولا صفّ في
-  // `user_permissions` أصلًا (وهو ممنوع الكتابة فيه بقيد المرحلة). فنردّ قالب
-  // الدور، و`isCustom:false` صادقة لا مصطنعة.
+  // الاستثناء الفردي في `user_permissions` يتقدّم على قالب الدور،
+  // و`isCustom` تقول الحقيقة في الحالتين.
   'users-permissions': {
     method: 'GET',
     async run(ctx) {
@@ -4950,37 +4949,35 @@ const DYNAMIC_ROUTES = {
       return json({
         success: true,
         permissions: ctx.auth.permissionsFor(user),
-        isCustom: false,
+        isCustom: Boolean(ctx.auth.customPermissions && ctx.auth.customPermissions(user.id)),
         roleTemplate: user.role_name,
         availableTemplates: templates,
       });
     },
   },
 
-  // PUT /users/:id/permissions — db.js:23472 · يكتب استثناءات فردية في
-  // `user_permissions`. لا نكتب فيه (قيد المرحلة 13)، ولا نردّ نجاحًا كاذبًا:
-  // 409 برسالة تسمّي البديل (تغيير الدور).
+  // PUT /users/:id/permissions — db.js:23472 · استثناءات فردية في
+  // `user_permissions` بتحقق صارم ضد التصعيد (auth.setUserPermissions).
   'users-permissions-write': {
     method: 'PUT',
-    async run(ctx) {
+    async run(ctx, request) {
       const no = adminOnly(ctx); if (no) return no;
-      return json({
-        error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — غيّر دور المستخدم',
-        code: 'ROLE_BASED_PERMISSIONS',
-      }, 409);
+      const p = await readBody(request);
+      const r = ctx.auth.setUserPermissions(
+        ctx.params.id, p && p.permissions, actorOf(ctx));
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true, permissions: r.permissions, isCustom: true });
     },
   },
 
-  // DELETE /users/:id/permissions — db.js:23505 · إرجاع للقالب. لا شيء
-  // يُرجَع: لا استثناءات أصلًا. 409 بنفس السبب.
+  // DELETE /users/:id/permissions — db.js:23505 · إرجاع لقالب الدور.
   'users-permissions-reset': {
     method: 'DELETE',
     async run(ctx) {
       const no = adminOnly(ctx); if (no) return no;
-      return json({
-        error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — لا شيء يُرجَع',
-        code: 'ROLE_BASED_PERMISSIONS',
-      }, 409);
+      const r = ctx.auth.resetUserPermissions(ctx.params.id, actorOf(ctx));
+      if (!r.ok) return fail(r.error, r.status);
+      return json({ success: true, isCustom: false });
     },
   },
 
@@ -6128,6 +6125,26 @@ function createElosDb(deps) {
           } catch (_e) { /* السجل لا يغيّر الرفض */ }
           return fail(denial.error, denial.status);
         }
+      }
+    }
+
+    // سباق إلغاء الجلسة: التحقق الأول قبل قراءة الجسم، فطلبٌ بطيء
+    // الجسم كان ينفّذ عملية حسّاسة بجلسة أُلغيت أثناء وصوله. السياسة:
+    // الجسم يُستلم كاملًا (نسخة clone لا تستهلك الأصل) ثم تُعاد قراءة
+    // الجلسة والصلاحية مباشرة قبل التنفيذ؛ بعدها التنفيذ متزامن في
+    // معظمه فلا نقطة await بين إعادة التحقق والكتابة.
+    if (session && method !== 'GET' && method !== 'HEAD') {
+      const len = Number(request.headers.get('content-length')) || 0;
+      if (request.body && len <= 16 * 1024 * 1024) {
+        try { await request.clone().text(); } catch (_e) { /* الجسم الفاسد يعالجه المعالج */ }
+      }
+      const fresh = auth.session(request.headers.get('x-session-id'));
+      if (!fresh) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
+      session = fresh;
+      if (!AUTHZ_SKIP.has(route) && AUTHZ_SKIP_METHOD.get(route) !== method
+          && !route.startsWith('setup/')) {
+        const denial = authz.check(session.permissions, route, method);
+        if (denial) return fail(denial.error, denial.status);
       }
     }
 
