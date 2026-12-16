@@ -158,6 +158,37 @@ class PosCheckoutBackend {
 
     let supplierDeferred = 0; // 🛒 الجزء الآجل من البيعة للمورد
 
+    // 🛡️ Audit-C: سلامة مالية — سطور الإكسسوار/القطع كانت تقبل كمية سالبة
+    // (تُضخّم المخزون بدل خصمه) وسعرًا/مدفوعًا سالبًا وكمية غير رقمية
+    // (تسقط إلى 1 صامتة). الفاتورة المعلّقة ترفض السالب أصلًا؛ هنا نفس
+    // القاعدة قبل أي كتابة: كمية موجبة، وباقي المبالغ غير سالبة.
+    const checkedNum = (value, fallback, message) => {
+      if (value === undefined || value === null || value === '') return fallback;
+      const n = Number(value);
+      if (!Number.isFinite(n)) throw new PosCheckoutError(message, 400);
+      return n;
+    };
+    for (const it of items) {
+      if (!it || typeof it !== 'object') throw new PosCheckoutError('سطر فاتورة غير صالح', 400);
+      const nonNeg = (field, message) => {
+        const n = checkedNum(it[field], 0, message);
+        if (n < 0) throw new PosCheckoutError(message, 400);
+      };
+      if (it.kind === 'device') {
+        nonNeg('amount_paid', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
+        nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
+        nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+      } else if (it.kind === 'accessory' || it.kind === 'repair_part') {
+        const quantity = checkedNum(it.quantity, 1, 'كمية غير صالحة');
+        if (!(quantity > 0)) throw new PosCheckoutError('الكمية يجب أن تكون أكبر من صفر', 400);
+        nonNeg('unit_price', 'السعر لا يمكن أن يكون سالبًا');
+        nonNeg('total_price', 'إجمالي السطر لا يمكن أن يكون سالبًا');
+        nonNeg('paid_amount', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
+        nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
+        nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+      }
+    }
+
     const stampPosSeller = (table, rowId, seller) => {
       if (!seller || !rowId) return;
       if (!['sales', 'accessory_movements', 'repair_parts_pos_sales'].includes(table)) return;
