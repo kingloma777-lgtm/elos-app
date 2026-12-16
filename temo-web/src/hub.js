@@ -365,6 +365,8 @@ function seqDecision({ existingByKey = null, existingBySeq = null, maxSeq = 0, i
       : { action: 'conflict', reason: 'seq-reuse' };
   }
   if (incoming.seq <= maxSeq) return { action: 'conflict', reason: 'seq-not-monotonic' };
+  // Audit-D78: قفزة seq عملاقة تسمّم الفرع للأبد (nextSeq الطبيعي يتعارض).
+  if (incoming.seq > Number(maxSeq || 0) + 1000000) return { action: 'conflict', reason: 'seq-jump-too-large' };
   return { action: 'accept' };
 }
 

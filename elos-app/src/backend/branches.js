@@ -44,6 +44,27 @@ function branchPosInt(v) {
   try { return posInt(v, 'معرف الفرع غير صحيح', 'id'); }
   catch (e) { e.details = { ...(e.details || {}), raw: true }; throw e; }
 }
+const BRANCH_TEXT_MAX = { name: 200, code: 20, phone: 50, address: 500, notes: 1000 };
+function branchText(p, key, { required = false } = {}) {
+  const requiredMsg = key === 'name' ? 'اسم الفرع مطلوب' : key === 'code' ? 'رمز الفرع مطلوب' : 'قيمة مطلوبة';
+  if (p[key] === undefined) {
+    if (required) throw new ValidationError('branches', key, requiredMsg);
+    return undefined;
+  }
+  if (p[key] === null) {
+    if (required) throw new ValidationError('branches', key, requiredMsg);
+    return null;
+  }
+  if (typeof p[key] === 'object') throw new ValidationError('branches', key, 'قيمة نصية مطلوبة');
+  const v = String(p[key]).trim();
+  if (required && !v) throw new ValidationError('branches', key, requiredMsg);
+  if (v.length > BRANCH_TEXT_MAX[key]) {
+    throw new ValidationError('branches', key,
+      key === 'code' ? 'رمز الفرع طويل (20 حرف كحد أقصى)' : 'النص طويل جدًا');
+  }
+  return v || null;
+}
+const escapeLike = (v) => String(v).replace(/[\%_]/g, (c) => `\${c}`);
 
 /**
  * الصفوف المزروعة في **أي** قاعدة طازة — الزيادة عنها هي داتا العميل.
@@ -166,21 +187,22 @@ class BranchBackend {
   // ══════════════════════════════════════════════════════════════════
   add(payload = {}, actor = {}) {
     const p = payload || {};
-    const name = String(p.name === undefined || p.name === null ? '' : p.name).trim();
-    if (!name) throw new ValidationError('branches', 'name', 'اسم الفرع مطلوب');
-    const code = String(p.code || '').trim();
-    if (!code) throw new ValidationError('branches', 'code', 'رمز الفرع مطلوب');
-    if (code.length > 20) throw new ValidationError('branches', 'code', 'رمز الفرع طويل (20 حرف كحد أقصى)');
+    if (Number(actor.branchId) > 0) throw new ForbiddenError('branches', 'إنشاء فرع جديد للإدارة غير المربوطة بفرع');
+    const name = branchText(p, 'name', { required: true });
+    const code = branchText(p, 'code', { required: true });
+    const phone = branchText(p, 'phone');
+    const address = branchText(p, 'address');
+    const notes = branchText(p, 'notes');
 
     return this._tx(() => {
-      const dup = this.conn.prepare('SELECT id FROM branches WHERE code = ?').get(code);
+      const dup = this.conn.prepare('SELECT id FROM branches WHERE UPPER(code) = UPPER(?)').get(code);
       if (dup) throw new ValidationError('branches', 'code', `رمز الفرع «${code}» مستخدم بالفعل`);
 
       // الإنشاء + تجهيز العدّادات والمخازن ذرّة واحدة: يا الاتنين يا ولا حاجة.
       const r = this.conn.prepare(`
         INSERT INTO branches (code, name, phone, address, is_hq, is_active, notes)
         VALUES (?, ?, ?, ?, 0, 1, ?)
-      `).run(code, name, p.phone ?? null, p.address ?? null, p.notes ?? null);
+      `).run(code, name, phone ?? null, address ?? null, notes ?? null);
       const newId = Number(r.lastInsertRowid);
 
       provisionBranchCounters(this.conn, newId);
@@ -204,6 +226,15 @@ class BranchBackend {
     return this._tx(() => {
       const branch = this._branch(id);
       if (!branch) throw new NotFoundError('branches', `الفرع #${id}`, 'الفرع غير موجود');
+      const bound = Number(actor.branchId) || 0;
+      if (bound > 0 && bound !== id) throw new ForbiddenError('branches', 'مدير الفرع يعدّل فرعه فقط');
+      const clean = {};
+      for (const k of ['code', 'name', 'phone', 'address', 'notes']) {
+        if (p[k] !== undefined) clean[k] = branchText(p, k, { required: k === 'code' || k === 'name' });
+      }
+      if (p.is_active !== undefined && ![0, 1, '0', '1', true, false].includes(p.is_active)) {
+        throw new ValidationError('branches', 'is_active', 'قيمة التفعيل غير صحيحة');
+      }
 
       // إلغاء تفعيل: ممنوع على الفرع الرئيسي وعلى فرع الجهاز نفسه.
       if (p.is_active !== undefined && Number(p.is_active) === 0) {
@@ -214,17 +245,17 @@ class BranchBackend {
       }
 
       if (p.code !== undefined) {
-        const code = String(p.code || '').trim();
-        if (!code) throw new ValidationError('branches', 'code', 'رمز الفرع مطلوب');
-        const dup = this.conn.prepare('SELECT id FROM branches WHERE code = ? AND id <> ?').get(code, id);
+        const code = clean.code;
+        const dup = this.conn.prepare('SELECT id FROM branches WHERE UPPER(code) = UPPER(?) AND id <> ?').get(code, id);
         if (dup) throw new ValidationError('branches', 'code', `رمز الفرع «${code}» مستخدم بالفعل`);
       }
 
       const fields = [];
       const args = [];
-      for (const k of ['code', 'name', 'phone', 'address', 'notes', 'is_active']) {
-        if (p[k] !== undefined) { fields.push(`${k} = ?`); args.push(p[k]); }
+      for (const k of ['code', 'name', 'phone', 'address', 'notes']) {
+        if (p[k] !== undefined) { fields.push(`${k} = ?`); args.push(clean[k]); }
       }
+      if (p.is_active !== undefined) { fields.push('is_active = ?'); args.push(p.is_active ? 1 : 0); }
       if (!fields.length) return { success: true, changed: 0 };
 
       fields.push("updated_at = datetime('now', 'localtime')");
@@ -270,6 +301,7 @@ class BranchBackend {
     if (id === (Number(actor.branchId) || this._me())) {
       throw new ValidationError('branches', 'id', 'ده فرع الجهاز اللي شغّال عليه — مايتحذفش');
     }
+    if (Number(actor.branchId) > 0) throw new ForbiddenError('branches', 'حذف فرع للإدارة غير المربوطة بفرع');
 
     // (١) أي داتا حقيقية؟ السقّالة بره الفحص لحد عددها المزروع.
     const used = [];
@@ -283,6 +315,17 @@ class BranchBackend {
       } catch (_) { /* الجدول مش موجود في النسخة دي */ }
     }
 
+    // (١ب) مراجع لا تغطيها BRANCH_OWNED: حسابات/موظفون/طلبات/شحنات يتيمة
+    for (const [t, col] of [['auth_users','branch_id'],['users','work_branch_id'],['employees','branch_id'],
+        ['branch_item_requests','from_branch_id'],['branch_item_requests','to_branch_id'],
+        ['warehouse_transfers','to_branch_id']]) {
+      try {
+        const cols = this.conn.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+        if (!cols.includes(col)) continue;
+        const n = this.conn.prepare(`SELECT COUNT(*) n FROM ${t} WHERE ${col} = ?`).get(id).n;
+        if (n > 0) used.push({ table: t, rows: n });
+      } catch (_) { /* جدول غائب */ }
+    }
     // (٢) عدّادات اشتغلت = الفرع أصدر فواتير حتى لو الصفوف اتمسحت بعدين.
     try {
       const c = this.conn.prepare(
@@ -380,7 +423,7 @@ class BranchBackend {
 
     // فرع المستخدم المربوط يتقدّم على فرع الجهاز (نموذج العزل عندنا)؛ بلا ربط = الجهاز كالأصل.
     const me = Number(actor.branchId) || this._me();
-    const like = `%${q}%`;
+    const like = `%${escapeLike(q)}%`;
     const isAdmin = String(actor.role || '') === 'admin' || String(actor.role || '') === 'manager';
     const cost = (col) => (isAdmin ? col : 'NULL');
 
@@ -395,7 +438,7 @@ class BranchBackend {
                d.expected_price AS price, ${cost('d.purchase_cost')} AS cost
         FROM devices d
         WHERE d.branch_id <> ? AND d.status = 'in_stock'
-          AND (d.model LIKE ? OR d.type LIKE ? OR d.imei1 LIKE ? OR d.imei2 LIKE ? OR d.short_code LIKE ?)
+          AND (d.model LIKE ? ESCAPE '\\' OR d.type LIKE ? ESCAPE '\\' OR d.imei1 LIKE ? ESCAPE '\\' OR d.imei2 LIKE ? ESCAPE '\\' OR d.short_code LIKE ? ESCAPE '\\')
         ORDER BY d.branch_id, d.model LIMIT 200
       `).all(me, like, like, like, like, like));
     }
@@ -408,7 +451,7 @@ class BranchBackend {
                ${cost('a.purchase_price')} AS cost
         FROM accessories a
         WHERE a.branch_id <> ? AND COALESCE(a.quantity,0) > 0
-          AND (a.name LIKE ? OR a.barcode LIKE ? OR a.sku LIKE ?)
+          AND (a.name LIKE ? ESCAPE '\\' OR a.barcode LIKE ? ESCAPE '\\' OR a.sku LIKE ? ESCAPE '\\')
         ORDER BY a.branch_id, a.name LIMIT 200
       `).all(me, like, like, like));
     }
@@ -420,7 +463,7 @@ class BranchBackend {
                rp.qty AS available, rp.sell_price AS price, ${cost('rp.unit_cost')} AS cost
         FROM repair_parts rp
         WHERE rp.branch_id <> ? AND COALESCE(rp.qty,0) > 0
-          AND (rp.name LIKE ? OR rp.barcode LIKE ? OR rp.sku LIKE ?)
+          AND (rp.name LIKE ? ESCAPE '\\' OR rp.barcode LIKE ? ESCAPE '\\' OR rp.sku LIKE ? ESCAPE '\\')
         ORDER BY rp.branch_id, rp.name LIMIT 200
       `).all(me, like, like, like));
     }
@@ -475,7 +518,12 @@ class BranchBackend {
   setSyncToken(payload = {}, actor = {}) {
     // جسم null عندهم TypeError يخرج 500 (db.js:15082) — لا يُبتلع هنا.
     const tok = String(payload.token || '').trim();
-    if (tok.length < 16) throw new ValidationError('branches', 'token', 'الكود مش مظبوط');
+    if (tok.length < 16 || tok.length > 512) throw new ValidationError('branches', 'token', 'الكود مش مظبوط');
+    if (Number(actor.branchId) > 0) throw new ForbiddenError('branches', 'توكن المزامنة للإدارة غير المربوطة بفرع');
+    const existingTok = readSetting('mobile_link_sync_token', this.conn);
+    if (existingTok && existingTok !== tok && payload.confirm_replace !== true) {
+      throw new ConflictError('branches', 'فيه توكن مزامنة قائم — الاستبدال يحتاج تأكيدًا صريحًا (confirm_replace)');
+    }
 
     return this._tx(() => {
       writeSetting(this.conn, 'mobile_link_sync_token', tok, 'mobile_link');
@@ -550,7 +598,7 @@ class BranchRequestBackend {
 
   _tx(fn) { return withTransaction(this.conn, fn); }
 
-  _me() { return currentBranchId(this.conn); }
+  _me(actor = {}) { return Number(actor.branchId) || currentBranchId(this.conn); }
 
   _audit(action, details, userId) {
     try {
@@ -571,11 +619,13 @@ class BranchRequestBackend {
     const p = payload;
     // جسم null عندهم يسقط TypeError فيردّ 500 بنصّ V8 (db.js:16054)
     if (p === null) throw new BranchRequestError("Cannot read properties of null (reading 'item_type')", 500);
-    const me = this._me();
+    const me = this._me(actor);
     const itemType = String(p.item_type || '');
     if (!ITEM_TABLE[itemType]) throw new BranchRequestError('نوع الصنف غير مدعوم', 400);
     const itemId = birPosInt(p.item_id, 'الصنف مطلوب');
-    const qty = Math.max(1, Number(p.quantity) || 1);
+    const qty = p.quantity === undefined ? 1 : Number(p.quantity);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 100000) throw new BranchRequestError('الكمية لازم تكون عددًا صحيحًا موجبًا', 400);
+    if (p.notes != null && (typeof p.notes === 'object' || String(p.notes).length > 1000)) throw new BranchRequestError('الملاحظات طويلة جدًا', 400);
 
     return this._tx(() => {
       // الصنف من النسخة المحلية لفرع تاني — الفرع المطلوب منه = صاحب الصف
@@ -629,32 +679,32 @@ class BranchRequestBackend {
   }
 
   /** GET /branch-requests/outgoing — db.js:16061 */
-  outgoing() {
+  outgoing(actor = {}) {
     return this.conn.prepare(`${BIR_SELECT} WHERE r.from_branch_id = ? ORDER BY r.id DESC LIMIT 300`)
-      .all(this._me());
+      .all(this._me(actor));
   }
 
   /** GET /branch-requests/incoming — db.js:16067 · `?all=1` يشمل المردود عليه */
-  incoming(query = {}) {
+  incoming(query = {}, actor = {}) {
     const all = String((query && query.all) || '') === '1';
     return this.conn.prepare(
       `${BIR_SELECT} WHERE r.to_branch_id = ? ${all ? '' : "AND r.status = 'open' AND rr.id IS NULL"} ORDER BY r.id DESC LIMIT 300`
-    ).all(this._me());
+    ).all(this._me(actor));
   }
 
   /** GET /branch-requests/incoming-count — db.js:16074 */
-  incomingCount() {
+  incomingCount(actor = {}) {
     const r = this.conn.prepare(`
       SELECT COUNT(*) AS n, MAX(r.id) AS last_id FROM branch_item_requests r
       LEFT JOIN branch_item_request_replies rr ON rr.request_id = r.id
       WHERE r.to_branch_id = ? AND r.status = 'open' AND rr.id IS NULL
-    `).get(this._me());
+    `).get(this._me(actor));
     return { count: Number(r.n) || 0, last_id: r.last_id || 0 };
   }
 
   /** POST /branch-requests/:id/cancel — db.js:16084 · الطالب وحده يلغي */
   cancel(id, actor = {}) {
-    const me = this._me();
+    const me = this._me(actor);
     const num = birPosInt(id, 'رقم الطلب غير صحيح');
 
     return this._tx(() => {
@@ -676,7 +726,7 @@ class BranchRequestBackend {
 
   /** POST /branch-requests/:id/decline — db.js:16097 · الفرع المطلوب منه وحده */
   decline(id, payload = {}, actor = {}) {
-    const me = this._me();
+    const me = this._me(actor);
     const num = birPosInt(id, 'رقم الطلب غير صحيح');
     const p = payload;
 
@@ -691,6 +741,7 @@ class BranchRequestBackend {
 
       // جسم null لا يسقط إلا هنا عند قراءة reason (db.js:16141) — بعد فحوص 404/403/409
       if (p === null) throw new BranchRequestError("Cannot read properties of null (reading 'reason')", 500);
+      if (p.reason != null && (typeof p.reason === 'object' || String(p.reason).length > 1000)) throw new BranchRequestError('السبب طويل جدًا', 400);
       this.conn.prepare(`
         INSERT INTO branch_item_request_replies (request_id, reply, reason, replied_by, branch_id)
         VALUES (?, 'declined', ?, ?, ?)

@@ -400,7 +400,25 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
   );
   if (existing) {
     const licence = await loadLicenceById(existing.licence_id);
+    // Audit-D78: البصمة وحدها ليست سرًا؛ إعادة إصدار payload فيه المفتاح
+    // تتطلب دليل جهاز مطابقًا إن كان مخزنًا (install/hardware).
+    const hasEvidence = Boolean(licence.device_install_id || licence.device_parts);
+    if (hasEvidence) {
+      const verdict = device.evaluate({
+        storedInstallId: licence.device_install_id,
+        storedParts: licence.device_parts,
+        installId, hardware, fingerprint: fp,
+        storedFingerprint: licence.device_fingerprint,
+      });
+      if (verdict.action === 'conflict') {
+        throw new ApiError(409, 'DEVICE_CONFLICT', 'التجربة مربوطة بجهاز تاني. كلّم الدعم.', { retryable: false });
+      }
+    }
     return { licence, payload: await buildPayload(licence, fp), reused: true };
+  }
+  // Audit-D78: تجربة جديدة بلا installId ودليل عتاد = زراعة بتدوير بصمة.
+  if (!installId || device.parts(hardware).length < device.MIN_EVIDENCE) {
+    throw new ApiError(400, 'DEVICE_EVIDENCE_REQUIRED', 'مطلوب دليل جهاز لبدء التجربة. حدّث التطبيق وحاول تاني.', { retryable: false });
   }
 
   const days = domain.planDays('trial');
@@ -480,6 +498,13 @@ async function startTrial({ fingerprint, installId, hardware, appVersion, ip }) 
       );
       if (winner) {
         const licence = await loadLicenceById(winner.licence_id);
+        const verdict = device.evaluate({
+          storedInstallId: licence.device_install_id, storedParts: licence.device_parts,
+          installId, hardware, fingerprint: fp, storedFingerprint: licence.device_fingerprint,
+        });
+        if (verdict.action === 'conflict') {
+          throw new ApiError(409, 'DEVICE_CONFLICT', 'التجربة مربوطة بجهاز تاني. كلّم الدعم.', { retryable: false });
+        }
         return { licence, payload: await buildPayload(licence, fp), reused: true };
       }
     }

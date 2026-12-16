@@ -36,7 +36,8 @@ const SCHEMA = [
 // لماذا هذان الاثنان فقط: هما الحالتان اللتان تعنيان «الشركة أوقفتك».
 // `expired` ليست هنا لأنها تُحسم من `expires_at` على الوقت الفعّال، لا من
 // نصّ الحالة — خادمٌ لم يعمل الكرون عنده قد يترك `active` على ترخيص ميت.
-const STOP_STATUSES = new Set(['suspended', 'revoked']);
+const STOP_STATUSES = new Set(['suspended', 'revoked', 'expired']);
+const KNOWN_STATUSES = new Set(['active', 'trial', 'suspended', 'revoked', 'expired']);
 
 /**
  * متى ينتهي هذا الترخيص، وبأي اسم يُقال ذلك.
@@ -107,7 +108,7 @@ function verifyEnvelope(envelope, trust) {
  * @param {number}  o.effectiveNow الوقت الفعّال من بصمة الساعة
  * @returns {{sell:boolean, reason:string, payload:object|null}}
  */
-function decide({ envelope, trust, lastGood, effectiveNow }) {
+function decide({ envelope, trust, lastGood, effectiveNow, fingerprint = null, licenceKey = null }) {
   let payload = null;
   let source = 'none';
 
@@ -144,6 +145,17 @@ function decide({ envelope, trust, lastGood, effectiveNow }) {
   if (STOP_STATUSES.has(String(payload.status))) {
     return { sell: false, reason: 'status:' + payload.status, payload };
   }
+  // Audit-D78: حمولة موقعة/محفوظة بحالة مجهولة أو تاريخ نهاية فاسد أو
+  // مربوطة بجهاز/مفتاح آخر لا تبيع للأبد (هذا جواب، لا غياب جواب).
+  if (!KNOWN_STATUSES.has(String(payload.status))) {
+    return { sell: false, reason: 'status:unknown', payload };
+  }
+  if (fingerprint && payload.device_fingerprint && String(payload.device_fingerprint) !== String(fingerprint)) {
+    return { sell: false, reason: 'device-mismatch', payload };
+  }
+  if (licenceKey && payload.licence_key && String(payload.licence_key) !== String(licenceKey)) {
+    return { sell: false, reason: 'key-mismatch', payload };
+  }
 
   // نهاية واحدة، ومسار واحد.
   //
@@ -154,9 +166,10 @@ function decide({ envelope, trust, lastGood, effectiveNow }) {
   const end = endOf(payload);
   if (end) {
     const at = Date.parse(end.at);
-    if (Number.isFinite(at) && at <= effectiveNow) {
-      return { sell: false, reason: end.reason, payload };
-    }
+    if (!Number.isFinite(at)) return { sell: false, reason: 'invalid-expiry', payload };
+    if (at <= effectiveNow) return { sell: false, reason: end.reason, payload };
+  } else if (String(payload.status) === 'trial') {
+    return { sell: false, reason: 'invalid-expiry', payload };
   }
 
   // البيع مسموح. `source` يقول هل جاء الحكم من جواب الآن أم من آخر ما
@@ -166,6 +179,14 @@ function decide({ envelope, trust, lastGood, effectiveNow }) {
 }
 
 function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs = 8000 }) {
+  try {
+    const u = new URL(String(baseUrl || ''));
+    const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname);
+    if (u.protocol !== 'https:' && !local) throw new Error('refusing licence key over plain HTTP');
+  } catch (e) {
+    if (/plain HTTP/.test(e.message)) throw e;
+    throw new Error('licence baseUrl غير صالح');
+  }
   const conn = app.db.conn || app.db;
   const fetchImpl = transport || globalThis.fetch;
   let provisioned = false;
@@ -186,9 +207,10 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
       .prepare('SELECT envelope, payload, licence_key, fingerprint, issued_at, updated_at FROM licence_state WHERE id = 1')
       .get();
     if (!row) return null;
+    const parse = (v) => { try { return v ? JSON.parse(v) : null; } catch (_e) { return null; } };
     return {
-      envelope: row.envelope ? JSON.parse(row.envelope) : null,
-      payload: row.payload ? JSON.parse(row.payload) : null,
+      envelope: parse(row.envelope),
+      payload: parse(row.payload),
       licenceKey: row.licence_key,
       fingerprint: row.fingerprint,
       issuedAt: row.issued_at === null ? null : Number(row.issued_at),
@@ -226,6 +248,7 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
       const init = {
         method,
         headers: { accept: 'application/json' },
+        redirect: 'error',
         signal: controller.signal,
       };
       if (method !== 'GET') {
@@ -234,6 +257,7 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
       }
       const res = await fetchImpl(url, init);
       const text = await res.text();
+      if (text && text.length > 1024 * 1024) return { ok: false, kind: 'server-error', status: res.status };
       let json = null;
       try { json = text ? JSON.parse(text) : null; } catch (_err) { json = null; }
 
@@ -289,6 +313,7 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
       trust,
       lastGood: verifiedOr(state),
       effectiveNow,
+      fingerprint: fingerprint || null,
     });
 
     return {
@@ -344,7 +369,7 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
     let verified = null;
     if (out.ok) {
       verified = verifyEnvelope(out.envelope, trust);
-      if (verified) saveVerified(out.envelope, verified, null, fingerprint);
+      if (verified) saveVerified(out.envelope, verified, verified.licence_key || null, fingerprint);
     }
 
     const decision = decide({
@@ -371,19 +396,22 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
    * وتاريخها على الوقت الفعّال. ولهذا لا تُحفظ ولا تُستبدل بالحالة المحلية.
    */
   async function trialStatus({ fingerprint, key }) {
-    const params = new URLSearchParams();
-    if (fingerprint) params.set('fingerprint', fingerprint);
-    if (key) params.set('key', key);
-    const out = await get('/api/licence/trial-status?' + params.toString());
+    const out = await post('/api/licence/trial-status', {
+      fingerprint: fingerprint || null, key: key || null,
+    });
     if (!out.ok) return { ok: false, transport: out.kind, used: null };
     return { ok: true, transport: 'answer', ...(out.envelope || {}) };
   }
 
   /** الحالة بلا شبكة: ما نعرفه محليًا، على الوقت الفعّال. */
-  function status() {
+  function status({ fingerprint = null } = {}) {
     const state = readState();
     const effectiveNow = clock ? clock.observe().effectiveNow : Date.now();
-    const decision = decide({ envelope: null, trust, lastGood: verifiedOr(state), effectiveNow });
+    const decision = decide({
+      envelope: null, trust, lastGood: verifiedOr(state), effectiveNow,
+      fingerprint: fingerprint || (state && state.fingerprint) || null,
+      licenceKey: state && state.licenceKey,
+    });
     return {
       ...decision,
       activated: Boolean(state && state.licenceKey),
@@ -405,8 +433,8 @@ function createLicenceClient({ app, baseUrl, trust, transport, clock, timeoutMs 
    * آخر: لا يُفتح على لا شيء. فحمولة متحقَّقة محفوظة تفتحه ولو كانت الشبكة
    * مقطوعة، وما لا حمولة له يهبط على شاشة الترخيص.
    */
-  function gate() {
-    const state = status();
+  function gate(opts = {}) {
+    const state = status(opts);
     return {
       allow: state.sell === true && Boolean(state.payload),
       reason: state.reason,
