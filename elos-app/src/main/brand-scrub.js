@@ -1,0 +1,57 @@
+'use strict';
+/**
+ * تطهير الهوية وقت التقديم — ملفات البائع على القرص لا تُلمس.
+ * بيانات الشركة الأم (بريد/واتساب/مواعيد/اسم النظام) لا تخرج في تيمو أبدًا:
+ * تُستبدل ببيانات دعم تيمو من البيئة، وإن لم تُضبط تُخفى القيم وتُعطَّل الروابط.
+ * كود الاستعادة بالبريد كان يذهب لخادم الشركة الأم؛ لا خادم تيمو له بعد،
+ * فالنص يقول ذلك بصراحة بدل وعد كود لا يصل.
+ */
+function supportConfig(env = process.env) {
+  const email = String(env.TEMO_SUPPORT_EMAIL || '').trim();
+  const whatsapp = String(env.TEMO_SUPPORT_WHATSAPP || '').replace(/\D/g, '');
+  const hours = String(env.TEMO_SUPPORT_HOURS || '').trim();
+  return {
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : '',
+    whatsapp: /^\d{8,15}$/.test(whatsapp) ? whatsapp : '',
+    hours,
+  };
+}
+const PARENT_PATTERNS = [
+  /ossama3abss@gmail\.com/i, /201550320914/, /01550320914/,
+  /155\s?032\s?0914/, /EL OS ACCOUNTING/i, /elos-system\.com/i,
+  /support@elos\.com/i,
+];
+function scrubBrand(text, cfg = supportConfig()) {
+  let out = String(text);
+  const waLink = cfg.whatsapp ? `https://wa.me/${cfg.whatsapp}` : '#';
+  const mailLink = cfg.email ? `mailto:${cfg.email}` : '#';
+  out = out
+    .replace(/https:\/\/wa\.me\/201550320914/g, waLink)
+    .replace(/mailto:ossama3abss@gmail\.com/gi, mailLink)
+    .replace(/ossama3abss@gmail\.com/gi, cfg.email || '—')
+    .replace(/support@elos\.com/gi, cfg.email || '—')
+    .replace(/\+20\s?155\s?032\s?0914/g, cfg.whatsapp ? `+${cfg.whatsapp}` : '—')
+    .replace(/\+20\s?1550320914/g, cfg.whatsapp ? `+${cfg.whatsapp}` : '—')
+    .replace(/201550320914/g, cfg.whatsapp || '')
+    .replace(/01550320914/g, cfg.whatsapp || '')
+    .replace(/www\.elos-system\.com/gi, 'inseka.net')
+    .replace(/elos-system\.com/gi, 'inseka.net')
+    .replace(/EL OS ACCOUNTING SYSTEM/gi, 'تيمو — نظام كاشير ومخزون لمحلات الموبايلات')
+    .replace(/ELOS Accounting System/gi, 'تيمو')
+    .replace(/ELOs System/g, 'تيمو')
+    .replace(/Developed by ElOs \| 4Accounting System © 2025/g, 'تيمو © 2026')
+    .replace(/مواعيد الدعم: كل يوم من 12 مساءً إلى 12 صباحاً عدا الجمعة والإجازات الرسمية\.?/g,
+      cfg.hours ? `مواعيد الدعم: ${cfg.hours}` : '')
+    .replace(/مواعيد الدعم: كل يوم من 12 مساءً إلى 12 صباحاً عدا الجمعة والإجازات[^<]*/g,
+      cfg.hours ? `مواعيد الدعم: ${cfg.hours}` : '')
+    // وعد كود بريدي عبر خادم الشركة الأم — غير متاح في تيمو بعد، بصراحة.
+    .replace(/هنبعت كود على <b>بريد المحل<\/b>، وبيه تغيّر كلمة مرور المستخدم على الجهاز ده\. <b>محتاج إنترنت<\/b>\./g,
+      'استعادة كلمة المرور بكود بريدي غير متاحة بعد في تيمو. كلّم دعم تيمو أو صاحب المحل لإعادة تعيينها.')
+    .replace(/لو البريد ده مسجّل عندنا، هيوصله كود خلال دقايق\./g,
+      'الاستعادة بالبريد غير متاحة بعد — كلّم دعم تيمو.')
+    // اسم النظام الظاهر فقط؛ المعرفات الداخلية (elos-db، elos-theme، ELOS_*) تبقى.
+    .replace(/(?<![\w-])ELOS(?![\w-])/g, 'تيمو')
+    .replace(/(?<![\w-])ElOs(?![\w-])/g, 'تيمو');
+  return out;
+}
+module.exports = { scrubBrand, supportConfig, PARENT_PATTERNS };
