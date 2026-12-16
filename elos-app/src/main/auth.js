@@ -79,6 +79,15 @@ function newSessionId() {
   return crypto.randomBytes(32).toString('hex');
 }
 
+/**
+ * مرجع جلسة غير حسّاس للعرض والإنهاء: بصمة SHA-256 للمعرّف، لا
+ * المعرّف نفسه. قائمة الجلسات كانت تعرض bearer كاملًا لأي مدير في
+ * النطاق فيُسرق ويُعاد استخدامه؛ البصمة تكفي للإنهاء ولا تصلح للدخول.
+ */
+function sessionRef(id) {
+  return crypto.createHash('sha256').update(String(id)).digest('hex');
+}
+
 /** كلمة مرور صالحة للكتابة: نصّ فقط، تُقصّ أولًا ثم 4..256 (أو min أعلى). */
 function validPasswordValue(password, min = 4) {
   if (typeof password !== 'string') return null;
@@ -423,15 +432,30 @@ function createAuth({ app, gen, clock }) {
    * `{homePage, pages, resources, capabilities}` ولا حقل زائد.
    * فرع المستخدم لا يدخل هنا: الجلسة تحمله، و`branch-scopes` يقرأه منها.
    */
+  function customPermissions(userId) {
+    provision();
+    try {
+      const row = conn.prepare(
+        'SELECT permissions_json FROM user_permissions WHERE user_id = ?'
+      ).get(Number(userId));
+      if (!row) return null;
+      const parsed = JSON.parse(row.permissions_json);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_e) { return null; }
+  }
+
   function permissionsFor(user) {
     if (!user) return null;
-    const perms = JSON.parse(user.role_permissions);
+    // استثناء فردي (user_permissions كما في 4.3.1) يتقدّم على قالب
+    // الدور، عدا admin الذي يتجاوز كل شيء أصلًا.
+    const custom = baseRoleOf(user) === 'admin' ? null : customPermissions(user.id);
+    const perms = custom || JSON.parse(user.role_permissions);
     // Batch16: `upgradePermissions` عندهم (db/middleware.js:895) — الصلاحيات
     // المخصصة تُرقّى عند القراءة: schemaVersion=2 وقراءة فقط لمورد كل صفحة
     // ممنوحة. قوالب الأدوار النظامية لا تُلمس (لا schemaVersion عندهم فيها).
     // قوالب مسمّاة (admin/cashier/viewer/manager) لا تُرقّى حتى لو غاب
     // علم is_system في قاعدة قديمة/مبذورة — الترقية للصلاحيات المخصصة فقط.
-    if (!user.role_is_system && !['admin', 'cashier', 'viewer', 'manager'].includes(user.role_name)
+    if ((custom || (!user.role_is_system && !['admin', 'cashier', 'viewer', 'manager'].includes(user.role_name)))
         && perms && perms.pages && perms.resources && perms.capabilities
         && !perms.resources['*']) {
       const pagePrimary = catalogue.pagePrimary || {};
@@ -1029,8 +1053,108 @@ function createAuth({ app, gen, clock }) {
   // ══════════════════════════════════════════════════════════════════
 
   /**
-   * GET /sessions — db.js:4454. ردّهم `{sessions:[…]}`، وفيه `sessionKey`
-   * (المعرّف الكامل، مفتاح الطرد) و`sessionId` (أول ٨ أحرف للعرض فقط).
+   * صلاحيات مخصّصة لكل مستخدم — كما 4.3.1 (`user_permissions`) وكما
+   * تعرض الواجهة. كانت تُردّ 409 والواجهة تبتلع الخطأ وتُظهر نجاحًا،
+   * فالمدير يظن أنه منح صلاحية ولم يُمنح شيء. التحقق صارم ضد التصعيد:
+   * لا `*`، لا مورد/صفحة/قدرة مجهولة، وموارد إدارة المستخدمين
+   * والإعدادات وقدراتهما لمدير الشركة وحده لا لمدير فرع.
+   */
+  function setUserPermissions(userId, input, actor) {
+    provision();
+    const user = userById(userId);
+    if (!user) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && Number(user.branch_id) !== bound) {
+      return { ok: false, status: 403, error: 'المستخدم ده مش تابع لفرعك' };
+    }
+    if (baseRoleOf(user) === 'admin') {
+      return { ok: false, status: 400, error: 'المدير صلاحياته كاملة — لا استثناء فردي له' };
+    }
+    const p = input && typeof input === 'object' ? input : null;
+    if (!p || !Array.isArray(p.pages) || !p.resources || typeof p.resources !== 'object'
+        || !p.capabilities || typeof p.capabilities !== 'object') {
+      return { ok: false, status: 400, error: 'شكل الصلاحيات غير صحيح' };
+    }
+    const knownPages = new Set(catalogue.pages || []);
+    const knownRes = new Set(catalogue.resources || []);
+    const knownCaps = new Set(catalogue.capabilities || []);
+    const pages = [...new Set(p.pages.map(String))];
+    if (pages.some((x) => !knownPages.has(x))) {
+      return { ok: false, status: 400, error: 'صفحة صلاحية غير معروفة' };
+    }
+    const homePage = String(p.homePage || pages[0] || 'pos.html');
+    if (!knownPages.has(homePage)) {
+      return { ok: false, status: 400, error: 'الصفحة الرئيسية غير معروفة' };
+    }
+    const resources = {};
+    for (const [res, acts] of Object.entries(p.resources)) {
+      if (!knownRes.has(res) || !acts || typeof acts !== 'object') {
+        return { ok: false, status: 400, error: `مورد صلاحية غير معروف: ${res}` };
+      }
+      resources[res] = {
+        read: acts.read === true, write: acts.write === true, delete: acts.delete === true,
+      };
+    }
+    const capabilities = {};
+    for (const [cap, val] of Object.entries(p.capabilities)) {
+      if (cap === 'maxDiscountPercent') {
+        const n = Number(val);
+        if (!Number.isFinite(n) || n < 0 || n > 100) {
+          return { ok: false, status: 400, error: 'نسبة الخصم غير صحيحة' };
+        }
+        capabilities[cap] = n;
+        continue;
+      }
+      if (!knownCaps.has(cap)) {
+        return { ok: false, status: 400, error: `قدرة غير معروفة: ${cap}` };
+      }
+      capabilities[cap] = val === true;
+    }
+    if (bound > 0) {
+      const sensitive = (resources.users && (resources.users.read || resources.users.write || resources.users.delete))
+        || (resources.settings && resources.settings.write)
+        || capabilities.canManageUsers || capabilities.canEditSettings;
+      if (sensitive) {
+        return { ok: false, status: 403, error: 'منح صلاحيات الإدارة لمدير الشركة فقط' };
+      }
+    }
+    const clean = { homePage, pages, resources, capabilities };
+    // صف مرآة في users لمفتاح user_permissions الخارجي
+    try {
+      conn.prepare(`INSERT OR IGNORE INTO users (id, username, password_hash, role, is_active)
+                    VALUES (?, ?, '!', ?, 1)`)
+        .run(Number(user.id), String(user.username),
+          ['admin', 'cashier', 'viewer'].includes(baseRoleOf(user)) ? baseRoleOf(user) : 'cashier');
+    } catch (_e) { /* المرآة قد توجد */ }
+    conn.prepare(`INSERT INTO user_permissions(user_id, permissions_json, updated_at)
+                  VALUES (?, ?, datetime('now','localtime'))
+                  ON CONFLICT(user_id) DO UPDATE SET
+                    permissions_json = excluded.permissions_json,
+                    updated_at = excluded.updated_at`)
+      .run(Number(user.id), JSON.stringify(clean));
+    logAudit('USER_PERMISSIONS_SET', { username: user.username, by: actor && actor.username },
+      actor && actor.userId);
+    return { ok: true, permissions: clean, isCustom: true };
+  }
+
+  function resetUserPermissions(userId, actor) {
+    provision();
+    const user = userById(userId);
+    if (!user) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && Number(user.branch_id) !== bound) {
+      return { ok: false, status: 403, error: 'المستخدم ده مش تابع لفرعك' };
+    }
+    const info = conn.prepare('DELETE FROM user_permissions WHERE user_id = ?').run(Number(user.id));
+    logAudit('USER_PERMISSIONS_RESET', { username: user.username, by: actor && actor.username },
+      actor && actor.userId);
+    return { ok: true, removed: Number(info.changes) > 0, isCustom: false };
+  }
+
+  /**
+   * GET /sessions — db.js:4454. ردّهم `{sessions:[…]}`. انحراف أمني
+   * مقصود: `sessionKey` عندهم المعرّف الكامل (bearer قابل لإعادة
+   * الاستخدام)؛ عندنا بصمته غير الحسّاسة، و`sessionId` أول ٨ منها.
    *
    * عندهم الجلسات `Map` في الذاكرة؛ عندنا جدول `auth_sessions`. نفس الحقول،
    * والمدة تُحسب في SQL لا في JS.
@@ -1057,8 +1181,8 @@ function createAuth({ app, gen, clock }) {
       .filter((r) => sessionInScope(scopeBranch, r.target_branch_id,
         String(r.id) === String(currentSid || '')))
       .map((r) => ({
-        sessionId: `${String(r.id).slice(0, 8)}...`,
-        sessionKey: String(r.id),
+        sessionId: `${sessionRef(r.id).slice(0, 8)}...`,
+        sessionKey: sessionRef(r.id),
         userId: Number(r.user_id),
         username: r.username,
         displayName: r.full_name || r.username,
@@ -1099,11 +1223,12 @@ function createAuth({ app, gen, clock }) {
         killed += 1;
       }
     } else if (p.session_key) {
-      const target = rows.find((r) => String(r.id) === String(p.session_key));
+      // session_key بصمة غير حسّاسة من قائمة الجلسات، لا bearer نفسه.
+      const target = rows.find((r) => sessionRef(r.id) === String(p.session_key));
       if (!target || !inScope(target)) {
         return { ok: false, status: 404, error: 'الجلسة مش موجودة أو انتهت خلاص' };
       }
-      conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(p.session_key));
+      conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(target.id));
       killed = 1;
     } else if (p.user_id != null) {
       const uid = parseInt(p.user_id, 10);
@@ -1270,7 +1395,7 @@ function createAuth({ app, gen, clock }) {
     createSession, session, destroySession, destroyUserSessions, remainingHours,
     login, createFirstOwner, setupAdmin, deviceBranchId,
     listUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, touchLastLogin,
-    listSessions, terminateSessions, auditLog, logAudit, peekReject,
+    listSessions, terminateSessions, customPermissions, setUserPermissions, resetUserPermissions, auditLog, logAudit, peekReject,
     resetAdmins, resetPasswordByEmail, shopLinkEmail, verifyAdmin,
     // للاختبارات
     _hashPassword: hashPassword,

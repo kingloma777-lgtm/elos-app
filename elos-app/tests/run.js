@@ -267,3 +267,5 @@ require('./account-vouchers.test'); // سندات الحسابات: قيود/ق�
 require('./repair-ticket-actions.test'); // أفعال التذكرة التسعة: تعديل/فاتورة/قطع/ولاء/مرتجع/تعديل دفعة
 require('./purchase-invoices-writes.test'); // تلف إكسسوار/تعديل جهاز/فواتير توريد/حذف توريد
 require('./section01-auth.test'); // Section01: مصادقة C1/C2/H3/H7 + تحقق
+
+require('./section01-reverification.test'); // Section01 reopened: سباق جلسة/تقنيع/صلاحيات مخصصة

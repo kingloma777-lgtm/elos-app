@@ -13,7 +13,7 @@
 | **الإجمالي المفحوص** | **41** |
 | قدرات (`permissions.capabilities.*` — حقول لا موارد) | 10 |
 | شبه-موارد داخلية (`unknown` · `session` · `setup` · `auth`) | 4 |
-| مداخل السجل الصريح `ROUTE_AUTHZ` | 173 |
+| مداخل السجل الصريح `ROUTE_AUTHZ` | 188 |
 | منها مرتبط بالجلسة وحدها (`SESSION_SCOPED`) | 5 |
 | قواعد بوادئ في `getResourceFromRoute` | 76 |
 | عناصر شريط التنقّل | 39 |
@@ -39,7 +39,7 @@
 والفحص في مكانين لا ثالث لهما:
 
 - `spa/router.js:357` `checkPermissions(required)` — `resources[perm].read` أو `resources['*']`.
-- `db/middleware.js:704` `hasPermission(session, resource, action)` — نفس الكائن، لكن `[action]` لا `read` دائمًا.
+- `db/middleware.js:725` `hasPermission(session, resource, action)` — نفس الكائن، لكن `[action]` لا `read` دائمًا.
 
 فـ«نصّ الصلاحية» = **مفتاح** في `resources` (أو مفتاح صفحة في `pages`). لا شيء غيره.
 
@@ -55,22 +55,22 @@
 | 6 | `clients` | middleware.js:185 · middleware.js:165 | 7 | debts | admin (`*`) · cashier · viewer |
 | 7 | `dashboard` | middleware.js:185 · middleware.js:165 | 7 | — | admin (`*`) · cashier · viewer |
 | 8 | `devices` | middleware.js:185 · middleware.js:165 | 5 | — | admin (`*`) · cashier · viewer |
-| 9 | `employees` | middleware.js:277 · middleware.js:606 | 3 | employees | admin (`*`) |
+| 9 | `employees` | middleware.js:277 · middleware.js:627 | 3 | employees | admin (`*`) |
 | 10 | `expenses` | middleware.js:185 · middleware.js:165 | 6 | — | admin (`*`) · cashier · viewer |
-| 11 | `inventory` | middleware.js:185 · middleware.js:165 | 21 | inventory, repair-parts, damaged-items, storage-devices, branch-transfers, archive, stocktake, shortages | admin (`*`) · cashier · viewer |
-| 12 | `marketing` | middleware.js:606 · spa/app.js:260 | — | marketing | admin (`*`) |
+| 11 | `inventory` | middleware.js:185 · middleware.js:165 | 28 | inventory, repair-parts, damaged-items, storage-devices, branch-transfers, archive, stocktake, shortages | admin (`*`) · cashier · viewer |
+| 12 | `marketing` | middleware.js:627 · spa/app.js:260 | — | marketing | admin (`*`) |
 | 13 | `partners` | middleware.js:185 · middleware.js:165 | 13 | partners | admin (`*`) · viewer |
 | 14 | `purchases` | middleware.js:185 · middleware.js:165 | 22 | purchases, purchases-general, accessory-purchases, repair-parts-purchases | admin (`*`) · cashier · viewer |
 | 15 | `reminders` | middleware.js:185 · middleware.js:165 | — | — | admin (`*`) · cashier |
-| 16 | `repair_parts` | middleware.js:606 | — | — | admin (`*`) |
+| 16 | `repair_parts` | middleware.js:627 | — | — | admin (`*`) |
 | 17 | `repairs` | middleware.js:185 · middleware.js:165 | 7 | repair-parts-sales, repairs | admin (`*`) · cashier |
 | 18 | `reports` | middleware.js:185 · middleware.js:165 | 9 | reports | admin (`*`) · viewer |
 | 19 | `safe` | app.html:1720 · app.html:1721 | — | — | admin (`*`) |
-| 20 | `sales` | middleware.js:185 · middleware.js:165 | 19 | pos, sales, sales-general, accessory-sales, installments | admin (`*`) · cashier · viewer |
-| 21 | `settings` | middleware.js:185 · middleware.js:165 | 26 | settings, branches | admin (`*`) · cashier · viewer |
+| 20 | `sales` | middleware.js:185 · middleware.js:165 | 25 | pos, sales, sales-general, accessory-sales, installments | admin (`*`) · cashier · viewer |
+| 21 | `settings` | middleware.js:185 · middleware.js:165 | 32 | settings, branches | admin (`*`) · cashier · viewer |
 | 22 | `suppliers` | middleware.js:185 · middleware.js:165 | 8 | suppliers | admin (`*`) · viewer |
 | 23 | `transfers` | middleware.js:185 · middleware.js:165 | 8 | transfers | admin (`*`) · cashier |
-| 24 | `users` | middleware.js:277 · middleware.js:606 | 3 | users | admin (`*`) |
+| 24 | `users` | middleware.js:277 · middleware.js:627 | 3 | users | admin (`*`) |
 | 25 | `warehouses` | middleware.js:185 · middleware.js:165 | — | warehouses | admin (`*`) · cashier · viewer |
 
 ## مفاتيح الصفحات
@@ -190,7 +190,7 @@
 
 **الخادم:** `GET /current-user-role` (`db.js:33087`) يرجّع
 `{role, userId, username, permissions}`، و`permissions` من
-`getUserPermissions(userId, role)` (`middleware.js:894`):
+`getUserPermissions(userId, role)` (`middleware.js:915`):
 صفّ `user_permissions.permissions_json` إن وُجد، وإلا قالب الدور من
 `DEFAULT_ROLE_TEMPLATES`. أي أن **الموارد والصفحات والقدرات كلها من الخادم**.
 

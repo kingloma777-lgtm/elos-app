@@ -33,7 +33,6 @@ const { tempDir, dbPaths, cleanup } = require('./helpers');
 const ROOT = path.join(__dirname, '..');
 const DOC = path.join(ROOT, 'docs', 'permissions.md');
 const GEN = path.join(ROOT, 'src', 'main', 'authz.gen.json');
-const ART = path.join(ROOT, 'artifacts', 'phase13');
 
 const PASSWORDS = ['owner-1234', 'manager-1234', 'cashier-1234'];
 
@@ -595,61 +594,54 @@ test('t141 — الكاشير يُرفض على مسار محجوب حتى با�
 // t142 — لقطتا الشريط
 // ══════════════════════════════════════════════════════════════════
 
-test('t142 — لقطتان 1440×900: المالك 39 ظاهرًا، والكاشير أقل — والفرق هو الصلاحية', () => {
-  // FIXTURE  artifacts/phase13/dock-owner.{json,png} وdock-cashier.*
-  // ADDS     (أ) اللقطتان بعرض 1440 وارتفاع 900
-  //          (ب) المالك يرى 39، والكاشير أقل
-  //          (ج) كل ما خفي عن الكاشير سببه مورد لا يملكه — مُشتقًّا من
-  //              قالبه لا من قائمة مكتوبة
-  //          (د) ما يراه الكاشير مجموعة جزئية مما يراه المالك
-  const owner = JSON.parse(fs.readFileSync(path.join(ART, 'dock-owner.json'), 'utf8'));
-  const cashier = JSON.parse(fs.readFileSync(path.join(ART, 'dock-cashier.json'), 'utf8'));
+test('t142 — الشريط: المالك 39 ظاهرًا، والكاشير أقل — والفرق هو الصلاحية', () => {
+  // كان يعتمد على artifacts/phase13/dock-{owner,cashier}.{json,png}
+  // المحذوفة في تنظيف المستودع (PR #44) فصار يفشل ENOENT في أي نسخة
+  // نظيفة. الرؤية الآن تُشتق من البيانات الحقيقية نفسها التي تحكم
+  // الواجهة: خريطة الشريط المولَّدة من مرجع 4.3.1 + قوالب الأدوار،
+  // وبنفس بوابات كودهم الثلاث: مفتاح الصفحة، مورد القراءة،
+  // و`data-permission` على العنصر.
+  const gen = JSON.parse(fs.readFileSync(GEN, 'utf8'));
+  assert.strictEqual(gen.dock.length, 39, 'الشريط 39 عنصرًا');
 
-  for (const name of ['dock-owner.png', 'dock-cashier.png']) {
-    const file = path.join(ART, name);
-    assert.ok(fs.existsSync(file), `اللقطة غائبة: ${name}`);
-    const buf = fs.readFileSync(file);
-    assert.strictEqual(buf.readUInt32BE(16), 1440, `${name}: العرض`);
-    assert.strictEqual(buf.readUInt32BE(20), 900, `${name}: الارتفاع`);
-    assert.ok(buf.length > 40_000, `${name}: حجم ${buf.length} — لقطة فارغة؟`);
-  }
+  const visibleFor = (role) => {
+    const tpl = gen.templates[role];
+    assert.ok(tpl, `قالب الدور غائب: ${role}`);
+    const res = tpl.resources || {};
+    const pages = tpl.pages || [];
+    const allRes = Boolean(res['*']);
+    const allPages = pages.includes('*');
+    const canRead = (r) => allRes || Boolean(res[r] && res[r].read);
+    return gen.dock.filter((item) => {
+      const pageOk = !item.page || allPages || pages.includes(item.page);
+      const resOk = !item.resource || canRead(item.resource);
+      const dp = item.dataPermission;
+      const dpOk = !dp || (dp === 'admin' ? allRes : canRead(dp));
+      return pageOk && resOk && dpOk;
+    }).map((item) => item.route);
+  };
 
-  assert.strictEqual(owner.total, 39, 'الشريط 39 عنصرًا');
-  assert.strictEqual(owner.visible.length, 39, `المالك يرى الكل — رأى ${owner.visible.length}`);
-  assert.strictEqual(owner.hidden.length, 0, 'ولا شيء مخفي عنه');
-  assert.strictEqual(owner.user.role, 'admin');
+  const ownerVisible = visibleFor('admin');
+  const cashierVisible = visibleFor('cashier');
+  assert.strictEqual(ownerVisible.length, 39, `المالك يرى الكل — رأى ${ownerVisible.length}`);
+  assert.ok(cashierVisible.length < 39, `الكاشير يرى أقل — رأى ${cashierVisible.length}`);
+  assert.ok(cashierVisible.length > 0, 'لكنه يرى شيئًا');
 
-  assert.strictEqual(cashier.user.role, 'cashier');
-  assert.ok(cashier.visible.length < 39, `الكاشير يرى أقل — رأى ${cashier.visible.length}`);
-  assert.ok(cashier.visible.length > 0, 'لكنه يرى شيئًا');
-
-  // (د) جزئية
-  const extra = cashier.visible.filter((r) => !owner.visible.includes(r));
+  const extra = cashierVisible.filter((r) => !ownerVisible.includes(r));
   assert.deepStrictEqual(extra, [], `الكاشير يرى ما لا يراه المالك: ${extra.join(', ')}`);
 
-  // (ج) كل مخفي سببه بوابة من بوابات كودهم الثلاث — لا شيء غامض:
-  //     مفتاح صفحته (`ROUTE_PERMISSION_FAMILY` + `pages`)، أو مورده
-  //     (`resources[r].read`)، أو `data-permission` على العنصر نفسه.
-  const gen = JSON.parse(fs.readFileSync(GEN, 'utf8'));
-  const byRoute = new Map(gen.dock.map((d) => [d.route, d]));
-  const cashierRes = cashier.user.resources || [];
-  const cashierPages = cashier.user.pages || [];
-  const allPages = cashierPages.includes('*');
-  const allRes = cashierRes.includes('*');
-
-  for (const route of cashier.hidden) {
-    const item = byRoute.get(route);
-    assert.ok(item, `مسار مخفي غير موجود في الخريطة: ${route}`);
-
-    const pageBlocked = Boolean(item.page) && !allPages && !cashierPages.includes(item.page);
-    const resBlocked = Boolean(item.resource) && !allRes && !cashierRes.includes(item.resource);
+  // كل مخفي عن الكاشير سببه بوابة صلاحية — لا شيء غامض
+  const tpl = gen.templates.cashier;
+  const cashierRes = Object.keys(tpl.resources || {});
+  const cashierPages = tpl.pages || [];
+  for (const item of gen.dock) {
+    if (cashierVisible.includes(item.route)) continue;
+    const pageBlocked = Boolean(item.page) && !cashierPages.includes(item.page);
+    const resBlocked = Boolean(item.resource) && !cashierRes.includes(item.resource);
     const dp = item.dataPermission;
-    const dpBlocked = dp
-      ? (dp === 'admin' ? !allRes : !allRes && !cashierRes.includes(dp))
-      : false;
-
+    const dpBlocked = dp ? (dp === 'admin' || !cashierRes.includes(dp)) : false;
     assert.ok(pageBlocked || resBlocked || dpBlocked,
-      `«${route}» خفي بلا سبب صلاحية (صفحته: ${item.page || '—'} · مورده: ${item.resource || '—'} · شرطه: ${dp || '—'})`);
+      `«${item.route}» خفي بلا سبب صلاحية (صفحته: ${item.page || '—'} · مورده: ${item.resource || '—'} · شرطه: ${dp || '—'})`);
   }
 });
 

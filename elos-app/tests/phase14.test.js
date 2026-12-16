@@ -1062,13 +1062,13 @@ test('t162 — كل دور مبذور يهبط على صفحة مسموحة مو
 
 // ══════════════════════════════════════════════════════════════════
 // t163 — رفقاء شاشة المستخدمين: الجلسات · سجل التدقيق · الصلاحيات
-test('t163 — الجلسات وسجل التدقيق والصلاحيات: كلها من جداولنا، والكتابة في user_permissions مرفوضة', async () => {
+test('t163 — الجلسات وسجل التدقيق والصلاحيات: تقنيع مفاتيح وصلاحيات مخصّصة تعمل', async () => {
   // FIXTURE  جلسة المالك + جلسة كاشير + صفّ في audit_log
   // ADDS     (أ) `sessions` تعدّ الجلستين، و`isCurrent` على جلستي وحدها
   //          (ب) `session-terminate` تطرد جلسة الكاشير وتبقي جلستي
   //          (ج) `audit-log` يردّ `{rows,total,limit,offset}` والاسم من auth_users
   //          (د) `users/:id/permissions` يردّ قالب الدور، وisCustom=false
-  //          (هـ) PUT/DELETE على الصلاحيات يردّان 409 ولا يكتبان صفًّا
+  //          (هـ) PUT صلاحيات مخصّصة تُحفظ وDELETE ترجع للقالب
   const f = fixture();
   try {
     const cashierSid = f.auth.login({ username: 'cashier', password: 'cashier-1234' }).sessionId;
@@ -1082,9 +1082,13 @@ test('t163 — الجلسات وسجل التدقيق والصلاحيات: كل
     // (أ)
     const s = await f.call('sessions');
     assert.strictEqual(s.status, 200, JSON.stringify(s.body));
-    const mine = s.body.sessions.find((x) => x.sessionKey === f.sid);
-    const theirs = s.body.sessions.find((x) => x.sessionKey === cashierSid);
+    const mine = s.body.sessions.find((x) => x.isCurrent);
+    const theirs = s.body.sessions.find((x) => x.username === 'cashier');
     assert.ok(mine && theirs, 'الجلستان ظاهرتان');
+    // لا bearer كامل في القائمة: المفتاح بصمة لا تصلح للدخول
+    assert.notStrictEqual(mine.sessionKey, f.sid);
+    assert.notStrictEqual(theirs.sessionKey, cashierSid);
+    assert.ok(!JSON.stringify(s.body).includes(cashierSid), 'لا معرّف جلسة خام في الرد');
     assert.strictEqual(mine.isCurrent, true, 'جلستي معلَّمة');
     assert.strictEqual(theirs.isCurrent, false);
     assert.strictEqual(theirs.username, 'cashier');
@@ -1109,16 +1113,19 @@ test('t163 — الجلسات وسجل التدقيق والصلاحيات: كل
     assert.ok(Array.isArray(perms.body.permissions.pages), 'القالب له صفحات');
     assert.ok(perms.body.availableTemplates.cashier, 'القوالب المتاحة');
 
-    // (هـ)
-    const put = await f.call('users/2/permissions', 'PUT', { permissions: {} });
-    assert.strictEqual(put.status, 409, 'الكتابة مرفوضة صراحةً');
-    assert.strictEqual(put.body.code, 'ROLE_BASED_PERMISSIONS');
+    // (هـ) صلاحيات مخصّصة كما 4.3.1: تُحفظ فعلًا لا 409 تبتلعه الواجهة
+    const custom = JSON.parse(JSON.stringify(perms.body.permissions));
+    custom.resources.reports = { read: true, write: false, delete: false };
+    const put = await f.call('users/2/permissions', 'PUT', { permissions: custom });
+    assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+    assert.strictEqual(put.body.isCustom, true);
+    assert.strictEqual(f.db.prepare('SELECT COUNT(*) AS c FROM user_permissions').get().c, 1);
     const del = await f.call('users/2/permissions', 'DELETE');
-    assert.strictEqual(del.status, 409);
-    assert.strictEqual(f.db.prepare('SELECT COUNT(*) AS c FROM user_permissions').get().c, 0, 'user_permissions لم تُلمس');
+    assert.strictEqual(del.status, 200);
+    assert.strictEqual(f.db.prepare('SELECT COUNT(*) AS c FROM user_permissions').get().c, 0, 'رجوع للقالب');
 
     // (ب)
-    const term = await f.call('session-terminate', 'POST', { session_key: cashierSid });
+    const term = await f.call('session-terminate', 'POST', { session_key: theirs.sessionKey });
     assert.strictEqual(term.status, 200, JSON.stringify(term.body));
     assert.strictEqual(term.body.killed, 1);
     assert.strictEqual(f.auth.session(cashierSid), null, 'جلسة الكاشير انتهت');
