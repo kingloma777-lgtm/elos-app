@@ -73,4 +73,56 @@ function scrubBrand(text, cfg = supportConfig()) {
     .replace(/(?<![\w-])ElOs(?![\w-])/g, 'تيمو');
   return out;
 }
-module.exports = { scrubBrand, supportConfig, PARENT_PATTERNS, TEMO_ICON_SVG, TEMO_ICON_URL };
+/**
+ * إصلاحات تشغيل وقت التقديم لملفات بائع بعينها — القرص لا يُلمس.
+ * 1) pages/home.html يعرّف showToast عامًا يستدعي window.showToast؛
+ *    بعد حقن السكربت في الشل يصير هو نفسه window.showToast فيدور
+ *    حتى RangeError ويبتلع كل تنبيه بعده. يُوجَّه لمدير التنبيهات.
+ * 2) users-manager.js: allowedPages معرّفة داخل كتلة if وتُستخدم
+ *    بعدها (ReferenceError حين يغيب مورد transfers) — تُرفع لنطاق الدالة.
+ * 3) users-manager.js: إنهاء جلسة منتهية أصلًا (نقر مزدوج/قائمة قديمة)
+ *    يرجع 404 من الخادم؛ الحالة المطلوبة متحققة، فلا خطأ ولا توست فشل.
+ */
+function fixVendorRuntime(text, rel) {
+  let out = String(text);
+  if (rel === '/pages/home.html') {
+    out = out.replace(
+      /function showToast\(message, type = 'info'\) \{\s*if \(typeof window\.showToast === 'function'\) \{\s*window\.showToast\(message, type\);\s*\} else \{/,
+      "function showToast(message, type = 'info') {\n"
+      + "  if (window.toast && typeof window.toast.show === 'function') {\n"
+      + "    window.toast.show({ type: type, message: message });\n  } else {"
+    );
+  }
+  if (rel === '/users-manager.js') {
+    out = out
+      .replace(
+        '  const pagesDiv = document.getElementById(\'permPages\');',
+        '  const allowedPages = perms.pages || [];\n'
+        + '  const pagesDiv = document.getElementById(\'permPages\');'
+      )
+      .replace(
+        '    const allowedPages = perms.pages || [];\n    pagesDiv.innerHTML',
+        '    pagesDiv.innerHTML'
+      )
+      .replace(
+        "    if (!res.ok) throw new Error(await res.text());\n"
+        + "    const data = await res.json();\n"
+        + "    showToast(`تم إنهاء ${data.killed} جلسة`, 'success');\n"
+        + "    await loadSessions();\n"
+        + "  } catch (error) {\n"
+        + "    Logger.error('terminateSession:', error);",
+        "    if (res.status === 404) { await loadSessions(); return; }\n"
+        + "    if (!res.ok) throw new Error(await res.text());\n"
+        + "    const data = await res.json();\n"
+        + "    showToast(`تم إنهاء ${data.killed} جلسة`, 'success');\n"
+        + "    await loadSessions();\n"
+        + "  } catch (error) {\n"
+        + "    Logger.error('terminateSession:', error);"
+      );
+  }
+  return out;
+}
+module.exports = {
+  scrubBrand, supportConfig, PARENT_PATTERNS, TEMO_ICON_SVG, TEMO_ICON_URL,
+  fixVendorRuntime,
+};

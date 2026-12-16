@@ -26,10 +26,12 @@ function mainWarehouseId(conn, type, branchId) {
         ORDER BY id ASC LIMIT 1`
     ).get(branch, type);
     if (row) return Number(row.id);
-    // الأجهزة والإكسسوارات لها أرضية 1 عندهم (الجدول موجود دائمًا)، والقطع null.
-    return type === 'repair_parts' ? null : 1;
+    // لا أرضية 1: المخزن رقم 1 قد يخص فرعًا آخر (حين لم تُزرع مخازن
+    // فرعنا) فيُسجَّل الصنف في مخزن غيره ويختفي من قائمة مخزنه الرئيسي.
+    // null = المخزن الرئيسي ضمنيًا في كل الشاشات، وهو الصادق هنا.
+    return null;
   } catch (_e) {
-    return type === 'repair_parts' ? null : 1;
+    return null;
   }
 }
 

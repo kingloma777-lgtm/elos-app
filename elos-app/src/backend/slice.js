@@ -151,6 +151,38 @@ class SliceBackend {
       ['transferEnabled', 'true', 'تفعيل خدمة التحويلات'],
     ]) seedSetting.run(key, value, desc);
 
+    // شفاء قواعد وُلدت قبل زرع مخازن الرئيسي في first-setup: فرع الجهاز
+    // موجود لكن بلا أي مخزن ⇒ تُزرع الأربعة الافتراضية. الصفر وحده هو
+    // الشرط — حذف مخزن واحد قصدًا لا يُبعث من جديد عند كل إقلاع.
+    // وأصناف فرعنا المسجّلة في مخزن فرع آخر (أرضية warehouse_id=1
+    // القديمة) تُعاد لمخزن نوعها عندنا أو null، وإلا بقيت مختفية من
+    // قائمة المخزن الرئيسي رغم أنها في فرعنا.
+    try {
+      const ctl = db.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+      const me = Number(ctl && ctl.branch_id) || 0;
+      if (me > 0 && db.prepare('SELECT id FROM branches WHERE id = ?').get(me)) {
+        const whCount = db.prepare(
+          'SELECT COUNT(*) c FROM warehouses WHERE branch_id = ?').get(me).c;
+        if (whCount === 0) {
+          require('./branches').provisionBranchWarehouses(db, me);
+        }
+        for (const [table, type] of [
+          ['devices', 'devices'], ['accessories', 'accessories'],
+          ['repair_parts', 'repair_parts'],
+        ]) {
+          const main = db.prepare(
+            `SELECT id FROM warehouses WHERE branch_id = ? AND type = ?
+              AND COALESCE(is_storage_only, 0) = 0 AND COALESCE(is_active, 1) = 1
+              ORDER BY id ASC LIMIT 1`).get(me, type);
+          db.prepare(
+            `UPDATE ${table} SET warehouse_id = ?
+              WHERE branch_id = ? AND warehouse_id IS NOT NULL
+                AND warehouse_id IN (SELECT id FROM warehouses WHERE branch_id <> ?)`
+          ).run(main ? Number(main.id) : null, me, me);
+        }
+      }
+    } catch (_e) { /* قاعدة قديمة بلا جداول الفروع — الإقلاع لا يقف هنا */ }
+
     return { seeded: before === 0 };
   }
 
