@@ -1,0 +1,46 @@
+name: Windows installer (Temo Setup.exe)
+
+# Build the client installer on a Windows runner so the owner can
+# download Temo-Setup-<version>.exe from the run artifacts without a
+# local build. Trigger manually, or push a version tag like v1.0.0.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: elos-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build NSIS installer
+        run: npm run dist
+        env:
+          # No code-signing certificate yet: build unsigned on purpose.
+          # Windows SmartScreen will warn on first run (see docs/BUILD.md).
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Temo-Setup
+          path: elos-app/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30

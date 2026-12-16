@@ -1,26 +1,33 @@
 {
-  "name": "elos-app",
-  "version": "0.1.0",
-  "private": true,
-  "description": "ELOS rebuild — Phase 2: backend contract and network boundary (database only, no network)",
-  "main": "src/main/main.js",
-  "scripts": {
-    "start": "electron .",
-    "smoke": "electron . --smoke",
-    "test": "node tools/run-tests.js",
-    "shots": "node tools/shots.js",
-    "check:network": "node tools/check-network.js",
-    "sync-baseline": "node tools/sync-baseline.js",
-    "sync-registry": "node tools/gen-sync-registry.js"
+  "author": "Temo",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "description": "تيمو — نظام كاشير ومخزون لمحلات الموبايلات في مصر",
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.12"
   },
   "engines": {
     "node": ">=22.5.0 <25",
     "npm": ">=10"
   },
-  "devDependencies": {
-    "electron": "45.7.0"
+  "main": "src/main/main.js",
+  "name": "temo",
+  "private": true,
+  "scripts": {
+    "check:network": "node tools/check-network.js",
+    "dist": "electron-builder --win nsis --x64",
+    "dist:dir": "electron-builder --win --dir --x64",
+    "pack": "electron-builder --dir",
+    "shots": "node tools/shots.js",
+    "smoke": "electron . --smoke",
+    "start": "electron .",
+    "sync-baseline": "node tools/sync-baseline.js",
+    "sync-registry": "node tools/gen-sync-registry.js",
+    "test": "node tools/run-tests.js",
+    "predist": "node tools/make-icon.js",
+    "predist:dir": "node tools/make-icon.js"
   },
-  "dependencies": {
-    "qrcode": "^1.5.4"
-  }
+  "version": "1.0.0"
 }
