@@ -485,3 +485,38 @@ test('q06 الجملة (بلا نقاط ولاء) + توجيه طرق الدفع
     ]);
   });
 });
+
+test('q07 سلامة مالية: كمية/سعر/مدفوع سالب أو كمية غير رقمية تُرفض بلا أي كتابة', async () => {
+  await run(async (f) => {
+    const d = f.db;
+    const qty = () => f.count('SELECT quantity n FROM accessories WHERE id = 1');
+    const partQty = () => f.count('SELECT qty n FROM repair_parts WHERE id = 1');
+    const cases = [
+      { kind: 'accessory', accessory_id: 1, quantity: -3, unit_price: 250, total_price: -750, paid_amount: -750 },
+      { kind: 'accessory', accessory_id: 1, quantity: 0, unit_price: 250, total_price: 0, paid_amount: 0 },
+      { kind: 'accessory', accessory_id: 1, quantity: 'two', unit_price: 250, total_price: 500, paid_amount: 500 },
+      { kind: 'accessory', accessory_id: 1, quantity: 1, unit_price: -250, total_price: -250, paid_amount: -250 },
+      { kind: 'accessory', accessory_id: 1, quantity: 1, unit_price: 250, total_price: 250, paid_amount: -250 },
+      { kind: 'accessory', accessory_id: 1, quantity: 1, unit_price: 250, total_price: 250, paid_amount: 250, discount: -10 },
+      { kind: 'repair_part', part_id: 1, quantity: -2, unit_price: 600, total_price: -1200, paid_amount: -1200 },
+      { kind: 'device', id: 1, price: 12000, discount: -100, extra_fees: 0, amount_paid: 12000, payment_method: 'cash' },
+      { kind: 'device', id: 1, price: 12000, discount: 0, extra_fees: 0, amount_paid: -12000, payment_method: 'cash' },
+    ];
+    for (let i = 0; i < cases.length; i += 1) {
+      const r = await f.call('pos-checkout', 'POST', { invoice_number: 'INV-NEG-' + i, items: [cases[i]] });
+      assert.strictEqual(r.status, 400, JSON.stringify(r.body));
+      assert.strictEqual(qty(), 10, 'مخزون الإكسسوار لم يتغيّر');
+      assert.strictEqual(partQty(), 5, 'مخزون القطعة لم يتغيّر');
+      assert.strictEqual(f.count('SELECT COUNT(*) n FROM sales'), 0, 'لا بيع جهاز');
+      assert.strictEqual(f.count("SELECT COUNT(*) n FROM accessory_movements WHERE type = 'sale'"), 0, 'لا حركة بيع');
+      assert.strictEqual(f.count('SELECT COUNT(*) n FROM cash_ledger'), 0, 'لا قيد درج');
+    }
+    // والبيع السليم بعدها يعمل عاديًا
+    const ok = await f.call('pos-checkout', 'POST', {
+      invoice_number: 'INV-OK-1',
+      items: [{ kind: 'accessory', accessory_id: 1, quantity: 2, unit_price: 250, total_price: 500, paid_amount: 500 }],
+    });
+    assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+    assert.strictEqual(qty(), 8);
+  });
+});

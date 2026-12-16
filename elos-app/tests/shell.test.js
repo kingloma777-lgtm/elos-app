@@ -241,6 +241,14 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
     "src/backend/store.js — if (s.length > 300 || !/^https:\\/\\/[^\\s<>\x22']+$/i.test(s)) throw new StoreError(`${label} لازم يبدأ بـ https://`);",
     'src/backend/store-requests.js — return slug && /^[a-z0-9-]{3,32}$/.test(slug) ? `https://${slug}.${STORE_DOMAIN}/r/` : null;',
     'src/main/main.js — await shell.openExternal(`https://wa.me/${phone}`);',
+    // Audit-C: ثلاثة أسطر لاحقة بنفس القاعدة الضيقة — xmlns أيقونة SVG
+    // (معرّف لا طلب شبكة، كالمكتبة المورّدة أعلاه)، وبناء رابط واتساب
+    // الدعم في brand-scrub (يُفتح بفعل المستخدم، والرقم من إعداد البيئة
+    // أو مخفي)، وقالب مضيف استعادة كلمة المرور المثبّت في الكود
+    // (RESET_HOST=inseka.net، redirect:'error'، وحارس مضيف في نفس الدالة).
+    'src/main/brand-scrub.js — const TEMO_ICON_SVG = \'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\'',
+    "src/main/brand-scrub.js — const waLink = cfg.whatsapp ? `https://wa.me/${cfg.whatsapp}` : '#';",
+    'src/main/password-reset.js — const url = `https://${RESET_HOST}${pathname}`;',
   ]);
   const storeHttpsSeen = [];
   const problems = [];
@@ -255,7 +263,7 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
       }
     });
   }
-  assert.strictEqual(storeHttpsSeen.length, 3, 'أسطر https المعلنة فقط');
+  assert.strictEqual(storeHttpsSeen.length, 6, 'أسطر https المعلنة فقط');
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
@@ -657,5 +665,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١٠ (استعادة كلمة المرور بكود بريدي عبر inseka.net) = 849.
   // + ٨ (ربط الموبايل /mobile-link/*) = 857.
   // + ٤ (مزامنة الفروع branch-sync/* عبر الهب) = 861.
-  assert.strictEqual(count, 861, `عدد الاختبارات تغيّر: ${count}`);
+  // + ١ (Audit-C: سلامة POS المالية q07) = 862.
+  assert.strictEqual(count, 862, `عدد الاختبارات تغيّر: ${count}`);
 });
