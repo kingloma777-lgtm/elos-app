@@ -48,3 +48,30 @@ test('brand-scrub: شعار البائع المرئي يُستبدل بأيقو�
   const main = fs.readFileSync(path.join(ROOT, 'src/main/main.js'), 'utf8');
   assert.ok(main.includes("'/__owned/temo-icon.svg'") && main.includes('TEMO_ICON_SVG'));
 });
+
+test('brand-scrub: كل شعارات البائع (logo/ico/icon) تُستبدل بأيقونة تيمو', () => {
+  const html = '<img src="assets/logo.png"><img src="assets/logo.ico">'
+    + '<img src="./assets/elos-icon.png"><img src="assets/elos-icon-96.png">'
+    + '<img src="assets/icon-48.png">';
+  const out = scrubBrand(html, supportConfig({}));
+  assert.ok(!/assets\/(logo|elos-icon|icon-48)/.test(out), 'بقي مرجع شعار بائع');
+  assert.strictEqual(out.split(TEMO_ICON_URL).length - 1, 5);
+});
+test('brand-scrub: دومين متجر الشركة الأم لا يظهر', () => {
+  const out = scrubBrand('https://shop.elos-store.com/r/', supportConfig({}));
+  assert.ok(!out.includes('elos-store.com') && out.includes('inseka.net'));
+  const store = fs.readFileSync(path.join(ROOT, 'src/backend/store.js'), 'utf8');
+  const owned = fs.readFileSync(path.join(ROOT, 'src/owned-ui/store/store.js'), 'utf8');
+  assert.ok(!store.includes('elos-store.com') && !owned.includes('elos-store.com'));
+});
+test('packaging: config runtime داخل الحزمة وعنوان الترخيص إنتاجي وعنوان النافذة تيمو', () => {
+  const builder = fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf8');
+  assert.ok(builder.includes('- config/**'), 'config خارج الحزمة: loadKeySet سيرمي عند الإقلاع');
+  const licence = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/licence.json'), 'utf8'));
+  assert.strictEqual(licence.baseUrl, 'https://inseka.net');
+  const main = fs.readFileSync(path.join(ROOT, 'src/main/main.js'), 'utf8');
+  assert.ok(!main.includes('ELOS V4'), 'عنوان نافذة الشركة الأم باقٍ');
+  assert.ok(main.includes("ipcMain.on('window:minimize'"), 'تحكم النافذة غير منفّذ في main');
+  const preload = fs.readFileSync(path.join(ROOT, 'src/preload/preload.js'), 'utf8');
+  assert.ok(!preload.includes("stub('authBridge', 'minimizeWindow'"), 'زر تصغير صامت باقٍ');
+});
