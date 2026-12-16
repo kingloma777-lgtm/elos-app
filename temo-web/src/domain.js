@@ -273,7 +273,7 @@ function buildAuditFilter({ action = '', actorType = '', accountId = '', search 
   return { where, params };
 }
 
-function buildLicenceFilter({ state = '', plan = '', expiringDays = '' } = {}) {
+function buildLicenceFilter({ state = '', plan = '', expiringDays = '', search = '' } = {}) {
   const where = [];
   const params = [];
   if (['active', 'expired', 'suspended', 'revoked'].includes(state)) {
@@ -283,6 +283,14 @@ function buildLicenceFilter({ state = '', plan = '', expiringDays = '' } = {}) {
   if (['trial', 'annual', 'lifetime'].includes(plan)) {
     where.push('l.plan = ?');
     params.push(plan);
+  }
+  if (search) {
+    // Search needs the account/branch joins the licences list already has.
+    // The key itself is searchable by suffix/full value, but list views only
+    // ever render the suffix; revealing the full key is an owner-only POST.
+    where.push('(a.shop_name LIKE ? OR a.whatsapp LIKE ? OR a.owner_name LIKE ? OR b.name LIKE ? OR l.licence_key LIKE ?)');
+    const like = likeParam(search);
+    params.push(like, like, like, like, like);
   }
   const days = Number(expiringDays);
   if ([7, 30, 90].includes(days)) {
@@ -381,9 +389,18 @@ function entitlementFor(plan, startedAt, expiresAt) {
   return null;
 }
 
-async function issueLicence(conn, { branchId, plan, actor, reason = null }) {
+async function issueLicence(conn, { branchId, plan, actor, reason = null, durationDays = null }) {
   const started = new Date();
-  const days = planDays(plan);
+  let days = planDays(plan);
+  if (durationDays !== null && durationDays !== undefined && durationDays !== '') {
+    const custom = Number(durationDays);
+    if (plan === 'lifetime' || !Number.isInteger(custom) || custom < 1 || custom > 3650) {
+      const err = new Error('invalid licence duration');
+      err.code = 'LICENCE_DURATION_INVALID';
+      throw err;
+    }
+    days = custom;
+  }
   const expires = days === null ? null : addDays(started, days);
   const licenceKey = newLicenceKey();
   const entitlement = entitlementFor(plan, started, expires);
@@ -405,6 +422,36 @@ async function issueLicence(conn, { branchId, plan, actor, reason = null }) {
     update_entitlement_until: entitlement,
     licence_key: licenceKey,
   };
+}
+
+// Regenerate replaces the key itself: the old key stops working at once and
+// the device binding is cleared so the client activates the new key on the
+// intended machine. Status/expiry/plan are untouched (revoked stays revoked).
+async function regenerateLicenceKey(conn, licence) {
+  const licenceKey = newLicenceKey();
+  const [res] = await conn.query(
+    `UPDATE licences
+        SET licence_key = ?, activated_at = NULL, device_fingerprint = NULL,
+            device_install_id = NULL, device_parts = NULL
+      WHERE id = ?`,
+    [licenceKey, licence.id]
+  );
+  if (!res.affectedRows) throw new Error('licence not found');
+  return licenceKey;
+}
+
+// Plain-text handover for WhatsApp/print. Pure so the exact wording the
+// client receives is unit-tested; callers pass already-labelled plan/expiry.
+function licenceShareText({ shopName, branchName, planLabel, expiresAt, licenceKey }) {
+  const lines = [
+    'أهلًا ' + (shopName || 'بك') + '،',
+    'ده مفتاح ترخيص برنامج تيمو' + (branchName ? ' لفرع ' + branchName : '') + ':',
+    licenceKey,
+    'الخطة: ' + (planLabel || '—'),
+    expiresAt ? 'الانتهاء: ' + dateOnly(expiresAt) : 'الانتهاء: مدى الحياة',
+    'افتح البرنامج والصق المفتاح في شاشة التفعيل. المفتاح بيتربط بأول جهاز يفعّله، فما تبعتوش لحد تاني.',
+  ];
+  return lines.join('\n');
 }
 
 async function extendLicence(conn, licence, days) {
@@ -1047,6 +1094,8 @@ module.exports = {
   hubSummary,
   branchesOf,
   issueLicence,
+  regenerateLicenceKey,
+  licenceShareText,
   extendLicence,
   entitlementFor,
   normalizeWhatsapp,

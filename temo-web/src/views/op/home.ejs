@@ -52,7 +52,10 @@
     <div class="sub">حالة تيمو دلوقتي: حسابات، تراخيص، دفعات مستنية، وطلبات جديدة.</div>
   </div>
   <% if (isOwner) { %>
-  <a class="btn" href="/op/accounts/new">حساب جديد</a>
+  <div class="actions">
+    <a class="btn" href="/op/licences/issue">إصدار مفتاح ترخيص</a>
+    <a class="btn btn-ghost" href="/op/accounts/new">عميل جديد</a>
+  </div>
   <% } %>
 </div>
 

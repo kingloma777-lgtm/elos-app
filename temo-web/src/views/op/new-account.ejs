@@ -7,8 +7,8 @@
 
 <div class="page-head">
   <div>
-    <h1>حساب جديد</h1>
-    <div class="sub">الحساب بيبدأ بفرع رئيسي وترخيص واحد.</div>
+    <h1>عميل جديد وإصدار مفاتيح الترخيص</h1>
+    <div class="sub">املأ بيانات العميل وعدد الفروع والخطة، وبعد الحفظ هتظهر مفاتيح كل فرع كبيرة للنسخ أو الإرسال واتساب.</div>
   </div>
   <a class="btn btn-sm btn-ghost" href="/op">رجوع</a>
 </div>
@@ -54,11 +54,23 @@
       </select>
     </div>
     <div class="field">
-      <label for="branch_name">اسم الفرع</label>
+      <label for="branch_count">عدد الفروع / المفاتيح</label>
+      <input id="branch_count" name="branch_count" type="number" min="1" max="20" required
+        value="<%= (form && form.branch_count) || 1 %>" />
+      <span class="hint">مفتاح مستقل لكل فرع. التجربة لفرع واحد بس.</span>
+    </div>
+    <div class="field">
+      <label for="duration_days">مدة مخصصة بالأيام (اختياري)</label>
+      <input id="duration_days" name="duration_days" type="number" min="1" max="3650"
+        value="<%= (form && form.duration_days) || '' %>" placeholder="سيبها فاضية لمدة الخطة" />
+      <span class="hint">تجربة ٧ أيام، سنوي ٣٦٥ يوم. مش للمدى الحياة.</span>
+    </div>
+    <div class="field">
+      <label for="branch_name">اسم الفرع الأول</label>
       <input id="branch_name" name="branch_name" maxlength="160" value="<%= (form && form.branch_name) || 'الفرع الرئيسي' %>" />
     </div>
   </div>
-  <button class="btn mt-12" type="submit">إنشاء الحساب والترخيص</button>
+  <button class="btn mt-12" type="submit">إنشاء العميل وإصدار مفاتيح الترخيص</button>
 </form>
 
 <%- include('../partials/panel-foot') %>

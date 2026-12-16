@@ -10,7 +10,12 @@
     <h1>الحسابات</h1>
     <div class="sub"><%= counts.total %> حساب · <%= counts.suspended || 0 %> موقوف</div>
   </div>
-  <% if (operator.role === 'owner') { %><a class="btn" href="/op/accounts/new">حساب جديد</a><% } %>
+  <% if (operator.role === 'owner') { %>
+  <div class="actions">
+    <a class="btn" href="/op/licences/issue">إصدار مفتاح ترخيص</a>
+    <a class="btn btn-ghost" href="/op/accounts/new">عميل جديد</a>
+  </div>
+  <% } %>
 </div>
 
 <% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>

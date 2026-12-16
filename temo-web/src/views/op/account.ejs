@@ -20,18 +20,14 @@
     <span class="badge badge-<%= account.plan === 'lifetime' ? 'lifetime' : 'unlicensed' %>">
       <%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %>
     </span>
+    <% if (operator.role === 'owner') { %><a class="btn btn-sm" href="/op/licences/issue">إصدار مفتاح ترخيص</a><% } %>
     <a class="btn btn-sm btn-ghost" href="/op/accounts">رجوع للحسابات</a>
   </div>
 </div>
 
 <% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
 
-<% if (locals.issuedKey) { %>
-<div class="alert alert-ok">
-  <strong>مفتاح الترخيص:</strong> <span class="mono"><%= issuedKey %></span>
-  <div><small>ابعته للتاجر على واتساب. المفتاح ده مش بيظهر تاني في أي إشعار.</small></div>
-</div>
-<% } %>
+<%- include('../partials/licence-key-cards') %>
 
 <% if (locals.issuedCode) { %>
 <div class="alert alert-warn">
@@ -109,12 +105,12 @@
                 <% if (!b.licence) { %>
                 <form class="inline-form" method="post" action="/op/branches/<%= b.id %>/licence">
                   <input type="hidden" name="_csrf" value="<%= csrf %>" />
-                  <select name="plan">
-                    <option value="trial">تجربة</option>
+                  <select name="plan" aria-label="الخطة">
                     <option value="annual" selected>سنوي</option>
                     <option value="lifetime">مدى الحياة</option>
                   </select>
-                  <button class="btn btn-sm" type="submit">إصدار</button>
+                  <input name="duration_days" type="number" min="1" max="3650" placeholder="أيام (اختياري)" aria-label="مدة مخصصة بالأيام" />
+                  <button class="btn btn-sm" type="submit">إصدار مفتاح</button>
                 </form>
                 <% } else { %>
                 <div class="actions">
@@ -136,7 +132,15 @@
                   <% } else { %>
                   <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/stop?mode=suspend">إيقاف</a>
                   <% } %>
-                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/rekey">إعادة ربط</a>
+                  <% if (operator.role === 'owner') { %>
+                  <form method="post" action="/op/licences/<%= b.licence.id %>/reveal">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>" />
+                    <button class="btn btn-sm" type="submit">عرض / نسخ المفتاح</button>
+                  </form>
+                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/regenerate">توليد مفتاح جديد</a>
+                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/stop?mode=revoke">إلغاء الترخيص</a>
+                  <% } %>
+                  <a class="btn btn-sm btn-ghost" href="/op/licences/<%= b.licence.id %>/rekey">فك ربط الجهاز</a>
                 </div>
                 <% } %>
               </td>

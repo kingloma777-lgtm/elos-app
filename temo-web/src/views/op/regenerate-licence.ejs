@@ -1,0 +1,41 @@
+<%- include('../partials/panel-head', {
+  title: 'توليد مفتاح ترخيص جديد',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>توليد مفتاح ترخيص جديد</h1>
+    <div class="sub"><%= licence.shop_name %> · <%= licence.branch_name %></div>
+  </div>
+  <a class="btn btn-sm btn-ghost" href="/op/accounts/<%= licence.account_id %>">رجوع للحساب</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<div class="alert alert-warn">
+  المفتاح الحالي <span class="mono" dir="ltr">…<%= String(licence.licence_key).slice(-9) %></span>
+  هيقف فورًا، وربط الجهاز هيتفك. العميل لازم يفعّل المفتاح الجديد على جهازه.
+  الخطة وتاريخ الانتهاء مش هيتغيروا.
+</div>
+
+<form class="section-card" method="post" action="/op/licences/<%= licence.id %>/regenerate">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <div class="field">
+    <label for="reason">سبب توليد مفتاح جديد (مطلوب)</label>
+    <textarea id="reason" name="reason" rows="3" required minlength="5" maxlength="500"
+      placeholder="مثال: المفتاح اتبعت لشخص غلط"><%= reason %></textarea>
+  </div>
+  <label class="check-row">
+    <input type="checkbox" name="confirm" value="yes" required />
+    فاهم إن المفتاح القديم هيقف فورًا ولازم أبعت الجديد للعميل.
+  </label>
+  <div class="actions mt-12">
+    <button class="btn btn-danger" type="submit">توليد مفتاح جديد وإيقاف القديم</button>
+    <a class="btn btn-ghost" href="/op/accounts/<%= licence.account_id %>">إلغاء</a>
+  </div>
+</form>
+
+<%- include('../partials/panel-foot') %>
