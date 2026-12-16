@@ -4,6 +4,8 @@
 
 ## أسرع طريقة: من GitHub Actions (من غير بناء محلي)
 
+> ملحوظة مرة واحدة: ملف الـworkflow جاهز في `elos-app/ci/windows-build.yml`، لكن صلاحية GitHub App الحالية لا تسمح بكتابة `.github/workflows/`. انسخه مرة واحدة إلى `.github/workflows/windows-build.yml` في الريبو (من واجهة GitHub: Add file ← Create new file)، وبعدها الخطوات دي تشتغل.
+
 1. افتح الريبو على GitHub ← تبويب **Actions**.
 2. اختر **Windows installer (Temo Setup.exe)** ← **Run workflow**.
 3. استنى التشغيل يخلص (بيبني على جهاز ويندوز عند GitHub).
