@@ -30,6 +30,7 @@ function cleanText(value, max = MAX_TEXT) {
   s = s.replace(/<\s*(script|style|iframe|object|embed)[\s\S]*?<\s*\/\s*\1\s*>/gi, ' ');
   s = s.replace(/<[^>]*>/g, ' ');
   s = s.replace(/[<>]/g, '');
+  s = s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
   return s.slice(0, max);
 }
@@ -328,7 +329,9 @@ function normalise(input, base) {
     const fb = d.prices[key];
     return {
       label_ar: cleanText(p.label_ar !== undefined ? p.label_ar : fb.label_ar, 60),
-      amount_egp: cleanInt(p.amount_egp !== undefined ? p.amount_egp : fb.amount_egp),
+      // Charged price only (config/prices.json): an authored amount here was
+      // silently overridden on the page, so editing it changed nothing.
+      amount_egp: config.prices.plans[key] ? Number(config.prices.plans[key].amount_egp) : cleanInt(fb.amount_egp),
       per: cleanText(p.per !== undefined ? p.per : fb.per, 80),
       features: cleanList(p.features !== undefined ? p.features : fb.features, (f) => cleanText(f, 120)),
     };
@@ -444,11 +447,10 @@ function normalise(input, base) {
                 : d.prices.addon.label_ar,
               60
             ),
-            amount_egp: cleanInt(
-              (prices.addon && prices.addon.amount_egp) !== undefined
-                ? prices.addon.amount_egp
-                : d.prices.addon.amount_egp
-            ),
+            amount_egp: (() => {
+              const charged = Object.values(config.prices.addons || {})[0];
+              return charged ? Number(charged.amount_egp) : cleanInt(d.prices.addon.amount_egp);
+            })(),
             summary_ar: cleanText(
               (prices.addon && prices.addon.summary_ar) !== undefined
                 ? prices.addon.summary_ar
@@ -574,9 +576,12 @@ async function restore(versionId, actor) {
   if (!v) throw new Error('النسخة غير موجودة');
   const content = normalise(asJson(v.data));
 
-  await db.q('UPDATE site_content SET draft = ?, draft_at = NOW() WHERE id = 1', [
-    JSON.stringify(content),
-  ]);
+  await db.q(
+    `INSERT INTO site_content (id, draft, published, version, draft_at, published_at)
+     VALUES (1, ?, ?, ?, NOW(), NULL)
+     ON DUPLICATE KEY UPDATE draft = VALUES(draft), draft_at = NOW()`,
+    [JSON.stringify(content), JSON.stringify(content), v.version]
+  );
   await db.q(
     'INSERT INTO site_content_versions (version, data, action, actor, created_at) VALUES (?,?,?,?,NOW())',
     [v.version, JSON.stringify(content), 'restore', actor || null]

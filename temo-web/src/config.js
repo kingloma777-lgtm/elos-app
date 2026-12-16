@@ -102,6 +102,10 @@ function requiredSecret(name, minLength) {
 const config = {
   root: ROOT,
   env: env.NODE_ENV || 'development',
+  // Diagnostics (version/node/uptime) only in an explicitly named dev/test
+  // environment: NODE_ENV unset must not read as 'development' on a host
+  // that forgot to set it.
+  exposeDiagnostics: DEV_ENVIRONMENTS.has(env.NODE_ENV || ''),
   // Passenger/Apache proxy on the same host by default; never trust every hop.
   trustProxy: parseTrustProxy(env.TRUST_PROXY),
   port: intIn(env.PORT, 3000, 1, 65535),

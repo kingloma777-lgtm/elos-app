@@ -135,7 +135,7 @@ function runQuery(sql, params = []) {
     const r = store.requests.find((x) => x.id === params[0]);
     if (!r) return [];
     const a = store.accounts.find((x) => x.id === r.account_id);
-    return [{ id: r.id, account_id: r.account_id, email: r.email, status: r.status, shop_name: a.shop_name }];
+    return [{ id: r.id, account_id: r.account_id, email: r.email, status: r.status, shop_name: a.shop_name, account_status: a.status, owner_email: a.owner_email }];
   }
   if (s.includes('SELECT id, account_id, status FROM password_reset_requests')) {
     const r = store.requests.find((x) => x.id === params[0]);

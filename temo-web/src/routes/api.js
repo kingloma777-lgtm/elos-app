@@ -168,18 +168,23 @@ router.post('/licence/start-trial', async (req, res) => {
 
 // Public and cheap. `used` is the question; `active` and `days_left` are the
 // context a screen needs to decide what to draw.
-router.get('/licence/trial-status', async (req, res) => {
+async function trialStatusHandler(req, res) {
+  const src = req.method === 'POST' ? (req.body || {}) : req.query;
   try {
-    if (!(await guard(req, res, req.query.key ? String(req.query.key) : null))) return;
+    if (!(await guard(req, res, src.key ? String(src.key) : null))) return;
     const status = await licences.trialStatus({
-      fingerprint: req.query.fingerprint || req.query.device_fingerprint,
-      licenceKey: req.query.key,
+      fingerprint: src.fingerprint || src.device_fingerprint,
+      licenceKey: src.key,
     });
     res.set('Cache-Control', 'no-store').json(status);
   } catch (err) {
     failure(res, err);
   }
-});
+}
+router.get('/licence/trial-status', trialStatusHandler);
+// POST form: key/fingerprint in the body instead of a query string that
+// lands in proxy/host logs. GET stays for existing clients.
+router.post('/licence/trial-status', trialStatusHandler);
 
 // Public and cheap: the client checks entitlement locally against released_at.
 router.get('/releases/latest', async (req, res, next) => {

@@ -144,7 +144,10 @@ test('parsePaymentPlan prefers column, falls back to legacy note', () => {
 });
 
 test('paymentOptions come from charged prices; labels resolve', () => {
-  const opts = plans.paymentOptions();
+  // Merchant-facing options exclude the not-yet-live addon; operator view
+  // (includeAddons) still lists it for legacy/manual records.
+  assert.deepEqual(plans.paymentOptions().map((o) => o.key), ['annual', 'lifetime']);
+  const opts = plans.paymentOptions({ includeAddons: true });
   assert.deepEqual(opts.map((o) => o.key), ['annual', 'lifetime', 'addon:mobile_seat']);
   assert.ok(opts.every((o) => o.amountEgp > 0));
   assert.equal(plans.planLabelAr('addon:mobile_seat'), opts[2].label_ar);

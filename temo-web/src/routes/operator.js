@@ -14,6 +14,7 @@ const totp = require('../totp');
 const licences = require('../licence');
 const content = require('../content');
 const passwordReset = require('../password-reset');
+const ratelimit = require('../ratelimit');
 const mailer = require('../mailer');
 
 const router = express.Router();
@@ -62,6 +63,17 @@ function requireCsrf(req, res, next) {
   next();
 }
 
+// Current-password checks on an authenticated session (password change,
+// TOTP enrol/disable) get their own bucket: a stolen session must not be an
+// unlimited password-guessing oracle.
+async function passwordCheckAllowed(req, res) {
+  const hit = await ratelimit.hit('op-pwcheck:' + req.operator.id, 20, 900);
+  if (hit.allowed) return true;
+  res.set('Retry-After', String(hit.resetIn));
+  res.status(429).render('message', { page: 'op', title: 'محاولات كتير', body: 'استنى شوية وجرّب تاني.' });
+  return false;
+}
+
 router.get('/login', (req, res) => {
   if (req.operator) return res.redirect('/op');
   res.render('op/login', { page: 'op', error: null, next: req.query.next || '/op' });
@@ -71,7 +83,7 @@ router.post(
   '/login',
   ah(async (req, res, next) => {
     const ip = req.ip || 'unknown';
-    const username = String(req.body.username || '').trim();
+    const username = String(req.body.username || '').trim().slice(0, 64);
     const password = String(req.body.password || '');
     const nextUrl = String(req.body.next || '/op');
 
@@ -162,6 +174,7 @@ router.post(
     const render = (error) =>
       res.status(400).render('op/password', { page: 'op', error, done: false, min: PASSWORD_MIN });
 
+    if (!(await passwordCheckAllowed(req, res))) return;
     const row = await db.one('SELECT id, pass_hash FROM operators WHERE id = ?', [req.operator.id]);
     if (!row) return res.redirect('/op/login');
 
@@ -171,8 +184,8 @@ router.post(
     }
 
     // ٢. الطول، ثم التطابق.
-    if (next.length < PASSWORD_MIN) {
-      return render(`الكلمة الجديدة لازم ${PASSWORD_MIN} حرف على الأقل.`);
+    if (next.length < PASSWORD_MIN || next.length > 256) {
+      return render(`الكلمة الجديدة لازم ${PASSWORD_MIN} حرف على الأقل و٢٥٦ على الأكثر.`);
     }
     if (next !== confirm) {
       return render('الكلمتان مش متطابقتين.');
@@ -645,7 +658,7 @@ async function finishLogin(req, res, operator, { ip, secondFactor, nextUrl }) {
     action: 'operator.login',
     detail: { ip, second_factor: secondFactor },
   });
-  res.redirect(String(nextUrl).startsWith('/op') ? nextUrl : '/op');
+  res.redirect(/^\/op(\/|$|\?)/.test(String(nextUrl)) && !String(nextUrl).includes('\\') ? nextUrl : '/op');
 }
 
 function lockedMessage(kind, seconds) {
@@ -756,6 +769,7 @@ router.post(
   requireOperator,
   requireCsrf,
   ah(async (req, res) => {
+    if (!(await passwordCheckAllowed(req, res))) return;
     const row = await db.one('SELECT pass_hash FROM operators WHERE id = ?', [req.operator.id]);
     if (!row || !(await auth.verifyPassword(String(req.body.password || ''), row.pass_hash))) {
       return res.status(403).render('message', {
@@ -847,6 +861,7 @@ router.post(
   requireOperator,
   requireCsrf,
   ah(async (req, res) => {
+    if (!(await passwordCheckAllowed(req, res))) return;
     const password = String(req.body.password || '');
     const row = await db.one('SELECT pass_hash FROM operators WHERE id = ?', [req.operator.id]);
     if (!row || !(await auth.verifyPassword(password, row.pass_hash))) {
@@ -876,7 +891,6 @@ router.post(
 async function loadAccountPage(accountId, extra = {}) {
   const account = await domain.accountRollup(accountId);
   if (!account) return null;
-  domain.assertConsistent(account);
   const branches = await domain.branchesOf(accountId);
   const payments = (await db.all(
     'SELECT * FROM payments WHERE account_id = ? ORDER BY id DESC LIMIT 50',
@@ -902,7 +916,7 @@ async function loadAccountPage(accountId, extra = {}) {
     branches,
     payments,
     backups,
-    paymentOptions: plans.paymentOptions(),
+    paymentOptions: plans.paymentOptions({ includeAddons: true }),
     addons,
     trail,
     codes,
@@ -975,7 +989,6 @@ router.get(
     const total = await domain.accountCount({ search, status, plan });
     const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total });
     const accounts = await domain.accountList({ search, status, plan, limit: pg.perPage, offset: pg.offset });
-    accounts.forEach(domain.assertConsistent);
     const counts = await db.one(
       `SELECT COUNT(*) AS total,
               SUM(status = 'suspended') AS suspended
@@ -1069,7 +1082,9 @@ router.post(
       }
     }
 
-    const created = await db.tx(async (conn) => {
+    let created;
+    try {
+      created = await db.tx(async (conn) => {
       const [acc] = await conn.query(
         'INSERT INTO accounts (shop_name, owner_name, whatsapp, owner_email, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
         [shopName, ownerName, whatsapp, ownerEmail, governorate, plan, 'active', new Date()]
@@ -1108,7 +1123,16 @@ router.post(
         },
       });
       return { accountId, licence };
-    });
+      });
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return res.status(409).render('op/new-account', {
+          page: 'op', governorates: content.governorates, prices: config.prices,
+          error: 'الرقم أو البريد ده مسجل بالفعل.', form: req.body,
+        });
+      }
+      throw err;
+    }
 
     // Never put the licence key in a URL (logs, history, Referer): render
     // the account page directly, like the merchant-code issuance does.
@@ -1526,7 +1550,7 @@ router.post(
           '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('الريفيرنس ده مسجل قبل كده.')
         );
       }
-      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN'].includes(err.code)) {
+      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN', 'ACCOUNT_NOT_ACTIVE'].includes(err.code)) {
         return res.redirect('/op/accounts/' + accountId + '?flash=' + encodeURIComponent(err.message));
       }
       throw err;
@@ -1537,7 +1561,7 @@ router.post(
 // Safe post-action redirect: only inside the operator panel.
 function backTo(req, fallback) {
   const back = String((req.body && req.body.back) || '');
-  return back.startsWith('/op') && !back.startsWith('//') ? back : fallback;
+  return /^\/op(\/|$|\?)/.test(back) && !back.includes('\\') ? back : fallback;
 }
 function withFlash(url, flash) {
   return url + (url.includes('?') ? '&' : '?') + 'flash=' + encodeURIComponent(flash);
@@ -1568,7 +1592,7 @@ router.post(
             (outcome.detail.expires_at ? ' لحد ' + domain.dateOnly(outcome.detail.expires_at) : '') + '.';
       return res.redirect(withFlash(backTo(req, '/op/accounts/' + payment.account_id), flash));
     } catch (err) {
-      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN'].includes(err.code)) {
+      if (err && ['LICENCE_NOT_EXTENDABLE', 'LICENCE_MISSING', 'PAYMENT_PLAN_CONFLICT', 'PLAN_UNKNOWN', 'ACCOUNT_NOT_ACTIVE'].includes(err.code)) {
         return res.redirect(withFlash(backTo(req, '/op/accounts/' + payment.account_id), err.message));
       }
       throw err;
@@ -1862,6 +1886,16 @@ router.post(
     if (!/^\d+\.\d+\.\d+$/.test(version)) problems.push('رقم النسخة لازم يكون 1.2.3');
     if (!/^\d+\.\d+\.\d+$/.test(minSupported)) problems.push('أقل نسخة مدعومة لازم تكون 1.2.3');
     if (!/^https:\/\/\S+$/.test(url)) problems.push('رابط التحميل لازم يبدأ بـ https://');
+    else {
+      try {
+        const u = new URL(url);
+        if (u.username || u.password) problems.push('رابط التحميل مش لازم يحتوي بيانات دخول');
+      } catch { problems.push('رابط التحميل مش صالح'); }
+    }
+    if (/^\d+\.\d+\.\d+$/.test(version) && /^\d+\.\d+\.\d+$/.test(minSupported)
+        && licences.cmpVersion(minSupported, version) > 0) {
+      problems.push('أقل نسخة مدعومة مش ممكن تكون أحدث من النسخة نفسها');
+    }
     if (!/^[0-9a-f]{64}$/.test(sha256)) problems.push('sha256 لازم يكون 64 حرف hex');
 
     if (problems.length) {
@@ -1876,7 +1910,8 @@ router.post(
       });
     }
 
-    await db.tx(async (conn) => {
+    try {
+      await db.tx(async (conn) => {
       const [rel] = await conn.query(
         'INSERT INTO releases (version, released_at, min_supported, forced, url, sha256, notes, created_at) VALUES (?,?,?,?,?,?,?,?)',
         [version, new Date(), minSupported, forced ? 1 : 0, url, sha256, notes, new Date()]
@@ -1887,7 +1922,18 @@ router.post(
         action: 'release.published',
         detail: { release_id: rel.insertId, version, min_supported: minSupported, forced },
       });
-    });
+      });
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        const releases = await db.all(
+          'SELECT id, version, released_at, min_supported, forced, url, sha256, notes FROM releases ORDER BY released_at DESC, id DESC'
+        );
+        return res.status(409).render('op/releases', {
+          page: 'op', releases, error: 'النسخة دي منشورة قبل كده.', form: req.body,
+        });
+      }
+      throw err;
+    }
     res.redirect('/op/releases');
   })
 );
@@ -1993,7 +2039,9 @@ router.post(
       });
       return res.redirect(withFlash('/op/accounts/' + existing.id, 'الرقم ده عنده حساب أصلًا — الطلب اتقفل عليه.'));
     }
-    const created = await db.tx(async (conn) => {
+    let created;
+    try {
+      created = await db.tx(async (conn) => {
       const [acc] = await conn.query(
         'INSERT INTO accounts (shop_name, owner_name, whatsapp, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?)',
         [lead.shop_name, lead.shop_name, whatsapp, lead.governorate || null, plan, 'active', new Date()]
@@ -2017,7 +2065,13 @@ router.post(
         detail: { licence_id: licence.id, branch_id: br.insertId, plan, expires_at: domain.iso(licence.expires_at) },
       });
       return { accountId, licence };
-    });
+      });
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return res.redirect(withFlash('/op/leads', 'الرقم ده بقى عنده حساب — حدّث الصفحة.'));
+      }
+      throw err;
+    }
     const page = await loadAccountPage(created.accountId, {
       issuedKey: created.licence.licence_key,
       issuedCode: null,
@@ -2097,7 +2151,7 @@ router.get(
     );
     res.render('op/payments', {
       page: 'op', payments, state, method, plan, search, pg, totals,
-      paymentOptions: plans.paymentOptions(), planLabel: plans.planLabelAr,
+      paymentOptions: plans.paymentOptions({ includeAddons: true }), planLabel: plans.planLabelAr,
       flash: req.query.flash || null,
     });
   })
@@ -2195,7 +2249,7 @@ router.post(
     const username = String(req.body.username || '').trim().slice(0, 64);
     const role = req.body.role === 'support' ? 'support' : 'owner';
     const password = String(req.body.password || '');
-    if (!/^[a-zA-Z0-9_.-]{3,64}$/.test(username) || password.length < PASSWORD_MIN) {
+    if (!/^[a-zA-Z0-9_.-]{3,64}$/.test(username) || password.length < PASSWORD_MIN || password.length > 256) {
       return res.redirect(withFlash('/op/operators', 'الاسم ٣ حروف على الأقل (حروف/أرقام) وكلمة السر ' + PASSWORD_MIN + ' حرف على الأقل.'));
     }
     const existing = await db.one('SELECT id FROM operators WHERE username = ?', [username]);
@@ -2230,13 +2284,16 @@ router.post(
     const newRole = req.body.role === 'support' ? 'support' : 'owner';
     const losingOwner = target.role === 'owner' && !target.disabled &&
       (op === 'disable' || (op === 'role' && newRole !== 'owner'));
-    if (losingOwner) {
-      const owners = await db.one("SELECT COUNT(*) AS n FROM operators WHERE role = 'owner' AND disabled = 0");
-      if (owners && Number(owners.n) <= 1) {
-        return res.redirect(withFlash('/op/operators', 'ده آخر مالك مفعّل — لازم يفضل مالك واحد على الأقل.'));
-      }
-    }
+    let lastOwner = false;
     await db.tx(async (conn) => {
+      if (losingOwner) {
+        // Lock the owner rows: two owners demoting/disabling each other in
+        // parallel both saw count=2 and left zero enabled owners.
+        const [owners] = await conn.query(
+          "SELECT id FROM operators WHERE role = 'owner' AND disabled = 0 FOR UPDATE"
+        );
+        if (owners.length <= 1) { lastOwner = true; return; }
+      }
       if (op === 'disable') await conn.query('UPDATE operators SET disabled = 1 WHERE id = ?', [id]);
       else if (op === 'enable') await conn.query('UPDATE operators SET disabled = 0 WHERE id = ?', [id]);
       else await conn.query('UPDATE operators SET role = ? WHERE id = ?', [newRole, id]);
@@ -2249,6 +2306,9 @@ router.post(
         detail: { operator_id: id, username: target.username, role: op === 'role' ? newRole : target.role },
       });
     });
+    if (lastOwner) {
+      return res.redirect(withFlash('/op/operators', 'ده آخر مالك مفعّل — لازم يفضل مالك واحد على الأقل.'));
+    }
     res.redirect(withFlash('/op/operators', 'اتحدث حساب ' + target.username + '.'));
   })
 );

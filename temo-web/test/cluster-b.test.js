@@ -1,4 +1,7 @@
 'use strict';
+// Must precede any src require: config fails closed outside dev/test, and
+// without this the whole file died at load and its tests silently never ran.
+process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 /* Isolated cluster-B regression tests. No network, no real DB: mysql2 and
  * express are stubbed before any src module is required. */
 const test = require('node:test');

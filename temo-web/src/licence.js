@@ -189,6 +189,21 @@ async function activate({ licenceKey, fingerprint, installId, hardware, appVersi
     );
   }
 
+  // Binding is seizing the licence's one device slot. A suspended/revoked/
+  // expired licence must not be bindable (or rebindable) by whoever holds a
+  // leaked key: when the operator reinstates/renews it, the attacker's
+  // machine would already own the slot and the real till would conflict.
+  // A 'same' verdict still answers with the signed status payload so the
+  // bound client learns it is stopped/expired.
+  if (verdict.action === 'bind' || verdict.action === 'rebind') {
+    const status = effectiveStatus(licence);
+    if (status !== 'active') {
+      throw new ApiError(403, 'LICENCE_NOT_ACTIVE',
+        'الترخيص مش نشط دلوقتي، فمش هيتربط بجهاز. كلّم الدعم.',
+        { retryable: false, extra: { action: 'operator_required', licence_status: status } });
+    }
+  }
+
   const binding = {
     installId,
     parts: device.serialise(hardware),

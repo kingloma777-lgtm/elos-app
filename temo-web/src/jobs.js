@@ -26,6 +26,19 @@ async function tick(source = 'cron') {
     'DELETE FROM login_codes WHERE expires_at <= UTC_TIMESTAMP() - INTERVAL 1 DAY'
   );
   const rates = await ratelimit.prune();
+  // Unbounded-growth tables: login_throttle gets a row per guessed username,
+  // cron_runs a row every five minutes forever, reset requests are history.
+  const throttlePruned = await db.q(
+    'DELETE FROM login_throttle WHERE updated_at < UTC_TIMESTAMP() - INTERVAL 7 DAY AND (locked_until IS NULL OR locked_until <= UTC_TIMESTAMP())'
+  );
+  const cronPruned = await db.q(
+    'DELETE FROM cron_runs WHERE ran_at < UTC_TIMESTAMP() - INTERVAL 30 DAY'
+  );
+  const resetsPruned = await db.q(
+    `DELETE FROM password_reset_requests
+      WHERE created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY
+        AND status IN ('verified','handled','superseded','exhausted','cancelled')`
+  );
 
   const detail = {
     licences_expired: licences.affectedRows || 0,
@@ -33,6 +46,9 @@ async function tick(source = 'cron') {
     sessions_deleted: sessions.affectedRows || 0,
     codes_deleted: codes.affectedRows || 0,
     rate_buckets_deleted: rates,
+    throttle_deleted: throttlePruned.affectedRows || 0,
+    cron_runs_deleted: cronPruned.affectedRows || 0,
+    reset_requests_deleted: resetsPruned.affectedRows || 0,
     ms: Date.now() - t0,
     source,
   };

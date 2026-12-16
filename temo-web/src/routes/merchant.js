@@ -263,6 +263,11 @@ router.post(
     const confirm = String(req.body.confirm || '');
     // Changing an existing password requires the current one: otherwise a
     // stolen 30-day session silently locks the real merchant out.
+    const pwHit = await ratelimit.hit('m-pwcheck:' + req.account.id, 20, 900);
+    if (!pwHit.allowed) {
+      res.set('Retry-After', String(pwHit.resetIn));
+      return res.status(429).render('m/password', { page: 'm', error: 'محاولات كتير. استنى شوية وجرّب تاني.' });
+    }
     const existing = await db.one(
       'SELECT pass_hash FROM merchant_credentials WHERE account_id = ?',
       [req.account.id]
@@ -279,10 +284,10 @@ router.post(
         });
       }
     }
-    if (password.length < 8) {
+    if (password.length < 8 || password.length > 256) {
       return res.status(422).render('m/password', {
         page: 'm',
-        error: 'كلمة السر لازم ٨ حروف على الأقل.',
+        error: 'كلمة السر لازم ٨ حروف على الأقل و٢٥٦ على الأكثر.',
       });
     }
     if (password !== confirm) {
@@ -307,15 +312,13 @@ router.post(
         detail: {},
       });
     });
-    if (existing) {
-      // Revoke every session (including a possibly stolen one) and rotate
-      // this device onto a fresh token, mirroring the operator flow.
-      await db.q('DELETE FROM sessions WHERE actor_type = ? AND actor_id = ?', [
-        'merchant',
-        req.account.id,
-      ]);
-      await auth.createSession(res, 'merchant', req.account.id, req);
-    }
+    // Always revoke + rotate, including first set: the session minted by the
+    // one-time code must not survive as the long-lived credential session.
+    await db.q('DELETE FROM sessions WHERE actor_type = ? AND actor_id = ?', [
+      'merchant',
+      req.account.id,
+    ]);
+    await auth.createSession(res, 'merchant', req.account.id, req);
     res.redirect('/m');
   })
 );
@@ -338,7 +341,6 @@ router.get(
   requireMerchant,
   ah(async (req, res) => {
     const account = await domain.accountRollup(req.account.id);
-    domain.assertConsistent(account);
     const branches = await domain.branchesOf(req.account.id);
     const addons = await db.all(
       'SELECT id, kind, seats, expires_at, status FROM addons WHERE account_id = ? ORDER BY id DESC',
@@ -417,7 +419,7 @@ router.post(
   ah(async (req, res, next) => {
     const branch = await db.one(
       `SELECT b.id, b.name, b.is_hq, l.id AS licence_id, l.plan, l.expires_at, l.status AS licence_status
-       FROM branches b JOIN licences l ON l.branch_id = b.id
+       FROM branches b LEFT JOIN licences l ON l.branch_id = b.id
        WHERE b.id = ? AND b.account_id = ?`,
       [Number(req.params.branchId), req.account.id]
     );
@@ -476,6 +478,22 @@ router.post(
       });
     }
 
+    if (!branch.licence_id) {
+      return res.status(422).render('m/renew', {
+        page: 'm', branch, state: stateOf(branch), options,
+        methods: config.prices.payment_methods, targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'الفرع ده لسه من غير ترخيص — كلّم الدعم يفعّله الأول.', form: req.body,
+      });
+    }
+    if (req.account.status !== 'active') {
+      return res.status(403).render('m/renew', {
+        page: 'm', branch, state: stateOf(branch), options,
+        methods: config.prices.payment_methods, targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'الحساب موقوف دلوقتي — كلّم الدعم قبل ما تدفع.', form: req.body,
+      });
+    }
     if (branch.plan === 'lifetime') {
       return res.status(422).render('m/renew', {
         page: 'm', branch, state: stateOf(branch), options,
@@ -655,6 +673,8 @@ router.post(
     const fail = (status, error) => res.status(status).render('message', {
       page: 'm', title: 'طلب الإضافة', body: error,
     });
+    if (!plans.addonLive()) return fail(422, 'الإضافة دي لسه مش متاحة للشراء.');
+    if (req.account.status !== 'active') return fail(403, 'الحساب موقوف دلوقتي — كلّم الدعم قبل ما تدفع.');
     if (!domain.isPaymentPlan(plan)) return fail(422, 'الإضافة دي مش معروفة.');
     if (!Object.prototype.hasOwnProperty.call(config.prices.payment_methods, method)) {
       return fail(422, 'اختار طريقة الدفع.');

@@ -311,7 +311,7 @@
         </div>
         <div class="field">
           <label for="prices_<%= key %>_amount_egp">السعر (ج.م)</label>
-          <input id="prices_<%= key %>_amount_egp" name="prices_<%= key %>_amount_egp" type="number" min="0" step="1" value="<%= plan.amount_egp %>" />
+          <input id="prices_<%= key %>_amount_egp" name="prices_<%= key %>_amount_egp" type="number" min="0" step="1" value="<%= plan.amount_egp %>" readonly title="السعر المفروض من config/prices.json" />
         </div>
       </div>
       <div class="field">
@@ -334,7 +334,7 @@
         </div>
         <div class="field">
           <label for="prices_addon_amount_egp">السعر (ج.م)</label>
-          <input id="prices_addon_amount_egp" name="prices_addon_amount_egp" type="number" min="0" step="1" value="<%= draft.prices.addon.amount_egp %>" />
+          <input id="prices_addon_amount_egp" name="prices_addon_amount_egp" type="number" min="0" step="1" value="<%= draft.prices.addon.amount_egp %>" readonly title="السعر المفروض من config/prices.json" />
         </div>
       </div>
       <div class="field">

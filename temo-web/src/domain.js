@@ -104,8 +104,8 @@ SELECT a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.governorate
        SUM(CASE WHEN l.status IN ('suspended','revoked') THEN 1 ELSE 0 END) AS blocked_branches,
        SUM(CASE WHEN l.status = 'active' AND l.plan = 'lifetime' THEN 1 ELSE 0 END) AS lifetime_branches,
        SUM(CASE WHEN l.status = 'active' AND l.expires_at IS NOT NULL AND l.expires_at > UTC_TIMESTAMP() THEN 1 ELSE 0 END) AS paid_branches,
-       SUM(CASE WHEN l.status = 'active' AND l.expires_at IS NOT NULL AND l.expires_at <= UTC_TIMESTAMP() THEN 1 ELSE 0 END) AS lapsed_branches,
-       MAX(CASE WHEN l.status = 'active' AND l.expires_at IS NOT NULL THEN l.expires_at END) AS max_expiry,
+       SUM(CASE WHEN l.status = 'expired' OR (l.status = 'active' AND l.plan <> 'lifetime' AND (l.expires_at IS NULL OR l.expires_at <= UTC_TIMESTAMP())) THEN 1 ELSE 0 END) AS lapsed_branches,
+       MAX(CASE WHEN l.status IN ('active','expired') AND l.expires_at IS NOT NULL THEN l.expires_at END) AS max_expiry,
        MIN(CASE WHEN l.status = 'active' AND l.expires_at IS NOT NULL AND l.expires_at > UTC_TIMESTAMP() THEN l.expires_at END) AS next_expiry
 FROM accounts a
 LEFT JOIN branches b ON b.account_id = a.id
@@ -116,7 +116,7 @@ LEFT JOIN licences l ON l.branch_id = b.id
 // functional-dependency detection: MariaDB and MySQL disagree there, and this
 // SQL has to behave identically on both.
 const ROLLUP_GROUP =
-  ' GROUP BY a.id, a.shop_name, a.owner_name, a.whatsapp, a.governorate, a.plan, a.status, a.created_at, a.store_id ';
+  ' GROUP BY a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.governorate, a.plan, a.status, a.created_at, a.store_id ';
 
 function num(v) {
   return v === null || v === undefined ? 0 : Number(v);
@@ -783,8 +783,9 @@ async function insertPayment(conn, fields) {
 
 async function paymentLicence(conn, payment) {
   const [rows] = await conn.query(
-    `SELECT l.*, b.id AS branch_id, b.name AS branch_name
+    `SELECT l.*, b.id AS branch_id, b.name AS branch_name, a.status AS account_status
        FROM licences l JOIN branches b ON b.id = l.branch_id
+       JOIN accounts a ON a.id = b.account_id
       WHERE b.account_id = ? ${payment.branch_id ? 'AND b.id = ?' : ''}
       ORDER BY b.is_hq DESC, b.id ASC LIMIT 1 FOR UPDATE`,
     payment.branch_id ? [payment.account_id, payment.branch_id] : [payment.account_id]
@@ -822,6 +823,10 @@ async function applyPayment(conn, payment, { actorType = 'operator', actorId = n
   const kind = addonKindOf(plan);
   let result;
   if (kind) {
+    const [accRows] = await conn.query('SELECT status FROM accounts WHERE id = ?', [payment.account_id]);
+    if (accRows[0] && accRows[0].status !== 'active') {
+      throw paymentError('ACCOUNT_NOT_ACTIVE', 'الحساب موقوف/مقفول — الدفعة فضلت قيد المراجعة. فعّل الحساب الأول لو ده المقصود.');
+    }
     const [rows] = await conn.query(
       'SELECT * FROM addons WHERE account_id = ? AND kind = ? ORDER BY id DESC LIMIT 1 FOR UPDATE',
       [payment.account_id, kind]
@@ -841,6 +846,9 @@ async function applyPayment(conn, payment, { actorType = 'operator', actorId = n
     detail.expires_at = iso(result.set.expires_at);
   } else {
     const licence = await paymentLicence(conn, payment);
+    if (licence && licence.account_status && licence.account_status !== 'active') {
+      throw paymentError('ACCOUNT_NOT_ACTIVE', 'الحساب موقوف/مقفول — الدفعة فضلت قيد المراجعة. فعّل الحساب الأول لو ده المقصود.');
+    }
     result = computePaymentApplication({ plan, licence, now });
     detail.licence_id = licence ? licence.id : null;
     detail.branch_id = licence ? licence.branch_id : payment.branch_id || null;
@@ -878,10 +886,24 @@ async function reversePayment(conn, payment, { actorType = 'operator', actorId =
 
   const plan = parsePaymentPlan(payment);
   // The applied snapshot: latest payment.confirmed audit row for this payment.
-  const [rows] = await conn.query(
-    "SELECT detail FROM audit WHERE account_id = ? AND action = 'payment.confirmed' ORDER BY id DESC LIMIT 50",
-    [payment.account_id]
-  );
+  // Targeted lookup by payment_id: scanning only the newest 50 confirmed
+  // rows made refunds of older payments (busy accounts) silently degrade
+  // to manual_review with the licence never reversed.
+  let rows;
+  try {
+    [rows] = await conn.query(
+      `SELECT detail FROM audit
+        WHERE account_id = ? AND action = 'payment.confirmed'
+          AND CAST(JSON_EXTRACT(detail, '$.payment_id') AS UNSIGNED) = ?
+        ORDER BY id DESC LIMIT 5`,
+      [payment.account_id, payment.id]
+    );
+  } catch (_err) {
+    [rows] = await conn.query(
+      "SELECT detail FROM audit WHERE account_id = ? AND action = 'payment.confirmed' ORDER BY id DESC LIMIT 500",
+      [payment.account_id]
+    );
+  }
   let applied = null;
   for (const row of rows) {
     let d = row.detail;

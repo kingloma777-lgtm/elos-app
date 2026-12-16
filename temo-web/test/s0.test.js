@@ -39,7 +39,7 @@ test('S0.2 /health reports db:false (503) when the database is unreachable', asy
       assert.equal(res.status, 503);
       assert.equal(body.ok, false);
       assert.equal(body.db, false);
-      assert.match(body.error, /ECONNREFUSED/);
+      assert.equal(body.error, 'db_unavailable'); // sanitised: never leak DB error text
     });
   } finally {
     h.db.one = original;
