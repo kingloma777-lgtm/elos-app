@@ -605,6 +605,44 @@ async function uploadBackup(auth, {
   }
   const label = cleanBranchLabel(branchLabel);
   const clientDate = cleanClientDate(clientCreatedAt, 'client_created_at');
+  // Pre-checks before touching disk: writing a 200MB blob and only then
+  // discovering quota/duplicate let an at-quota client churn the disk on
+  // every retry. The in-transaction checks below stay authoritative.
+  if (idemKey !== null) {
+    const dup = await db.one(
+      'SELECT * FROM hub_backups WHERE account_id = ? AND branch_id = ? AND idempotency_key = ?',
+      [auth.accountId, auth.branchId, idemKey]
+    );
+    if (dup) {
+      if (dup.sha256 !== blob.sha256 || Number(dup.size_bytes) !== blob.sizeBytes) {
+        throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'مفتاح عدم التكرار مستخدم لنسخة مختلفة.', { retryable: false });
+      }
+      const usage0 = await accountUsage(auth.accountId);
+      return {
+        backup: publicBackup(dup), duplicate: true, prunedBackupIds: [],
+        quota: { quota_bytes: auth.quotaBytes, used_bytes: usage0.usedBytes,
+          remaining_bytes: Math.max(0, auth.quotaBytes - usage0.usedBytes), plan: auth.plan },
+      };
+    }
+  }
+  {
+    const usage0 = await accountUsage(auth.accountId);
+    const existing0 = await db.all(
+      'SELECT id, size_bytes, created_at FROM hub_backups WHERE account_id = ? AND branch_id = ? ORDER BY created_at DESC, id DESC',
+      [auth.accountId, auth.branchId]
+    );
+    const pre = quotaDecision({
+      usedBytes: usage0.usedBytes, incomingBytes: blob.sizeBytes,
+      quotaBytes: auth.quotaBytes,
+      pruneBytes: retentionPruneBytes(existing0, config.hub.retentionPerBranch),
+    });
+    if (!pre.allowed) {
+      throw new ApiError(413, 'QUOTA_EXCEEDED', 'مساحة النسخ الاحتياطي خلصت.', {
+        retryable: false,
+        extra: { quota_bytes: pre.quotaBytes, used_bytes: pre.usedBytes, size_bytes: blob.sizeBytes, plan: auth.plan },
+      });
+    }
+  }
   const written = writeBlob(auth, 'backup', ciphertext);
   let pruned = [];
   try {
@@ -789,9 +827,11 @@ async function deleteBackup(auth, backupId, ip) {
   const id = parsePositiveInt(backupId);
   if (id === null) throw backupNotFound();
   const row = await db.tx(async (conn) => {
+    // Delete is own-branch only: downloading another branch's backup for a
+    // restore is account-wide by design, destroying it is not.
     const [rows] = await conn.query(
-      'SELECT * FROM hub_backups WHERE id = ? AND account_id = ? FOR UPDATE',
-      [id, auth.accountId]
+      'SELECT * FROM hub_backups WHERE id = ? AND account_id = ? AND branch_id = ? FOR UPDATE',
+      [id, auth.accountId, auth.branchId]
     );
     const found = rows[0] || null;
     if (!ownsRow(found, auth.accountId)) throw backupNotFound();
@@ -829,28 +869,6 @@ async function pushEnvelopes(auth, inputs, ip) {
     const result = await db.tx(async (conn) => {
       await conn.query('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [auth.accountId]);
       const usage = await accountUsage(auth.accountId, conn);
-      if (idemKey !== null) {
-        // A retried upload (same key, identical bytes) returns the backup
-        // that already landed instead of storing a second copy; the same
-        // key with different bytes is a client bug and is refused.
-        const [dup] = await conn.query(
-          'SELECT id, sha256, size_bytes FROM hub_backups WHERE account_id = ? AND branch_id = ? AND idempotency_key = ?',
-          [auth.accountId, auth.branchId, idemKey]
-        );
-        if (dup[0]) {
-          if (dup[0].sha256 !== blob.sha256 || Number(dup[0].size_bytes) !== blob.sizeBytes) {
-            throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'مفتاح عدم التكرار مستخدم لنسخة مختلفة.', {
-              retryable: false,
-            });
-          }
-          return {
-            backupId: dup[0].id, duplicate: true,
-            decision: quotaDecision({
-              usedBytes: usage.usedBytes, incomingBytes: 0, quotaBytes: auth.quotaBytes,
-            }),
-          };
-        }
-      }
       const [maxRows] = await conn.query(
         'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM hub_sync_envelopes WHERE account_id = ? AND branch_id = ?',
         [auth.accountId, auth.branchId]
@@ -964,12 +982,23 @@ async function pullEnvelopes(auth, { since = 0, limit = 100 } = {}, ip) {
       ORDER BY id ASC LIMIT ?`,
     [auth.accountId, cursor, pageLimit + 1]
   );
-  const hasMore = rows.length > pageLimit;
+  let hasMore = rows.length > pageLimit;
   const scanned = hasMore ? rows.slice(0, pageLimit) : rows;
-  const nextCursor = scanned.length ? Number(scanned[scanned.length - 1].id) : cursor;
   const envelopes = [];
-  for (const row of scanned) {
+  // Byte cap per page: 500 envelopes x 5MB read into memory + base64 was a
+  // multi-GB response. Stop at ~16MB of ciphertext; has_more/next_cursor
+  // then point at the last row actually scanned, so the client loops.
+  const MAX_PULL_BYTES = 16 * 1024 * 1024;
+  let pullBytes = 0;
+  let scannedCount = scanned.length;
+  for (let i = 0; i < scanned.length; i += 1) {
+    const row = scanned[i];
     if (Number(row.branch_id) === Number(auth.branchId)) continue;
+    if (envelopes.length > 0 && pullBytes + Number(row.size_bytes || 0) > MAX_PULL_BYTES) {
+      scannedCount = i;
+      break;
+    }
+    pullBytes += Number(row.size_bytes || 0);
     const fullPath = blobPath({
       accountId: row.account_id, branchId: row.branch_id, kind: 'sync',
       storageName: row.storage_name,
@@ -998,6 +1027,8 @@ async function pullEnvelopes(auth, { since = 0, limit = 100 } = {}, ip) {
       created_at: new Date(row.created_at).toISOString(),
     });
   }
+  const nextCursor = scannedCount > 0 ? Number(scanned[scannedCount - 1].id) : cursor;
+  if (scannedCount < scanned.length) hasMore = true;
   if (envelopes.length > 0) {
     await audit.log({
       actor_type: 'merchant',

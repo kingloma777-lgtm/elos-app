@@ -43,13 +43,19 @@ function addon(site) {
 // What a payment can buy, in one list for the operator record form, the
 // merchant renewal page and the payments filter. Amounts always from
 // config/prices.json (the charged price), never from published copy.
-function paymentOptions() {
+// The mobile-seat add-on is not connected end-to-end yet (same gate as the
+// landing page): merchants must not be sold it until it works. The operator
+// still sees it (legacy/manual records, payments filter) via includeAddons.
+function addonLive() {
+  return process.env.MOBILE_SEAT_LIVE === '1';
+}
+function paymentOptions({ includeAddons = false } = {}) {
   const out = [];
   for (const key of ['annual', 'lifetime']) {
     const p = config.prices.plans[key];
     if (p) out.push({ key, label_ar: p.label_ar, amount: domain.money(p.amount_egp), amountEgp: Number(p.amount_egp), days: p.days, per: p.per });
   }
-  for (const [kind, a] of Object.entries(config.prices.addons || {})) {
+  for (const [kind, a] of Object.entries(includeAddons || addonLive() ? config.prices.addons || {} : {})) {
     out.push({ key: 'addon:' + kind, label_ar: a.label_ar, amount: domain.money(a.amount_egp), amountEgp: Number(a.amount_egp), days: a.days, per: 'إضافة' });
   }
   return out;
@@ -66,4 +72,4 @@ function planLabelAr(plan) {
   return p ? p.label_ar : plan;
 }
 
-module.exports = { ORDER, cards, addon, paymentOptions, planLabelAr };
+module.exports = { ORDER, cards, addon, paymentOptions, planLabelAr, addonLive };

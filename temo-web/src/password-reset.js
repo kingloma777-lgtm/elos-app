@@ -40,7 +40,7 @@ function normalizeEmail(value) {
   if (typeof value !== 'string') return null;
   const email = value.trim().toLowerCase();
   if (!email || email.length > 254) return null;
-  if (!/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(email)) return null;
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(email)) return null;
   return email;
 }
 
@@ -182,7 +182,13 @@ async function requestReset({ email: rawEmail, licenceKey, deviceFingerprint, ip
   const email = normalizeEmail(rawEmail);
   if (!email) return { outcome: 'invalid_email' };
 
-  const resolved = await resolveAccount(email, {
+  // A presented-but-malformed key/fingerprint is a mismatch, not an absent
+  // one: ignoring it let a garbage key + a known fingerprint (or a real key
+  // + garbage fingerprint) resolve as if only the good half was presented.
+  const presentedBad =
+    (licenceKey !== undefined && licenceKey !== null && licenceKey !== '' && !cleanLicenceKey(licenceKey)) ||
+    (deviceFingerprint !== undefined && deviceFingerprint !== null && deviceFingerprint !== '' && !cleanFingerprint(deviceFingerprint));
+  const resolved = presentedBad ? null : await resolveAccount(email, {
     licenceKey: cleanLicenceKey(licenceKey),
     deviceFingerprint: cleanFingerprint(deviceFingerprint),
   });
@@ -381,12 +387,17 @@ async function pendingCount() {
 async function resendRequest(id, operatorId, deps = {}) {
   const mail = deps.mailer || mailer;
   const row = await db.one(
-    `SELECT r.id, r.account_id, r.email, r.status, a.shop_name
+    `SELECT r.id, r.account_id, r.email, r.status, a.shop_name, a.status AS account_status, a.owner_email
        FROM password_reset_requests r JOIN accounts a ON a.id = r.account_id
       WHERE r.id = ?`,
     [id]
   );
   if (!row) return { outcome: 'not_found' };
+  // Never mail a code for a suspended/closed account, or to an address that
+  // is no longer the registered owner email.
+  if (row.account_status !== 'active' || row.owner_email !== row.email) {
+    return { outcome: 'closed', status: row.status };
+  }
   if (!['pending', 'send_failed', 'sent'].includes(row.status)) {
     return { outcome: 'closed', status: row.status };
   }

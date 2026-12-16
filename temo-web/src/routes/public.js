@@ -411,7 +411,7 @@ router.get('/health', async (req, res) => {
   }
   const last = dbOk ? await jobs.lastRun().catch(() => null) : null;
   const body = { ok: dbOk, db: dbOk, time: new Date().toISOString() };
-  if (config.env !== 'production') {
+  if (config.exposeDiagnostics) {
     Object.assign(body, {
       version: config.version,
       uptime_s: Math.round(process.uptime()),
@@ -429,6 +429,11 @@ router.get('/health', async (req, res) => {
 // without HTTP, which is handy when curl is unavailable.
 router.post('/cron/tick', async (req, res, next) => {
   try {
+    const cronHit = await ratelimit.hit(`cron-ip:${req.ip || 'unknown'}`, 120, 3600);
+    if (!cronHit.allowed) {
+      res.set('Retry-After', String(cronHit.resetIn));
+      return res.status(429).json({ ok: false, error: 'rate_limited' });
+    }
     // Header only: a secret in the query string (or body) lands in logs.
     const provided = req.get('x-cron-secret');
     if (!auth.timingSafeEqualStr(provided, config.cronSecret)) {

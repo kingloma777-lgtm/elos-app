@@ -1,4 +1,7 @@
 'use strict';
+// Must precede any src require: config fails closed outside dev/test, and
+// without this the whole file died at load and its tests silently never ran.
+process.env.NODE_ENV = process.env.NODE_ENV || 'test';
 // Cluster-C regressions: pure/unit where possible (no DB writes).
 const test = require('node:test');
 const assert = require('node:assert/strict');
