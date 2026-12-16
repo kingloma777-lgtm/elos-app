@@ -326,6 +326,18 @@ async function heartbeat({ licenceKey, fingerprint, installId, hardware, appVers
     });
   }
 
+  // An unbound licence (never activated, or rekeyed) must activate first.
+  // Answering here echoed the caller's own fingerprint into a signed active
+  // payload without binding anything, so a leaked unactivated key could run
+  // any number of tills by heartbeat alone. The hub already refuses this
+  // state as DEVICE_NOT_BOUND; heartbeat now agrees.
+  if (verdict.action === 'bind') {
+    throw new ApiError(409, 'DEVICE_NOT_BOUND', 'المفتاح لسه مش مربوط بجهاز. فعّله الأول من شاشة التفعيل.', {
+      retryable: false,
+      extra: { action: 'activate', reason: verdict.reason },
+    });
+  }
+
   // Echo the fingerprint the licence is actually bound to, not the one that
   // just arrived: the client's own copy is not evidence of binding.
   const payload = await buildPayload(licence, licence.device_fingerprint || fingerprint);

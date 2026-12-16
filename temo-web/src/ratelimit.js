@@ -50,8 +50,10 @@ async function check({ ip, key, ipLimit = 120, keyLimit = 30, windowSeconds = 60
 }
 
 async function prune() {
+  // Keep buckets past the longest window in use (24h: trial-day, lead-num).
+  // Pruning at 1 hour silently reset those daily caps every hour.
   const res = await db.q(
-    'DELETE FROM rate_limits WHERE window_start < UTC_TIMESTAMP() - INTERVAL 1 HOUR'
+    'DELETE FROM rate_limits WHERE window_start < UTC_TIMESTAMP() - INTERVAL 25 HOUR'
   );
   return res.affectedRows || 0;
 }

@@ -10,7 +10,8 @@
     <h1><%= account.shop_name %></h1>
     <div class="sub">
       حساب #<%= account.id %> · <%= account.owner_name %> ·
-      <a href="<%= helpers.waLink(account.whatsapp, 'أهلًا، بخصوص حساب ' + account.shop_name) %>" rel="noopener"><%= account.whatsapp %></a>
+      <% const waHref = helpers.waLink(account.whatsapp, 'أهلًا، بخصوص حساب ' + account.shop_name); %>
+      <% if (waHref) { %><a href="<%= waHref %>" rel="noopener"><%= account.whatsapp %></a><% } else { %><span title="رقم تجربة مؤقت — مفيش واتساب حقيقي لسه">واتساب: لسه ما اتسجلش (حساب تجربة)</span><% } %>
       <%= account.governorate ? ' · ' + account.governorate : '' %>
     </div>
   </div>

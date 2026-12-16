@@ -245,3 +245,39 @@ test('routes: rekey clears install id + parts; key not in redirect URL; cron hea
   assert.ok(pub.includes("router.post('/cron/tick'"));
   assert.ok(!api.includes("req.get('x-forwarded-for')"));
 });
+
+// --- audit-b regressions ------------------------------------------------------
+test('licence: heartbeat on an unbound licence is 409 DEVICE_NOT_BOUND, no payload', async () => {
+  installHandler(licenceRow({ device_fingerprint: null, device_install_id: null, device_parts: null, activated_at: null }));
+  await assert.rejects(
+    () => licence.heartbeat({
+      licenceKey: 'TMO-AAAA-BBBB-CCCC-DDDD-EEEE', fingerprint: 'fp-anyone-123',
+      installId: 'x'.repeat(32), hardware: PARTS,
+    }),
+    (e) => e.status === 409 && e.code === 'DEVICE_NOT_BOUND'
+  );
+});
+test('domain: waLink refuses a trial synthetic whatsapp, accepts a real mobile', () => {
+  assert.strictEqual(domain.waLink('T0123456789abcdef0123', 'hi'), null);
+  assert.strictEqual(domain.waLink('01000000000', 'hi'), 'https://wa.me/201000000000?text=hi');
+  assert.strictEqual(domain.waLink('+20 101 234 5678'), 'https://wa.me/201012345678');
+  assert.strictEqual(domain.waLink(''), null);
+});
+test('ratelimit: prune keeps buckets past the 24h windows', async () => {
+  queries.length = 0;
+  handler = () => [{ affectedRows: 0 }, []];
+  await ratelimit.prune();
+  assert.match(queries[0].sql, /INTERVAL 25 HOUR/);
+});
+test('config: placeholder SUPPORT_WHATSAPP is not configured anywhere', () => {
+  const out = execFileSync(process.execPath, ['-e',
+    "process.env.NODE_ENV='test';process.env.SUPPORT_WHATSAPP='01000000000';" +
+    "console.log(JSON.stringify(require('./src/config').supportWhatsapp))"],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  assert.strictEqual(JSON.parse(out.trim()), '');
+  const real = execFileSync(process.execPath, ['-e',
+    "process.env.NODE_ENV='test';process.env.SUPPORT_WHATSAPP='01012345678';" +
+    "console.log(JSON.stringify(require('./src/config').supportWhatsapp))"],
+    { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  assert.strictEqual(JSON.parse(real.trim()), '201012345678');
+});

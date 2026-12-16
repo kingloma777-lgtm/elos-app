@@ -45,7 +45,7 @@
       <tr>
         <td class="mono"><%= l.id %></td>
         <td><%= l.shop_name %></td>
-        <td><a class="mono" href="<%= helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو') %>" rel="noopener"><%= l.whatsapp %></a></td>
+        <td><% const leadWa = helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو'); %><% if (leadWa) { %><a class="mono" href="<%= leadWa %>" rel="noopener"><%= l.whatsapp %></a><% } else { %><span class="mono"><%= l.whatsapp %></span><% } %></td>
         <td><%= l.governorate || '—' %></td>
         <td class="mono"><%= l.source %></td>
         <td class="nowrap"><%= helpers.dateTime(l.created_at) %></td>

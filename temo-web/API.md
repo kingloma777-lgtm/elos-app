@@ -194,7 +194,11 @@ suspended licence returns **`200` with a signed payload whose `status` is
 rather than an error, so the client can tell "the server said stop" from "the
 server was not reachable".
 
-A heartbeat with a mismatched fingerprint returns `409`.
+A heartbeat with a mismatched fingerprint returns `409 DEVICE_CONFLICT`. A
+heartbeat for a licence that is not bound to any device yet (never activated,
+or rekeyed) returns `409 DEVICE_NOT_BOUND` with `action: "activate"` and no
+payload: heartbeat never binds, and answering it would hand a signed payload
+to anyone holding a leaked unactivated key. Activate first, then heartbeat.
 
 ## POST /api/licence/start-trial
 
@@ -358,13 +362,16 @@ to the same account as the email. The shipped desktop sends `{email}` only.)
   licence/device (anti-enumeration). If registered, a 6-digit code is emailed;
   it is stored only as HMAC-SHA256(APP_SECRET, email+code), valid 10 minutes,
   and a new request supersedes the previous code.
-- `503 {code:"EMAIL_NOT_CONFIGURED"}` when SMTP env is unset, or
-  `503 {code:"EMAIL_SEND_FAILED"}` when sending failed — identical for
+- `503 {code:"EMAIL_NOT_CONFIGURED"}` when SMTP env is unset — identical for
   registered and unregistered emails, because it describes the server, not
   the account. No usable code is created; a registered request is parked as
-  `pending`/`send_failed` in the operator panel (`/op/password-resets`),
-  where the operator can resend once mail works or mark it handled. The
-  client must show this honestly and must not claim a code was sent.
+  `pending` in the operator panel (`/op/password-resets`), where the operator
+  can resend once mail works or mark it handled. The client must show this
+  honestly and must not claim a code was sent.
+- A send *failure* (SMTP configured but refusing/unreachable) still answers
+  the identical `202`: only a registered email can fail to send, so a
+  distinct error would enumerate registered addresses. The request is parked
+  as `send_failed` in the operator panel for resend.
 - `400 {code:"INVALID_EMAIL"}` for a malformed address; `429 RATE_LIMITED`
   with `retry_after` seconds + `Retry-After` header (per IP 10/hour, per
   email 5/hour, counted for unknown addresses too).

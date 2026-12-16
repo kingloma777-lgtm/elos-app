@@ -451,9 +451,12 @@ function normalizeWhatsapp(input) {
 }
 
 function waLink(whatsapp, text) {
-  let d = String(whatsapp || '').replace(/\D/g, '');
-  if (d.startsWith('0')) d = '20' + d.slice(1);
-  else if (!d.startsWith('20')) d = '20' + d;
+  // Only a real Egyptian mobile becomes a link. A trial account's synthetic
+  // whatsapp value ('T' + hex digest) used to have its non-digits stripped
+  // here, producing a wa.me link to a random stranger's number.
+  const local = normalizeWhatsapp(whatsapp);
+  if (!local || !/^01[0125]\d{8}$/.test(local)) return null;
+  const d = '20' + local.slice(1);
   return `https://wa.me/${d}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 }
 
