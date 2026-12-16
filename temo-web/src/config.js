@@ -63,11 +63,15 @@ function intIn(value, fallback, min, max) {
 }
 // Normalise the support number once, to bare international digits, so every
 // wa.me link built from it is valid regardless of +/spaces in the env value.
+const PLACEHOLDER_WA = new Set(['201000000000', '201111111111', '201234567890']);
 function waDigits(value) {
   let d = String(value || '').replace(/\D/g, '');
   if (d.startsWith('0020')) d = d.slice(2);
   if (d.startsWith('0')) d = '20' + d.slice(1);
-  return /^20\d{10}$/.test(d) ? d : '';
+  // A placeholder support number is "not configured" everywhere, not only on
+  // the landing page: merchant/operator support buttons must not open a chat
+  // with a made-up number either.
+  return /^20\d{10}$/.test(d) && !PLACEHOLDER_WA.has(d) ? d : '';
 }
 
 // Fail closed outside an explicit development/test environment. A known

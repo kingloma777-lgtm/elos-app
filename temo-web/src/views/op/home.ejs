@@ -221,7 +221,8 @@
               <td><a href="/op/accounts/<%= l.account_id %>"><%= l.shop_name %></a><div class="muted"><%= l.branch_name %></div></td>
               <td><%= prices.plans[l.plan] ? prices.plans[l.plan].label_ar : l.plan %></td>
               <td class="nowrap"><%= helpers.dateOnly(l.expires_at) %></td>
-              <td><a class="btn btn-sm btn-ghost" href="<%= helpers.waLink(l.whatsapp, 'أهلًا ' + l.shop_name + '، ترخيص تيمو قرب ينتهي (' + helpers.dateOnly(l.expires_at) + '). تحب نجدد؟') %>" rel="noopener">واتساب</a></td>
+              <% const waHref = helpers.waLink(l.whatsapp, 'أهلًا ' + l.shop_name + '، ترخيص تيمو قرب ينتهي (' + helpers.dateOnly(l.expires_at) + '). تحب نجدد؟'); %>
+              <td><% if (waHref) { %><a class="btn btn-sm btn-ghost" href="<%= waHref %>" rel="noopener">واتساب</a><% } else { %><span class="muted">تجربة</span><% } %></td>
             </tr>
             <% }); %>
             <% if (!expiringList.length) { %><tr><td colspan="4"><span class="empty-state"><strong>مفيش تراخيص بتنتهي خلال ٣٠ يوم</strong><small>لما ترخيص يقرب ينتهي هيظهر هنا مع زر واتساب جاهز.</small></span></td></tr><% } %>
@@ -241,7 +242,7 @@
             <% leadsList.forEach(function (l) { %>
             <tr>
               <td><%= l.shop_name %><div class="muted"><%= l.governorate || '' %></div></td>
-              <td><a class="mono" href="<%= helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو') %>" rel="noopener"><%= l.whatsapp %></a></td>
+              <td><% const leadWa = helpers.waLink(l.whatsapp, 'أهلًا، بخصوص طلب تجربة تيمو'); %><% if (leadWa) { %><a class="mono" href="<%= leadWa %>" rel="noopener"><%= l.whatsapp %></a><% } else { %><span class="mono"><%= l.whatsapp %></span><% } %></td>
               <td class="nowrap"><%= helpers.dateOnly(l.created_at) %></td>
             </tr>
             <% }); %>

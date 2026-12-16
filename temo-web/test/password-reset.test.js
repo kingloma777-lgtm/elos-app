@@ -528,6 +528,22 @@ test('HTTP: identical 503 when SMTP off, for known and unknown email', async () 
   assert.equal(store.requests[0].status, 'pending');
 });
 
+test('HTTP: identical 202 when SMTP configured but send fails (no enumeration)', async () => {
+  seed();
+  configureSmtp();
+  config.smtp.port = 1; // loopback, nothing listening: send fails for the known email only
+  await withApi(async (base) => {
+    const known = await post(base, '/api/password-reset/request', { email: 'owner@example.com' });
+    const unknown = await post(base, '/api/password-reset/request', { email: 'nobody@example.com' });
+    assert.equal(known.status, 202);
+    assert.equal(unknown.status, 202);
+    assert.deepEqual({ ...known.body, server_time: null }, { ...unknown.body, server_time: null });
+  });
+  assert.equal(store.requests.length, 1);
+  assert.equal(store.requests[0].status, 'send_failed');
+  assert.equal(store.requests[0].code_hash, null);
+});
+
 test('HTTP: identical 202 when SMTP on; verify 401 identical, then 200 token', async () => {
   seed();
   configureSmtp();

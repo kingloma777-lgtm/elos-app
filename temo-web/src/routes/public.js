@@ -371,6 +371,9 @@ router.get('/brand/icon', (req, res, next) => {
     .catch(next);
 });
 
+// Browsers and crawlers ask for /favicon.ico whatever the <link> says.
+router.get('/favicon.ico', (req, res) => res.redirect(302, '/brand/icon'));
+
 router.get('/terms', async (req, res, next) => {
   try {
     const site = await siteContent.getPublished();

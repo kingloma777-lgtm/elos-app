@@ -205,9 +205,10 @@ router.get('/releases/latest', async (req, res, next) => {
 // Desktop password reset (src/password-reset.js).
 //
 // Anti-enumeration is the contract: /request answers the identical 202 body
-// for a registered email, an unknown email and a mismatched licence/device,
-// and the identical 503 when mail is not configured / sending failed (a
-// server property, reported honestly, never a faked "sent"). /verify answers
+// for a registered email, an unknown email, a mismatched licence/device and
+// a failed send (parked for the operator, never leaked as a distinguishing
+// error), and the identical 503 when mail is not configured at all (a server
+// property, reported honestly, never a faked "sent"). /verify answers
 // the identical 401 for every failure. Rate limits are per IP and per email
 // hash, counted for registered and unregistered addresses alike.
 // ---------------------------------------------------------------------------
@@ -253,17 +254,20 @@ router.post('/password-reset/request', async (req, res) => {
       deviceFingerprint: body.device_fingerprint || body.fingerprint,
       ip: clientIp(req),
     });
-    if (result.outcome === 'email_not_configured' || result.outcome === 'send_failed') {
-      const notConfigured = result.outcome === 'email_not_configured';
+    if (result.outcome === 'email_not_configured') {
       return res.status(503).set('Cache-Control', 'no-store').json({
         kind: 'error',
-        code: notConfigured ? 'EMAIL_NOT_CONFIGURED' : 'EMAIL_SEND_FAILED',
+        code: 'EMAIL_NOT_CONFIGURED',
         message_ar: 'خدمة البريد مش مفعّلة دلوقتي، فمش هنقدر نبعت كود. طلبك وصلنا وهيظهر للدعم، أو كلّمنا واتساب.',
         retryable: true,
         server_time: new Date().toISOString(),
       });
     }
-    // Identical for sent / unknown email / mismatched licence or device.
+    // Identical for sent / send_failed / unknown email / mismatched licence
+    // or device. A send failure only happens for a registered email, so
+    // answering it differently (the old 503 EMAIL_SEND_FAILED) enumerated
+    // registered addresses whenever SMTP was broken. The failure is parked
+    // as send_failed in the operator panel instead of leaked here.
     return res.status(202).set('Cache-Control', 'no-store').json({
       kind: 'password_reset_requested',
       message_ar: 'لو البريد ده مسجل عندنا، هيوصلك كود من ٦ أرقام خلال دقائق. الكود صالح ١٠ دقائق.',
