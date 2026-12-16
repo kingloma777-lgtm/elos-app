@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld('authBridge', {
     return Promise.resolve(appVersion);
   },
 
-  // نوافذ — منفّذة في main (registerBridgeIpc): أزرار حقيقية لا بدائل صامتة
+  // نوافذ — لا نافذة في شريحتنا تُدار من هنا بعد
   restartApp: () => { hit('authBridge', 'restartApp', 'implemented'); ipcRenderer.send('app:restart'); },
   quitApp: () => { hit('authBridge', 'quitApp', 'implemented'); ipcRenderer.send('app:quit'); },
   minimizeWindow: () => { hit('authBridge', 'minimizeWindow', 'implemented'); ipcRenderer.send('window:minimize'); },
@@ -74,7 +74,7 @@ contextBridge.exposeInMainWorld('authBridge', {
   closeWindow: () => { hit('authBridge', 'closeWindow', 'implemented'); ipcRenderer.send('window:close'); },
   navigateToLogin: () => { hit('authBridge', 'navigateToLogin', 'implemented'); ipcRenderer.send('app:navigate-login'); },
 
-  // فتح رابط خارجي — main يقيّده بواتساب وموقع تيمو فقط
+  // فتح رابط خارجي — يُلغى عندنا: لا شبكة
   openExternal: (url) => {
     hit('authBridge', 'openExternal', 'implemented');
     return ipcRenderer.invoke('app:open-external', { url: String(url || '') });
