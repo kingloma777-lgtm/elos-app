@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 /**
- * جسر الـpreload — 23 دالة و3 قيم، لا أكثر.
+ * جسر الـpreload — 28 دالة و3 قيم، لا أكثر.
  *
  * القائمة ليست اختيارًا: هي حصيلة مسح ثابت للشجرة المُستضافة، موثّقة صفًّا
  * بصفّ في `docs/preload-surface.md` مع `file:line` لأول نداء وعدد النداءات.
@@ -151,6 +151,24 @@ contextBridge.exposeInMainWorld('storeBridge', {
     if (typeof callback === 'function') {
       ipcRenderer.on('store-requests:changed', (_event, data) => callback(data));
     }
+  },
+});
+
+// ── resetBridge: 3 دوال (استعادة بريدية، واجهتنا المملوكة) ──
+// الشبكة والتوكن في main وحدهما؛ هنا تمرير وسائط وردود بلا أسرار:
+// الرد لا يحمل reset_token أبدًا، والتطبيق لا يقبل توكنًا من الصفحة.
+contextBridge.exposeInMainWorld('resetBridge', {
+  request: (email) => {
+    hit('resetBridge', 'request', 'implemented');
+    return ipcRenderer.invoke('password-reset:request', { email });
+  },
+  verify: (email, code) => {
+    hit('resetBridge', 'verify', 'implemented');
+    return ipcRenderer.invoke('password-reset:verify', { email, code });
+  },
+  apply: (userId, newPassword) => {
+    hit('resetBridge', 'apply', 'implemented');
+    return ipcRenderer.invoke('password-reset:apply', { userId, newPassword });
   },
 });
 

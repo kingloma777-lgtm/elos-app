@@ -16,10 +16,10 @@ node tools/scan-surface.js
 
 | البند | العدد |
 |---|---|
-| دوال مختلفة (global.method) | **25** |
-| نداءات كلية | **62** |
-| ملفات تنادي | **16** |
-| أسطح كائنات مُعرَّضة | 4 من 7 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge` — الأخير لواجهتنا المملوكة S5) |
+| دوال مختلفة (global.method) | **28** |
+| نداءات كلية | **65** |
+| ملفات تنادي | **17** |
+| أسطح كائنات مُعرَّضة | 5 من 8 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge`, `resetBridge` — الأخيران لواجهتنا المملوكة (S5 واستعادة بريدية)) |
 
 ## الجدول
 
@@ -53,6 +53,9 @@ node tools/scan-surface.js
 | storeBridge | api | `(path, opts)` | `Promise<object>` (`invoke('store:api', …)`) | src/owned-ui/store/badge.js:25 | 2 |
 | storeBridge | openWhatsApp | `phone: string` | `Promise<object>` (`invoke('store:open-whatsapp', phone)`) | src/owned-ui/store/store.js:170 | 1 |
 | storeBridge | onRequestsChanged | `cb({reason,count,pending,id})` | void — اشتراك على `store-requests:changed` | src/owned-ui/store/badge.js:113 | 1 |
+| resetBridge | request | `email: string` | `Promise<object>` (`invoke('password-reset:request', …)`) | src/owned-ui/reset/reset.js:46 | 1 |
+| resetBridge | verify | `(email, code)` | `Promise<object>` (`invoke('password-reset:verify', …)`) | src/owned-ui/reset/reset.js:67 | 1 |
+| resetBridge | apply | `(userId, newPassword)` | `Promise<object>` (`invoke('password-reset:apply', …)`) | src/owned-ui/reset/reset.js:95 | 1 |
 | elosHeld | panelOpen | — | void (`send('held:changed', {panel:'open'})`) | src/renderer/pos-held.js:253 | 1 |
 
 ## قيم لا دوال

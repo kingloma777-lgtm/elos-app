@@ -54,6 +54,7 @@ const backupSchedule = require('./backup-schedule');
 const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
 const { scrubBrand, TEMO_ICON_SVG } = require('./brand-scrub');
+const { createPasswordReset, registerPasswordResetIpc } = require('./password-reset');
 const { createDeviceMode } = require('../device-mode');
 const { createLanRegistry } = require('../lan-registry');
 const { createRequestLog } = require('../request-log');
@@ -118,7 +119,7 @@ if (!HAS_SINGLE_INSTANCE) {
  */
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 const ASSETS_DIR = path.join(__dirname, '..', 'assets');
-const OWNED_UI_DIR = path.join(__dirname, '..', 'owned-ui', 'store');
+const OWNED_UI_DIR = path.join(__dirname, '..', 'owned-ui');
 const APP_ORIGIN = 'app://elos';
 
 protocol.registerSchemesAsPrivileged([
@@ -212,14 +213,18 @@ function serveRenderer() {
       });
     }
 
-    // ── واجهة المتجر المملوكة (S5): مسارات محجوزة من src/owned-ui ──
+    // ── واجهاتنا المملوكة (S5 متجر + استعادة بريدية): مسارات محجوزة ──
     if (url.hostname === 'elos' && url.pathname.startsWith('/__owned/')) {
       const name = path.basename(decodeURIComponent(url.pathname));
-      if (!['store.html', 'store.js', 'store.css', 'badge.js'].includes(name)) {
+      const ownedSubdir = {
+        'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
+        'badge.js': 'store', 'reset.js': 'reset',
+      }[name];
+      if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
       }
       try {
-        const body = await fs.promises.readFile(path.join(OWNED_UI_DIR, name));
+        const body = await fs.promises.readFile(path.join(OWNED_UI_DIR, ownedSubdir, name));
         return new Response(body, {
           headers: { 'content-type': MIME[path.extname(name)] || 'text/plain; charset=utf-8', ...NO_STORE },
         });
@@ -256,6 +261,17 @@ function serveRenderer() {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/badge.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // استعادة بريدية: حقن واجهتنا في شاشة الدخول وقت التقديم فقط —
+      // يستبدل دوال البائع بنفس الأسماء، والتنفيذ IPC إلى main.
+      if (rel === '/login.html') {
+        const html = scrubBrand(body.toString('utf8')).replace(
+          '</body>',
+          '<script src="app://elos/__owned/reset.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -900,6 +916,11 @@ app.whenReady().then(() => {
     const data = await response.clone().json().catch(() => ({}));
     return { ok: response.ok, status: response.status, data };
   });
+  // استعادة كلمة المرور بكود بريدي: شبكة main وحدها إلى inseka.net،
+  // والتوكن في ذاكرة main — لا يصل للريندرر ولا يُقبل منه.
+  registerPasswordResetIpc(ipcMain, createPasswordReset({
+    getAuth: () => backend().auth,
+  }));
   ipcMain.handle('store:open-whatsapp', async (_e, payload) => {
     const phone = String((payload && payload.phone) || '').replace(/\D/g, '');
     if (!/^\d{8,15}$/.test(phone)) return { ok: false };

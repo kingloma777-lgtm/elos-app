@@ -252,3 +252,4 @@ require('./store-ui.test'); // S5: واجهة المتجر المملوكة
 // الهب: نسخة مشفرة + مزامنة فروع + نبض (عقد temo-web HUB-API)
 require('./hub.test');
 require('./brand-scrub.test'); // تطهير هوية الشركة الأم
+require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
