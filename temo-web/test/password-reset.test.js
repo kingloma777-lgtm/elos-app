@@ -22,6 +22,8 @@ delete process.env.SMTP_HOST;
 delete process.env.SMTP_USER;
 delete process.env.SMTP_PASS;
 delete process.env.SMTP_FROM;
+delete process.env.MAIL_MODE;
+delete process.env.MAIL_RECIPIENT_ALLOWLIST;
 const keyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'temo-pwreset-'));
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 fs.writeFileSync(
@@ -45,6 +47,10 @@ function runQuery(sql, params = []) {
   const s = sql.replace(/\s+/g, ' ').trim();
   if (s.includes('FROM accounts WHERE owner_email = ?') && !s.includes('id <>')) {
     const row = store.accounts.find((a) => a.owner_email === params[0]);
+    return row ? [{ ...row }] : [];
+  }
+  if (s.includes('FROM accounts WHERE id = ?')) {
+    const row = store.accounts.find((a) => a.id === params[0]);
     return row ? [{ ...row }] : [];
   }
   if (s.includes('FROM licences l JOIN branches')) {
@@ -80,19 +86,36 @@ function runQuery(sql, params = []) {
     const byId = (id) => store.requests.find((r) => r.id === id);
     if (s.includes("status = 'superseded'") && s.includes('account_id = ?')) {
       for (const r of store.requests) {
-        if (r.account_id === params[0] && ['pending', 'sent', 'send_failed'].includes(r.status)) {
-          r.status = 'superseded'; r.code_hash = null; affected += 1;
+        if (r.account_id === params[0] && ['pending', 'sending', 'sent', 'send_failed'].includes(r.status)) {
+          r.status = 'superseded'; r.code_hash = null; r.claim_token = null; affected += 1;
         }
       }
-    } else if (s.includes("status = 'pending', attempts = 0")) {
-      const r = byId(params[2]);
-      if (r) { r.code_hash = params[0]; r.status = 'pending'; r.attempts = 0; r.expires_at = params[1]; r.sent_at = null; r.verified_at = null; affected = 1; }
-    } else if (s.includes('code_hash = NULL, status = ?')) {
-      const r = byId(params[1]);
-      if (r) { r.code_hash = null; r.status = params[0]; r.expires_at = null; affected = 1; }
+    } else if (s.includes("status = 'sending', attempts = 0")) {
+      // claim CAS: params code_hash, expires, claim, started, id, staleBefore
+      const r = byId(params[4]);
+      const claimable = r && (['pending', 'send_failed', 'sent'].includes(r.status)
+        || (r.status === 'sending' && r.sending_started_at < params[5]));
+      if (claimable) {
+        r.code_hash = params[0]; r.status = 'sending'; r.attempts = 0;
+        r.expires_at = params[1]; r.sent_at = null; r.verified_at = null;
+        r.claim_token = params[2]; r.sending_started_at = params[3]; affected = 1;
+      }
     } else if (s.includes("status = 'sent', sent_at = ?")) {
       const r = byId(params[1]);
-      if (r) { r.status = 'sent'; r.sent_at = params[0]; affected = 1; }
+      if (r && r.status === 'sending' && r.claim_token === params[2]) {
+        r.status = 'sent'; r.sent_at = params[0]; r.claim_token = null; affected = 1;
+      }
+    } else if (s.includes('code_hash = NULL, status = ?')) {
+      const r = byId(params[1]);
+      if (r && r.status === 'sending' && r.claim_token === params[2]) {
+        r.code_hash = null; r.status = params[0]; r.expires_at = null; r.claim_token = null; affected = 1;
+      }
+    } else if (s.includes("status = 'send_failed', code_hash = NULL")) {
+      for (const r of store.requests) {
+        if (r.status === 'sending' && r.sending_started_at < params[0]) {
+          r.status = 'send_failed'; r.code_hash = null; r.claim_token = null; r.expires_at = null; affected += 1;
+        }
+      }
     } else if (s.includes('attempts = ?, status = ?, code_hash = ?')) {
       const r = byId(params[3]);
       if (r) { r.attempts = params[0]; r.status = params[1]; r.code_hash = params[2]; affected = 1; }
@@ -101,7 +124,7 @@ function runQuery(sql, params = []) {
       if (r) { r.status = 'verified'; r.code_hash = null; r.verified_at = params[0]; affected = 1; }
     } else if (s.includes("status = 'handled'")) {
       const r = byId(params[2]);
-      if (r) { r.status = 'handled'; r.code_hash = null; r.handled_by = params[0]; r.handled_at = params[1]; affected = 1; }
+      if (r) { r.status = 'handled'; r.code_hash = null; r.claim_token = null; r.handled_by = params[0]; r.handled_at = params[1]; affected = 1; }
     } else if (s.includes("status = 'superseded'") || s.includes("status = 'exhausted'")) {
       const r = byId(params[0]);
       if (r) { r.status = s.includes('exhausted') ? 'exhausted' : 'superseded'; r.code_hash = null; affected = 1; }
@@ -109,6 +132,12 @@ function runQuery(sql, params = []) {
       throw new Error('fake db: unhandled UPDATE: ' + s);
     }
     return { affectedRows: affected };
+  }
+  if (s.includes('FROM password_reset_requests') && s.includes("status IN ('pending','sending','sent','send_failed')")) {
+    return store.requests
+      .filter((r) => r.account_id === params[0]
+        && ['pending', 'sending', 'sent', 'send_failed'].includes(r.status))
+      .map((r) => ({ id: r.id, status: r.status, sending_started_at: r.sending_started_at || null }));
   }
   if (s.includes('FROM password_reset_requests') && s.includes("status = 'sent'")) {
     const rows = store.requests
@@ -129,13 +158,13 @@ function runQuery(sql, params = []) {
       });
   }
   if (s.includes('COUNT(*) AS n FROM password_reset_requests')) {
-    return [{ n: store.requests.filter((r) => ['pending', 'send_failed'].includes(r.status)).length }];
+    return [{ n: store.requests.filter((r) => ['pending', 'sending', 'send_failed'].includes(r.status)).length }];
   }
   if (s.includes('SELECT r.id, r.account_id, r.email, r.status')) {
     const r = store.requests.find((x) => x.id === params[0]);
     if (!r) return [];
     const a = store.accounts.find((x) => x.id === r.account_id);
-    return [{ id: r.id, account_id: r.account_id, email: r.email, status: r.status, shop_name: a.shop_name, account_status: a.status, owner_email: a.owner_email }];
+    return [{ id: r.id, account_id: r.account_id, email: r.email, status: r.status, sending_started_at: r.sending_started_at || null, shop_name: a.shop_name, account_status: a.status, owner_email: a.owner_email, owner_email_verified_at: a.owner_email_verified_at }];
   }
   if (s.includes('SELECT id, account_id, status FROM password_reset_requests')) {
     const r = store.requests.find((x) => x.id === params[0]);
@@ -144,6 +173,7 @@ function runQuery(sql, params = []) {
   throw new Error('fake db: unhandled SQL: ' + s);
 }
 
+let txQueue = Promise.resolve();
 const stubDb = {
   pool: { query: async (sql, params) => [runQuery(sql, params), []], end: async () => {} },
   q: async (sql, params) => runQuery(sql, params),
@@ -152,7 +182,11 @@ const stubDb = {
     return Array.isArray(rows) ? rows[0] || null : rows;
   },
   all: async (sql, params) => runQuery(sql, params),
-  tx: async (fn) => fn({ query: async (sql, params) => [runQuery(sql, params), []] }),
+  tx: (fn) => {
+    const run = txQueue.then(() => fn({ query: async (sql, params) => [runQuery(sql, params), []] }));
+    txQueue = run.catch(() => {});
+    return run;
+  },
   ping: async () => true,
 };
 const stubAudit = {
@@ -235,6 +269,12 @@ function startSmtp({ rejectAuth = false } = {}) {
 }
 function configureSmtp() {
   Object.assign(config.smtp, {
+    mode: 'live',
+    recipientAllowlist: ['@example.com'],
+    production: false,
+    fromName: 'Temo',
+    replyTo: 'support@temo.example',
+    tlsServername: '',
     host: '127.0.0.1',
     port: smtpPort,
     user: 'reset@temo.example',
@@ -246,14 +286,14 @@ function configureSmtp() {
   });
 }
 function unconfigureSmtp() {
-  Object.assign(config.smtp, { host: '', user: '', pass: '', from: '' });
+  Object.assign(config.smtp, { mode: 'off', host: '', user: '', pass: '', from: '' });
 }
 
 function seed() {
   store.accounts = [
-    { id: 1, shop_name: 'محل النور', owner_name: 'أحمد', whatsapp: '01012345678', owner_email: 'owner@example.com', status: 'active' },
-    { id: 2, shop_name: 'محل تاني', owner_name: 'سارة', whatsapp: '01098765432', owner_email: 'other@example.com', status: 'active' },
-    { id: 3, shop_name: 'محل موقوف', owner_name: 'خالد', whatsapp: '01055555555', owner_email: 'suspended@example.com', status: 'suspended' },
+    { id: 1, shop_name: 'محل النور', owner_name: 'أحمد', whatsapp: '01012345678', owner_email: 'owner@example.com', owner_email_verified_at: new Date(), status: 'active' },
+    { id: 2, shop_name: 'محل تاني', owner_name: 'سارة', whatsapp: '01098765432', owner_email: 'other@example.com', owner_email_verified_at: new Date(), status: 'active' },
+    { id: 3, shop_name: 'محل موقوف', owner_name: 'خالد', whatsapp: '01055555555', owner_email: 'suspended@example.com', owner_email_verified_at: new Date(), status: 'suspended' },
   ];
   store.branches = [
     { id: 11, account_id: 1 },
@@ -271,12 +311,26 @@ function seed() {
 }
 
 function codeFromMail(mail) {
-  const body = mail.split('\r\n\r\n').slice(1).join('\r\n\r\n');
-  const text = Buffer.from(body.replace(/\s/g, ''), 'base64').toString('utf8');
-  const m = /\b(\d{6})\b/.exec(text);
-  return m ? m[1] : null;
+  // Multipart: decode every base64 part and search the plain text.
+  const parts = mail.split(/--temo-[0-9a-f]+/);
+  for (const part of parts) {
+    const body = part.split('\r\n\r\n').slice(1).join('\r\n\r\n');
+    const b64 = body.replace(/[^A-Za-z0-9+/=]/g, '');
+    if (!b64) continue;
+    const text = Buffer.from(b64, 'base64').toString('utf8');
+    const m = /\b(\d{6})\b/.exec(text);
+    if (m) return m[1];
+  }
+  return null;
 }
 
+async function waitFor(cond, label) {
+  for (let i = 0; i < 100; i += 1) {
+    if (cond()) return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.fail('waitFor timed out: ' + label);
+}
 async function withApi(fn) {
   const app = express();
   app.use(express.json());
@@ -335,7 +389,7 @@ test('mailer: unconfigured is honest, half credentials are unconfigured', async 
   );
   assert.equal(mailer.isConfigured({ host: 'h', from: 'a@example.com', user: 'u', pass: '' }), false);
   assert.equal(mailer.isConfigured({ host: 'h', from: 'bad', user: '', pass: '' }), false);
-  assert.equal(mailer.isConfigured({ host: 'h', from: 'Temo <a@example.com>', user: '', pass: '' }), true);
+  assert.equal(mailer.isConfigured({ host: 'h', port: 587, from: 'Temo <a@example.com>', user: '', pass: '', recipientAllowlist: ['@example.com'] }), true);
 });
 
 test('mailer: sends through loopback SMTP with AUTH LOGIN', async () => {
@@ -539,8 +593,9 @@ test('HTTP: identical 202 when SMTP configured but send fails (no enumeration)',
     assert.equal(unknown.status, 202);
     assert.deepEqual({ ...known.body, server_time: null }, { ...unknown.body, server_time: null });
   });
+  await waitFor(() => store.requests.length === 1 && store.requests[0].status === 'send_failed',
+    'deferred send parks send_failed');
   assert.equal(store.requests.length, 1);
-  assert.equal(store.requests[0].status, 'send_failed');
   assert.equal(store.requests[0].code_hash, null);
 });
 
@@ -557,6 +612,7 @@ test('HTTP: identical 202 when SMTP on; verify 401 identical, then 200 token', a
     for (const r of [known, unknown, mismatch]) assert.equal(r.status, 202);
     assert.deepEqual({ ...known.body, server_time: null }, { ...unknown.body, server_time: null });
     assert.deepEqual({ ...known.body, server_time: null }, { ...mismatch.body, server_time: null });
+    await waitFor(() => receivedMail.length === 1, 'deferred mail arrives');
     assert.equal(receivedMail.length, 1, 'only the registered email gets mail');
 
     const code = codeFromMail(receivedMail[0]);
@@ -623,6 +679,7 @@ test('operator view renders pending state and SMTP warning, never a code', async
       }],
       pendingCount: 1,
       emailConfigured: false,
+      mailStatus: { mode: 'off', configured: false, issues: [], from_domain: null, tls: 'starttls' },
       flash: null,
     }
   );

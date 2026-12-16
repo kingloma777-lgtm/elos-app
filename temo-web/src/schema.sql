@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS accounts (
   -- looks identical to a real one. Stored normalised (trimmed, lower-case).
   -- Live DBs get it from migrate.js COLUMNS + INDEXES, not from here.
   owner_email   VARCHAR(254) NULL,
+  -- Set only when the owner proved control of owner_email through
+  -- owner_email_verifications. A non-NULL owner_email with NULL here is a
+  -- legacy/operator-typed address and is NOT a reset destination.
+  owner_email_verified_at DATETIME NULL,
   governorate   VARCHAR(64)  NULL,
   plan          ENUM('trial','annual','lifetime') NOT NULL DEFAULT 'trial',
   status        ENUM('active','suspended','closed') NOT NULL DEFAULT 'active',
@@ -472,8 +476,15 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   email         VARCHAR(254) NOT NULL,
   licence_id    INT UNSIGNED NULL,
   code_hash     CHAR(64)     NULL,
-  status        ENUM('pending','sent','send_failed','verified','exhausted','superseded','cancelled','handled')
+  status        ENUM('pending','sending','sent','send_failed','verified','exhausted','superseded','cancelled','handled')
                 NOT NULL DEFAULT 'pending',
+  -- Send claim (CAS): exactly one sender may move a row to 'sending' and
+  -- only that claim may move it to 'sent'. A crash after SMTP accept leaves
+  -- 'sending' with a stale sending_started_at; the code is unusable until
+  -- an operator/cron recovery parks it as send_failed and a fresh code is
+  -- issued, so a possibly-delivered code is never silently live.
+  claim_token   CHAR(64)     NULL,
+  sending_started_at DATETIME NULL,
   attempts      INT UNSIGNED NOT NULL DEFAULT 0,
   ip            VARCHAR(64)  NULL,
   created_at    DATETIME     NOT NULL,
@@ -488,6 +499,40 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   KEY ix_pwreset_email (email, id),
   CONSTRAINT fk_pwreset_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
   CONSTRAINT fk_pwreset_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Owner-email verification (src/owner-email.js).
+--
+-- accounts.owner_email is the reset destination ONLY when
+-- owner_email_verified_at is set. A new/changed address lives here as
+-- pending_email until its 6-digit code (HMAC hash only, never the code) is
+-- verified; the old verified address keeps working until that moment.
+-- Initiation is operator-owner only (the secure setup path for accounts
+-- with no registered email); branch managers / normal users have no route
+-- to this table. Same claim/CAS sending discipline as reset requests.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS owner_email_verifications (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id    INT UNSIGNED NOT NULL,
+  pending_email VARCHAR(254) NOT NULL,
+  code_hash     CHAR(64)     NULL,
+  status        ENUM('pending','sending','sent','send_failed','verified','exhausted','superseded','cancelled')
+                NOT NULL DEFAULT 'pending',
+  attempts      INT UNSIGNED NOT NULL DEFAULT 0,
+  claim_token   CHAR(64)     NULL,
+  sending_started_at DATETIME NULL,
+  requested_by  INT UNSIGNED NULL,
+  ip            VARCHAR(64)  NULL,
+  created_at    DATETIME     NOT NULL,
+  sent_at       DATETIME     NULL,
+  expires_at    DATETIME     NULL,
+  verified_at   DATETIME     NULL,
+  PRIMARY KEY (id),
+  KEY ix_owner_email_verif_account (account_id, id),
+  KEY ix_owner_email_verif_email (pending_email, id),
+  KEY ix_owner_email_verif_status (status, id),
+  CONSTRAINT fk_owner_email_verif_account FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

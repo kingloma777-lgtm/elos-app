@@ -263,7 +263,10 @@
         <dt>المحل</dt><dd><%= account.shop_name %></dd>
         <dt>المالك</dt><dd><%= account.owner_name %></dd>
         <dt>الواتساب</dt><dd class="mono"><%= account.whatsapp %></dd>
-        <dt>بريد المالك</dt><dd class="mono"><%= account.owner_email || 'مش مسجل' %></dd>
+        <dt>بريد المالك</dt><dd class="mono"><%= account.owner_email || 'مش مسجل' %><%= account.owner_email ? (account.owner_email_verified_at ? ' (مؤكد)' : ' (غير مؤكد — الاسترجاع واقف)') : '' %></dd>
+        <% if (locals.ownerEmailPending) { %>
+        <dt>بريد منتظر التأكيد</dt><dd class="mono"><%= ownerEmailPending.pending_email %> (<%= ownerEmailPending.status %>)</dd>
+        <% } %>
         <dt>الخطة</dt><dd><%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %></dd>
         <dt>الحالة المشتقة</dt><dd><%= helpers.stateLabelAr(account.derived_status) %></dd>
         <dt>أقرب انتهاء</dt><dd><%= account.next_expiry ? helpers.dateOnly(account.next_expiry) : '—' %></dd>
@@ -335,10 +338,26 @@
         <div class="field">
           <label for="owner_email">بريد صاحب المحل (لاسترجاع كلمة سر البرنامج)</label>
           <input id="owner_email" name="owner_email" type="email" maxlength="254" value="<%= account.owner_email || '' %>" placeholder="owner@example.com" />
-          <span class="hint">كود الاسترجاع بيتبعت للبريد ده بس. فاضي = مفيش استرجاع بالبريد للحساب ده.</span>
+          <span class="hint">إدخال بريد جديد بيبعت له كود تأكيد، ومش بيبقى بريد الاسترجاع إلا بعد إدخال الكود. البريد المؤكد الحالي يفضل شغّال لحد التأكيد. فاضي = مسح الربط وإلغاء الأكواد.</span>
         </div>
-        <button class="btn btn-sm mt-1 btn-ghost" type="submit">حفظ البريد</button>
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">بدء تأكيد البريد</button>
       </form>
+
+      <% if (locals.ownerEmailPending) { %>
+      <form method="post" action="/op/accounts/<%= account.id %>/owner-email/verify">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <div class="field">
+          <label for="owner_email_code">كود تأكيد البريد المنتظر (<%= ownerEmailPending.pending_email %>)</label>
+          <input id="owner_email_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="123456" />
+          <span class="hint">صاحب المحل يقرأ الكود من بريده. الحالة: <%= ownerEmailPending.status %>.</span>
+        </div>
+        <button class="btn btn-sm mt-1" type="submit">تأكيد البريد</button>
+      </form>
+      <form method="post" action="/op/accounts/<%= account.id %>/owner-email/cancel">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">إلغاء التأكيد المنتظر</button>
+      </form>
+      <% } %>
 
       <hr />
 

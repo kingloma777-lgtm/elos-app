@@ -1394,17 +1394,6 @@ function createAuth({ app, gen, clock }) {
     return { ok: true, username: target.username, sessionsKilled };
   }
 
-  /** بريد ربط الموبايل لفرع الجهاز — لربط استعادة البريد به (H4). */
-  function shopLinkEmail() {
-    try {
-      const r = conn.prepare(
-        "SELECT value FROM settings WHERE branch_id = ? AND key = 'mobile_link_email'"
-      ).get(deviceBranchId());
-      const email = r && r.value ? String(r.value).trim().toLowerCase() : '';
-      return email || null;
-    } catch (_e) { return null; }
-  }
-
   function verifyAdmin(credentials, source) {
     provision();
     return verifyAdminOnConn(conn, { ...(credentials || {}), now: now(), source });
@@ -1418,7 +1407,7 @@ function createAuth({ app, gen, clock }) {
     login, createFirstOwner, setupAdmin, deviceBranchId,
     listUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, touchLastLogin,
     listSessions, terminateSessions, customPermissions, setUserPermissions, resetUserPermissions, auditLog, logAudit, peekReject,
-    resetAdmins, resetPasswordByEmail, shopLinkEmail, verifyAdmin,
+    resetAdmins, resetPasswordByEmail, verifyAdmin,
     // للاختبارات
     _hashPassword: hashPassword,
     _verifyPassword: verifyPassword,

@@ -244,7 +244,22 @@ touch tmp/restart.txt
 | `EACCES` writing `secrets/` | permissions | `chmod 700 secrets` |
 | app restarts on every request | a top-level throw, or `listen()` not called | `app.js` must call `app.listen` |
 
-## 14. What is not in this deploy
+## 14. Mail (password-reset / owner-email codes)
+
+Mail is **not** configured by deploying this code. Production readiness also
+needs, in order: an SMTP provider account, DNS for the From domain (MX if
+receiving, SPF, DKIM, DMARC aligned with the provider), the env vars from
+`.env.example` (`MAIL_MODE=live`, `SMTP_*`) set in cPanel, then proof:
+`npm run mail:check -- --verify` (no-send connect/EHLO/STARTTLS/AUTH/QUIT),
+a staging send to an allowlisted address (`MAIL_RECIPIENT_ALLOWLIST` outside
+production), and one approved real reset to a verified owner email. Until
+then keep `MAIL_MODE=off`: reset answers 503 honestly and requests wait in
+`/op/password-resets`. Owner emails recorded before verification existed are
+unverified (`owner_email_verified_at` NULL) and are not reset destinations
+until re-verified from the account page. Secrets stay in env only — never in
+code, git, logs or screenshots.
+
+## 15. What is not in this deploy
 
 No `pm2`, no `systemd`, no Docker, no queue worker, no websocket. If a future
 change needs one of those, the host is the wrong host and that is a decision to

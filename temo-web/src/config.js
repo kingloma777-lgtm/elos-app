@@ -142,12 +142,30 @@ const config = {
   // operator panel instead of pretending a code was sent. `configured` is
   // derived in src/mailer.js so the rule lives next to the protocol code.
   smtp: {
+    // MAIL_MODE: off (honest 503, nothing sent) | sink (captured in-process,
+    // never leaves the server; tests/staging only, refused in production) |
+    // live (real SMTP). Unset keeps the legacy meaning: live when a host is
+    // configured, off otherwise. An unrecognised value is a misconfiguration
+    // and the mailer reports not-configured rather than guessing.
+    mode: String(env.MAIL_MODE || '').trim().toLowerCase()
+      || (env.SMTP_HOST ? 'live' : 'off'),
+    // Non-production live sends may only go to these recipients (exact
+    // addresses, or @domain entries). Empty outside production = no live
+    // recipient is allowed, so a staging box can never mail a real owner.
+    recipientAllowlist: String(env.MAIL_RECIPIENT_ALLOWLIST || '')
+      .split(',').map((v) => v.trim().toLowerCase()).filter(Boolean),
+    production: isProd,
     host: env.SMTP_HOST || '',
-    port: intIn(env.SMTP_PORT, 587, 1, 65535),
+    // Raw port text is kept so the mailer can reject a non-numeric /
+    // out-of-range port as misconfiguration instead of silently using 587.
+    port: env.SMTP_PORT === undefined || env.SMTP_PORT === ''
+      ? 587 : Number(env.SMTP_PORT),
     user: env.SMTP_USER || '',
     pass: env.SMTP_PASS || '',
     // "Temo <no-reply@example.com>" or a bare address; defaults to the user.
     from: env.SMTP_FROM || env.SMTP_USER || '',
+    fromName: env.SMTP_FROM_NAME || 'Temo',
+    replyTo: env.SMTP_REPLY_TO || '',
     // Implicit TLS (port 465 style). Default: on for 465, STARTTLS otherwise.
     secure:
       env.SMTP_SECURE === '1' || env.SMTP_SECURE === 'true'
@@ -155,9 +173,14 @@ const config = {
         : env.SMTP_SECURE === '0' || env.SMTP_SECURE === 'false'
           ? false
           : intIn(env.SMTP_PORT, 587, 1, 65535) === 465,
+    // Certificate identity when the SMTP host is reached by an IP / alias
+    // whose name differs from the certificate. Verification itself is
+    // mandatory and has no off switch anywhere in this codebase.
+    tlsServername: env.SMTP_TLS_SERVERNAME || '',
     // Escape hatch for a loopback/plain relay the owner controls. Without it
     // the mailer refuses to send credentials or a reset code unencrypted to
-    // a non-loopback host. Never set this for a public SMTP provider.
+    // a non-loopback host. Never set this for a public SMTP provider; in
+    // production a non-loopback host with this set is rejected outright.
     allowInsecure: env.SMTP_ALLOW_INSECURE === '1' || env.SMTP_ALLOW_INSECURE === 'true',
     timeoutMs: intIn(env.SMTP_TIMEOUT_MS, 10000, 1000, 60000),
   },

@@ -18,9 +18,13 @@ const { kidOf } = require('../src/backend/trust');
 const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const KID = kidOf(publicKey);
 const TRUST = { get: (kid) => (kid === KID ? publicKey : null) };
-function signedToken(email = 'owner@shop.example') {
+const BINDING = {
+  accountId: 1, licenceId: 101,
+  licenceKey: 'TMO-AAAA-BBBB-CCCC-DDDD-EEEE', deviceFingerprint: 'fp-owner-device-1',
+};
+function signedToken(email = 'owner@shop.example', accountId = 1, licenceId = 101) {
   const payload = {
-    kind: 'password_reset', v: 1, account_id: 1, licence_id: null,
+    kind: 'password_reset', v: 1, account_id: accountId, licence_id: licenceId,
     email_hash: crypto.createHash('sha256').update('temo-pwreset-email:' + email).digest('hex'),
     request_id: 1, jti: crypto.randomBytes(16).toString('hex'),
     issued_at: new Date().toISOString(),
@@ -30,7 +34,7 @@ function signedToken(email = 'owner@shop.example') {
   const sig = crypto.sign(null, Buffer.from(body), privateKey).toString('base64url');
   return Buffer.from(JSON.stringify({ alg: 'Ed25519', kid: KID, payload: body, sig })).toString('base64url');
 }
-const mkSvc = (opts) => createPasswordReset({ trust: TRUST, ...opts });
+const mkSvc = (opts) => createPasswordReset({ trust: TRUST, getDeviceBinding: () => BINDING, ...opts });
 
 const ROOT = path.join(__dirname, '..');
 
@@ -93,7 +97,10 @@ test('reset request: مضيف مثبّت ورد محايد وتهدئة محلي
     assert.strictEqual(res.ok, true);
     assert.strictEqual(res.message, NEUTRAL_MESSAGE);
     assert.strictEqual(calls[0].url, 'https://inseka.net/api/password-reset/request');
-    assert.deepStrictEqual(calls[0].body, { email: 'owner@shop.example' });
+    assert.deepStrictEqual(calls[0].body, {
+      email: 'owner@shop.example', licence_key: BINDING.licenceKey,
+      device_fingerprint: BINDING.deviceFingerprint,
+    });
     assert.strictEqual(calls[0].init.redirect, 'error');
     const again = await svc.request('owner@shop.example');
     assert.strictEqual(again.code, 'RATE_LIMITED');
@@ -145,7 +152,10 @@ test('reset verify+apply: توكن لا يخرج، كلمة جديدة، جلس�
     const verified = await svc.verify('owner@shop.example', '123456');
     assert.strictEqual(verified.ok, true);
     assert.strictEqual(calls[1].url, 'https://inseka.net/api/password-reset/verify');
-    assert.deepStrictEqual(calls[1].body, { email: 'owner@shop.example', code: '123456' });
+    assert.deepStrictEqual(calls[1].body, {
+      email: 'owner@shop.example', code: '123456', licence_key: BINDING.licenceKey,
+      device_fingerprint: BINDING.deviceFingerprint,
+    });
     assert.ok(!JSON.stringify(verified).includes('reset_token'), 'التوكن لا يصل للريندرر');
     assert.deepStrictEqual(verified.admins.map((a) => a.username), ['owner'],
       'مديرون نشطون فقط — لا كاشير ولا معطّل');
@@ -260,6 +270,48 @@ test('reset واجهة مملوكة: تحقق محلي بنفس سياسة ال�
   assert.strictEqual(policyError('new-pass-9'), null);
 });
 
+
+test('reset ربط جهاز: mobile_link_email لا يؤثر، وتوكن حساب آخر يُرفض، وبلا ترخيص لا يُحرق كود', async () => {
+  const f = fixture();
+  try {
+    // بريد موبايل مختلف تمامًا: الاسترجاع لا يستشيره.
+    f.app.db.prepare("UPDATE settings SET value = 'someone-else@shop.example' WHERE key = 'mobile_link_email'").run();
+    const okFetch = mockFetch([okRequest, okVerify()]);
+    const svc = mkSvc({ getAuth: () => f.auth, fetchImpl: okFetch.fetchImpl });
+    assert.strictEqual((await svc.request('owner@shop.example')).ok, true);
+    assert.strictEqual((await svc.verify('owner@shop.example', '123456')).ok, true,
+      'اختلاف mobile_link_email لا يمنع توكن حساب/ترخيص الجهاز');
+
+    // توكن موقّع صحيح لكن لحساب آخر: يُرفض محليًا.
+    const otherFetch = mockFetch([
+      { status: 200, body: { reset_token: signedToken('owner@shop.example', 2, 201), expires_in: 600 } },
+    ]);
+    const svc2 = mkSvc({ getAuth: () => f.auth, fetchImpl: otherFetch.fetchImpl });
+    const other = await svc2.verify('owner@shop.example', '123456');
+    assert.strictEqual(other.ok, false);
+    assert.strictEqual(other.code, 'SERVER_ERROR');
+    assert.strictEqual((await svc2.apply({ userId: f.owner.id, newPassword: 'new-pass-9' })).code,
+      'NO_VERIFIED_TOKEN');
+
+    // بلا ربط ترخيص: verify يُرفض قبل الشبكة فلا يُحرق الكود على الخادم.
+    const noBindFetch = mockFetch([]);
+    const svc3 = mkSvc({
+      getAuth: () => f.auth, fetchImpl: noBindFetch.fetchImpl, getDeviceBinding: () => null,
+    });
+    const unbound = await svc3.verify('owner@shop.example', '123456');
+    assert.strictEqual(unbound.code, 'DEVICE_NOT_BOUND');
+    assert.strictEqual(noBindFetch.calls.length, 0, 'لا نداء شبكة = لا حرق كود');
+    // بلا ربط: الطلب نفسه مرفوض قبل الشبكة — لا كود يصل لبريد مالك
+    // محل ولا يمكن استبداله على هذا الجهاز.
+    const reqFetch = mockFetch([]);
+    const svc4 = mkSvc({
+      getAuth: () => f.auth, fetchImpl: reqFetch.fetchImpl, getDeviceBinding: () => null,
+    });
+    assert.strictEqual((await svc4.request('owner@shop.example')).code, 'DEVICE_NOT_BOUND');
+    assert.strictEqual(reqFetch.calls.length, 0);
+  } finally { f.close(); }
+});
+
 test('reset أمان ثابت: لا بيانات أم ولا نقاطها، وحقن login وشبكة main فقط', () => {
   const svc = fs.readFileSync(path.join(ROOT, 'src/main/password-reset.js'), 'utf8');
   const ui = fs.readFileSync(path.join(ROOT, 'src/owned-ui/reset/reset.js'), 'utf8');
@@ -276,6 +328,8 @@ test('reset أمان ثابت: لا بيانات أم ولا نقاطها، وح
     && ui.includes('window.resetBridge.apply'));
   assert.ok(svc.includes("const RESET_HOST = 'inseka.net'"));
   assert.ok(svc.includes('/api/password-reset/request') && svc.includes('/api/password-reset/verify'));
+  assert.ok(!svc.includes('shopLinkEmail'), 'الاسترجاع لا يستشير بريد ربط الموبايل');
+  assert.ok(ui.includes('بريد صاحب المحل المؤكد'), 'نص overlay يقول بريد صاحب المحل المؤكد');
   assert.ok(!/https:\/\/(?!inseka\.net|\$\{RESET_HOST\})/.test(svc), 'لا مضيف خارجي غير inseka.net');
   assert.ok(preload.includes("exposeInMainWorld('resetBridge'"));
   assert.ok(main.includes('<script src="app://elos/__owned/reset.js"></script>'));

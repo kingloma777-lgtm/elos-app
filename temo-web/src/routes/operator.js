@@ -14,6 +14,7 @@ const totp = require('../totp');
 const licences = require('../licence');
 const content = require('../content');
 const passwordReset = require('../password-reset');
+const ownerEmail = require('../owner-email');
 const ratelimit = require('../ratelimit');
 const mailer = require('../mailer');
 
@@ -913,8 +914,10 @@ async function loadAccountPage(accountId, extra = {}) {
     'SELECT account_id, set_at FROM merchant_credentials WHERE account_id = ?',
     [accountId]
   );
+  const ownerEmailPending = await ownerEmail.pendingForAccount(accountId);
   return {
     account,
+    ownerEmailPending,
     branches,
     payments,
     backups,
@@ -1126,7 +1129,12 @@ router.post(
       });
     }
     if (ownerEmail) {
-      const emailOwner = await db.one('SELECT id FROM accounts WHERE owner_email = ?', [ownerEmail]);
+      const emailOwner = await db.one('SELECT id FROM accounts WHERE owner_email = ?', [ownerEmail])
+        || await db.one(
+          `SELECT account_id AS id FROM owner_email_verifications
+            WHERE pending_email = ? AND status IN ('pending','sending','sent','send_failed')`,
+          [ownerEmail]
+        );
       if (emailOwner) {
         return res.status(409).render('op/new-account', {
           page: 'op',
@@ -1141,9 +1149,12 @@ router.post(
     let created;
     try {
       created = await db.tx(async (conn) => {
+      // owner_email is NOT written here: an operator-typed address is not a
+      // verified binding. It becomes pending verification below and only
+      // lands in accounts.owner_email when the owner proves the mailbox.
       const [acc] = await conn.query(
-        'INSERT INTO accounts (shop_name, owner_name, whatsapp, owner_email, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
-        [shopName, ownerName, whatsapp, ownerEmail, governorate, plan, 'active', new Date()]
+        'INSERT INTO accounts (shop_name, owner_name, whatsapp, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?)',
+        [shopName, ownerName, whatsapp, governorate, plan, 'active', new Date()]
       );
       const accountId = acc.insertId;
       const issued = [];
@@ -1179,7 +1190,7 @@ router.post(
         actor_id: req.operator.id,
         account_id: accountId,
         action: 'account.created',
-        detail: { shop_name: shopName, whatsapp, owner_email_set: Boolean(ownerEmail), plan, branch_count: branchCount },
+        detail: { shop_name: shopName, whatsapp, owner_email_pending: Boolean(ownerEmail), plan, branch_count: branchCount },
       });
       return { accountId, issued };
       });
@@ -1195,6 +1206,20 @@ router.post(
 
     // Never put the licence key in a URL (logs, history, Referer): render
     // the account page directly, like the merchant-code issuance does.
+    let ownerEmailNote = '';
+    if (ownerEmail) {
+      const verification = await ownerEmail.requestVerification({
+        accountId: created.accountId,
+        email: ownerEmail,
+        operatorId: req.operator.id,
+        ip: req.ip || null,
+      });
+      ownerEmailNote = verification.outcome === 'sent'
+        ? ' اتبعت كود تأكيد لبريد صاحب المحل؛ البريد مش هيبقى بريد الاسترجاع إلا بعد إدخال الكود.'
+        : verification.outcome === 'email_not_configured'
+          ? ' بريد صاحب المحل منتظر التأكيد، بس خدمة البريد مش مفعّلة على السيرفر فالكود لسه ما اتبعتش.'
+          : ' بريد صاحب المحل منتظر التأكيد؛ راجع حالته في صفحة الحساب.';
+    }
     const page = await loadAccountPage(created.accountId, {
       issuedKeys: created.issued.map((x) => keyCard({
         account: { shop_name: shopName, whatsapp },
@@ -1202,7 +1227,7 @@ router.post(
         licence: x.licence,
       })),
       issuedCode: null,
-      flash: 'اتعمل الحساب واتصدر ' + created.issued.length + ' مفتاح ترخيص. انسخ المفتاح أو ابعته للعميل من البطاقة اللي تحت.',
+      flash: 'اتعمل الحساب واتصدر ' + created.issued.length + ' مفتاح ترخيص. انسخ المفتاح أو ابعته للعميل من البطاقة اللي تحت.' + ownerEmailNote,
     });
     res.render('op/account', { page: 'op', ...page });
   })
@@ -2062,6 +2087,7 @@ router.get(
       requests,
       pendingCount: await passwordReset.pendingCount(),
       emailConfigured: mailer.isConfigured(),
+      mailStatus: mailer.status(),
       flash: req.query.flash || null,
     });
   })
@@ -2096,54 +2122,122 @@ router.post(
   })
 );
 
-// The registered owner email is what a reset code is sent to, so changing it
-// is an owner action with an audit row. Empty clears it (reset then no-ops).
+
+// No-send SMTP connection check (connect/EHLO/STARTTLS/AUTH/QUIT). Owner
+// only; the flash carries stage booleans and issue codes, never a secret,
+// username or server banner.
+router.post(
+  '/mail/verify-connection',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    let flash;
+    try {
+      const result = await mailer.verifyConnection();
+      flash = result.mode === 'sink'
+        ? 'وضع البريد sink: الرسائل بتتلقط على السيرفر ومش بتخرج بره. ده مش إرسال حقيقي.'
+        : 'اتصال SMTP ناجح بدون إرسال: TLS=' + (result.tls ? 'نعم' : 'لا')
+          + '، مصادقة=' + (result.authenticated ? 'نعم' : 'لا') + '.';
+      await audit.log({
+        actor_type: 'operator', actor_id: req.operator.id,
+        action: 'mail.verify_connection', detail: { ok: true, mode: result.mode, tls: result.tls, authenticated: result.authenticated },
+      });
+    } catch (err) {
+      const status = mailer.status();
+      flash = 'فحص اتصال SMTP فشل (' + ((err && err.code) || 'EMAIL_SEND_FAILED') + ')'
+        + (status.issues.length ? ' — مشاكل الإعداد: ' + status.issues.join(', ') : '')
+        + '. مفيش رسالة اتبعتت.';
+      await audit.log({
+        actor_type: 'operator', actor_id: req.operator.id,
+        action: 'mail.verify_connection',
+        detail: { ok: false, code: (err && err.code) || null, issues: status.issues },
+      });
+    }
+    res.redirect('/op/password-resets?flash=' + encodeURIComponent(flash));
+  })
+);
+
+// The verified owner email is what a reset code is sent to. Changing it is
+// an owner-operator action that only *starts* verification: the new address
+// stays pending (old verified address keeps working) until the emailed code
+// is entered. Empty clears the binding. Support/branch roles have no route.
 router.post(
   '/accounts/:id(\\d+)/owner-email',
   requireOwner,
   requireCsrf,
   ah(async (req, res, next) => {
     const accountId = Number(req.params.id);
-    const account = await db.one('SELECT id, owner_email FROM accounts WHERE id = ?', [accountId]);
+    const account = await db.one('SELECT id FROM accounts WHERE id = ?', [accountId]);
     if (!account) return next();
     const raw = String(req.body.owner_email || '').trim();
-    const email = raw ? passwordReset.normalizeEmail(raw) : null;
-    if (raw && !email) {
-      return res.redirect(
-        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('البريد مش صحيح، فمتحفظش.')
-      );
-    }
-    if (email) {
-      const other = await db.one(
-        'SELECT id FROM accounts WHERE owner_email = ? AND id <> ?',
-        [email, accountId]
-      );
-      if (other) {
-        return res.redirect(
-          '/op/accounts/' + accountId + '?flash=' +
-            encodeURIComponent('البريد ده مسجل على حساب #' + other.id + '، فمتحفظش.')
-        );
-      }
-    }
-    await db.tx(async (conn) => {
-      await conn.query('UPDATE accounts SET owner_email = ? WHERE id = ?', [email, accountId]);
-      // A code sent to the old address must not survive an email change.
-      await conn.query(
-        `UPDATE password_reset_requests SET status = 'superseded', code_hash = NULL
-          WHERE account_id = ? AND status IN ('pending','sent','send_failed')`,
-        [accountId]
-      );
-      await audit.record(conn, {
-        actor_type: 'operator',
-        actor_id: req.operator.id,
-        account_id: accountId,
-        action: 'account.owner_email_changed',
-        detail: { owner_email_set: Boolean(email) },
+    let flash;
+    if (!raw) {
+      const result = await ownerEmail.clearOwnerEmail({
+        accountId, operatorId: req.operator.id,
       });
+      flash = result.outcome === 'cleared'
+        ? 'اتمسح بريد صاحب المحل واتلغت أي أكواد مفتوحة.'
+        : 'الحساب مش موجود.';
+    } else {
+      const result = await ownerEmail.requestVerification({
+        accountId,
+        email: raw,
+        operatorId: req.operator.id,
+        ip: req.ip || null,
+      });
+      flash = {
+        sent: 'اتبعت كود تأكيد للبريد الجديد. البريد الحالي يفضل هو بريد الاسترجاع لحد ما الكود يتأكد.',
+        email_not_configured: 'البريد الجديد منتظر التأكيد، بس خدمة البريد مش مفعّلة على السيرفر فالكود لسه ما اتبعتش.',
+        send_failed: 'البريد الجديد منتظر التأكيد، بس إرسال الكود فشل. راجع إعدادات SMTP وجرّب تاني.',
+        already_verified: 'البريد ده هو بريد صاحب المحل المؤكد أصلًا.',
+        already_sending: 'فيه كود تأكيد بيتبعت دلوقتي؛ استنى لحظات وحدّث الصفحة.',
+        email_taken: 'البريد ده مسجل أو منتظر التأكيد على حساب تاني، فمتحفظش.',
+        invalid_email: 'البريد مش صحيح، فمتحفظش.',
+        rate_limited: 'طلبات تأكيد كتير في وقت قصير. استنى شوية وجرّب تاني.',
+        not_found: 'الحساب مش موجود.',
+      }[result.outcome] || 'ما قدرناش نبدأ تأكيد البريد. جرّب تاني.';
+    }
+    res.redirect('/op/accounts/' + accountId + '?flash=' + encodeURIComponent(flash));
+  })
+);
+
+// Operator enters the code the owner read from their mailbox. The pending
+// address is taken from the server row, never from the form, so a code can
+// only verify the address this account actually has pending.
+router.post(
+  '/accounts/:id(\\d+)/owner-email/verify',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const accountId = Number(req.params.id);
+    const pending = await ownerEmail.pendingForAccount(accountId);
+    if (!pending) {
+      return res.redirect(
+        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('مفيش بريد منتظر التأكيد للحساب ده.')
+      );
+    }
+    const result = await ownerEmail.verifyVerification({
+      email: pending.pending_email,
+      code: String(req.body.code || ''),
+      operatorId: req.operator.id,
+      ip: req.ip || null,
     });
+    const flash = result.outcome === 'verified'
+      ? 'اتأكد بريد صاحب المحل وبقى هو بريد الاسترجاع. أي كود استرجاع قديم اتلغى.'
+      : 'الكود غلط أو انتهت صلاحيته. البريد الحالي لسه هو بريد الاسترجاع.';
+    res.redirect('/op/accounts/' + accountId + '?flash=' + encodeURIComponent(flash));
+  })
+);
+
+router.post(
+  '/accounts/:id(\\d+)/owner-email/cancel',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    const accountId = Number(req.params.id);
+    await ownerEmail.cancelPending({ accountId, operatorId: req.operator.id });
     res.redirect(
-      '/op/accounts/' + accountId + '?flash=' +
-        encodeURIComponent(email ? 'اتحفظ بريد صاحب المحل.' : 'اتمسح بريد صاحب المحل.')
+      '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('اتلغى تأكيد البريد المنتظر.')
     );
   })
 );

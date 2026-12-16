@@ -952,6 +952,7 @@ app.whenReady().then(() => {
   // والتوكن في ذاكرة main — لا يصل للريندرر ولا يُقبل منه.
   registerPasswordResetIpc(ipcMain, createPasswordReset({
     getAuth: () => backend().auth,
+    getDeviceBinding: () => backend().licence.binding(),
   }));
   ipcMain.handle('store:open-whatsapp', async (_e, payload) => {
     const phone = String((payload && payload.phone) || '').replace(/\D/g, '');

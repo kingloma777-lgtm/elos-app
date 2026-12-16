@@ -374,54 +374,77 @@ invalidates prior unused codes for the same account + `local_branch_id`.
 
 ## Desktop password reset (`/api/password-reset/*`)
 
-The desktop's local owner password never leaves the shop PC. These two
-endpoints prove the person at the till controls the shop owner's registered
-email (`accounts.owner_email`, recorded by the operator in the panel — there
-is no self-service email registration) and return a short-lived signed token
-the desktop verifies offline before allowing a new local password to be set.
+The desktop's local owner password never leaves the shop PC. These endpoints
+prove the person at the till controls the shop owner's **verified** registered
+email and return a short-lived signed token the desktop verifies offline
+against its device licence/account binding before allowing a new local
+password to be set.
+
+Owner-email binding is verified-only: `accounts.owner_email` is a reset
+destination only when `owner_email_verified_at` is set. A new/changed address
+is pending in `owner_email_verifications` (initiated by the operator-owner in
+the panel — the secure setup path for unregistered accounts; branch managers
+and normal users have no route to it) until the emailed 6-digit code is
+verified via `POST /api/owner-email/verify {email, code}` (identical 401 for
+every failure, rate-limited) or entered by the operator in the panel. The old
+verified address stays active until verification succeeds; success cancels
+outstanding reset codes and notifies the old and new addresses. The desktop's
+`mobile_link_email` is a separate local feature and is never consulted.
 
 ### `POST /api/password-reset/request`
 
 Body: `{ "email": "...", "licence_key": "TMO-...", "device_fingerprint": "..." }`
-(`licence_key` / `device_fingerprint` optional; when present they must belong
-to the same account as the email. The shipped desktop sends `{email}` only.)
+(the shipped desktop sends the licence key/fingerprint when the device has a
+licence binding; when present they must belong to the same account as the
+verified email, checked before any code is created or mailed).
 
 - `202 {kind:"password_reset_requested", expires_in:600, ...}` — identical
-  whether the email is registered, unknown, or paired with a mismatched
-  licence/device (anti-enumeration). If registered, a 6-digit code is emailed;
-  it is stored only as HMAC-SHA256(APP_SECRET, email+code), valid 10 minutes,
-  and a new request supersedes the previous code.
-- `503 {code:"EMAIL_NOT_CONFIGURED"}` when SMTP env is unset — identical for
-  registered and unregistered emails, because it describes the server, not
-  the account. No usable code is created; a registered request is parked as
-  `pending` in the operator panel (`/op/password-resets`), where the operator
-  can resend once mail works or mark it handled. The client must show this
-  honestly and must not claim a code was sent.
+  whether the email is verified-registered, unknown, unverified, or paired
+  with a mismatched licence/device (anti-enumeration). If matched, a 6-digit
+  code is emailed (multipart plain+HTML, From Temo); it is stored only as
+  HMAC-SHA256(APP_SECRET, email+code), valid 10 minutes, and a new request
+  supersedes the previous code. Concurrent requests/resends claim the send
+  atomically — one mail, never two racing codes.
+- `503 {code:"EMAIL_NOT_CONFIGURED"}` when mail is off/unconfigured —
+  identical for registered and unregistered emails, because it describes the
+  server, not the account. No usable code is created; a matched request is
+  parked as `pending` in the operator panel (`/op/password-resets`), where
+  the operator can resend once mail works or mark it handled. The client
+  must show this honestly and must not claim a code was sent.
 - A send *failure* (SMTP configured but refusing/unreachable) still answers
-  the identical `202`: only a registered email can fail to send, so a
-  distinct error would enumerate registered addresses. The request is parked
-  as `send_failed` in the operator panel for resend.
+  the identical `202`; the request is parked as `send_failed` in the operator
+  panel for resend. A crash after SMTP accept leaves a stale `sending` row
+  whose code cannot verify; cron recovery parks it as `send_failed`.
 - `400 {code:"INVALID_EMAIL"}` for a malformed address; `429 RATE_LIMITED`
   with `retry_after` seconds + `Retry-After` header (per IP 10/hour, per
   email 5/hour, counted for unknown addresses too).
 
 ### `POST /api/password-reset/verify`
 
-Body: `{ "email": "...", "code": "123456" }`
+Body: `{ "email": "...", "code": "123456", "licence_key": "...", "device_fingerprint": "..." }`
 
+- Binding is checked before the code is burned: a mismatched licence/device
+  neither verifies nor consumes an attempt.
 - `200 {kind:"password_reset_verified", reset_token, envelope, expires_at,
   expires_in:600}` — `envelope` is the usual Ed25519 signed envelope whose
   payload is `{kind:"password_reset", v:1, account_id, licence_id,
   email_hash, request_id, jti, issued_at, expires_at, server_time}`;
   `reset_token` is that envelope JSON, base64url. The desktop keeps the token
-  in its main process only, single-use, capped at 10 minutes locally; a
-  future build can also verify the signature offline. The code is burned
-  server-side on success.
-- `401 {code:"INVALID_CODE"}` — identical for unknown email, no live code,
-  expired code, exhausted attempts (5 wrong tries burn the code) and wrong
-  code. `429 RATE_LIMITED` at per-IP 30/hour, per-email 15/hour.
+  in its main process only, single-use, capped at 10 minutes locally, and
+  rejects a token whose account/licence is not this device's.
+- `401 {code:"INVALID_CODE"}` — identical for unknown/unverified email,
+  mismatched binding, no live code, expired code, exhausted attempts (5 wrong
+  tries burn the code) and wrong code. `429 RATE_LIMITED` at per-IP 30/hour,
+  per-email 15/hour.
 
-Mail is sent over SMTP from `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` /
-`SMTP_PASS` / `SMTP_FROM` (optional `SMTP_SECURE`, `SMTP_TIMEOUT_MS`,
-`SMTP_ALLOW_INSECURE` for an owner-controlled plain relay only). With those
-unset the feature is honestly unavailable, per the 503 above.
+Mail modes (`MAIL_MODE=off|sink|live`): `off` sends nothing and answers 503;
+`sink` captures in-process for tests/staging and is refused in production;
+`live` is real SMTP (`SMTP_HOST/PORT/USER/PASS/FROM`, `SMTP_FROM_NAME`,
+`SMTP_REPLY_TO`, optional `SMTP_SECURE`, `SMTP_TLS_SERVERNAME`,
+`SMTP_TIMEOUT_MS` overall deadline). TLS certificate verification is
+mandatory with no off switch; `SMTP_ALLOW_INSECURE` is rejected in production
+for non-loopback hosts. Outside production, live mail may only go to
+`MAIL_RECIPIENT_ALLOWLIST`. Secrets live in env only. `npm run mail:check`
+prints status/issue codes without secrets; `--verify` additionally runs a
+no-send connect/EHLO/STARTTLS/AUTH/QUIT check (also a button in
+`/op/password-resets`, operator-owner only).

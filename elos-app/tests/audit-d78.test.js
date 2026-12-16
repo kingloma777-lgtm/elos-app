@@ -191,6 +191,10 @@ test('d78 password reset: verify concurrency capped; IPC guard exact', async () 
   let calls = 0;
   const svc = createPasswordReset({
     getAuth: () => ({ resetAdmins: () => [], resetPasswordByEmail: () => ({ ok: true }) }),
+    getDeviceBinding: () => ({
+      accountId: 1, licenceId: 101,
+      licenceKey: 'TMO-AAAA-BBBB-CCCC-DDDD-EEEE', deviceFingerprint: 'fp-owner-device-1',
+    }),
     fetchImpl: async () => {
       calls++; await new Promise((r) => setTimeout(r, 20));
       return { status: 401, headers: { get: () => null }, text: async () => '{}' };

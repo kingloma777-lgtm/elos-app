@@ -21,7 +21,8 @@
     "shot": "node scripts/screenshot.js",
     "seed:demo": "node scripts/seed-demo.js",
     "screenshots": "node scripts/screenshot.js && node scripts/screenshots-panels.js",
-    "keys:manifest": "node scripts/key-manifest.js"
+    "keys:manifest": "node scripts/key-manifest.js",
+    "mail:check": "node scripts/mail-check.js"
   },
   "dependencies": {
     "ejs": "3.1.10",

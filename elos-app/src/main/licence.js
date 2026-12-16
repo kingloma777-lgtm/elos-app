@@ -151,7 +151,29 @@ function createLicence({ app, dataDir, transport }) {
     });
   }
 
-  return { client, clock, trust, identity, startHeartbeat, baseUrl: cfg.baseUrl };
+  /**
+   * ربط هذا الجهاز بحساب/ترخيص تيمو — لاسترجاع كلمة السر بالبريد.
+   * من حمولة موقّعة محفوظة أعيد التحقق منها (client.status)، وبصمة
+   * الجهاز الحالية يجب أن تطابق بصمة الحمولة. بلا حمولة = لا ربط.
+   */
+  function binding() {
+    try {
+      const id = identity();
+      const state = client.status({ fingerprint: id.fingerprint });
+      const payload = state && state.payload;
+      if (!payload || !payload.account_id || !payload.licence_id || !payload.licence_key) return null;
+      if (payload.device_fingerprint
+        && String(payload.device_fingerprint) !== String(id.fingerprint)) return null;
+      return {
+        accountId: Number(payload.account_id),
+        licenceId: Number(payload.licence_id),
+        licenceKey: String(payload.licence_key),
+        deviceFingerprint: id.fingerprint,
+      };
+    } catch (_e) { return null; }
+  }
+
+  return { client, clock, trust, identity, binding, startHeartbeat, baseUrl: cfg.baseUrl };
 }
 
 module.exports = { createLicence, startLicenceHeartbeat, DEFAULT_HEARTBEAT_MS, CONFIG_PATH };

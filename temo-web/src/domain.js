@@ -97,7 +97,7 @@ function stateLabelAr(state) {
 // merchant dashboard and the tests, so no two screens can disagree.
 // ---------------------------------------------------------------------------
 const ROLLUP_SELECT = `
-SELECT a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.governorate, a.plan, a.status,
+SELECT a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.owner_email_verified_at, a.governorate, a.plan, a.status,
        a.created_at, a.store_id,
        COUNT(b.id) AS branch_count,
        SUM(CASE WHEN l.id IS NULL THEN 1 ELSE 0 END) AS unlicensed_branches,
@@ -116,7 +116,7 @@ LEFT JOIN licences l ON l.branch_id = b.id
 // functional-dependency detection: MariaDB and MySQL disagree there, and this
 // SQL has to behave identically on both.
 const ROLLUP_GROUP =
-  ' GROUP BY a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.governorate, a.plan, a.status, a.created_at, a.store_id ';
+  ' GROUP BY a.id, a.shop_name, a.owner_name, a.whatsapp, a.owner_email, a.owner_email_verified_at, a.governorate, a.plan, a.status, a.created_at, a.store_id ';
 
 function num(v) {
   return v === null || v === undefined ? 0 : Number(v);

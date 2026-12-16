@@ -366,42 +366,55 @@ test('s01: setupAdmin يعيد التفعيل ويفكّ القفل ويُدقَ
   } finally { f.close(); }
 });
 
-test('s01 H4: استعادة البريد مربوطة ببريد المحل مغلقة وتوكن موقّع فقط', async () => {
+test('s01 H4: استعادة البريد مربوطة بحساب/ترخيص الجهاز لا ببريد الموبايل', async () => {
   const f = fixture();
   try {
     const crypto = require('node:crypto');
     const { kidOf } = require('../src/backend/trust');
     const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
     const kid = kidOf(publicKey);
-    const signed = (email) => {
-      const payload = { kind: 'password_reset', v: 1, account_id: 1, licence_id: null,
-        email_hash: crypto.createHash('sha256').update('temo-pwreset-email:' + email).digest('hex'),
+    const signed = (accountId, licenceId) => {
+      const payload = { kind: 'password_reset', v: 1, account_id: accountId, licence_id: licenceId,
+        email_hash: crypto.createHash('sha256').update('temo-pwreset-email:owner@shop.example').digest('hex'),
         request_id: 1, jti: crypto.randomBytes(16).toString('hex'),
         issued_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() };
       const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
       const sig = crypto.sign(null, Buffer.from(body), privateKey).toString('base64url');
       return Buffer.from(JSON.stringify({ alg: 'Ed25519', kid, payload: body, sig })).toString('base64url');
     };
-    let currentEmail = 'shop@shop.example';
-    const fetchImpl = async () => ({
-      status: 200,
-      headers: { get: () => null },
-      text: async () => JSON.stringify({ reset_token: signed(currentEmail), expires_in: 600 }),
-    });
-    const svc = createPasswordReset({
-      getAuth: () => f.auth, fetchImpl,
+    let tokenAccount = 1;
+    let fetchCalls = 0;
+    const fetchImpl = async () => {
+      fetchCalls += 1;
+      return {
+        status: 200,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({ reset_token: signed(tokenAccount, tokenAccount === 1 ? 101 : 201), expires_in: 600 }),
+      };
+    };
+    const binding = {
+      accountId: 1, licenceId: 101,
+      licenceKey: 'TMO-AAAA-BBBB-CCCC-DDDD-EEEE', deviceFingerprint: 'fp-owner-device-1',
+    };
+    // بلا ربط ترخيص: مغلق قبل الشبكة، الكود لا يُحرق.
+    const unboundSvc = createPasswordReset({
+      getAuth: () => f.auth, fetchImpl, getDeviceBinding: () => null,
       trust: { get: (k) => (k === kid ? publicKey : null) },
     });
-    // غير مضبوط = مغلق: كود أي بريد آخر لا يفتح الجهاز.
-    const unbound = await svc.verify('shop@shop.example', '123456');
-    assert.strictEqual(unbound.code, 'EMAIL_NOT_BOUND');
-    f.d.prepare("INSERT INTO settings (branch_id, key, value, category) VALUES (1,'mobile_link_email','shop@shop.example','mobile_link')").run();
-    currentEmail = 'other@shop.example';
-    const other = await svc.verify('other@shop.example', '123456');
-    assert.strictEqual(other.ok, false);
-    assert.strictEqual(other.code, 'EMAIL_NOT_BOUND');
-    currentEmail = 'shop@shop.example';
-    const bound = await svc.verify(' Shop@Shop.Example ', '123456');
+    const unbound = await unboundSvc.verify('owner@shop.example', '123456');
+    assert.strictEqual(unbound.code, 'DEVICE_NOT_BOUND');
+    assert.strictEqual(fetchCalls, 0);
+    const svc = createPasswordReset({
+      getAuth: () => f.auth, fetchImpl, getDeviceBinding: () => binding,
+      trust: { get: (k) => (k === kid ? publicKey : null) },
+    });
+    // mobile_link_email لشخص آخر لا يغيّر شيئًا.
+    f.d.prepare("INSERT INTO settings (branch_id, key, value, category) VALUES (1,'mobile_link_email','other@shop.example','mobile_link')").run();
+    tokenAccount = 2;
+    const other = await svc.verify('owner@shop.example', '123456');
+    assert.strictEqual(other.ok, false, 'توكن حساب آخر يُرفض');
+    tokenAccount = 1;
+    const bound = await svc.verify(' Owner@Shop.Example ', '123456');
     assert.strictEqual(bound.ok, true, JSON.stringify(bound));
     const applied = await svc.apply({ userId: f.ids.owner, newPassword: 'newpass123' });
     assert.strictEqual(applied.ok, true, JSON.stringify(applied));

@@ -4,6 +4,7 @@
 const express = require('express');
 const licences = require('../licence');
 const passwordReset = require('../password-reset');
+const ownerEmail = require('../owner-email');
 const ratelimit = require('../ratelimit');
 const sign = require('../sign');
 const db = require('../db');
@@ -258,7 +259,7 @@ router.post('/password-reset/request', async (req, res) => {
       licenceKey: body.licence_key || body.key,
       deviceFingerprint: body.device_fingerprint || body.fingerprint,
       ip: clientIp(req),
-    });
+    }, { deferSend: true });
     if (result.outcome === 'email_not_configured') {
       return res.status(503).set('Cache-Control', 'no-store').json({
         kind: 'error',
@@ -293,6 +294,11 @@ router.post('/password-reset/verify', async (req, res) => {
     const result = await passwordReset.verifyReset({
       email: body.email,
       code: body.code,
+      // Binding is checked server-side before the code is burned: a code
+      // paired with another account's licence/device neither verifies nor
+      // consumes an attempt.
+      licenceKey: body.licence_key || body.key,
+      deviceFingerprint: body.device_fingerprint || body.fingerprint,
       ip: clientIp(req),
     });
     if (result.outcome !== 'verified') {
@@ -312,6 +318,39 @@ router.post('/password-reset/verify', async (req, res) => {
       expires_at: result.expiresAt.toISOString(),
       expires_in: passwordReset.TOKEN_TTL_SECONDS,
       expires_in_s: passwordReset.TOKEN_TTL_SECONDS,
+      server_time: new Date().toISOString(),
+    });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+// Owner-email verification code (src/owner-email.js). Initiation is
+// operator-owner only in the panel; this endpoint only proves mailbox
+// control with the emailed code. Anti-enumeration: every failure is the
+// identical 401, whether the address is pending, unknown or the code wrong.
+router.post('/owner-email/verify', async (req, res) => {
+  const body = req.body || {};
+  try {
+    const email = passwordReset.normalizeEmail(body.email);
+    if (!(await resetGuard(req, res, email, { action: 'owner-email-verify', ipLimit: 30, emailLimit: 15 }))) return;
+    const result = await ownerEmail.verifyVerification({
+      email: body.email,
+      code: body.code,
+      ip: clientIp(req),
+    });
+    if (result.outcome !== 'verified') {
+      return res.status(401).set('Cache-Control', 'no-store').json({
+        kind: 'error',
+        code: 'INVALID_CODE',
+        message_ar: 'الكود غلط أو انتهت صلاحيته. اطلب كود تأكيد جديد من الدعم.',
+        retryable: false,
+        server_time: new Date().toISOString(),
+      });
+    }
+    return res.status(200).set('Cache-Control', 'no-store').json({
+      kind: 'owner_email_verified',
+      message_ar: 'اتأكد بريد صاحب المحل وبقى هو بريد استرجاع كلمة السر.',
       server_time: new Date().toISOString(),
     });
   } catch (err) {
