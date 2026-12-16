@@ -74,6 +74,18 @@ const {
   resolveTicketTechForCharge, damagedPartDeduction, damageChargeView,
 } = helpers;
 
+
+// Audit-B: مبالغ الاستلام — سالب/نصّي/ضخم كان يُقبل فيُفسد المتبقي والخزنة.
+const MAX_REPAIR_MONEY = 100000000;
+function repairMoney(raw, field, label) {
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > MAX_REPAIR_MONEY) {
+    throw new ValidationError('repairs', field, `${label} غير صحيح — اكتب رقم بين صفر و${MAX_REPAIR_MONEY}`);
+  }
+  return n;
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STRIP_PHONE = (a) => `REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${a},''),' ',''),'-',''),'+',''),'(','')`;
 
@@ -1581,6 +1593,11 @@ class RepairBackend {
     const customerName = reqStr(p.customer_name, 'اسم العميل مطلوب');
     const deviceCategory = reqStr(p.device_category, 'فئة الجهاز مطلوبة');
     const issueDescription = reqStr(p.issue_description, 'وصف المشكلة مطلوب');
+    const packagePriceIn = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
+    const depositIn = repairMoney(p.deposit_amount, 'deposit_amount', 'العربون') || 0;
+    if (packagePriceIn != null && depositIn > packagePriceIn) {
+      throw new ValidationError('repairs', 'deposit_amount', 'العربون أكبر من سعر الصيانة');
+    }
     const ticketNo = generateRepairTicketNo(this.conn);
 
     // باركود الصيانة — عدّاد الفرع، والاحتياطي على مستوى الشركة (فهرس فريد عام).
@@ -1608,7 +1625,7 @@ class RepairBackend {
     const imei = p.imei_or_serial ? sanitizeText(p.imei_or_serial, 100) : null;
     const accessories = p.accessories_received ? JSON.stringify(p.accessories_received) : null;
     const passcode = p.device_passcode ? sanitizeText(p.device_passcode, 50) : null;
-    const packagePrice = p.package_price != null ? num(p.package_price, 0) : null;
+    const packagePrice = packagePriceIn;
     const warrantyDays = warrantyDaysOf(p.warranty_days, 'أيام الضمان غير صحيحة');
 
     let warrantyParent = null;
@@ -1640,7 +1657,7 @@ class RepairBackend {
       }
     }
 
-    const deposit = p.deposit_amount != null ? num(p.deposit_amount, 0) : 0;
+    const deposit = depositIn;
     const validWallets = ['cash', 'mobile_wallet', 'bank'];
     let depositType = 'cash';
     let depositWalletId = null;
@@ -1657,7 +1674,7 @@ class RepairBackend {
     }
 
     const ledgerDefer = (clientId && p.ledger_defer) ? 1 : 0;
-    const expectedCost = p.expected_cost != null && p.expected_cost !== '' ? num(p.expected_cost, 0) : null;
+    const expectedCost = repairMoney(p.expected_cost, 'expected_cost', 'التكلفة المتوقعة');
     const intakeNotes = p.notes ? sanitizeNotes(p.notes) : null;
     const attachments = sanitizeTicketAttachments(p.attachments);
     const publicToken = repairPublicToken();
@@ -1754,7 +1771,11 @@ class RepairBackend {
       }
     }
     const ledgerDefer = (clientId && p.ledger_defer) ? 1 : 0;
-    const deposit = p.deposit_amount != null ? num(p.deposit_amount, 0) : 0;
+    const deposit = repairMoney(p.deposit_amount, 'deposit_amount', 'العربون') || 0;
+    const batchTotal = devices.reduce((sum, d) => sum + (repairMoney(d.package_price, 'package_price', 'سعر الصيانة') || 0), 0);
+    if (deposit > batchTotal && batchTotal > 0) {
+      throw new ValidationError('repairs', 'deposit_amount', 'العربون أكبر من إجمالي أسعار الصيانة');
+    }
     let depositType = 'cash';
     let depositWalletId = null;
     if (p.deposit_wallet_id) {
@@ -1830,7 +1851,7 @@ class RepairBackend {
             `SELECT id FROM employees WHERE ${this._own('')} AND TRIM(name) = TRIM(?) COLLATE NOCASE AND status = 'active'`
           ).get(techName) || {}).id || null
           : null;
-        const packagePrice = d.package_price != null && d.package_price !== '' ? num(d.package_price, 0) : null;
+        const packagePrice = repairMoney(d.package_price, 'package_price', 'سعر الصيانة');
         const token = repairPublicToken();
         const info = this.conn.prepare(`
           INSERT INTO repair_tickets (
@@ -1861,7 +1882,7 @@ class RepairBackend {
           assigned_tech_name: techName, assigned_tech_id: techId,
           received_by: d.received_by ? sanitizeText(String(d.received_by), 100) : null,
           ledger_defer: ledgerDefer,
-          expected_cost: d.expected_cost != null && d.expected_cost !== '' ? num(d.expected_cost, 0) : null,
+          expected_cost: repairMoney(d.expected_cost, 'expected_cost', 'التكلفة المتوقعة'),
           notes: d.notes ? sanitizeNotes(String(d.notes)) : null,
           created_by: a.username, branch_id: this._branch(),
         });
@@ -1984,7 +2005,7 @@ class RepairBackend {
     }
     if (p.package_price !== undefined) {
       sets.push('package_price = @package_price');
-      args.package_price = p.package_price != null ? num(p.package_price, 0) : null;
+      args.package_price = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
     }
     if (p.warranty_days !== undefined) {
       sets.push('warranty_days = @warranty_days');

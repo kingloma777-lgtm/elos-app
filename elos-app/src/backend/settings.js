@@ -124,6 +124,37 @@ function writeSetting(db, key, value, category, description, actorBranchId) {
  * POST فقط ويترك PUT والسرّية مفتوحة لصاحب settings/write)، ومفاتيح
  * الشركة لا يكتبها مستخدم مربوط بفرع غير الرئيسي — أثرها على كل الفروع.
  */
+
+// Audit-B: قيم إعدادات مالية مستحيلة (ضريبة سالبة/ضخمة، كسور سالبة،
+// عملة وهمية) كانت تُحفظ فتُفسد كل حساب لاحق بصمت.
+function validateSettingValue(key, valueStr) {
+  if (['__proto__', 'constructor', 'prototype'].includes(key)) {
+    throw new ValidationError('settings', 'key', 'مفتاح الإعداد غير صحيح');
+  }
+  if (valueStr.length > 50000) {
+    throw new ValidationError('settings', key, 'قيمة الإعداد طويلة جدًا');
+  }
+  if (['taxRate', 'tax_rate', 'vatRate', 'vat_rate'].includes(key)) {
+    const n = Number(valueStr);
+    if (!Number.isFinite(n) || n < 0 || n > 100) {
+      throw new ValidationError('settings', key, 'نسبة الضريبة يجب أن تكون بين 0 و 100');
+    }
+  }
+  if (['decimal_places', 'decimalPlaces'].includes(key)) {
+    const n = Number(valueStr);
+    if (!Number.isInteger(n) || n < 0 || n > 4) {
+      throw new ValidationError('settings', key, 'عدد الكسور يجب أن يكون بين 0 و 4');
+    }
+  }
+  // العملة رمز عرض (ج.م / د.ك / EGP) لا ISO بالضرورة — قصير وبلا أرقام/وسوم.
+  if (key === 'currency' && (!valueStr.trim() || valueStr.trim().length > 10 || /[0-9<>]/.test(valueStr))) {
+    throw new ValidationError('settings', key, 'رمز العملة غير صحيح');
+  }
+  if (key === 'country' && valueStr && !/^[A-Za-z]{2}$/.test(valueStr.trim())) {
+    throw new ValidationError('settings', key, 'رمز الدولة غير صحيح');
+  }
+}
+
 function guardSettingKeys(keys, actor = {}) {
   const role = String(actor.role || '');
   if (keys.some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k))) {
@@ -177,6 +208,7 @@ class SettingsBackend {
 
     guardSettingKeys([key], actor);
     const valueStr = typeof p.value === 'boolean' ? p.value.toString() : String(p.value);
+    validateSettingValue(key, valueStr);
 
     return this._tx(() => {
       writeSetting(this.conn, key, valueStr, p.category || 'general', p.description || '', actor.branchId);
@@ -233,6 +265,7 @@ class SettingsBackend {
     return this._tx(() => {
       for (const [key, value] of Object.entries(p)) {
         const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
+        validateSettingValue(key, valueStr);
         writeSetting(this.conn, key, valueStr, undefined, undefined, actor.branchId);
       }
 

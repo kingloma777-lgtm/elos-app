@@ -133,11 +133,8 @@ class EmployeeBackend {
     const emp = this.conn.prepare(
       `SELECT id FROM employees WHERE ${this._own('')} AND id = ?`,
     ).get(empId);
-    if (!emp) {
-      // مجهول تمامًا: اترك FK الأصل يردّ كما هو؛ موجود بفرع آخر: 404 بلا تسريب
-      const any = this.conn.prepare('SELECT id FROM employees WHERE id = ?').get(empId);
-      if (any) throw new NotFoundError(route, empId, 'الموظف غير موجود');
-    }
+    // Audit-B: المجهول كان يسقط على FK فيردّ 500 خامًا — 404 نظيف للكل.
+    if (!emp) throw new NotFoundError(route, empId, 'الموظف غير موجود');
     return emp;
   }
 
@@ -1828,6 +1825,9 @@ class EmployeeBackend {
   /** POST /employee-clock — db.js:21867 · بتوقيت جهاز السيرفر لا جهاز الكاشير. */
   clock(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
+    if (p.action !== undefined && p.action !== 'in' && p.action !== 'out') {
+      throw new ValidationError('employee-clock', 'action', 'إجراء الحضور غير صحيح (in / out)');
+    }
     const action = p.action === 'out' ? 'out' : 'in';
 
     const emp = this.conn.prepare(`
@@ -1888,7 +1888,14 @@ class EmployeeBackend {
   attendanceAdd(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
     const date = reqStr(p.date, 'date_required');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new ValidationError('employee-attendance-add', 'date', 'تاريخ الحضور غير صحيح');
+    }
     this._ownEmployeeOr404('employee-attendance-add', empId);
+    const dupAtt = this.conn.prepare(
+      `SELECT id FROM employee_attendance WHERE ${this._own('')} AND employee_id = ? AND date = ?`,
+    ).get(empId, date);
+    if (dupAtt) throw new ConflictError('employee-attendance-add', 'فيه سجل حضور لنفس الموظف في نفس اليوم بالفعل');
 
     // الأصل بلا معاملة: فشل جلسة لاحقة يترك صف الحضور وخصم التأخير قائمين.
     const info = this.conn.prepare(`

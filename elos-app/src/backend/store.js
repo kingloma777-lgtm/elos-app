@@ -208,7 +208,9 @@ async function ensureCloudLink({ slug, branchId, isAdmin, transport, provision }
 }
 
 function saveSettings(db, p, userId) {
-  const c = (p && p.company) || {};
+  // Audit-B: الشكل المسطّح {slug, enabled, name} كان يُقبل بـ200 ويُتجاهل
+  // بصمت — يُعامل كبيانات شركة إن لم تأتِ company صريحة.
+  const c = (p && p.company) || (p && typeof p === 'object' ? p : {});
   const b = (p && p.branch) || null;
   const writes = [];
   const put = (field, value) => writes.push([SETTING_KEYS[field], value == null ? '' : String(value)]);
