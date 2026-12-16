@@ -205,7 +205,7 @@ function openReject(id) {
 }
 
 // ── الإعدادات ──
-let settingsDomain = 'elos-store.com';
+let settingsDomain = 'inseka.net';
 async function loadSettings() {
   const s = await api('store/settings');
   settingsDomain = s.domain || settingsDomain;

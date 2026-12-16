@@ -29,8 +29,8 @@ function tableExists(db, name) {
 }
 
 const KINDS = ['sku', 'device', 'accessory', 'part'];
-// دومين الستورات: <اسم اللينك>.elos-store.com — مصدر واحد للشاشة (getSettings) ولينك متابعة طلب الحجز (db/store-requests.js)
-const STORE_DOMAIN = 'elos-store.com';
+// دومين الستورات: <اسم اللينك>.inseka.net — مصدر واحد للشاشة (getSettings) ولينك متابعة طلب الحجز (db/store-requests.js)
+const STORE_DOMAIN = 'inseka.net';
 const SECTIONS = ['devices_new', 'devices_used', 'accessories', 'parts'];
 
 const MAX_PHOTOS = 5;
@@ -40,7 +40,7 @@ const MAX_BULK = 500;
 const MAX_DESC = 1000;
 const DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
-// اسم اللينك: tofaha.elos-store.com — حروف إنجليزي صغيرة وأرقام وشرطة، 3 إلى 32
+// اسم اللينك: tofaha.inseka.net — حروف إنجليزي صغيرة وأرقام وشرطة، 3 إلى 32
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,30})[a-z0-9]$/;
 // ⚠️ لازم تفضل مطابقة لـRESERVED_SLUGS في deploy/vps-sync-proxy/store-catalog.js
 //    (tests/store.test.js بيقارنهم) — اسم مقبول هنا ومرفوض هناك = ستور مابيفتحش.
