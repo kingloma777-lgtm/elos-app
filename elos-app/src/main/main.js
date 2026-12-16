@@ -991,7 +991,10 @@ app.whenReady().then(() => {
     const res = safeStatus();
     process.stdout.write(JSON.stringify(res, null, 2) + '\n');
     if (appDb) appDb.close();
-    app.exit(res.ok ? 0 : 1);
+    // بوابة حقيقية: صف مخالف لعقد المرجع = خروج غير صفري، لا ok صامت.
+    const rowsOk = res.ok && Array.isArray(res.status.rows)
+      && res.status.rows.every((r) => r.ok !== false);
+    app.exit(rowsOk ? 0 : 1);
     return;
   }
 

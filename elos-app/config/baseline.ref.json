@@ -1,6 +1,6 @@
 {
-  "_source": "baseline.json",
-  "_note": "مُولَّد بـ tools/sync-baseline.js — لا يُحرَّر باليد. القيم من baseline.json المعتمد.",
+  "_source": "elos-schema.sql + auth overlay (tools/sync-baseline.js --from-schema)",
+  "_note": "مُولَّد بـ tools/sync-baseline.js — لا يُحرَّر باليد. ref مخطط المرجع وحده؛ ownedOverlay طبقة المصادقة المملوكة فوقه.",
   "ref": {
     "tables": 116,
     "fks": 75,
@@ -14,5 +14,16 @@
     "integrity": "ok",
     "sqlObjects": 959,
     "sqlHash": "d00079347733b8a8319b804400ce8cdca0b3c1aa66ada544216a00f5176f8b8c"
+  },
+  "ownedOverlay": {
+    "objects": [
+      "auth_roles",
+      "auth_sessions",
+      "auth_users",
+      "idx_auth_sessions_exp",
+      "idx_auth_sessions_user"
+    ],
+    "sqlObjects": 5,
+    "provisionedSqlObjects": 964
   }
 }

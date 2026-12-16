@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const path = require('path');
 
 const { AppDatabase } = require('../src/db');
+const { createAuth } = require('../src/main/auth');
 const { BASELINE, tempDir, dbPaths, cleanup } = require('./helpers');
 const { DatabaseSync } = require('node:sqlite');
 
@@ -76,5 +77,34 @@ test('بصمة المحتوى: تغيير نص كائن واحد يكسر الب
     const hashRow = s2.rows.find((r) => r.key === 'sqlHash');
     assert.strictEqual(hashRow.ok, false, 'صف البصمة يجب أن يكون مخالفًا');
     app2.close();
+  } finally { cleanup(dir); }
+});
+
+test('بصمة المحتوى: طبقة auth المملوكة (964 خامًا) لا تكسر عقد المرجع (959)', () => {
+  // الإقلاع الكامل يُهيّئ auth_* في backend() قبل --smoke، فالخام
+  // 964 كائنًا. العقد للمرجع وحده: الحالة يجب أن تطابقه كلها،
+  // مع إعلان الطبقة المستبعدة لا إخفائها.
+  const dir = tempDir('elos-hash-auth-');
+  const { dbPath, metaPath } = dbPaths(dir);
+  try {
+    const app = new AppDatabase({ dbPath, metaPath });
+    app.open();
+    createAuth({ app }).provision();
+    const status = app.status(BASELINE);
+    assert.strictEqual(status.rawSqlObjects, BASELINE.sqlObjects + 5, 'الخام بعد تهيئة auth');
+    assert.strictEqual(status.ownedOverlay.sqlObjects, 5);
+    assert.deepStrictEqual(status.ownedOverlay.objects, [
+      'auth_roles', 'auth_sessions', 'auth_users',
+      'idx_auth_sessions_exp', 'idx_auth_sessions_user',
+    ]);
+    assert.strictEqual(status.tables, BASELINE.tables);
+    assert.strictEqual(status.fks, BASELINE.fks);
+    assert.strictEqual(status.indexes, BASELINE.indexes);
+    assert.strictEqual(status.sqlObjects, BASELINE.sqlObjects);
+    assert.strictEqual(status.sqlHash, BASELINE.sqlHash);
+    for (const r of status.rows) {
+      assert.strictEqual(r.ok, true, `الصف «${r.label}» غير مطابق`);
+    }
+    app.close();
   } finally { cleanup(dir); }
 });

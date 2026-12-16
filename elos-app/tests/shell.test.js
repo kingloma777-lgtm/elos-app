@@ -520,7 +520,7 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   const raw = fs.readFileSync(path.join(ROOT, 'config', 'baseline.ref.json'));
   assert.strictEqual(
     crypto.createHash('sha256').update(raw).digest('hex'),
-    '480387634ff612782587cad67a69ab778fe8f8f897c9b6670f418baaf3ef40a9', // windows-fix: baseline regenerated for 4.3.1 store schema (116 tables) via tools/sync-baseline.js
+    '3e5cd976b84bda798cdc21750a6210fbc486a36a9da0122ad06c5edfe67f4459', // smoke-baseline: regenerated via tools/sync-baseline.js --from-schema (ref 959 + auth overlay = 964 raw)
     'ملف خط الأساس تغيّر'
   );
 
@@ -669,5 +669,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٣٥ (Audit-456 + Audit-D78 حتى PR #65) = 897.
   // + ١٤ (Violent audit 1-3: POS/مرتجعات/خزنة/مخزون/عملاء/أقساط/ولاء) = 911.
   // + ٤ (Audit-D 9-11: تقارير/متجر/طباعة/مثبت) = 915.
-  assert.strictEqual(count, 915, `عدد الاختبارات تغيّر: ${count}`);
+  // + ١ (smoke-baseline: طبقة auth لا تكسر عقد المرجع) = 916.
+  assert.strictEqual(count, 916, `عدد الاختبارات تغيّر: ${count}`);
 });
