@@ -182,7 +182,7 @@ async function openAccept(id) {
     <button id="accGo" class="primary">تأكيد القبول</button>`);
   $('#accGo').onclick = async () => {
     try {
-      const body = { id: Number(id) };
+      const body = { id }; // UUID نصّي — Number() كان يحوّله NaN فيفشل القبول دائمًا
       const sel = $('#accDevice'); if (sel) body.device_id = Number(sel.value);
       if ($('#accPrice').value) body.unit_price = Number($('#accPrice').value);
       if ($('#accNote').value) body.note = $('#accNote').value;
@@ -197,7 +197,7 @@ function openReject(id) {
     <button id="rejGo" class="primary">تأكيد الرفض</button>`);
   $('#rejGo').onclick = async () => {
     try {
-      const r = await post('store-requests/reject', { id: Number(id), note: $('#rejNote').value || undefined });
+      const r = await post('store-requests/reject', { id, note: $('#rejNote').value || undefined });
       toast(r.duplicate ? 'الطلب مرفوض قبل كده' : 'اترفض الطلب');
       $('#modal').hidden = true; loadRequests();
     } catch (e) { toast(e.message); }
@@ -205,7 +205,7 @@ function openReject(id) {
 }
 
 // ── الإعدادات ──
-let settingsDomain = 'inseka.net';
+let settingsDomain = 'elos-store.com';
 async function loadSettings() {
   const s = await api('store/settings');
   settingsDomain = s.domain || settingsDomain;

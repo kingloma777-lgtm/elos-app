@@ -332,7 +332,9 @@ function registerPrintIpc(deps) {
         app.getPath('temp'),
         `elos-print-${process.pid}-${randomUUID()}.html`,
       );
-      fs.writeFileSync(tmpFile, normalized.htmlContent, 'utf-8');
+      // CSP: إيصال فيه اسم عميل/منتج — لا صور/سكربتات خارجية ولا ملفات محلية.
+      const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">';
+      fs.writeFileSync(tmpFile, csp + normalized.htmlContent, 'utf-8');
       log.info('[PRINT] Temp file written:', tmpFile, 'size:', normalized.htmlContent.length);
 
       // نافذة مخفية بلا preload وبلا nodeIntegration — مستند الطباعة

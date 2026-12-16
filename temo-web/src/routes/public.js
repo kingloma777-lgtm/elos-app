@@ -51,11 +51,7 @@ function absolute(url) {
  * يختفي بدل أن يفتح محادثة مع رقم وهمي. الرقم الحقيقي ييجي من
  * SUPPORT_WHATSAPP في البيئة، ولا يُكتب في الكود أبدًا.
  */
-const PLACEHOLDER_WA = new Set(['201000000000', '201111111111', '201234567890']);
-function supportWhatsapp() {
-  const n = config.supportWhatsapp || '';
-  return /^20\d{10}$/.test(n) && !PLACEHOLDER_WA.has(n) ? n : '';
-}
+const supportWhatsapp = () => domain.supportWhatsapp();
 
 /**
  * بيانات العلامة للصفحة: صورة المشاركة وبيانات المنظّمة.

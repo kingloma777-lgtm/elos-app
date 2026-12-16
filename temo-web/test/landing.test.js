@@ -176,8 +176,8 @@ test('content claims only shipped modules (no store, nothing "soon")', () => {
 
 test('public route: config-driven WhatsApp, JSON-LD prices, robots/sitemap, lead-thanks noindex', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'public.js'), 'utf8');
-  assert.ok(src.includes('config.supportWhatsapp'), 'number comes from config/env');
-  assert.ok(src.includes('PLACEHOLDER_WA'), 'placeholder treated as unset');
+  assert.ok(src.includes('domain.supportWhatsapp()'), 'number comes from config/env via domain');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src', 'domain.js'), 'utf8').includes('PLACEHOLDER_WA'), 'placeholder treated as unset');
   assert.ok(src.includes("'SoftwareApplication'"));
   assert.ok(src.includes('config.prices.plans[key].amount_egp'), 'JSON-LD offers from prices.json');
   assert.ok(src.includes("'/robots.txt'") && src.includes("'/sitemap.xml'"));

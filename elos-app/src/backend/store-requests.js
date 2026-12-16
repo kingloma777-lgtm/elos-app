@@ -49,6 +49,7 @@ const PUSH_BATCH = 20;
 // مهلة حجز الستور بعد القبول: 24 ساعة — ثابت منفصل عن held_invoice_ttl_minutes.
 const STORE_HOLD_MINUTES = 1440;
 const MAX_DECISION_NOTE = 200;
+const MAX_PRICE = 100_000_000; // نفس سقف سعر العرض في store.js
 const SKU_SQL = (a) => `elos_sku_key(${a}.type, ${a}.model, ${a}.storage, ${a}.ram, ${a}.condition)`;
 const IS_NEW_SQL = (a) => `LOWER(TRIM(COALESCE(${a}.condition, ''))) = 'new'`;
 // جلسة نظام لفك حجز اتعمل على طلب السحابة قالت إنه انتهى قبل القبول
@@ -119,16 +120,17 @@ class StoreRequestsBackend {
       for (const r of requests) {
         if (!r || !UUID_RE.test(String(r.id || '')) || Number(r.branch_id) !== b || !KINDS.includes(r.kind)) continue;
         const code = String(r.code || '').toUpperCase();
-        const name = String(r.customer_name || '').trim().slice(0, 60);
-        const phone = String(r.customer_phone || '').trim().slice(0, 20);
+        const clean = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
+        const name = clean(r.customer_name).slice(0, 60);
+        const phone = clean(r.customer_phone).slice(0, 20);
         const key = String(r.item_key == null ? '' : r.item_key).trim().slice(0, 200);
         if (!CODE_RE.test(code) || !name || !phone || !key) continue;
         const exp = isoOf(r.expires_at);
         const ch = ins.run({
           id: String(r.id).toLowerCase(), code, branch_id: b, kind: r.kind, item_key: key,
-          item_title: r.item_title == null ? null : String(r.item_title).slice(0, 120),
-          item_price: Number.isFinite(Number(r.item_price)) && r.item_price !== null ? Number(r.item_price) : null,
-          customer_name: name, customer_phone: phone, note: r.note == null ? null : String(r.note).slice(0, 300),
+          item_title: r.item_title == null ? null : clean(r.item_title).slice(0, 120),
+          item_price: Number.isFinite(Number(r.item_price)) && r.item_price !== null && Number(r.item_price) > 0 && Number(r.item_price) <= MAX_PRICE ? Math.round(Number(r.item_price) * 100) / 100 : null,
+          customer_name: name, customer_phone: phone, note: r.note == null ? null : clean(r.note).slice(0, 300),
           created_at: isoOf(r.created_at), expires_at: exp, now,
         }).changes;
         if (ch) { added++; continue; }
@@ -186,7 +188,7 @@ class StoreRequestsBackend {
   }
 
   /**
-   * أساس لينك المتابعة: https://<اسم اللينك>.inseka.net/r/ — null لو مفيش اسم لينك.
+   * أساس لينك المتابعة: https://<اسم اللينك>.elos-store.com/r/ — null لو مفيش اسم لينك.
    * عند الأصل اسم السيرفر (slugLocked) يكسب على الإعدادات؛ لا مزامن عندنا
    * بعد (S4) فالإعدادات بس — نفس النتيجة حين لا يعمل المزامن.
    */
@@ -227,7 +229,7 @@ class StoreRequestsBackend {
     const status = String(q.status || 'pending');
     if (status !== 'all' && !STATUSES.includes(status)) throw new StoreRequestError('validation', 'الحالة غير صحيحة (pending / accepted / rejected / expired / all)', 400);
     const pageSize = Math.min(100, Math.max(1, parseInt(q.page_size, 10) || 50));
-    const page = Math.max(1, parseInt(q.page, 10) || 1);
+    const page = Math.min(100000, Math.max(1, parseInt(q.page, 10) || 1));
     const where = ['sr.branch_id = ?'];
     const args = [myBranch(db)];
     if (status !== 'all') { where.push('sr.status = ?'); args.push(status); }
@@ -314,9 +316,9 @@ class StoreRequestsBackend {
     // السعر: اللي صاحب المحل كتبه، وإلا السعر اللي الزائر شافه في الستور، وإلا سعر البيع المسجّل
     if (p.unit_price != null && p.unit_price !== '') {
       const n = Number(p.unit_price);
-      if (!Number.isFinite(n) || n < 0) throw new StoreRequestError('validation', 'السعر غير صحيح', 400);
+      if (!Number.isFinite(n) || n < 0 || n > MAX_PRICE) throw new StoreRequestError('validation', 'السعر غير صحيح', 400);
       line.unit_price = Math.round(n * 100) / 100;
-    } else if (Number(r.item_price) > 0) {
+    } else if (Number(r.item_price) > 0 && Number(r.item_price) <= MAX_PRICE) {
       line.unit_price = Number(r.item_price);
     }
     return line;

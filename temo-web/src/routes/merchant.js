@@ -56,6 +56,15 @@ function requireMerchant(req, res, next) {
   next();
 }
 
+// سقف إعلانات دفع معلّقة لكل حساب: مرجع فريد كل مرة كان يفيض قائمة مراجعة المشغّل.
+async function pendingPaymentCapReached(accountId) {
+  const row = await db.one(
+    "SELECT COUNT(*) AS n FROM payments WHERE account_id = ? AND state = 'pending'",
+    [accountId]
+  );
+  return row && Number(row.n) >= 5;
+}
+
 function requireCsrf(req, res, next) {
   if (!req.session || !auth.checkCsrf(req, req.session)) {
     return res.status(400).render('message', {
@@ -68,9 +77,10 @@ function requireCsrf(req, res, next) {
 }
 
 function supportHref(account) {
-  if (!config.supportWhatsapp) return null;
+  const support = domain.supportWhatsapp();
+  if (!support) return null;
   const text = `أهلًا، أنا ${account.shop_name} (حساب #${account.id}). محتاج مساعدة في Temo.`;
-  return domain.waLink(config.supportWhatsapp, text);
+  return domain.waLink(support, text);
 }
 
 // A branch row from the DB carries the licence columns flat; branchState wants
@@ -519,6 +529,14 @@ router.post(
 
       });
     }
+    if (await pendingPaymentCapReached(req.account.id)) {
+      return res.status(429).render('m/renew', {
+        page: 'm', branch, state: stateOf(branch), options,
+        methods: config.prices.payment_methods, targets: config.paymentTargets,
+        currency: config.prices.currency_label_ar,
+        error: 'عندك إعلانات دفع معلّقة كتير قيد المراجعة. استنى تأكيدها أو كلّم الدعم.', form: req.body,
+      });
+    }
     const amount = domain.amountFor(plan);
     let paymentId;
     try {
@@ -686,6 +704,9 @@ router.post(
       [method, reference]
     );
     if (duplicate) return fail(409, 'رقم العملية ده مسجل بالفعل. لو ده خطأ كلّم الدعم.');
+    if (await pendingPaymentCapReached(req.account.id)) {
+      return fail(429, 'عندك إعلانات دفع معلّقة كتير قيد المراجعة. استنى تأكيدها أو كلّم الدعم.');
+    }
     const amount = domain.paymentPlanAmount(plan);
     try {
       const paymentId = await db.tx(async (conn) => {
@@ -737,7 +758,7 @@ router.get(
       page: 'm',
       account,
       support: supportHref(req.account),
-      supportNumber: config.supportWhatsapp || null,
+      supportNumber: domain.supportWhatsapp() || null,
     });
   })
 );
