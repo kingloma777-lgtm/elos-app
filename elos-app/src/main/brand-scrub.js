@@ -29,7 +29,7 @@ function supportConfig(env = process.env) {
 const PARENT_PATTERNS = [
   /ossama3abss@gmail\.com/i, /201550320914/, /01550320914/,
   /155\s?032\s?0914/, /EL OS ACCOUNTING/i, /elos-system\.com/i,
-  /support@elos\.com/i,
+  /support@elos\.com/i, /elos-store\.com/i,
 ];
 function scrubBrand(text, cfg = supportConfig()) {
   let out = String(text);
@@ -38,7 +38,8 @@ function scrubBrand(text, cfg = supportConfig()) {
   out = out
     // شعار البائع المرئي (دخول/إعداد أولي/شل) يُستبدل بأيقونة تيمو
     // وقت التقديم؛ ملف البائع على القرص لا يُلمس.
-    .replace(/(?:\.\/)?assets\/elos-icon-128\.png/g, TEMO_ICON_URL)
+    .replace(/(?:\.\/)?assets\/(?:elos-icon(?:-\d+)?\.(?:png|svg)|logo\.(?:png|ico)|icon-48\.png)/g, TEMO_ICON_URL)
+    .replace(/elos-store\.com/gi, 'inseka.net')
     .replace(/https:\/\/wa\.me\/201550320914/g, waLink)
     .replace(/mailto:ossama3abss@gmail\.com/gi, mailLink)
     .replace(/ossama3abss@gmail\.com/gi, cfg.email || '—')

@@ -657,5 +657,5 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١٠ (استعادة كلمة المرور بكود بريدي عبر inseka.net) = 849.
   // + ٨ (ربط الموبايل /mobile-link/*) = 857.
   // + ٤ (مزامنة الفروع branch-sync/* عبر الهب) = 861.
-  assert.strictEqual(count, 861, `عدد الاختبارات تغيّر: ${count}`);
+  assert.strictEqual(count, 864, `عدد الاختبارات تغيّر: ${count}`);
 });
