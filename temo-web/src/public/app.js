@@ -7,6 +7,29 @@ document.addEventListener('click', function (event) {
     window.print();
     return;
   }
+  var copyBtn = event.target.closest('[data-copy-target]');
+  if (copyBtn) {
+    event.preventDefault();
+    var field = document.getElementById(copyBtn.getAttribute('data-copy-target'));
+    if (!field) return;
+    var done = function () {
+      var card = copyBtn.closest('.licence-key-card');
+      var status = card && card.querySelector('.copy-status');
+      if (status) status.textContent = 'اتنسخ ✓';
+      copyBtn.textContent = 'اتنسخ ✓';
+    };
+    var fallback = function () {
+      field.focus();
+      field.select();
+      try { document.execCommand('copy'); done(); } catch (e) { /* field stays selected */ }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(field.value).then(done, fallback);
+    } else {
+      fallback();
+    }
+    return;
+  }
   var toTop = event.target.closest('[data-to-top]');
   if (toTop) {
     event.preventDefault();

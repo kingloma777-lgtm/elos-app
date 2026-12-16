@@ -1539,3 +1539,69 @@ tbody tr[hidden] { display: none; }
   .table-tools, .table-pager, .panel-foot, .skip-link, .attention { display: none !important; }
   tbody tr[hidden] { display: table-row; }
 }
+
+/* Licence handover: the key is the product being delivered, so it is the
+   biggest, clearest thing on the page — never a line inside a flash note. */
+.licence-handover {
+  border: 2px solid var(--gold, #d7a13c);
+  border-radius: 16px;
+  padding: 1.1rem;
+  margin: 1rem 0;
+  background: var(--surface, #fffdf7);
+}
+.licence-handover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.licence-handover-head h2 { margin: 0 0 .3rem; }
+.licence-handover-head p { margin: 0; }
+.licence-key-card {
+  border: 1px solid var(--border, #e5ddcb);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-top: 1rem;
+  background: #fff;
+}
+.licence-key-meta {
+  display: flex;
+  gap: .8rem;
+  flex-wrap: wrap;
+  margin-bottom: .7rem;
+}
+.licence-key-row {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.licence-key-value {
+  flex: 1 1 22rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-align: center;
+  padding: .8rem;
+  border: 2px dashed var(--gold, #d7a13c);
+  border-radius: 10px;
+  background: #fffaf0;
+}
+.licence-share-text {
+  width: 100%;
+  margin-top: .35rem;
+  line-height: 1.7;
+}
+.licence-handover-note { margin: .9rem 0 0; }
+.copy-status { font-weight: 700; }
+.check-row {
+  display: flex;
+  gap: .5rem;
+  align-items: flex-start;
+  margin-top: 1rem;
+}
+@media print {
+  .sidebar, .page-head .actions, .licence-handover .btn { display: none !important; }
+  .licence-handover { border-color: #000; }
+}

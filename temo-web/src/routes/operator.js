@@ -926,6 +926,44 @@ async function loadAccountPage(accountId, extra = {}) {
   };
 }
 
+// One obvious handover card for every key the operator has just issued,
+// revealed or regenerated. The key is never put in a URL or a flash message.
+function keyCard({ account, branchName, licence }) {
+  const planLabel = config.prices.plans[licence.plan]
+    ? config.prices.plans[licence.plan].label_ar
+    : licence.plan;
+  return {
+    licence_id: licence.id,
+    branch_id: licence.branch_id,
+    branch_name: branchName,
+    plan: licence.plan,
+    plan_label: planLabel,
+    expires_at: licence.expires_at,
+    licence_key: licence.licence_key,
+    share_text: domain.licenceShareText({
+      shopName: account.shop_name,
+      branchName,
+      planLabel,
+      expiresAt: licence.expires_at,
+      licenceKey: licence.licence_key,
+    }),
+    whatsapp_href: domain.waLink(account.whatsapp, domain.licenceShareText({
+      shopName: account.shop_name,
+      branchName,
+      planLabel,
+      expiresAt: licence.expires_at,
+      licenceKey: licence.licence_key,
+    })),
+  };
+}
+
+function parseDurationDays(raw, plan) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const days = Number(raw);
+  if (plan === 'lifetime' || !Number.isInteger(days) || days < 1 || days > 3650) return undefined;
+  return days;
+}
+
 // ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
@@ -1030,6 +1068,9 @@ router.post(
     const governorate = String(req.body.governorate || '').trim().slice(0, 64) || null;
     const plan = String(req.body.plan || 'trial');
     const branchName = String(req.body.branch_name || 'الفرع الرئيسي').trim().slice(0, 160);
+    const branchCount = req.body.branch_count === undefined || req.body.branch_count === ''
+      ? 1 : Number(req.body.branch_count);
+    const durationDays = parseDurationDays(req.body.duration_days, plan);
 
     if (shopName.length < 2 || ownerName.length < 2 || !whatsapp) {
       return res.status(422).render('op/new-account', {
@@ -1055,6 +1096,19 @@ router.post(
         governorates: content.governorates,
         prices: config.prices,
         error: 'الخطة غير معروفة.',
+        form: req.body,
+      });
+    }
+
+    if (!Number.isInteger(branchCount) || branchCount < 1 || branchCount > 20 ||
+        (plan === 'trial' && branchCount !== 1) || durationDays === undefined) {
+      return res.status(422).render('op/new-account', {
+        page: 'op',
+        governorates: content.governorates,
+        prices: config.prices,
+        error: plan === 'trial' && branchCount !== 1
+          ? 'التجربة لفرع واحد بس. اختار سنوي أو مدى الحياة لعدة فروع.'
+          : 'عدد الفروع من ١ ل٢٠، والمدة المخصصة من يوم ل٣٦٥٠ يوم (ومش للمدى الحياة).',
         form: req.body,
       });
     }
@@ -1090,39 +1144,42 @@ router.post(
         [shopName, ownerName, whatsapp, ownerEmail, governorate, plan, 'active', new Date()]
       );
       const accountId = acc.insertId;
-      const [br] = await conn.query(
-        'INSERT INTO branches (account_id, name, pairing_code, is_hq, created_at) VALUES (?,?,?,?,?)',
-        [accountId, branchName, domain.newPairingCode(), 1, new Date()]
-      );
-      const licence = await domain.issueLicence(conn, {
-        branchId: br.insertId,
-        plan,
-        actor: req.operator.id,
-      });
-      await conn.query('UPDATE branches SET licence_id = ? WHERE id = ?', [
-        licence.id,
-        br.insertId,
-      ]);
+      const issued = [];
+      for (let i = 0; i < branchCount; i += 1) {
+        const name = i === 0 ? branchName : branchName + ' ' + (i + 1);
+        const [br] = await conn.query(
+          'INSERT INTO branches (account_id, name, pairing_code, is_hq, created_at) VALUES (?,?,?,?,?)',
+          [accountId, name, domain.newPairingCode(), i === 0 ? 1 : 0, new Date()]
+        );
+        const licence = await domain.issueLicence(conn, {
+          branchId: br.insertId,
+          plan,
+          actor: req.operator.id,
+          durationDays,
+        });
+        issued.push({ branchName: name, licence });
+        await audit.record(conn, {
+          actor_type: 'operator',
+          actor_id: req.operator.id,
+          account_id: accountId,
+          action: 'licence.issued',
+          detail: {
+            licence_id: licence.id,
+            branch_id: br.insertId,
+            plan,
+            duration_days: durationDays,
+            expires_at: domain.iso(licence.expires_at),
+          },
+        });
+      }
       await audit.record(conn, {
         actor_type: 'operator',
         actor_id: req.operator.id,
         account_id: accountId,
         action: 'account.created',
-        detail: { shop_name: shopName, whatsapp, owner_email_set: Boolean(ownerEmail), plan, branch_id: br.insertId },
+        detail: { shop_name: shopName, whatsapp, owner_email_set: Boolean(ownerEmail), plan, branch_count: branchCount },
       });
-      await audit.record(conn, {
-        actor_type: 'operator',
-        actor_id: req.operator.id,
-        account_id: accountId,
-        action: 'licence.issued',
-        detail: {
-          licence_id: licence.id,
-          branch_id: br.insertId,
-          plan,
-          expires_at: domain.iso(licence.expires_at),
-        },
-      });
-      return { accountId, licence };
+      return { accountId, issued };
       });
     } catch (err) {
       if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
@@ -1137,10 +1194,13 @@ router.post(
     // Never put the licence key in a URL (logs, history, Referer): render
     // the account page directly, like the merchant-code issuance does.
     const page = await loadAccountPage(created.accountId, {
-      issuedKey: created.licence.licence_key,
+      issuedKeys: created.issued.map((x) => keyCard({
+        account: { shop_name: shopName, whatsapp },
+        branchName: x.branchName,
+        licence: x.licence,
+      })),
       issuedCode: null,
-      flash: null,
-
+      flash: 'اتعمل الحساب واتصدر ' + created.issued.length + ' مفتاح ترخيص. انسخ المفتاح أو ابعته للعميل من البطاقة اللي تحت.',
     });
     res.render('op/account', { page: 'op', ...page });
   })
@@ -1151,7 +1211,7 @@ router.get(
   requireOperator,
   ah(async (req, res, next) => {
     const page = await loadAccountPage(Number(req.params.id), {
-      issuedKey: null,
+      issuedKeys: [],
       issuedCode: null,
       flash: req.query.flash || null,
     });
@@ -1199,22 +1259,31 @@ router.post(
   ah(async (req, res, next) => {
     const branchId = Number(req.params.id);
     const branch = await db.one(
-      'SELECT b.id, b.account_id, b.name, l.id AS licence_id FROM branches b LEFT JOIN licences l ON l.branch_id = b.id WHERE b.id = ?',
+      `SELECT b.id, b.account_id, b.name, a.shop_name, a.whatsapp, l.id AS licence_id
+         FROM branches b JOIN accounts a ON a.id = b.account_id
+         LEFT JOIN licences l ON l.branch_id = b.id WHERE b.id = ?`,
       [branchId]
     );
     if (!branch) return next();
     if (branch.licence_id) {
       return res.redirect(
-        '/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('الفرع عنده ترخيص بالفعل — استخدم «تمديد».')
+        '/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('الفرع عنده ترخيص بالفعل — اعرض مفتاحه أو مدّده من نفس الصفحة.')
       );
     }
     const plan = String(req.body.plan || 'annual');
-    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan) || plan === 'trial') return next();
-    await db.tx(async (conn) => {
-      const licence = await domain.issueLicence(conn, {
+    const durationDays = parseDurationDays(req.body.duration_days, plan);
+    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan) || durationDays === undefined) {
+      return res.redirect('/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('الخطة أو المدة غير صحيحة.'));
+    }
+    if (plan === 'trial') {
+      return res.redirect('/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('التجربة لفرع واحد عند إنشاء الحساب. للفرع الإضافي اختار سنوي أو مدى الحياة.'));
+    }
+    const licence = await db.tx(async (conn) => {
+      const issued = await domain.issueLicence(conn, {
         branchId,
         plan,
         actor: req.operator.id,
+        durationDays,
       });
       await audit.record(conn, {
         actor_type: 'operator',
@@ -1222,14 +1291,219 @@ router.post(
         account_id: branch.account_id,
         action: 'licence.issued',
         detail: {
-          licence_id: licence.id,
+          licence_id: issued.id,
           branch_id: branchId,
           plan,
-          expires_at: domain.iso(licence.expires_at),
+          duration_days: durationDays,
+          expires_at: domain.iso(issued.expires_at),
         },
       });
+      return issued;
     });
-    res.redirect('/op/accounts/' + branch.account_id);
+    const page = await loadAccountPage(branch.account_id, {
+      issuedKeys: [keyCard({ account: branch, branchName: branch.name, licence })],
+      issuedCode: null,
+      flash: 'اتصدر مفتاح ترخيص جديد. انسخه أو ابعته للعميل من البطاقة اللي تحت.',
+    });
+    res.render('op/account', { page: 'op', ...page });
+  })
+);
+
+// Dedicated, obvious issuance flow. The licences list and every dashboard
+// entry point land here; the operator never has to guess that creating an
+// account is also how a key is issued.
+router.get(
+  '/licences/issue',
+  requireOwner,
+  ah(async (req, res) => {
+    const accounts = await db.all(
+      'SELECT id, shop_name, owner_name, whatsapp, plan, status FROM accounts ORDER BY id DESC LIMIT 500'
+    );
+    const unlicensedBranches = await db.all(
+      `SELECT b.id, b.name, b.account_id, a.shop_name
+         FROM branches b JOIN accounts a ON a.id = b.account_id
+         LEFT JOIN licences l ON l.branch_id = b.id
+        WHERE l.id IS NULL ORDER BY a.id DESC, b.id ASC LIMIT 500`
+    );
+    res.render('op/issue-licence', {
+      page: 'op', accounts, unlicensedBranches, prices: config.prices,
+      error: null, form: {},
+    });
+  })
+);
+
+router.post(
+  '/licences/issue',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    const mode = String(req.body.mode || 'new_branch');
+    const plan = String(req.body.plan || 'annual');
+    const durationDays = parseDurationDays(req.body.duration_days, plan);
+    const renderError = async (error) => {
+      const accounts = await db.all(
+        'SELECT id, shop_name, owner_name, whatsapp, plan, status FROM accounts ORDER BY id DESC LIMIT 500'
+      );
+      const unlicensedBranches = await db.all(
+        `SELECT b.id, b.name, b.account_id, a.shop_name
+           FROM branches b JOIN accounts a ON a.id = b.account_id
+           LEFT JOIN licences l ON l.branch_id = b.id
+          WHERE l.id IS NULL ORDER BY a.id DESC, b.id ASC LIMIT 500`
+      );
+      return res.status(422).render('op/issue-licence', {
+        page: 'op', accounts, unlicensedBranches, prices: config.prices, error, form: req.body,
+      });
+    };
+    if (!Object.prototype.hasOwnProperty.call(config.prices.plans, plan) || plan === 'trial' || durationDays === undefined) {
+      return renderError('اختار سنوي أو مدى الحياة، ومدة صحيحة لو كتبت مدة مخصصة. التجربة بتتصدر عند إنشاء حساب جديد.');
+    }
+
+    let account;
+    let branchName;
+    let branchId;
+    if (mode === 'existing_branch') {
+      branchId = Number(req.body.branch_id);
+      const branch = await db.one(
+        `SELECT b.id, b.name, b.account_id, a.shop_name, a.whatsapp, l.id AS licence_id
+           FROM branches b JOIN accounts a ON a.id = b.account_id
+           LEFT JOIN licences l ON l.branch_id = b.id WHERE b.id = ?`,
+        [branchId]
+      );
+      if (!branch) return renderError('اختار فرع موجود من القائمة.');
+      if (branch.licence_id) return renderError('الفرع ده عنده ترخيص بالفعل. افتح حسابه لعرض المفتاح أو تمديده.');
+      account = branch;
+      branchName = branch.name;
+    } else if (mode === 'new_branch') {
+      const accountId = Number(req.body.account_id);
+      branchName = String(req.body.branch_name || '').trim().slice(0, 160);
+      account = await db.one('SELECT id, shop_name, whatsapp FROM accounts WHERE id = ?', [accountId]);
+      if (!account) return renderError('اختار عميل موجود من القائمة، أو اعمل عميل جديد.');
+      if (branchName.length < 2) return renderError('اكتب اسم الفرع الجديد.');
+      account = { ...account, account_id: account.id };
+    } else {
+      return renderError('طريقة إصدار غير معروفة.');
+    }
+
+    const licence = await db.tx(async (conn) => {
+      if (mode === 'new_branch') {
+        const [br] = await conn.query(
+          'INSERT INTO branches (account_id, name, pairing_code, is_hq, created_at) VALUES (?,?,?,?,?)',
+          [account.account_id, branchName, domain.newPairingCode(), 0, new Date()]
+        );
+        branchId = br.insertId;
+        await audit.record(conn, {
+          actor_type: 'operator', actor_id: req.operator.id, account_id: account.account_id,
+          action: 'branch.created', detail: { branch_id: branchId, name: branchName },
+        });
+      }
+      const issued = await domain.issueLicence(conn, {
+        branchId, plan, actor: req.operator.id, durationDays,
+      });
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: account.account_id,
+        action: 'licence.issued',
+        detail: {
+          licence_id: issued.id, branch_id: branchId, plan,
+          duration_days: durationDays, expires_at: domain.iso(issued.expires_at),
+        },
+      });
+      return issued;
+    });
+    const page = await loadAccountPage(account.account_id, {
+      issuedKeys: [keyCard({ account, branchName, licence })],
+      issuedCode: null,
+      flash: 'اتصدر مفتاح الترخيص. انسخه أو ابعته للعميل من البطاقة اللي تحت.',
+    });
+    res.render('op/account', { page: 'op', ...page });
+  })
+);
+
+// Reveal an existing key to the owner on demand (POST + CSRF + audit; never
+// in a URL, never to the support role). Keys are stored recoverably because
+// the operator must be able to hand the same key to the client again.
+router.post(
+  '/licences/:id(\\d+)/reveal',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const licence = await db.one(
+      `SELECT l.*, b.account_id, b.name AS branch_name, a.shop_name, a.whatsapp
+         FROM licences l JOIN branches b ON b.id = l.branch_id
+         JOIN accounts a ON a.id = b.account_id WHERE l.id = ?`,
+      [Number(req.params.id)]
+    );
+    if (!licence) return next();
+    await db.tx(async (conn) => {
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: licence.account_id,
+        action: 'licence.key_revealed',
+        detail: { licence_id: licence.id, branch_id: licence.branch_id },
+      });
+    });
+    const page = await loadAccountPage(licence.account_id, {
+      issuedKeys: [keyCard({ account: licence, branchName: licence.branch_name, licence })],
+      issuedCode: null,
+      flash: 'ده مفتاح الترخيص الحالي. انسخه أو ابعته للعميل من البطاقة اللي تحت.',
+    });
+    res.render('op/account', { page: 'op', ...page });
+  })
+);
+
+// Regenerate: old key dies immediately, device binding clears, new key is
+// shown once in the same handover card (and can be revealed again by owner).
+router.get(
+  '/licences/:id(\\d+)/regenerate',
+  requireOwner,
+  ah(async (req, res, next) => {
+    const licence = await db.one(
+      `SELECT l.*, b.account_id, b.name AS branch_name, a.shop_name
+         FROM licences l JOIN branches b ON b.id = l.branch_id
+         JOIN accounts a ON a.id = b.account_id WHERE l.id = ?`,
+      [Number(req.params.id)]
+    );
+    if (!licence) return next();
+    res.render('op/regenerate-licence', { page: 'op', licence, error: null, reason: '' });
+  })
+);
+
+router.post(
+  '/licences/:id(\\d+)/regenerate',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const licence = await db.one(
+      `SELECT l.*, b.account_id, b.name AS branch_name, a.shop_name, a.whatsapp
+         FROM licences l JOIN branches b ON b.id = l.branch_id
+         JOIN accounts a ON a.id = b.account_id WHERE l.id = ?`,
+      [Number(req.params.id)]
+    );
+    if (!licence) return next();
+    const reason = String(req.body.reason || '').trim();
+    if (req.body.confirm !== 'yes' || reason.length < 5) {
+      return res.status(422).render('op/regenerate-licence', {
+        page: 'op', licence, error: 'لازم تأكيد الإجراء وكتابة سبب واضح (٥ حروف على الأقل).', reason,
+      });
+    }
+    const newKey = await db.tx(async (conn) => {
+      const key = await domain.regenerateLicenceKey(conn, licence);
+      await audit.record(conn, {
+        actor_type: 'operator', actor_id: req.operator.id, account_id: licence.account_id,
+        action: 'licence.key_regenerated',
+        detail: {
+          licence_id: licence.id, branch_id: licence.branch_id,
+          old_key_suffix: String(licence.licence_key).slice(-9),
+        },
+        reason,
+      });
+      return key;
+    });
+    const updated = { ...licence, licence_key: newKey, device_fingerprint: null, activated_at: null };
+    const page = await loadAccountPage(licence.account_id, {
+      issuedKeys: [keyCard({ account: licence, branchName: licence.branch_name, licence: updated })],
+      issuedCode: null,
+      flash: 'اتولّد مفتاح جديد والمفتاح القديم وقف فورًا. ابعت الجديد للعميل من البطاقة اللي تحت.',
+    });
+    res.render('op/account', { page: 'op', ...page });
   })
 );
 
@@ -1747,7 +2021,7 @@ router.post(
     });
 
     const page = await loadAccountPage(accountId, {
-      issuedKey: null,
+      issuedKeys: [],
       issuedCode: code,
       flash: null,
     });
@@ -2026,6 +2300,19 @@ router.post(
     if (!whatsapp) {
       return res.redirect(withFlash('/op/leads', 'رقم الواتساب في الطلب مش صالح للتحويل.'));
     }
+    if (!Number.isInteger(branchCount) || branchCount < 1 || branchCount > 20 ||
+        (plan === 'trial' && branchCount !== 1) || durationDays === undefined) {
+      return res.status(422).render('op/new-account', {
+        page: 'op',
+        governorates: content.governorates,
+        prices: config.prices,
+        error: plan === 'trial' && branchCount !== 1
+          ? 'التجربة لفرع واحد بس. اختار سنوي أو مدى الحياة لعدة فروع.'
+          : 'عدد الفروع من ١ ل٢٠، والمدة المخصصة من يوم ل٣٦٥٠ يوم (ومش للمدى الحياة).',
+        form: req.body,
+      });
+    }
+
     const existing = await db.one('SELECT id FROM accounts WHERE whatsapp = ?', [whatsapp]);
     if (existing) {
       await db.tx(async (conn) => {
@@ -2073,9 +2360,13 @@ router.post(
       throw err;
     }
     const page = await loadAccountPage(created.accountId, {
-      issuedKey: created.licence.licence_key,
+      issuedKeys: [keyCard({
+        account: { shop_name: lead.shop_name, whatsapp },
+        branchName: 'الفرع الرئيسي',
+        licence: created.licence,
+      })],
       issuedCode: null,
-      flash: 'اتحوّل الطلب لحساب. ابعت مفتاح الترخيص للتاجر.',
+      flash: 'اتحوّل الطلب لحساب واتصدر مفتاح الترخيص. انسخه أو ابعته للعميل من البطاقة اللي تحت.',
     });
     res.render('op/account', { page: 'op', ...page });
   })
@@ -2167,9 +2458,13 @@ router.get(
     const state = String(req.query.state || '').trim();
     const plan = String(req.query.plan || '').trim();
     const expiring = String(req.query.expiring || '').trim();
-    const { where, params } = domain.buildLicenceFilter({ state, plan, expiringDays: expiring });
+    const search = String(req.query.q || '').trim().slice(0, 120);
+    const { where, params } = domain.buildLicenceFilter({ state, plan, expiringDays: expiring, search });
     const whereSql = where.length ? ' WHERE ' + where.join(' AND ') : '';
-    const totalRow = await db.one('SELECT COUNT(*) AS n FROM licences l' + whereSql, params);
+    const totalRow = await db.one(
+      'SELECT COUNT(*) AS n FROM licences l JOIN branches b ON b.id = l.branch_id JOIN accounts a ON a.id = b.account_id' + whereSql,
+      params
+    );
     const pg = domain.pagination({ page: req.query.page, perPage: req.query.per, total: totalRow ? totalRow.n : 0 });
     const licences = await db.all(
       `SELECT l.id, l.plan, l.status, l.started_at, l.expires_at, l.activated_at,
@@ -2188,7 +2483,7 @@ router.get(
          FROM licences`
     );
     res.render('op/licences', {
-      page: 'op', licences, state, plan, expiring, pg, counts,
+      page: 'op', licences, state, plan, expiring, search, pg, counts,
       daysLeft: domain.daysLeft, flash: req.query.flash || null,
     });
   })

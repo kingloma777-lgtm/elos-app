@@ -15,12 +15,14 @@
       <%= counts.blocked || 0 %> موقوف/ملغي
     </div>
   </div>
+  <% if (operator.role === 'owner') { %><a class="btn" href="/op/licences/issue">إصدار مفتاح ترخيص</a><% } %>
 </div>
 
 <% if (locals.flash) { %><div class="alert alert-ok"><%= flash %></div><% } %>
 
 <div class="toolbar">
   <form method="get" action="/op/licences">
+    <input type="search" name="q" value="<%= search %>" placeholder="اسم المحل أو الواتساب أو الفرع أو آخر حروف المفتاح" />
     <select name="plan">
       <option value="">كل الخطط</option>
       <option value="trial" <%= plan === 'trial' ? 'selected' : '' %>>تجربة</option>
@@ -41,7 +43,7 @@
       <option value="90" <%= expiring === '90' ? 'selected' : '' %>>خلال ٩٠ يوم</option>
     </select>
     <button class="btn btn-sm btn-ghost" type="submit">بحث</button>
-    <% if (plan || state || expiring) { %><a class="btn btn-sm btn-ghost" href="/op/licences">مسح</a><% } %>
+    <% if (search || plan || state || expiring) { %><a class="btn btn-sm btn-ghost" href="/op/licences">مسح</a><% } %>
   </form>
 </div>
 
@@ -68,7 +70,17 @@
           <% } %>
         </td>
         <td><% if (l.device_fingerprint) { %><span class="mono"><%= l.device_fingerprint.slice(0, 12) %>…</span><div class="muted"><%= helpers.dateOnly(l.activated_at) %></div><% } else { %><span class="text-soft">مش مفعّل</span><% } %></td>
-        <td><a class="btn btn-sm btn-ghost" href="/op/accounts/<%= l.account_id %>">فتح الحساب</a></td>
+        <td>
+          <div class="actions">
+            <% if (operator.role === 'owner') { %>
+            <form method="post" action="/op/licences/<%= l.id %>/reveal">
+              <input type="hidden" name="_csrf" value="<%= csrf %>" />
+              <button class="btn btn-sm" type="submit">عرض / نسخ المفتاح</button>
+            </form>
+            <% } %>
+            <a class="btn btn-sm btn-ghost" href="/op/accounts/<%= l.account_id %>">فتح الحساب</a>
+          </div>
+        </td>
       </tr>
       <% }); %>
       <% if (!licences.length) { %><tr><td colspan="7" class="text-soft">مفيش تراخيص مطابقة.</td></tr><% } %>
@@ -78,7 +90,7 @@
 
 <% if (pg.pages > 1) { %>
 <nav class="pagination" aria-label="الصفحات">
-  <% const qs = function (page) { const u = new URLSearchParams(); if (plan) u.set('plan', plan); if (state) u.set('state', state); if (expiring) u.set('expiring', expiring); u.set('page', page); return '/op/licences?' + u.toString(); }; %>
+  <% const qs = function (page) { const u = new URLSearchParams(); if (search) u.set('q', search); if (plan) u.set('plan', plan); if (state) u.set('state', state); if (expiring) u.set('expiring', expiring); u.set('page', page); return '/op/licences?' + u.toString(); }; %>
   <% if (pg.page > 1) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page - 1) %>">السابق</a><% } %>
   <span>صفحة <%= pg.page %> من <%= pg.pages %> (<%= pg.total %>)</span>
   <% if (pg.page < pg.pages) { %><a class="btn btn-sm btn-ghost" href="<%= qs(pg.page + 1) %>">التالي</a><% } %>

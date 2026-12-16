@@ -1,0 +1,100 @@
+<%- include('../partials/panel-head', {
+  title: 'إصدار مفتاح ترخيص',
+  homeHref: '/op',
+  logoutHref: '/op/logout',
+  who: operator.username + ' · ' + operator.role
+}) %>
+
+<div class="page-head">
+  <div>
+    <h1>إصدار مفتاح ترخيص</h1>
+    <div class="sub">اختار العميل والفرع والخطة، وبعد الإصدار هيظهر المفتاح كبير مع نسخ وإرسال واتساب وطباعة.</div>
+  </div>
+  <a class="btn btn-ghost" href="/op/licences">كل التراخيص</a>
+</div>
+
+<% if (locals.error) { %><div class="alert alert-error"><%= error %></div><% } %>
+
+<section class="section-card licence-issue-choice">
+  <h2><span>عميل جديد؟</span></h2>
+  <p>اعمل حساب المحل وعدد الفروع والخطة في خطوة واحدة، وهيتصدر مفتاح لكل فرع.</p>
+  <a class="btn" href="/op/accounts/new">إنشاء عميل وإصدار مفاتيحه</a>
+</section>
+
+<form class="section-card" method="post" action="/op/licences/issue">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <h2><span>عميل موجود — فرع جديد</span></h2>
+  <input type="hidden" name="mode" value="new_branch" />
+  <div class="grid grid-2">
+    <div class="field">
+      <label for="issue-account">العميل</label>
+      <select id="issue-account" name="account_id" required>
+        <option value="">اختار العميل…</option>
+        <% accounts.forEach(function (a) { %>
+        <option value="<%= a.id %>" <%= String(form.account_id || '') === String(a.id) ? 'selected' : '' %>>
+          #<%= a.id %> — <%= a.shop_name %> (<%= a.whatsapp %>)
+        </option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="issue-branch-name">اسم الفرع الجديد</label>
+      <input id="issue-branch-name" name="branch_name" required maxlength="160"
+        value="<%= form.branch_name || '' %>" placeholder="مثال: فرع مدينة نصر" />
+    </div>
+    <div class="field">
+      <label for="issue-plan">الخطة</label>
+      <select id="issue-plan" name="plan">
+        <option value="annual" <%= form.plan !== 'lifetime' ? 'selected' : '' %>>سنوي — <%= prices.plans.annual.amount_egp %> ج.م لكل فرع</option>
+        <option value="lifetime" <%= form.plan === 'lifetime' ? 'selected' : '' %>>مدى الحياة — <%= prices.plans.lifetime.amount_egp %> ج.م لكل فرع</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="issue-duration">مدة مخصصة بالأيام (اختياري)</label>
+      <input id="issue-duration" name="duration_days" type="number" min="1" max="3650"
+        value="<%= form.duration_days || '' %>" placeholder="سيبها فاضية لمدة الخطة" />
+      <span class="hint">للسنوي فقط. الفاضي يعني ٣٦٥ يوم.</span>
+    </div>
+  </div>
+  <button class="btn mt-12" type="submit">إصدار مفتاح الترخيص</button>
+</form>
+
+<% if (unlicensedBranches.length) { %>
+<form class="section-card" method="post" action="/op/licences/issue">
+  <input type="hidden" name="_csrf" value="<%= csrf %>" />
+  <h2><span>فرع موجود من غير ترخيص</span></h2>
+  <input type="hidden" name="mode" value="existing_branch" />
+  <div class="grid grid-2">
+    <div class="field">
+      <label for="issue-existing-branch">المحل / الفرع</label>
+      <select id="issue-existing-branch" name="branch_id" required>
+        <option value="">اختار الفرع…</option>
+        <% unlicensedBranches.forEach(function (b) { %>
+        <option value="<%= b.id %>"><%= b.shop_name %> — <%= b.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="issue-existing-plan">الخطة</label>
+      <select id="issue-existing-plan" name="plan">
+        <option value="annual">سنوي</option>
+        <option value="lifetime">مدى الحياة</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="issue-existing-duration">مدة مخصصة بالأيام (اختياري)</label>
+      <input id="issue-existing-duration" name="duration_days" type="number" min="1" max="3650"
+        placeholder="سيبها فاضية لمدة الخطة" />
+    </div>
+  </div>
+  <button class="btn mt-12" type="submit">إصدار مفتاح الترخيص</button>
+</form>
+<% } %>
+
+<section class="section-card">
+  <h2><span>عايز مفتاح عميل موجود أصلًا؟</span></h2>
+  <p>ابحث باسم المحل أو الواتساب أو آخر حروف المفتاح، افتح الحساب، واضغط «عرض / نسخ المفتاح» جنب الفرع.</p>
+  <a class="btn btn-ghost" href="/op/licences">البحث في التراخيص</a>
+</section>
+
+<%- include('../partials/panel-foot') %>

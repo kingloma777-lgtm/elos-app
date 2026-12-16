@@ -1,0 +1,36 @@
+<% if (locals.issuedKeys && issuedKeys.length) { %>
+<section class="licence-handover" aria-label="مفاتيح الترخيص الجاهزة للتسليم">
+  <div class="licence-handover-head">
+    <div>
+      <h2>مفتاح الترخيص جاهز — ادّيه للعميل</h2>
+      <p>انسخ المفتاح، أو ابعته واتساب، أو اطبع الصفحة. العميل يلصقه في شاشة تفعيل برنامج تيمو.</p>
+    </div>
+    <button class="btn btn-ghost" type="button" data-print>طباعة</button>
+  </div>
+  <% issuedKeys.forEach(function (k, i) { %>
+  <article class="licence-key-card">
+    <div class="licence-key-meta">
+      <strong><%= k.branch_name %></strong>
+      <span><%= k.plan_label %></span>
+      <span><%= k.expires_at ? 'ينتهي ' + helpers.dateOnly(k.expires_at) : 'مدى الحياة' %></span>
+    </div>
+    <label for="licence-key-<%= k.licence_id %>">مفتاح الترخيص</label>
+    <div class="licence-key-row">
+      <input id="licence-key-<%= k.licence_id %>" class="licence-key-value mono" dir="ltr"
+        readonly value="<%= k.licence_key %>" aria-label="مفتاح ترخيص <%= k.branch_name %>" />
+      <button class="btn" type="button" data-copy-target="licence-key-<%= k.licence_id %>">نسخ المفتاح</button>
+    </div>
+    <label for="licence-share-<%= k.licence_id %>">نص جاهز للإرسال للعميل</label>
+    <textarea id="licence-share-<%= k.licence_id %>" class="licence-share-text" rows="6" readonly><%= k.share_text %></textarea>
+    <div class="actions mt-12">
+      <button class="btn btn-ghost" type="button" data-copy-target="licence-share-<%= k.licence_id %>">نسخ النص كامل</button>
+      <% if (k.whatsapp_href) { %>
+      <a class="btn" href="<%= k.whatsapp_href %>" target="_blank" rel="noopener">إرسال واتساب للعميل</a>
+      <% } %>
+      <span class="copy-status" role="status" aria-live="polite"></span>
+    </div>
+  </article>
+  <% }); %>
+  <p class="licence-handover-note">المفتاح بيتربط بأول جهاز يفعّله. لو ضاع من العميل، ارجع لصفحة الحساب واضغط «عرض / نسخ المفتاح». لو اتسرب، استخدم «توليد مفتاح جديد» والمفتاح القديم هيقف فورًا.</p>
+</section>
+<% } %>

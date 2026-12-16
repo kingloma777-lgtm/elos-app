@@ -26,7 +26,8 @@ const op = [
   { href: '/op/password-resets', label: 'استرجاع كلمة السر', group: 'العملاء', icon: 'shield', hint: 'طلبات أكواد استرجاع كلمة سر البرنامج وحالة إرسالها بالبريد' },
 
   { href: '/op/payments', label: 'الدفعات', group: 'المال والتراخيص', icon: 'register', hint: 'مراجعة وتأكيد دفعات التجديد والاشتراك' },
-  { href: '/op/licences', label: 'التراخيص', group: 'المال والتراخيص', icon: 'shield', hint: 'التراخيص السارية والتجارب واللي قربت تنتهي' },
+  { href: '/op/licences/issue', label: 'إصدار مفتاح ترخيص', group: 'المال والتراخيص', icon: 'shield', hint: 'إصدار مفتاح لعميل جديد أو موجود ونسخه أو إرساله واتساب' },
+  { href: '/op/licences', label: 'التراخيص', group: 'المال والتراخيص', icon: 'shield', hint: 'البحث في التراخيص وعرض المفتاح وحالته وانتهائه وجهازه' },
 
   { href: '/op/content', label: 'صفحة الموقع', group: 'الموقع والمنتج', icon: 'register', hint: 'تحرير محتوى الصفحة التسويقية والأسعار المعروضة' },
   { href: '/op/releases', label: 'نسخ البرنامج', group: 'الموقع والمنتج', icon: 'box', hint: 'إصدارات برنامج تيمو المنشورة للتحميل' },
