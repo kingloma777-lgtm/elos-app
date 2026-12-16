@@ -62,7 +62,7 @@ const EXCLUDE_COLUMNS = Object.freeze({
  * `settings` جدول مفتاح/قيمة، فالحجب بالاسم لا بالعمود. نفس المنطق الذي
  * يستخدمه الأصل في `SENSITIVE_SETTING_KEYS` لقراءة الإعدادات.
  */
-const SENSITIVE_KEY_RE = /(password|passwd|secret|token|api[_-]?key|private[_-]?key|credential)/i;
+const SENSITIVE_KEY_RE = /(password|passwd|secret|token|api[_-]?key|private[_-]?key|credential|mobile_link_invites|_hash$)/i;
 
 /**
  * أعمدة `NOT NULL` لا يجوز نقل قيمتها: تُحجب، ويُكتب مكانها **قيمة مستحيلة**

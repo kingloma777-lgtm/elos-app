@@ -57,6 +57,10 @@ function scrubBrand(text, cfg = supportConfig()) {
       cfg.hours ? `مواعيد الدعم: ${cfg.hours}` : '')
     .replace(/مواعيد الدعم: كل يوم من 12 مساءً إلى 12 صباحاً عدا الجمعة والإجازات[^<]*/g,
       cfg.hours ? `مواعيد الدعم: ${cfg.hours}` : '')
+    // طلبات ربط الموبايل كانت بتوكن محلي فقط؛ نضيف جلسة المستخدم وقت
+    // التقديم حتى يفرض الخادم المحلي دور المدير بعد الإعداد الأول.
+    .replace(/'X-Elos-Local': window\.ELOS_LOCAL_TOKEN \|\| localStorage\.getItem\('ELOS_LOCAL_TOKEN'\) \|\| ''/g,
+      "'X-Elos-Local': window.ELOS_LOCAL_TOKEN || localStorage.getItem('ELOS_LOCAL_TOKEN') || '', 'x-session-id': localStorage.getItem('sessionId') || ''")
     // اسم النظام الظاهر فقط؛ المعرفات الداخلية (elos-db، elos-theme، ELOS_*) تبقى.
     .replace(/(?<![\w-])ELOS(?![\w-])/g, 'تيمو')
     .replace(/(?<![\w-])ElOs(?![\w-])/g, 'تيمو');
