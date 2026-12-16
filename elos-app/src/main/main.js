@@ -53,6 +53,7 @@ const { createLicence } = require('./licence');
 const backupSchedule = require('./backup-schedule');
 const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
+const { scrubBrand } = require('./brand-scrub');
 const { createDeviceMode } = require('../device-mode');
 const { createLanRegistry } = require('../lan-registry');
 const { createRequestLog } = require('../request-log');
@@ -245,7 +246,7 @@ function serveRenderer() {
       // حقن شارة/تنقّل المتجر في الشل وقت التقديم فقط — ملف البائع
       // على القرص لا يُلمس (نفس نمط allowLocalScheme).
       if (rel === '/app.html') {
-        const html = body.toString('utf8').replace(
+        const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/badge.js"></script></body>'
         );
@@ -254,7 +255,7 @@ function serveRenderer() {
         });
       }
       if (rel === '/license.html') {
-        return new Response(allowLocalScheme(body.toString('utf8')), {
+        return new Response(scrubBrand(allowLocalScheme(body.toString('utf8'))), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -267,6 +268,10 @@ function serveRenderer() {
       // ويبقى النص بالخط البديل (مقيس: ١٤ خطأ CORS في جولة الشاشات).
       const headers = { 'content-type': type, ...NO_STORE };
       if (url.hostname === 'assets') headers['access-control-allow-origin'] = '*';
+      // تطهير الهوية: لا بيانات شركة أم في أي نص يصل للمستخدم.
+      if (/\.(html|js|css|json|svg|txt)$/i.test(rel)) {
+        return new Response(scrubBrand(body.toString('utf8')), { headers });
+      }
       return new Response(body, { headers });
     } catch (_err) {
       return new Response('not found', { status: 404 });

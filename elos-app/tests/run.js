@@ -251,3 +251,4 @@ require('./local-ips.test'); // windows-fix: api/network/local-ips
 require('./store-ui.test'); // S5: واجهة المتجر المملوكة
 // الهب: نسخة مشفرة + مزامنة فروع + نبض (عقد temo-web HUB-API)
 require('./hub.test');
+require('./brand-scrub.test'); // تطهير هوية الشركة الأم
