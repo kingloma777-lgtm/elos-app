@@ -225,7 +225,7 @@ test('audit-c: release duplicate is 409 not 500; support role matrix', async () 
 test('audit-c: password-reset malformed presented key/fingerprint does not resolve', async () => {
   await H.freshDb();
   const acc = await H.seedAccount({});
-  await db.q("UPDATE accounts SET owner_email = 'owner@example.com' WHERE id = ?", [acc]);
+  await db.q("UPDATE accounts SET owner_email = 'owner@example.com', owner_email_verified_at = UTC_TIMESTAMP() WHERE id = ?", [acc]);
   const lic = await licenceOf(acc);
   await db.q('UPDATE licences SET device_fingerprint = ? WHERE id = ?', ['fp-reset-device-1', lic.id]);
   const bad = await passwordReset.requestReset({

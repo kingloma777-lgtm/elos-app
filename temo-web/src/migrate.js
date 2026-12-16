@@ -25,6 +25,12 @@ const COLUMNS = [
   // Shop owner's email for the desktop password-reset code. Nullable: most
   // accounts have none until the operator records it.
   ['accounts', 'owner_email', 'VARCHAR(254) NULL AFTER whatsapp'],
+  // Verified-only owner binding: legacy owner_email rows keep a NULL here
+  // and stop being reset destinations until re-verified (owner-email.js).
+  ['accounts', 'owner_email_verified_at', 'DATETIME NULL AFTER owner_email'],
+  // Send claim/CAS for reset requests (see schema.sql).
+  ['password_reset_requests', 'claim_token', 'CHAR(64) NULL AFTER status'],
+  ['password_reset_requests', 'sending_started_at', 'DATETIME NULL AFTER claim_token'],
 ];
 
 // Indexes added after their table first shipped, same reasoning as COLUMNS:
@@ -41,6 +47,7 @@ const INDEXES = [
 // (e.g. branch_join_codes) need no COLUMNS/INDEXES entry: schema.sql's
 // CREATE TABLE IF NOT EXISTS creates them on live databases too.
 const TABLES = [
+  'owner_email_verifications',
   'branch_join_codes',
   'password_reset_requests',
   'hub_branch_health',
@@ -124,6 +131,24 @@ async function widenSessionToken() {
   return false;
 }
 
+// password_reset_requests.status gained 'sending' (the send-claim state).
+// CREATE TABLE IF NOT EXISTS cannot widen an existing ENUM, so check the
+// live definition and ALTER only when the value is missing.
+async function widenResetStatusEnum() {
+  const rows = await db.q(
+    `SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'password_reset_requests'
+        AND COLUMN_NAME = 'status'`
+  );
+  if (!rows.length || String(rows[0].t).includes("'sending'")) return false;
+  await db.q(
+    `ALTER TABLE \`password_reset_requests\` MODIFY COLUMN \`status\`
+     ENUM('pending','sending','sent','send_failed','verified','exhausted','superseded','cancelled','handled')
+     NOT NULL DEFAULT 'pending'`
+  );
+  return true;
+}
+
 async function migrate({ quiet = false } = {}) {
   const list = statements();
   for (const sql of list) {
@@ -131,6 +156,7 @@ async function migrate({ quiet = false } = {}) {
   }
 
   await widenSessionToken();
+  await widenResetStatusEnum();
   const added = [];
   for (const [table, column, definition] of COLUMNS) {
     if (await ensureColumn(table, column, definition)) added.push(`${table}.${column}`);

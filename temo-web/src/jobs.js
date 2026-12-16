@@ -4,6 +4,8 @@
 // small, indexed updates. It must never approach the 25%/60s resource ceiling.
 const db = require('./db');
 const ratelimit = require('./ratelimit');
+const passwordReset = require('./password-reset');
+const ownerEmail = require('./owner-email');
 
 async function tick(source = 'cron') {
   // DATETIME has no fractional seconds, and MySQL rounds rather than truncates,
@@ -34,11 +36,22 @@ async function tick(source = 'cron') {
   const cronPruned = await db.q(
     'DELETE FROM cron_runs WHERE ran_at < UTC_TIMESTAMP() - INTERVAL 30 DAY'
   );
+  await db.q(
+    `DELETE FROM owner_email_verifications
+      WHERE created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY
+        AND status IN ('verified','superseded','exhausted','cancelled')`
+  );
   const resetsPruned = await db.q(
     `DELETE FROM password_reset_requests
       WHERE created_at < UTC_TIMESTAMP() - INTERVAL 90 DAY
         AND status IN ('verified','handled','superseded','exhausted','cancelled')`
   );
+
+  // Crash-after-accept recovery: a send claim older than the stale window
+  // is parked as send_failed with its code hash cleared (the possibly
+  // delivered code can never verify; resend issues a fresh one).
+  const staleResetSends = await passwordReset.recoverStaleSending();
+  const staleOwnerEmailSends = await ownerEmail.recoverStaleSending();
 
   const detail = {
     licences_expired: licences.affectedRows || 0,
@@ -49,6 +62,8 @@ async function tick(source = 'cron') {
     throttle_deleted: throttlePruned.affectedRows || 0,
     cron_runs_deleted: cronPruned.affectedRows || 0,
     reset_requests_deleted: resetsPruned.affectedRows || 0,
+    stale_reset_sends_recovered: staleResetSends,
+    stale_owner_email_sends_recovered: staleOwnerEmailSends,
     ms: Date.now() - t0,
     source,
   };

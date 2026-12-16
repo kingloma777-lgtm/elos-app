@@ -34,6 +34,23 @@
     return (window.resetBridge && window.resetBridge.request) ? window.resetBridge : null;
   }
   const NO_BRIDGE = 'الاستعادة بالبريد غير متاحة في النسخة دي. كلّم دعم تيمو أو صاحب المحل.';
+  // نص الشاشة عبر overlay مملوك (ملف البائع لا يُلمس): الوجهة بريد صاحب
+  // المحل المؤكد عند تيمو، لا «بريد المحل» المحلي بتاع ربط الموبايل.
+  (function ownerEmailText() {
+    const input = el('resetEmail');
+    if (input) input.placeholder = 'بريد صاحب المحل المؤكد';
+    const lead = document.querySelector('#forgotModal .reset-lead');
+    if (lead) {
+      lead.innerHTML = 'هنبعت كود على <b>بريد صاحب المحل المؤكد</b> عند تيمو، '
+        + 'وبيه تغيّر كلمة مرور المستخدم على الجهاز ده. <b>محتاج إنترنت</b>. '
+        + 'الكود صالح ١٠ دقائق ولمرة واحدة، ومتشاركهوش مع أي حد.';
+    }
+    document.querySelectorAll('#forgotModal .auth-modal-text').forEach((node) => {
+      if (node.textContent.includes('بريد محل مسجّل')) {
+        node.textContent = 'مالكش بريد صاحب محل مؤكد؟ كلّم دعم تيمو عبر واتساب لتسجيله وتأكيده.';
+      }
+    });
+  })();
 
   window.ownerResetRequest = async function () {
     const email = (el('resetEmail').value || '').trim().toLowerCase();
@@ -46,7 +63,7 @@
       const d = await window.resetBridge.request(email);
       if (!d || !d.ok) return msg((d && d.error) || 'ما قدرناش نبعت الكود دلوقتي.', 'err');
       // رسالة محايدة بقصد — ما بتقولش إن البريد مسجّل ولا لأ.
-      msg(d.message || 'لو البريد ده مسجّل عندنا، هيوصله كود خلال دقايق.', 'ok');
+      msg(d.message || 'لو البريد ده هو بريد صاحب المحل المؤكد عندنا، هيوصله كود خلال دقايق.', 'ok');
       el('resetStep2').style.display = 'block';
       el('resetCode').focus();
     } catch (_e) {

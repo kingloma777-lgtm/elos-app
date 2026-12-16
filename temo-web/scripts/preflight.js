@@ -112,6 +112,20 @@ const deploy = fs.readFileSync(path.join(ROOT, 'DEPLOY.md'), 'utf8');
 check('deploy guide has a five-minute cron', /\*\/5 \* \* \* \*/.test(deploy));
 check('deploy guide does not use * * * * *', !/^\s*\* \* \* \* \*/m.test(deploy));
 
+// 9. Mail: status/issue codes only, never a secret. 'off' is an honest
+// supported state (reset answers 503); a half-configured live/sink mode is
+// a deploy failure. No connection is opened here — scripts/mail-check.js
+// --verify does the no-send SMTP check explicitly.
+const mailer = require('../src/mailer');
+const mailStatus = mailer.status();
+check(
+  'mail mode is coherent',
+  mailStatus.mode === 'off' || mailStatus.configured,
+  'mode=' + mailStatus.mode
+    + (mailStatus.from_domain ? ' from_domain=' + mailStatus.from_domain : '')
+    + (mailStatus.issues.length ? ' issues=' + mailStatus.issues.join(',') : '')
+);
+
 const failed = results.filter((r) => !r.ok);
 console.log('');
 console.log(`${results.length - failed.length}/${results.length} checks passed`);
