@@ -724,6 +724,48 @@ const ROUTES = {
     },
   },
 
+  // ── مزامنة الفروع: /branch-sync/* عبر هب تيمو المشفر ──
+  // الأصل دورة عبر خدمة الشركة الأم؛ هنا نفس المعنى عبر هب inseka.net:
+  // دفع المعلّق من صندوق الصادر وسحب الوارد وتطبيقه بمحرك المزامنة
+  // المحلي، بمظاريف مشفرة لا يقرأها الخادم. بلا ترخيص/هب: خطأ صريح
+  // في result.error كما يقرأه زر الواجهة، لا نجاح مزيف. المدير فقط
+  // (requireAdmin عندهم) فوق صلاحية settings المركزية.
+  'branch-sync/status': {
+    method: 'GET',
+    async run(ctx) {
+      if (!ctx.hub) return json({ configured: false, error: 'خدمة المزامنة غير مهيأة على هذا الجهاز' });
+      try {
+        const s = ctx.hub.getStatus();
+        return json({ configured: true, ...s, pending: s.queued });
+      } catch (e) {
+        return json({ configured: false, error: e.message });
+      }
+    },
+  },
+  'branch-sync/now': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.hub) {
+        return json({ success: false, result: { error: 'خدمة المزامنة غير مهيأة على هذا الجهاز' }, status: { configured: false } });
+      }
+      try {
+        const r = await ctx.hub.syncOnce();
+        return json({
+          success: true,
+          result: { pushed: r.pushed || 0, applied: r.applied || 0, queued: r.queued ?? null, cursor: r.cursor ?? null },
+          status: { configured: true, ...ctx.hub.getStatus() },
+        });
+      } catch (e) {
+        return json({
+          success: false,
+          result: { error: e.message || 'فشلت المزامنة' },
+          status: { configured: true, ...ctx.hub.getStatus() },
+        });
+      }
+    },
+  },
+
   // ⚠️ `users/setup-admin` ليس هنا: مسجَّل في `ROUTES_METHOD` بفعله
   //    (`POST users/setup-admin`). نسخةٌ هنا بنفس الفعل تبقى ميتة —
   //    الموجّه يقرأ `ROUTES_METHOD` أولًا فتفوز بصمت، والقياس يعدّ

@@ -254,3 +254,4 @@ require('./hub.test');
 require('./brand-scrub.test'); // تطهير هوية الشركة الأم
 require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
 require('./mobile-link.test'); // ربط الموبايل وبريد المحل /mobile-link/*
+require('./branch-sync.test'); // مزامنة الفروع branch-sync/* عبر الهب
