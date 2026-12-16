@@ -26,6 +26,8 @@ const MAGIC = Buffer.from('TEMOBK01', 'ascii');
 const FORMAT = 1;
 const HEADER_MAX = 1024 * 1024; // 1 ميغابايت — ترويسة أكبر من هذا تالفة
 const ROUND = 8;
+const ALLOWED_ENTRIES = new Set(['db/elos.db', 'device.json', 'db/elos.meta.db']);
+const MAX_ARCHIVE_BYTES = 2200 * 1024 * 1024;
 
 function sha256(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -98,7 +100,10 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
       }
     }
 
-    const manifest = manifestFor(db, {
+    // Audit-D78: البصمة من اللقطة نفسها لا من قاعدة حية تتغير بعدها.
+    let manifestDb = null;
+    try { manifestDb = openDb(snapshot, { readonly: true, fileMustExist: true }); } catch (_e) { manifestDb = null; }
+    const manifest = manifestFor(manifestDb || db, {
       app_version: appVersion || null,
       db: { schema_version: info.version || null, tables: info.tables, integrity: info.integrity },
     });
@@ -107,18 +112,28 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
       ...manifest,
       entries: entries.map((e) => ({ name: e.name, size: e.bytes.length, sha256: sha256(e.bytes) })),
     };
+    if (manifestDb) closeQuietly(manifestDb);
     const headerBuf = Buffer.from(JSON.stringify(header), 'utf8');
     const lenBuf = Buffer.alloc(4);
     lenBuf.writeUInt32BE(headerBuf.length, 0);
 
-    const fd = fs.openSync(destPath, 'w');
+    // Audit-D78: كتابة ذرية tmp+fsync+rename؛ لا تدمير نسخة صالحة عند crash.
+    const tmpPath = `${destPath}.tmp-${stamp}`;
     try {
-      fs.writeSync(fd, MAGIC);
-      fs.writeSync(fd, lenBuf);
-      fs.writeSync(fd, headerBuf);
-      for (const e of entries) fs.writeSync(fd, e.bytes);
-    } finally {
-      fs.closeSync(fd);
+      const fd = fs.openSync(tmpPath, 'wx', 0o600);
+      try {
+        fs.writeSync(fd, MAGIC);
+        fs.writeSync(fd, lenBuf);
+        fs.writeSync(fd, headerBuf);
+        for (const e of entries) fs.writeSync(fd, e.bytes);
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.renameSync(tmpPath, destPath);
+    } catch (err) {
+      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_e) {}
+      throw err;
     }
 
     const bytes = fs.statSync(destPath).size;
@@ -140,6 +155,7 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
 function readArchive(file) {
   if (!fs.existsSync(file)) throw new Error(`ملف النسخة غير موجود: ${file}`);
   const size = fs.statSync(file).size;
+  if (size > MAX_ARCHIVE_BYTES) throw new Error('ملف النسخة أكبر من الحد المسموح');
   if (size < MAGIC.length + 4) throw new Error('الملف أقصر من رأس الأرشيف — نسخة مقطوعة');
 
   const buf = readAll(file);
@@ -164,8 +180,17 @@ function readArchive(file) {
   if (!header || header.format !== FORMAT) {
     throw new Error(`صيغة أرشيف غير مدعومة: ${header && header.format}`);
   }
-  if (!Array.isArray(header.entries) || header.entries.length === 0) {
-    throw new Error('الأرشيف بلا بنود — نسخة تالفة');
+  if (!Array.isArray(header.entries) || header.entries.length === 0 || header.entries.length > 16) {
+    throw new Error('الأرشيف بلا بنود أو بنود زائدة — نسخة تالفة');
+  }
+  const seenNames = new Set();
+  for (const e of header.entries) {
+    if (!e || !ALLOWED_ENTRIES.has(e.name) || seenNames.has(e.name)
+        || !Number.isInteger(e.size) || e.size < 0
+        || typeof e.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(e.sha256)) {
+      throw new Error('بند أرشيف غير مسموح أو مكرر أو حجمه غير صالح — نسخة تالفة');
+    }
+    seenNames.add(e.name);
   }
 
   const expected = header.entries.reduce((sum, e) => sum + Number(e.size || 0), 0);
@@ -209,8 +234,10 @@ function extractArchive(file, targetDir) {
   }
 
   const written = [];
+  const root = path.resolve(targetDir);
   for (const o of offsets) {
-    const dest = path.join(targetDir, o.name);
+    const dest = path.resolve(root, o.name);
+    if (dest !== root && !dest.startsWith(root + path.sep)) throw new Error('مسار بند خارج مجلد الاسترجاع');
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, buf.subarray(o.start, o.start + o.size));
     written.push(dest);
@@ -273,6 +300,8 @@ function dailyName(now = new Date()) {
  * ولا يمسّ ملفًا أحدث من `minAgeMs`.
  */
 function pruneRolling(dir, keep = 7, now = Date.now(), minAgeMs = 60 * 1000) {
+  keep = Number(keep);
+  if (!Number.isInteger(keep) || keep < 1) keep = 1;
   let names = [];
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.temo'));
@@ -282,9 +311,13 @@ function pruneRolling(dir, keep = 7, now = Date.now(), minAgeMs = 60 * 1000) {
   const files = names
     .map((n) => {
       const full = path.join(dir, n);
-      const st = fs.statSync(full);
-      return { name: n, full, mtime: st.mtimeMs };
+      try {
+        const st = fs.lstatSync(full);
+        if (!st.isFile()) return null;
+        return { name: n, full, mtime: st.mtimeMs };
+      } catch (_e) { return null; }
     })
+    .filter(Boolean)
     .sort((a, b) => b.mtime - a.mtime);
 
   const removed = [];
@@ -327,7 +360,9 @@ function appendIndex(dir, entry) {
   list.push(entry);
   const keep = list.slice(-200);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(indexPath(dir), JSON.stringify(keep, null, 2));
+  const tmp = `${indexPath(dir)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  fs.writeFileSync(tmp, JSON.stringify(keep, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, indexPath(dir));
   return keep;
 }
 

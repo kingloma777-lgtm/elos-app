@@ -94,6 +94,8 @@ class HubClient {
     this.sleep = sleep;
     this.random = random;
     this._state = null;
+    this._flushInFlight = null;
+    this._pullInFlight = null;
   }
 
   // ---- local state: sync cursor + offline queue, atomic JSON writes ----
@@ -174,6 +176,7 @@ class HubClient {
       ...opts,
     });
     const text = await res.text();
+    if (text.length > 16 * 1024 * 1024) throw new HubError('integrity', 'hub response too large');
     let json = null;
     try { json = JSON.parse(text); } catch { json = null; }
     if (res.status < 200 || res.status >= 300) {
@@ -335,6 +338,7 @@ class HubClient {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           hash.update(buf);
           size += buf.length;
+          if (size > 2200 * 1024 * 1024) throw new HubError('integrity', 'backup download exceeds size cap');
           if (!out.write(buf)) await new Promise((r) => out.once('drain', r));
         }
         await new Promise((resolve, reject) => out.end((e) => (e ? reject(e) : resolve())));
@@ -495,7 +499,17 @@ class HubClient {
   // Pushes the offline queue in batches. Only hub-acknowledged envelopes are
   // removed. On failure the remainder stays queued and the error is returned
   // in the result (sent count is exact) — never swallowed, never faked.
-  async flushQueue({ batchSize = 100 } = {}) {
+  async flushQueue(opts = {}) {
+    if (this._flushInFlight) return this._flushInFlight;
+    this._flushInFlight = this._flushQueueInner(opts)
+      .finally(() => { this._flushInFlight = null; });
+    return this._flushInFlight;
+  }
+
+  async _flushQueueInner({ batchSize = 100 } = {}) {
+    batchSize = Number(batchSize);
+    if (!Number.isInteger(batchSize) || batchSize < 1) batchSize = 100;
+    batchSize = Math.min(batchSize, 500);
     const state = this._loadState();
     let sent = 0;
     while (state.queue.length > 0) {
@@ -514,7 +528,11 @@ class HubClient {
       } catch (err) {
         return { sent, remaining: state.queue.length, error: err };
       }
-      state.queue.splice(0, batch.length);
+      // Remove exactly the acknowledged objects, wherever they now sit.
+      for (const item of batch) {
+        const ix = state.queue.indexOf(item);
+        if (ix >= 0) state.queue.splice(ix, 1);
+      }
       sent += batch.length;
       this._saveState();
     }
@@ -524,6 +542,10 @@ class HubClient {
   async pullEnvelopes({ since, limit = 500 } = {}) {
     const from = since === undefined ? this.cursor : since;
     if (!Number.isInteger(from) || from < 0) throw new HubError('validation', 'since cursor must be a non-negative integer');
+    limit = Number(limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new HubError('validation', 'limit must be an integer between 1 and 1000');
+    }
     const json = await this._withRetry(() =>
       this._json('GET', `/api/hub/sync/pull?since=${encodeURIComponent(from)}&limit=${encodeURIComponent(limit)}`));
     const envelopes = Array.isArray(json) ? json : json.envelopes;
@@ -544,23 +566,43 @@ class HubClient {
     if (!Number.isInteger(nextCursor) || nextCursor < from) {
       throw new HubError('integrity', `hub sync pull returned implausible next_cursor ${nextCursor} for since=${from}`);
     }
-    return { envelopes: envelopes.map((e) => this._unwrapEnvelope(e)), next_cursor: nextCursor, since: from };
+    // Audit-D78: one poison envelope must not block sync forever. Quarantine
+    // it (reported, cursor advances past the page), apply the rest.
+    const good = [];
+    const quarantined = [];
+    for (const e of envelopes) {
+      try { good.push(this._unwrapEnvelope(e)); }
+      catch (err) { quarantined.push({ id: e && e.id, seq: e && e.seq, branch_id: e && e.branch_id, error: err.message }); }
+    }
+    return {
+      envelopes: good, quarantined, next_cursor: nextCursor, since: from,
+      has_more: Boolean(json.has_more) || envelopes.length >= limit,
+    };
   }
 
   // Pull + apply + only then persist the cursor. If applyFn throws, the
   // cursor stays put and the same envelopes will be redelivered next time:
   // at-least-once delivery, so applyFn MUST be idempotent (dedupe on
   // client_id / seq).
-  async pullAndApply(applyFn, { limit = 500 } = {}) {
+  async pullAndApply(applyFn, opts = {}) {
+    if (this._pullInFlight) return this._pullInFlight;
+    this._pullInFlight = this._pullAndApplyInner(applyFn, opts)
+      .finally(() => { this._pullInFlight = null; });
+    return this._pullInFlight;
+  }
+
+  async _pullAndApplyInner(applyFn, { limit = 500 } = {}) {
     if (typeof applyFn !== 'function') throw new HubError('validation', 'pullAndApply requires an apply function');
-    const { envelopes, next_cursor, since } = await this.pullEnvelopes({ limit });
+    const { envelopes, quarantined, next_cursor, since, has_more } = await this.pullEnvelopes({ limit });
+    let skipped = 0;
     for (const env of envelopes) {
-      await applyFn(env);
+      const r = await applyFn(env);
+      if (r && Array.isArray(r.skipped)) skipped += r.skipped.length;
     }
     const state = this._loadState();
     state.cursor = next_cursor;
     this._saveState();
-    return { applied: envelopes.length, cursor: next_cursor, since };
+    return { applied: envelopes.length, quarantined: quarantined || [], skipped, has_more: Boolean(has_more), cursor: next_cursor, since };
   }
 
   async syncOnce(applyFn, opts = {}) {

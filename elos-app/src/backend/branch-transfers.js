@@ -47,9 +47,18 @@ class BranchTransferBackend {
   _tx(fn) { return withTransaction(this.conn, fn); }
 
   /** فرع الجهاز — `currentBranchId()` عندهم. */
-  _me() {
+  _me(actor = {}) {
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0) return bound;
     const row = this.conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
     return Number(row && row.branch_id) || 1;
+  }
+  _notes(p) {
+    if (p.notes == null) return null;
+    if (typeof p.notes === 'object' || String(p.notes).length > 1000) {
+      throw new ValidationError('branch-transfers', 'notes', 'الملاحظات طويلة جدًا');
+    }
+    return String(p.notes).trim() || null;
   }
 
   _userIdOrNull(userId) {
@@ -70,8 +79,8 @@ class BranchTransferBackend {
   // GET /branch-transfers/items — db.js:15743
   // أصناف مخزن واحد للشحن، بحد ٣٠٠ صف ونوع افتراضي «إكسسوار».
   // ══════════════════════════════════════════════════════════════════
-  items(query = {}) {
-    const me = this._me();
+  items(query = {}, actor = {}) {
+    const me = this._me(actor);
     const whId = posInt(query.warehouse_id, 'المخزن مطلوب', 'warehouse_id');
     const type = String(query.type || 'accessory');
 
@@ -108,17 +117,17 @@ class BranchTransferBackend {
   // ══════════════════════════════════════════════════════════════════
   // GET /branch-transfers/my-warehouses — db.js:15775
   // ══════════════════════════════════════════════════════════════════
-  myWarehouses() {
+  myWarehouses(actor = {}) {
     return this.conn.prepare(
       'SELECT id, name, type FROM warehouses WHERE branch_id = ? AND is_active = 1 ORDER BY name'
-    ).all(this._me());
+    ).all(this._me(actor));
   }
 
   // ══════════════════════════════════════════════════════════════════
   // GET /branch-transfers/incoming — db.js:16166
   // الشحنات الموجّهة لفرعي واللي لسه ما استلمتهاش.
   // ══════════════════════════════════════════════════════════════════
-  incoming() {
+  incoming(actor = {}) {
     return this.conn.prepare(`
       SELECT wt.*, fw.name AS from_warehouse_name, b.name AS from_branch_name
       FROM warehouse_transfers wt
@@ -127,7 +136,7 @@ class BranchTransferBackend {
       WHERE wt.to_branch_id = ?
         AND NOT EXISTS (SELECT 1 FROM warehouse_transfer_receipts r WHERE r.transfer_id = wt.id)
       ORDER BY wt.created_at DESC
-    `).all(this._me());
+    `).all(this._me(actor));
   }
 
   // ══════════════════════════════════════════════════════════════════
@@ -135,8 +144,8 @@ class BranchTransferBackend {
   // اللي بعتها ولسه محدش استلمها = مسؤوليتي. المجموع في SQL لا في JS:
   // مبلغ مالي يُجمع بـ`reduce` على أرقام عشرية يفقد الدقة على دفعات كبيرة.
   // ══════════════════════════════════════════════════════════════════
-  inTransit() {
-    const me = this._me();
+  inTransit(actor = {}) {
+    const me = this._me(actor);
     const rows = this.conn.prepare(`
       SELECT wt.*, b.name AS to_branch_name
       FROM warehouse_transfers wt
@@ -161,7 +170,8 @@ class BranchTransferBackend {
   // ══════════════════════════════════════════════════════════════════
   send(payload = {}, actor = {}) {
     const p = payload;
-    const me = this._me();
+    const me = this._me(actor);
+    const notes = this._notes(p);
 
     const fromWarehouseId = posInt(p.from_warehouse_id, 'مخزن المصدر مطلوب', 'from_warehouse_id');
 
@@ -187,7 +197,14 @@ class BranchTransferBackend {
     const itemId = fulfillReq
       ? Number(fulfillReq.item_id)
       : posInt(p.item_id, 'الصنف مطلوب', 'item_id');
-    const qty = Math.max(1, Number(fulfillReq ? (p.quantity || fulfillReq.quantity) : p.quantity) || 1);
+    const rawQty = fulfillReq ? (p.quantity ?? fulfillReq.quantity) : (p.quantity ?? 1);
+    const qty = Number(rawQty);
+    if (!Number.isInteger(qty) || qty < 1 || qty > 100000) {
+      throw new ValidationError('branch-transfers', 'quantity', 'الكمية لازم تكون عددًا صحيحًا موجبًا');
+    }
+    if (itemType === 'device' && qty !== 1) {
+      throw new ValidationError('branch-transfers', 'quantity', 'الجهاز يُشحن قطعة واحدة؛ استخدم send-sku لعدة أجهزة');
+    }
 
     if (toBranchId === me) {
       throw new ValidationError('branch-transfers', 'to_branch_id',
@@ -213,6 +230,7 @@ class BranchTransferBackend {
         const d = this.conn.prepare('SELECT * FROM devices WHERE id = ?').get(itemId);
         if (!d) throw new ValidationError('branch-transfers', 'item_id', 'الجهاز غير موجود');
         if (Number(d.branch_id) !== me) throw new ValidationError('branch-transfers', 'item_id', 'الجهاز ده مش تبع فرعك');
+        if (Number(d.warehouse_id) !== fromWarehouseId) throw new ValidationError('branch-transfers', 'item_id', 'الجهاز مش في مخزن المصدر');
         if (d.status !== 'in_stock') throw new ValidationError('branch-transfers', 'item_id', 'الجهاز مش متاح في المخزن');
         itemName = `${d.type || ''} ${d.model || ''}`.trim();
         unitPrice = Number(d.purchase_cost) || 0;
@@ -222,6 +240,7 @@ class BranchTransferBackend {
         const a = this.conn.prepare('SELECT * FROM accessories WHERE id = ?').get(itemId);
         if (!a) throw new ValidationError('branch-transfers', 'item_id', 'الصنف غير موجود');
         if (Number(a.branch_id) !== me) throw new ValidationError('branch-transfers', 'item_id', 'الصنف ده مش تبع فرعك');
+        if (Number(a.warehouse_id) !== fromWarehouseId) throw new ValidationError('branch-transfers', 'item_id', 'الصنف مش في مخزن المصدر');
         if ((Number(a.quantity) || 0) < qty) {
           throw new ValidationError('branch-transfers', 'quantity', `الكمية المتاحة ${Number(a.quantity) || 0} فقط`);
         }
@@ -234,6 +253,7 @@ class BranchTransferBackend {
         const rp = this.conn.prepare('SELECT * FROM repair_parts WHERE id = ?').get(itemId);
         if (!rp) throw new ValidationError('branch-transfers', 'item_id', 'القطعة غير موجودة');
         if (Number(rp.branch_id) !== me) throw new ValidationError('branch-transfers', 'item_id', 'القطعة دي مش تبع فرعك');
+        if (Number(rp.warehouse_id) !== fromWarehouseId) throw new ValidationError('branch-transfers', 'item_id', 'القطعة مش في مخزن المصدر');
         if ((Number(rp.qty) || 0) < qty) {
           throw new ValidationError('branch-transfers', 'quantity', `الكمية المتاحة ${Number(rp.qty) || 0} فقط`);
         }
@@ -252,7 +272,7 @@ class BranchTransferBackend {
            quantity, unit_price, total_value, status, notes, created_by, request_id)
         VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
       `).run(fromWarehouseId, toBranchId, itemType, itemId, itemName,
-        qty, unitPrice, unitPrice * qty, p.notes || null, actorName,
+        qty, unitPrice, unitPrice * qty, notes, actorName,
         fulfillReq ? fulfillReq.id : null).lastInsertRowid;
 
       // 🔎 الرد على الطلب صف **بتاعي** (الطلب نفسه بتاع الفرع الطالب — مش بلمسه)
@@ -284,13 +304,15 @@ class BranchTransferBackend {
   // ══════════════════════════════════════════════════════════════════
   sendSku(payload = {}, actor = {}) {
     const p = payload;
-    const me = this._me();
+    const me = this._me(actor);
+    const notes = this._notes(p);
 
     const fromWarehouseId = posInt(p.from_warehouse_id, 'مخزن المصدر مطلوب', 'from_warehouse_id');
     const toBranchId = posInt(p.to_branch_id, 'الفرع المستلم مطلوب', 'to_branch_id');
     const skuKey = String(p.sku_key || '').trim();
     if (!skuKey) throw new ValidationError('branch-transfers', 'sku_key', 'الصنف مطلوب');
-    const qty = Math.max(1, parseInt(p.quantity, 10) || 1);
+    const qty = p.quantity === undefined ? 1 : Number(p.quantity);
+    if (!Number.isInteger(qty) || qty < 1) throw new ValidationError('branch-transfers', 'quantity', 'الكمية لازم تكون عددًا صحيحًا موجبًا');
     if (qty > 500) throw new ValidationError('branch-transfers', 'quantity', 'أقصى 500 جهاز في المرة');
 
     if (toBranchId === me) {
@@ -333,7 +355,7 @@ class BranchTransferBackend {
       for (const d of chosen) {
         reserve.run(d.id);
         const cost = Number(d.purchase_cost) || 0;
-        out.push(ins.run(fromWarehouseId, toBranchId, d.id, itemName, cost, cost, p.notes || null, actorName)
+        out.push(ins.run(fromWarehouseId, toBranchId, d.id, itemName, cost, cost, notes, actorName)
           .lastInsertRowid);
       }
       return out;
@@ -349,7 +371,8 @@ class BranchTransferBackend {
   // ══════════════════════════════════════════════════════════════════
   receive(transferId, payload = {}, actor = {}) {
     const p = payload;
-    const me = this._me();
+    const me = this._me(actor);
+    const notes = this._notes(p);
     const id = posInt(transferId, 'رقم الشحنة غير صحيح', 'id');
 
     const t = this.conn.prepare('SELECT * FROM warehouse_transfers WHERE id = ?').get(id);
@@ -390,7 +413,7 @@ class BranchTransferBackend {
           INSERT INTO warehouse_transfer_receipts
             (transfer_id, received_branch_id, to_warehouse_id, quantity, received_by, notes)
           VALUES (?, ?, ?, ?, ?, ?)
-        `).run(id, me, toWarehouseId, qty, actor && actor.username ? actor.username : null, p.notes || null);
+        `).run(id, me, toWarehouseId, qty, actor && actor.username ? actor.username : null, notes);
 
         return info;
       });

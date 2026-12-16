@@ -116,6 +116,9 @@ function eventIdOf(branchId, tbl, rowId, rev) {
 }
 
 function collectPending(db, limit = DEFAULT_BATCH) {
+  limit = Number(limit);
+  if (!Number.isInteger(limit) || limit < 1) limit = DEFAULT_BATCH;
+  limit = Math.min(limit, 5000);
   const entries = db.prepare(`
     SELECT tbl, row_id, MAX(seq) AS seq, MAX(rev) AS rev,
            CASE WHEN SUM(CASE WHEN op = 'D' THEN 1 ELSE 0 END) > 0 THEN 'D' ELSE 'U' END AS op
@@ -239,11 +242,14 @@ function pruneSent(db, keepDays = 7) {
  *
  * @returns {{applied:number, deleted:number, skipped:Array}}
  */
-function applyRemote(db, changes) {
+function applyRemote(db, changes, opts = {}) {
   if (!Array.isArray(changes) || !changes.length) {
     return { applied: 0, deleted: 0, skipped: [] };
   }
-  return withApplySession(db, () => applyChanges(db, changes));
+  if (changes.length > 5000) {
+    return { applied: 0, deleted: 0, skipped: [{ why: 'دفعة مزامنة أكبر من الحد المسموح' }] };
+  }
+  return withApplySession(db, () => applyChanges(db, changes, opts));
 }
 
 /**
@@ -274,7 +280,8 @@ function withApplySession(db, fn) {
  * الحلقة نفسها: **بلا معاملة وبلا pragma** — المستدعي يملك الجلسة.
  * كل ما تفعله: تصنيف، تنقية، حارس ملكية، upsert.
  */
-function applyChanges(db, changes) {
+function applyChanges(db, changes, opts = {}) {
+  const senderBranch = Number(opts && opts.senderBranch) || 0;
   const skipped = [];
   const touched = new Set();
   const statementCache = new Map();
@@ -330,6 +337,49 @@ function applyChanges(db, changes) {
           continue;
         }
 
+        // Audit-D78: سياسة التعارض تُفرض لا تُوثَّق فقط. HQ/tenant_shared
+        // لا يكتبها إلا الرئيسي إن عُرف المرسل؛ وبلا مرسل معروف تُرفض
+        // كتابة/حذف صفوفنا وصف الرئيسي (انظر حذف أدناه).
+        const hqRow = (() => {
+          try { return db.prepare('SELECT id FROM branches WHERE is_hq = 1 ORDER BY id LIMIT 1').get(); }
+          catch (_e) { return null; }
+        })();
+        const hqBranch = hqRow ? Number(hqRow.id) : 1;
+        const senderIsHq = senderBranch > 0 && senderBranch === hqBranch;
+        if ((rec.conflict === 'hq_only' || rec.cls === 'tenant_shared') && senderBranch > 0 && !senderIsHq) {
+          skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'جدول إدارة مركزية: الكتابة للرئيسي فقط' });
+          continue;
+        }
+        // مفتاح البيانات لازم يطابق row_id وإلا دهس صف ضحية بمفتاح آخر.
+        if (c.op !== 'D' && c.data && typeof c.data === 'object'
+            && c.data[pk] != null && String(c.data[pk]) !== String(c.row_id)) {
+          skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'مفتاح البيانات لا يطابق row_id — رُفض' });
+          continue;
+        }
+        // فرع مالك: المرسل المعروف لا يرسل إلا صفوف فرعه؛ وبلا مرسل لا
+        // نقبل صفًا جديدًا/محدّثًا يدّعي ملكية فرعنا (انتحال ملكية).
+        {
+          const cols0 = columnsOf(db, c.tbl);
+          if (c.op !== 'D' && rec.cls === 'branch_owned' && cols0.includes('branch_id')
+              && c.data && c.data.branch_id != null) {
+            const incB = Number(c.data.branch_id);
+            if (senderBranch > 0 && incB !== senderBranch) {
+              skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'صف فرع آخر من مرسل لا يملكه — رُفض' });
+              continue;
+            }
+            if (senderBranch === 0 && incB === Number(myBranchId)) {
+              const exists0 = db.prepare(`SELECT branch_id FROM ${c.tbl} WHERE ${pk} = ?`).get(c.row_id);
+              if (!exists0 || Number(exists0.branch_id) !== incB) {
+                skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'صف يدّعي ملكية فرعنا من مرسل غير معروف — رُفض' });
+                continue;
+              }
+              // تحديث صفنا القائم بلا مرسل معروف = دهس محلي؛ يُرفض أيضًا
+              skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'تحديث صف فرعنا من مرسل غير معروف — رُفض' });
+              continue;
+            }
+          }
+        }
+
         // §16: الأسرار تُنقّى في الاتجاهين. ما لا يُرسَل لا يُقبل: وإلا زرع
         // فرعٌ `password_hash` في فرع آخر بمجرد إرساله. وصفّ إعداد حسّاس
         // يُلغى كاملًا (null) بدل أن يُكتب منقوصًا.
@@ -353,6 +403,28 @@ function applyChanges(db, changes) {
         }
 
         if (c.op === 'D') {
+          // Audit-D78: الحذف الوارد لا يمس صف فرعنا ولا صف الرئيسي ولا
+          // جداول الإدارة من غير الرئيسي؛ والمرسل المعروف يحذف صفوفه فقط.
+          const colsD = columnsOf(db, c.tbl);
+          let localBranch = null; let existsD = false;
+          try {
+            const rowD = colsD.includes('branch_id')
+              ? db.prepare(`SELECT branch_id FROM ${c.tbl} WHERE ${pk} = ?`).get(c.row_id)
+              : db.prepare(`SELECT 1 AS x FROM ${c.tbl} WHERE ${pk} = ?`).get(c.row_id);
+            existsD = !!rowD;
+            if (rowD && rowD.branch_id != null) localBranch = Number(rowD.branch_id);
+          } catch (_e) { /* يمر للحذف ويفشل هناك معلنًا */ }
+          const isHqTable = rec.conflict === 'hq_only' || rec.cls === 'tenant_shared';
+          if (existsD && (
+            (localBranch !== null && localBranch === Number(myBranchId) && !senderIsHq)
+            || (c.tbl === 'branches' && Number(c.row_id) === hqBranch && !senderIsHq)
+            || (isHqTable && senderBranch > 0 && !senderIsHq)
+            || (isHqTable && senderBranch === 0 && c.tbl === 'branches')
+            || (senderBranch > 0 && localBranch !== null && localBranch !== senderBranch && !senderIsHq)
+          )) {
+            skipped.push({ tbl: c.tbl, row_id: c.row_id, why: 'حذف وارد لصف لا يملكه المرسل — رُفض' });
+            continue;
+          }
           try {
             deleted += cachedStatement(
               `delete:${c.tbl}`,

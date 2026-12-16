@@ -133,7 +133,13 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
    * مزامنة واحدة: ادفع المعلّق من صندوق الصادر، ثم اسحب وطبّق.
    * التعليم sent_at بعد تأكيد الهب فقط؛ الفشل يبقي القيود معلّقة.
    */
+  let syncInFlight = null;
   async function syncOnce() {
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = syncOnceInner().finally(() => { syncInFlight = null; });
+    return syncInFlight;
+  }
+  async function syncOnceInner() {
     const ctx = backend();
     const db = ctx.app.db;
     const hub = client();
@@ -152,18 +158,27 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
         if (flush.error) throw flush.error;
       }
       let applied = 0;
+      let skipped = 0;
+      let quarantined = 0;
       // صفحات حتى تنتهي؛ المؤشر لا يتقدم إلا بعد تطبيق الصفحة كلها.
+      // Audit-D78: استمر ما دام has_more حتى لو الصفحة كلها مظاريفنا/محجورة،
+      // والمرسل من صف الهب (branch_id) لا من ادعاء الحمولة.
       for (;;) {
         const page = await hub.pullAndApply(async (env) => {
           if (env.type === 'sync.changes' && env.payload && Array.isArray(env.payload.changes)) {
-            const r = syncEngine.applyRemote(db, env.payload.changes);
+            const senderBranch = Number(env.branch_id) || 0;
+            const r = syncEngine.applyRemote(db, env.payload.changes, { senderBranch });
             applied += r.applied + r.deleted;
+            skipped += r.skipped.length;
+            return r;
           }
+          return null;
         }, { limit: 100 });
-        if (page.applied === 0) break;
+        quarantined += (page.quarantined || []).length;
+        if (!page.has_more) break;
       }
-      saveStatus({ lastSync: { at: new Date().toISOString(), pushed, applied, ok: true }, lastError: null });
-      return { pushed, applied, queued: hub.queuedCount, cursor: hub.cursor };
+      saveStatus({ lastSync: { at: new Date().toISOString(), pushed, applied, skipped, quarantined, ok: true }, lastError: null });
+      return { pushed, applied, skipped, quarantined, queued: hub.queuedCount, cursor: hub.cursor };
     } catch (err) {
       saveStatus({ lastSync: { at: new Date().toISOString(), ok: false, error: err.code || err.kind || 'error' }, lastError: err.message });
       throw err;
@@ -192,7 +207,12 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
       queued = hub.queuedCount;
       cursor = hub.cursor;
     } catch (_err) { /* بلا ترخيص بعد */ }
-    return { ...status, queued, cursor };
+    return {
+      ...status, queued, cursor,
+      // Audit-D78: سر المزامنة مولّد لكل جهاز؛ الفروع الأخرى لا تفك
+      // المظاريف إلا باستيراد نفس سر الاسترجاع. يُعلَن لا يُخفى.
+      syncSecretSharing: 'manual-recovery-secret-import-required',
+    };
   }
 
   /** تصدير سر الاسترجاع — نداء صريح من العملية الرئيسية فقط، لا IPC عام. */

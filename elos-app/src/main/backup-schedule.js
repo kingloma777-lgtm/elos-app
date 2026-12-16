@@ -56,8 +56,12 @@ function runOnce({ backend, dataDir, keep = 7, now = Date.now(), appVersion = nu
   fs.mkdirSync(dir, { recursive: true });
 
   const last = newest(dir);
-  if (last && now - last.mtime < DAY_MS) {
-    return { created: false, reason: 'fresh', file: last.full };
+  // Audit-D78: mtime مستقبلي أو ملف تالف لا يمنع نسخة اليوم للأبد.
+  if (last && last.mtime <= now + 5 * 60 * 1000 && now - last.mtime < DAY_MS) {
+    try {
+      archive.readArchive(last.full);
+      return { created: false, reason: 'fresh', file: last.full };
+    } catch (_e) { /* أحدث ملف تالف: اعمل نسخة جديدة */ }
   }
 
   const ctx = backend();

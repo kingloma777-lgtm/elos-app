@@ -82,6 +82,8 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
   let lastRequestOkAt = 0; // تهدئة محلية بعد طلب ناجح فقط
   let verifyFailures = 0; // محاولات كود فاشلة منذ آخر طلب ناجح
   let pending = null; // { email, token, expiresAt } — ذاكرة main فقط
+  let requestInFlight = null;
+  let verifyInFlight = null;
 
   async function post(pathname, payload) {
     const url = `https://${RESET_HOST}${pathname}`;
@@ -147,6 +149,11 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
 
   /** الخطوة ١: اطلب الكود. الرد محايد مهما كان تسجيل البريد. */
   async function request(email) {
+    if (requestInFlight) return requestInFlight;
+    requestInFlight = requestInner(email).finally(() => { requestInFlight = null; });
+    return requestInFlight;
+  }
+  async function requestInner(email) {
     const clean = normalizeEmail(email);
     if (!EMAIL_RE.test(clean) || clean.length > 254) {
       return { ok: false, code: 'BAD_EMAIL', error: 'اكتب بريد صحيح' };
@@ -172,6 +179,11 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
 
   /** الخطوة ٢: تحقق من الكود؛ التوكن يبقى هنا ولا يخرج للريندرر. */
   async function verify(email, code) {
+    if (verifyInFlight) return verifyInFlight;
+    verifyInFlight = verifyInner(email, code).finally(() => { verifyInFlight = null; });
+    return verifyInFlight;
+  }
+  async function verifyInner(email, code) {
     const clean = normalizeEmail(email);
     const digits = String(code || '').trim();
     if (!EMAIL_RE.test(clean)) return { ok: false, code: 'BAD_EMAIL', error: 'اكتب بريد صحيح' };
@@ -262,7 +274,10 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
 function registerPasswordResetIpc(ipcMain, service) {
   const guard = (event) => {
     const url = event && event.senderFrame && event.senderFrame.url;
-    return typeof url === 'string' && url.startsWith('app://elos/login.html');
+    try {
+      const u = new URL(String(url || ''));
+      return u.protocol === 'app:' && u.hostname === 'elos' && u.pathname === '/login.html';
+    } catch (_e) { return false; }
   };
   const denied = { ok: false, code: 'FORBIDDEN', error: 'الاستعادة متاحة من شاشة الدخول بس.' };
   ipcMain.handle('password-reset:request', async (e, payload) => (

@@ -285,6 +285,16 @@ class LocalBackend {
     };
   }
 
+  // ── مزامنة الفروع ───────────────────────────────────────────────
+  // التنفيذ الحقيقي في main/elos-db فوق خدمة الهب؛ هنا لا هب محقون،
+  // فالحالة صادقة: غير مهيأة، بلا ادعاء اتصال أو مزامنة.
+  branchSyncStatus() {
+    return { configured: false, error: 'خدمة المزامنة غير مهيأة على هذا الجهاز', queued: null, cursor: null, pending: null };
+  }
+  branchSyncNow() {
+    return { success: false, result: { error: 'خدمة المزامنة غير مهيأة على هذا الجهاز' }, status: { configured: false } };
+  }
+
   // ── التوجيه ────────────────────────────────────────────────────
   /**
    * يستدعي عملية بمسارها.
@@ -311,6 +321,8 @@ class LocalBackend {
       case 'locks.check': return this.locksCheck(input);
       case 'locks.list': return this.locksList(input);
       case 'whatsapp.status': return this.whatsappStatus();
+      case 'hub.branchSyncStatus': return this.branchSyncStatus();
+      case 'hub.branchSyncNow': return this.branchSyncNow();
       default:
         // عقد يقول A لكن لا تنفيذ — خطأ برمجي، لا يُخفى بنجاح
         throw new NotSupportedError(route, op.feature, 'العملية معلنة (A) لكن غير موصولة بتنفيذ');

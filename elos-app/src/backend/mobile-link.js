@@ -14,7 +14,7 @@ const { withTransaction } = require('./tx');
 const KEYS = [
   'mobile_link_email', 'mobile_link_password', 'mobile_link_password_hash',
   'mobile_link_shop_id', 'mobile_link_qr_token_hash', 'mobile_link_qr_expires_at',
-  'mobile_link_invites',
+  'mobile_link_invites', 'mobile_link_code_guard',
 ];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESERVED = /@(elos-mobile\.app|temo-mobile\.app)$/i;
@@ -62,6 +62,7 @@ function status(db, actor = {}) {
 function setLogin(db, body = {}, actor = {}) {
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
+  if (email.length > 254 || password.length > 256) return { status: 400, json: { success: false, error: 'البريد أو كلمة المرور طويل جدًا' } };
   if (!EMAIL_RE.test(email)) return { status: 400, json: { success: false, error: 'صيغة البريد الإلكتروني غير صحيحة' } };
   if (RESERVED.test(email)) return { status: 400, json: { success: false, error: 'هذا النطاق محجوز للحسابات المولّدة تلقائياً' } };
   if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
@@ -123,13 +124,35 @@ function invite(db, body = {}, actor = {}, now = Date.now()) {
   if (emp.status && emp.status !== 'active') {
     return { status: 400, json: { success: false, error: 'الموظف غير نشط' } };
   }
+  const ROLES = ['cashier', 'manager', 'admin', 'accountant', 'technician'];
+  const role = body.role == null || body.role === '' ? null : String(body.role);
+  if (role && !ROLES.includes(role)) return { status: 400, json: { success: false, error: 'دور غير معروف' } };
+  let maxDiscountPercent = body.maxDiscountPercent ?? null;
+  if (maxDiscountPercent !== null) {
+    maxDiscountPercent = Number(maxDiscountPercent);
+    if (!Number.isFinite(maxDiscountPercent) || maxDiscountPercent < 0 || maxDiscountPercent > 100) {
+      return { status: 400, json: { success: false, error: 'أقصى خصم: من 0 إلى 100' } };
+    }
+  }
+  let desktopUserId = null;
+  if (body.desktopUserId != null && body.desktopUserId !== '') {
+    desktopUserId = Number(body.desktopUserId);
+    const du = Number.isInteger(desktopUserId)
+      ? db.prepare('SELECT id, branch_id, work_branch_id FROM users WHERE id = ?').get(desktopUserId) : null;
+    const duBranch = du ? Number(du.work_branch_id ?? du.branch_id ?? 0) : -1;
+    if (!du || (duBranch !== 0 && duBranch !== branchId)) {
+      return { status: 400, json: { success: false, error: 'مستخدم سطح المكتب غير موجود في هذا الفرع' } };
+    }
+  }
   const code = String(crypto.randomInt(100000, 1000000));
   const expiresAt = new Date(now + 30 * 60 * 1000).toISOString();
-  const invites = readInvites(db, branchId).filter((i) => !i.usedAt && Date.parse(i.expiresAt) > now);
+  // Audit-D78: دعوة جديدة لنفس الموظف تلغي القديمة، وسقف إجمالي — وإلا
+  // تراكمت أكواد 6 أرقام صالحة وسهل التخمين.
+  let invites = readInvites(db, branchId)
+    .filter((i) => !i.usedAt && Date.parse(i.expiresAt) > now && Number(i.employeeId) !== employeeId);
+  if (invites.length >= 20) invites = invites.slice(-19);
   invites.push({
-    codeHash: sha(code), employeeId, branchId,
-    desktopUserId: body.desktopUserId ? Number(body.desktopUserId) : null,
-    role: body.role || null, maxDiscountPercent: body.maxDiscountPercent ?? null,
+    codeHash: sha(code), employeeId, branchId, desktopUserId, role, maxDiscountPercent,
     expiresAt, usedAt: null,
   });
   write(db, branchId, 'mobile_link_invites', JSON.stringify(invites));
@@ -149,11 +172,20 @@ function linkByCode(db, body = {}, actor = {}, now = Date.now()) {
     return { status: 400, json: { success: false, error: 'كود غير صالح. يجب أن يكون 6 أحرف.' } };
   }
   const branchId = branchOf(db, actor);
+  let guard = { fails: 0, lockedUntil: 0 };
+  try { guard = { ...guard, ...JSON.parse(read(db, branchId, 'mobile_link_code_guard') || '{}') }; } catch (_e) {}
+  if (Number(guard.lockedUntil) > now) {
+    return { status: 429, json: { success: false, error: 'محاولات كتير غلط. استنى 15 دقيقة وحاول تاني.' } };
+  }
   const invites = readInvites(db, branchId);
   const found = invites.find((i) => i.codeHash === sha(code));
   if (!found || found.usedAt || Date.parse(found.expiresAt) <= now) {
+    guard.fails = (Number(guard.fails) || 0) + 1;
+    if (guard.fails >= 5) { guard.lockedUntil = now + 15 * 60 * 1000; guard.fails = 0; }
+    write(db, branchId, 'mobile_link_code_guard', JSON.stringify(guard));
     return { status: 404, json: { success: false, error: 'الكود غير موجود أو منتهي. تأكد من إدخاله بشكل صحيح.' } };
   }
+  del(db, branchId, 'mobile_link_code_guard');
   found.usedAt = new Date(now).toISOString();
   write(db, branchId, 'mobile_link_invites', JSON.stringify(invites));
   const st = status(db, actor);

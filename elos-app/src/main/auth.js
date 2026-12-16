@@ -263,7 +263,7 @@ function createAuth({ app, gen, clock }) {
     const roleRow = roleByName(role || 'cashier');
     if (!roleRow) throw new Error(`دور غير معروف: ${role}`);
 
-    const { hash, salt } = hashPassword(password);
+    const { hash, salt } = hashPassword(String(password).trim());
     const base = BASE_ROLES.includes(baseRole) ? baseRole
       : (BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier');
     const info = conn.prepare(`
@@ -542,7 +542,7 @@ function createAuth({ app, gen, clock }) {
     `).run(user.id);
 
     const sess = createSession(user.id);
-    logAudit('LOGIN_SUCCESS', { username: auditName, sessionId: sess.id }, user.id);
+    logAudit('LOGIN_SUCCESS', { username: auditName }, user.id); // Audit-D78: لا مفتاح جلسة في سجل يُقرأ
     const fresh = userById(user.id);
     return {
       ok: true,
@@ -590,7 +590,7 @@ function createAuth({ app, gen, clock }) {
     const dupe = conn.prepare(
       'SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?) AND id != ?').get(name, target.id);
     if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
-    const { hash, salt } = hashPassword(password);
+    const { hash, salt } = hashPassword(password.trim());
     conn.prepare(`
       UPDATE auth_users SET username = ?, password_hash = ?, password_salt = ?, full_name = ?
       WHERE id = ?`).run(name, hash, salt, fullName || 'المدير', target.id);
@@ -691,7 +691,7 @@ function createAuth({ app, gen, clock }) {
       return { ok: false, status: 400, error: 'فرع العمل غير موجود' };
     }
 
-    const { hash, salt } = hashPassword(password);
+    const { hash, salt } = hashPassword(String(password).trim());
     const linkedEmployeeId = employeeId === undefined || employeeId === null || employeeId === ''
       ? null : Number(employeeId);
     const info = conn.prepare(`
@@ -713,67 +713,113 @@ function createAuth({ app, gen, clock }) {
    * تعديل — كل حقل يُحدَّث وحده، وكلمة المرور تمرّ بنفس مسار الدخول
    * (`hashPassword`)، لا بمسار ثانٍ.
    */
-  function adminUpdateUser(id, patch) {
+  function adminUpdateUser(id, patch, actor = {}) {
     provision();
     const userId = Number(id);
-    const current = conn.prepare('SELECT * FROM auth_users WHERE id = ?').get(userId);
+    const current = conn.prepare(`
+      SELECT u.*, COALESCE(u.base_role, r.name) AS base_role_eff
+      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?`).get(userId);
     if (!current) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
-
+    patch = patch && typeof patch === 'object' ? patch : {};
+    // Audit-D78: مدير مربوط بفرع يعدّل مستخدمي فرعه فقط، ولا يمنح admin
+    // ولا ينقل حسابًا لفرع آخر/لكل الفروع. بلا actor (نداء داخلي) لا قيد فرع.
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && Number(current.branch_id) !== bound) {
+      return { ok: false, status: 403, error: 'المستخدم ده مش تابع لفرعك' };
+    }
+    const activeAdmins = () => Number(conn.prepare(`
+      SELECT COUNT(*) AS c FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE COALESCE(u.base_role, r.name) = 'admin' AND u.is_active = 1`).get().c);
     const sets = [];
     const args = [];
+    let killSessions = false;
 
     if (patch.username !== undefined && String(patch.username).trim()) {
       const name = String(patch.username).trim();
+      if (name.length > 64) return { ok: false, status: 400, error: 'اسم المستخدم طويل جدًا' };
       const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?) AND id != ?').get(name, userId);
       if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
       sets.push('username = ?'); args.push(name);
     }
-    if (patch.display_name !== undefined) { sets.push('full_name = ?'); args.push(patch.display_name); }
+    if (patch.display_name !== undefined) {
+      if (patch.display_name !== null && String(patch.display_name).length > 200) {
+        return { ok: false, status: 400, error: 'الاسم المعروض طويل جدًا' };
+      }
+      sets.push('full_name = ?'); args.push(patch.display_name === null ? null : String(patch.display_name));
+    }
+    let nextBaseRole = current.base_role_eff;
     if (patch.role !== undefined) {
       const roleRow = roleByName(patch.role);
       if (!roleRow) return { ok: false, status: 400, error: `دور غير معروف: ${patch.role}` };
+      if (bound > 0 && roleRow.name === 'admin' && current.base_role_eff !== 'admin') {
+        return { ok: false, status: 403, error: 'مدير الفرع لا يمنح صلاحية مدير نظام' };
+      }
       sets.push('role_id = ?'); args.push(roleRow.id);
-      // دور نظامي يبدّل الأساسي؛ دور صلاحيات مخصّص يبقي الأساسي كما هو
-      // (الأصل: users.role ثابت وuser_permissions تتغيّر).
-      if (BASE_ROLES.includes(roleRow.name)) { sets.push('base_role = ?'); args.push(roleRow.name); }
+      if (BASE_ROLES.includes(roleRow.name)) {
+        sets.push('base_role = ?'); args.push(roleRow.name); nextBaseRole = roleRow.name;
+      }
     }
+    let nextActive = Number(current.is_active) ? 1 : 0;
     if (patch.is_active !== undefined) {
-      sets.push('is_active = ?'); args.push(patch.is_active ? 1 : 0);
-      // تعطيل الحساب يُسقط جلساته في الحال — وإلا بقي داخلًا بجلسة سارية.
-      if (!patch.is_active) destroyUserSessions(userId);
+      nextActive = patch.is_active ? 1 : 0;
+      sets.push('is_active = ?'); args.push(nextActive);
+      if (!nextActive) killSessions = true;
+    }
+    // آخر مدير نشط لا يُنزَّل ولا يُعطَّل — وإلا قُفلت الشركة بره نظامها.
+    if (current.base_role_eff === 'admin' && Number(current.is_active) === 1
+        && (nextBaseRole !== 'admin' || nextActive === 0) && activeAdmins() <= 1) {
+      return { ok: false, status: 400, error: 'لا يمكن تنزيل أو تعطيل آخر مدير نشط' };
     }
     if (patch.employee_id !== undefined) {
-      sets.push('employee_id = ?');
-      args.push(patch.employee_id === null || patch.employee_id === '' ? null : Number(patch.employee_id));
+      const empId = patch.employee_id === null || patch.employee_id === '' ? null : Number(patch.employee_id);
+      if (empId !== null && (!Number.isInteger(empId) || empId <= 0
+          || !conn.prepare('SELECT id FROM employees WHERE id = ?').get(empId))) {
+        return { ok: false, status: 400, error: 'الموظف غير موجود' };
+      }
+      sets.push('employee_id = ?'); args.push(empId);
     }
     if (patch.work_branch_id !== undefined) {
-      sets.push('branch_id = ?'); args.push(Number(patch.work_branch_id) || 0);
+      const wb = Number(patch.work_branch_id);
+      if (!Number.isInteger(wb) || wb < 0) return { ok: false, status: 400, error: 'فرع العمل غير صحيح' };
+      if (bound > 0 && wb !== bound) return { ok: false, status: 403, error: 'مدير الفرع لا ينقل حسابًا لفرع آخر' };
+      if (wb > 0 && !conn.prepare('SELECT id FROM branches WHERE id = ?').get(wb)) {
+        return { ok: false, status: 400, error: 'فرع العمل غير موجود' };
+      }
+      sets.push('branch_id = ?'); args.push(wb);
     }
     if (patch.password !== undefined && String(patch.password).trim()) {
-      const { hash, salt } = hashPassword(String(patch.password).trim());
+      const pw = String(patch.password).trim();
+      if (pw.length < 4 || pw.length > 256) {
+        return { ok: false, status: 400, error: 'كلمة المرور: 4 أحرف على الأقل و256 على الأكثر' };
+      }
+      const { hash, salt } = hashPassword(pw);
       sets.push('password_hash = ?', 'password_salt = ?');
       args.push(hash, salt);
-      // تغيير كلمة المرور يُسقط الجلسات: من كان داخلًا بكلمة قديمة يخرج.
-      destroyUserSessions(userId);
+      killSessions = true;
     }
 
     if (!sets.length) return { ok: true, changed: 0 };
     args.push(userId);
     conn.prepare(`UPDATE auth_users SET ${sets.join(', ')} WHERE id = ?`).run(...args);
+    if (killSessions) destroyUserSessions(userId);
     return { ok: true, changed: sets.length };
   }
 
-  /** حذف — يرفض حذف النفس، ويرفض حذف آخر مدير نشط. */
-  function adminDeleteUser(id, actorId) {
+  /** حذف — يرفض حذف النفس، ويرفض حذف آخر مدير نشط، ومدير الفرع لفرعه فقط. */
+  function adminDeleteUser(id, actorId, actor = {}) {
     provision();
     const userId = Number(id);
     if (userId === Number(actorId)) {
       return { ok: false, status: 400, error: 'لا يمكنك حذف حسابك الخاص' };
     }
     const target = conn.prepare(`
-      SELECT u.id, COALESCE(u.base_role, r.name) AS role FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?
+      SELECT u.id, u.branch_id, COALESCE(u.base_role, r.name) AS role FROM auth_users u JOIN auth_roles r ON r.id = u.role_id WHERE u.id = ?
     `).get(userId);
     if (!target) return { ok: false, status: 404, error: 'المستخدم غير موجود' };
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && Number(target.branch_id) !== bound) {
+      return { ok: false, status: 403, error: 'المستخدم ده مش تابع لفرعك' };
+    }
 
     if (target.role === 'admin') {
       const admins = conn.prepare(`
@@ -899,7 +945,7 @@ function createAuth({ app, gen, clock }) {
 
     if (actor) {
       logAudit('SESSION_TERMINATED',
-        { killed, by: actor.username, target: p.session_key || p.user_id || 'all' }, actor.userId);
+        { killed, by: actor.username, target: p.session_key ? 'session' : (p.user_id || 'all') }, actor.userId);
     }
     const remaining = conn.prepare('SELECT COUNT(*) AS c FROM auth_sessions').get().c;
     return { ok: true, killed, skippedSelf, remaining: Number(remaining) };
@@ -1002,7 +1048,7 @@ function createAuth({ app, gen, clock }) {
    */
   function resetPasswordByEmail(userId, newPassword) {
     provision();
-    const pass = String(newPassword == null ? '' : newPassword);
+    const pass = String(newPassword == null ? '' : newPassword).trim();
     if (pass.length < 8 || pass.length > 128 || !/[a-zA-Z]/.test(pass) || !/[0-9]/.test(pass)) {
       return { ok: false, status: 400, error: 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 128) وفيها حرف ورقم' };
     }

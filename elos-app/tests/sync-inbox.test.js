@@ -67,6 +67,10 @@ function ev(over = {}) {
     op: 'U',
     data: { id: 2 * BRANCH_ID_BLOCK + 7, type: 'Samsung', model: 'A54', condition: 'used', status: 'in_stock', branch_id: 2 },
     ...over,
+    // Audit-D78: row_id override must carry matching pk (mismatch now rejected)
+    ...(over.row_id != null && !over.data
+      ? { data: { id: over.row_id, type: 'Samsung', model: 'A54', condition: 'used', status: 'in_stock', branch_id: 2 } }
+      : {}),
   };
 }
 
