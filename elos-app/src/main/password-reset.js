@@ -49,10 +49,10 @@ const TIMEOUT_MS = 15 * 1000;
 const MAX_BODY_BYTES = 64 * 1024;
 
 const NEUTRAL_MESSAGE = 'لو البريد ده هو بريد صاحب المحل المؤكد عندنا، هيوصله كود خلال دقايق. شوف البريد الوارد والسبام.';
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const EMAIL_RE = /^[A-Za-z0-9.!#$%&*+/=?^_{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
 
 function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
 
 /** سياسة كلمة المرور الجديدة — نفس ما تعلنه شاشة الدخول: ٨+ وحرف ورقم. */
@@ -127,7 +127,7 @@ function createPasswordReset({ getAuth, getDeviceBinding = null, fetchImpl = nul
   };
 
   const usedJti = new Set();
-  function verifyResetToken(token, binding) {
+  function verifyResetToken(token, binding, email) {
     let envelope;
     try {
       envelope = JSON.parse(Buffer.from(String(token), 'base64url').toString('utf8'));
@@ -143,7 +143,16 @@ function createPasswordReset({ getAuth, getDeviceBinding = null, fetchImpl = nul
     if (Number(payload.licence_id) !== binding.licenceId) return null;
     const exp = Date.parse(payload.expires_at || '');
     if (!Number.isFinite(exp) || exp <= clock()) return null;
-    if (!payload.jti || usedJti.has(payload.jti)) return null;
+    // Bind the token to the email being verified, not just the licence:
+    // a token minted for another owner email must not reset this one.
+    const expectedHash = crypto.createHash('sha256')
+      .update(`temo-pwreset-email:${email}`).digest('hex');
+    if (payload.email_hash !== expectedHash) return null;
+    if (typeof payload.jti !== 'string' || !/^[A-Za-z0-9._-]{8,128}$/.test(payload.jti)
+        || usedJti.has(payload.jti)) return null;
+    const issued = Date.parse(payload.issued_at || '');
+    if (!Number.isFinite(issued) || issued >= exp
+        || exp - issued > 60 * 60 * 1000) return null;
     return payload;
   }
 
@@ -251,7 +260,7 @@ function createPasswordReset({ getAuth, getDeviceBinding = null, fetchImpl = nul
   }
   async function verifyInner(email, code) {
     const clean = normalizeEmail(email);
-    const digits = String(code || '').trim();
+    const digits = typeof code === 'string' ? code.trim() : '';
     if (!EMAIL_RE.test(clean)) return { ok: false, code: 'BAD_EMAIL', error: 'اكتب بريد صحيح' };
     if (!/^\d{6}$/.test(digits)) return { ok: false, code: 'BAD_CODE', error: 'الكود 6 أرقام' };
     if (verifyFailures >= MAX_VERIFY_ATTEMPTS) {
@@ -272,7 +281,7 @@ function createPasswordReset({ getAuth, getDeviceBinding = null, fetchImpl = nul
           error: 'ردّ خادم تيمو ناقص. حاول تاني بعد شوية.',
         };
       }
-      const claims = verifyResetToken(token, binding);
+      const claims = verifyResetToken(token, binding, clean);
       if (!claims) {
         return {
           ok: false, code: 'SERVER_ERROR',

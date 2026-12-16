@@ -27,6 +27,12 @@ function ensureDir() {
 
 /** يكتب البايتات ويُرجع المسار العام. */
 function save(data, ext) {
+  // Defense in depth: caller sniffs magic bytes, but save() itself must
+  // never write a traversal/executable extension or an oversize blob.
+  if (!Buffer.isBuffer(data) || data.length === 0 || data.length > MAX_BYTES) {
+    throw new Error('invalid upload data');
+  }
+  if (!['webp', 'png', 'jpg'].includes(ext)) throw new Error('invalid upload extension');
   ensureDir();
   const name = crypto.createHash('sha256').update(data).digest('hex').slice(0, 16) + '.' + ext;
   const full = path.join(DIR, name);

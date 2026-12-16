@@ -63,7 +63,11 @@ function hashPassword(password, salt = newSalt()) {
  * ترمي عند اختلاف الطول — والرمي نفسه يسرّب معلومة.
  */
 function verifyPassword(password, storedHash, storedSalt) {
-  if (!storedHash || !storedSalt) return false;
+  // Bounded stored format: a corrupt/hostile row must not turn one login
+  // into a scrypt DoS (huge salt) or a non-string coercion.
+  if (typeof password !== 'string' || password.length > 256) return false;
+  if (typeof storedHash !== 'string' || !/^[0-9a-f]{128}$/i.test(storedHash)) return false;
+  if (typeof storedSalt !== 'string' || !/^[0-9a-f]{32}$/i.test(storedSalt)) return false;
   let candidate;
   try {
     candidate = Buffer.from(scryptHash(password, storedSalt), 'hex');
@@ -94,6 +98,23 @@ function validPasswordValue(password, min = 4) {
   const pass = password.trim();
   return pass.length >= min && pass.length <= 256 ? pass : null;
 }
+
+/**
+ * Identity fields are rendered by the vendor login screen via innerHTML
+ * (users/active -> user cards, reset admin list). The vendor tree must
+ * not be edited, so markup/control characters are refused at every
+ * write path instead of being stored and executed pre-login.
+ */
+const IDENTITY_BAD = /[<>"'`&\u0000-\u001f\u007f]/;
+function validIdentity(value, max) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  return v && v.length <= max && !IDENTITY_BAD.test(v) ? v : null;
+}
+// Fixed dummy credential: unknown-user login pays the same scrypt cost
+// as a wrong password, so timing does not enumerate accounts.
+const DUMMY_SALT = '0'.repeat(32);
+const DUMMY_HASH = '0'.repeat(128);
 
 function deviceBranchOfConn(conn) {
   try {
@@ -140,14 +161,15 @@ const ADMIN_USER_SQL = `
 function verifyAdminOnConn(conn, { username, password, now = Date.now(), source = 'verify-admin' } = {}) {
   const pass = typeof password === 'string' ? password.trim() : '';
   const name = typeof username === 'string' ? username.trim() : '';
-  const auditName = name ? name.toUpperCase() : null;
+  const auditName = name ? name.slice(0, 64).toUpperCase() : null;
   const fail = (reason, user, extra = {}) => {
     auditOnConn(conn, 'ADMIN_VERIFY_FAILED',
       { username: auditName || (user && String(user.username).toUpperCase()) || null, reason, source, ...extra },
       user && user.id);
     return { ok: false, reason, ...extra };
   };
-  if (!pass || (username !== undefined && !name)) return fail('missing_credentials', null);
+  if (!pass || pass.length > 256 || name.length > 64
+    || (username !== undefined && !name)) return fail('missing_credentials', null);
   let rows;
   try {
     rows = name
@@ -161,7 +183,7 @@ function verifyAdminOnConn(conn, { username, password, now = Date.now(), source 
 
   if (name) {
     const user = rows[0] || null;
-    if (!user) return fail('user_not_found', null);
+    if (!user) { verifyPassword(pass, DUMMY_HASH, DUMMY_SALT); return fail('user_not_found', null); }
     if (!user.is_active) return fail('account_inactive', user);
     if (user.base_role !== 'admin') return fail('not_admin', user);
     if (user.locked_until && now < Number(user.locked_until)) {
@@ -359,13 +381,21 @@ function createAuth({ app, gen, clock }) {
   }
 
   // ── أدوار ───────────────────────────────────────────────────────
+  // Corrupt permissions JSON fails closed (empty set), never 500s a
+  // session and never grants anything.
+  function parsePermissions(raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch (_e) { return null; }
+  }
   function roles() {
     provision();
     return conn.prepare('SELECT id, name, permissions, is_system FROM auth_roles ORDER BY id').all()
       .map((r) => ({
         id: r.id,
         name: r.name,
-        permissions: JSON.parse(r.permissions),
+        permissions: parsePermissions(r.permissions) || { pages: [], resources: {}, capabilities: {} },
         isSystem: Boolean(r.is_system),
       }));
   }
@@ -374,7 +404,8 @@ function createAuth({ app, gen, clock }) {
     provision();
     const row = conn.prepare('SELECT id, name, permissions FROM auth_roles WHERE name = ?').get(String(name));
     if (!row) return null;
-    return { id: row.id, name: row.name, permissions: JSON.parse(row.permissions) };
+    const permissions = parsePermissions(row.permissions);
+    return permissions ? { id: row.id, name: row.name, permissions } : null;
   }
 
   // ── مستخدمون ────────────────────────────────────────────────────
@@ -386,9 +417,10 @@ function createAuth({ app, gen, clock }) {
 
   function createUser({ username, password, fullName, role, baseRole, branchId = 0 }) {
     provision();
-    const name = typeof username === 'string' ? username.trim() : '';
-    if (!name) throw new Error('اسم المستخدم مطلوب');
-    if (name.length > 64) throw new Error('اسم المستخدم طويل جدًا');
+    const name = validIdentity(username, 64);
+    if (!name) throw new Error('اسم المستخدم مطلوب وبلا رموز ترميز');
+    const display = fullName == null || fullName === '' ? name : validIdentity(fullName, 200);
+    if (!display) throw new Error('الاسم المعروض غير صحيح');
     const pass = validPasswordValue(password);
     if (!pass) throw new Error('كلمة المرور: 4 أحرف على الأقل و256 على الأكثر');
     if (conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name)) {
@@ -404,7 +436,7 @@ function createAuth({ app, gen, clock }) {
     const info = conn.prepare(`
       INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, is_active, base_role)
       VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-    `).run(name, hash, salt, fullName || name, roleRow.id, Number(branchId) || 0, base);
+    `).run(name, hash, salt, display, roleRow.id, Number(branchId) || 0, base);
 
     return { id: Number(info.lastInsertRowid), username: name, role: roleRow.name, branchId: Number(branchId) || 0 };
   }
@@ -449,7 +481,8 @@ function createAuth({ app, gen, clock }) {
     // استثناء فردي (user_permissions كما في 4.3.1) يتقدّم على قالب
     // الدور، عدا admin الذي يتجاوز كل شيء أصلًا.
     const custom = baseRoleOf(user) === 'admin' ? null : customPermissions(user.id);
-    const perms = custom || JSON.parse(user.role_permissions);
+    const perms = custom || parsePermissions(user.role_permissions)
+      || { homePage: 'pos.html', pages: [], resources: {}, capabilities: {} };
     // Batch16: `upgradePermissions` عندهم (db/middleware.js:895) — الصلاحيات
     // المخصصة تُرقّى عند القراءة: schemaVersion=2 وقراءة فقط لمورد كل صفحة
     // ممنوحة. قوالب الأدوار النظامية لا تُلمس (لا schemaVersion عندهم فيها).
@@ -641,14 +674,18 @@ function createAuth({ app, gen, clock }) {
   function login({ username, password, deviceBranchId: deviceBranch }) {
     provision();
     // `reqStr` عندهم (db.js:4231): قصّ الطرفين للنصّين، ورفض خام 400 لكلٍّ وحده.
-    const name = String(username || '').trim();
-    const pass = String(password || '').trim();
+    const name = typeof username === 'string' ? username.trim() : '';
+    const pass = typeof password === 'string' ? password.trim() : '';
     if (!name) return { ok: false, status: 400, error: 'اسم المستخدم مطلوب', raw: true };
     if (!pass) return { ok: false, status: 400, error: 'كلمة المرور مطلوبة', raw: true };
+    if (name.length > 64 || pass.length > 256) {
+      return { ok: false, status: 401, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
+    }
     const auditName = name.toUpperCase();
 
     const user = findUser(name);
     if (!user) {
+      verifyPassword(pass, DUMMY_HASH, DUMMY_SALT); // timing parity, no enumeration
       // نفس رسالة كلمة المرور الخاطئة: لا نكشف أي الأسماء موجود.
       logAudit('LOGIN_FAILED', { username: auditName, reason: 'user_not_found' });
       return { ok: false, status: 401, error: 'اسم المستخدم أو كلمة المرور غير صحيحة' };
@@ -741,15 +778,14 @@ function createAuth({ app, gen, clock }) {
    */
   function setupAdmin({ username, password, fullName, actor } = {}) {
     provision();
-    const name = typeof username === 'string' ? username.trim() : '';
-    if (!name || name.length > 64) {
-      return { ok: false, status: 400, error: name ? 'اسم المستخدم طويل جدًا' : 'اسم المستخدم وكلمة المرور مطلوبان' };
+    const name = validIdentity(username, 64);
+    if (!name) {
+      return { ok: false, status: 400, error: 'اسم المستخدم وكلمة المرور مطلوبان وبلا رموز ترميز' };
     }
     const pass = validPasswordValue(password);
     if (!pass) return { ok: false, status: 400, error: 'كلمة المرور: 4 أحرف على الأقل و256 على الأكثر' };
-    if (fullName != null && String(fullName).length > 200) {
-      return { ok: false, status: 400, error: 'الاسم المعروض طويل جدًا' };
-    }
+    const display = fullName == null || fullName === '' ? 'المدير' : validIdentity(fullName, 200);
+    if (!display) return { ok: false, status: 400, error: 'الاسم المعروض غير صحيح' };
     const target = conn.prepare(`
       SELECT u.id, u.username FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
       WHERE COALESCE(u.base_role, r.name) = 'admin' ORDER BY u.id ASC LIMIT 1`).get();
@@ -763,7 +799,7 @@ function createAuth({ app, gen, clock }) {
     conn.prepare(`
       UPDATE auth_users SET username = ?, password_hash = ?, password_salt = ?, full_name = ?,
         is_active = 1, failed_attempts = 0, locked_until = NULL
-      WHERE id = ?`).run(name, hash, salt, fullName || 'المدير', target.id);
+      WHERE id = ?`).run(name, hash, salt, display, target.id);
     destroyUserSessions(target.id);
     logAudit('SETUP_ADMIN_RESET',
       { username: name.toUpperCase(), by: actor && actor.username ? String(actor.username).toUpperCase() : null },
@@ -829,8 +865,9 @@ function createAuth({ app, gen, clock }) {
   function adminCreateUser({ username, password, displayName, role, employeeId, workBranchId, actor }) {
     provision();
     // كما الأصل (db.js:23257): الاسم يُخزَّن بحروف كبيرة.
-    const name = typeof username === 'string' ? username.trim().toUpperCase() : '';
-    if (!name) return { ok: false, status: 400, error: 'اسم المستخدم مطلوب' };
+    const rawName = validIdentity(username, 64);
+    const name = rawName ? rawName.toUpperCase() : '';
+    if (!name) return { ok: false, status: 400, error: 'اسم المستخدم مطلوب وبلا رموز ترميز' };
     const pass = validPasswordValue(password);
     if (!pass) {
       return { ok: false, status: 400, error: 'كلمة المرور مطلوبة (4 أحرف على الأقل و256 على الأكثر)' };
@@ -849,10 +886,8 @@ function createAuth({ app, gen, clock }) {
     if (!roleRow) return { ok: false, status: 400, error: `دور غير معروف: ${role}` };
 
     // Audit-B: اسم عرض ضخم وفرع غير موجود كانا يُقبلان (حساب يتيم لا يدخل).
-    if (name.length > 64) return { ok: false, status: 400, error: 'اسم المستخدم طويل جدًا' };
-    if (displayName && String(displayName).length > 200) {
-      return { ok: false, status: 400, error: 'الاسم المعروض طويل جدًا' };
-    }
+    const display = displayName == null || displayName === '' ? name : validIdentity(displayName, 200);
+    if (!display) return { ok: false, status: 400, error: 'الاسم المعروض غير صحيح' };
     const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name);
     if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
 
@@ -879,7 +914,7 @@ function createAuth({ app, gen, clock }) {
       INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active, base_role)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
     `).run(
-      name, hash, salt, displayName || name, roleRow.id,
+      name, hash, salt, display, roleRow.id,
       workBranch,
       linkedEmployeeId,
       BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier'
@@ -920,20 +955,18 @@ function createAuth({ app, gen, clock }) {
     let killSessions = false;
 
     if (patch.username !== undefined && patch.username !== null && patch.username !== '') {
-      if (typeof patch.username !== 'string' || !patch.username.trim()) {
-        return { ok: false, status: 400, error: 'اسم المستخدم غير صحيح' };
-      }
-      const name = patch.username.trim();
-      if (name.length > 64) return { ok: false, status: 400, error: 'اسم المستخدم طويل جدًا' };
+      const name = validIdentity(patch.username, 64);
+      if (!name) return { ok: false, status: 400, error: 'اسم المستخدم غير صحيح' };
       const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?) AND id != ?').get(name, userId);
       if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
       sets.push('username = ?'); args.push(name);
     }
     if (patch.display_name !== undefined) {
-      if (patch.display_name !== null && String(patch.display_name).length > 200) {
-        return { ok: false, status: 400, error: 'الاسم المعروض طويل جدًا' };
+      const display = patch.display_name === null ? null : validIdentity(patch.display_name, 200);
+      if (patch.display_name !== null && !display) {
+        return { ok: false, status: 400, error: 'الاسم المعروض غير صحيح' };
       }
-      sets.push('full_name = ?'); args.push(patch.display_name === null ? null : String(patch.display_name));
+      sets.push('full_name = ?'); args.push(display);
     }
     let nextBaseRole = current.base_role_eff;
     if (patch.role !== undefined) {
@@ -1266,8 +1299,13 @@ function createAuth({ app, gen, clock }) {
       logAudit('SESSION_TERMINATED',
         { killed, by: actor.username, target: p.session_key ? 'session' : (p.user_id || 'all') }, actor.userId);
     }
-    const remaining = conn.prepare('SELECT COUNT(*) AS c FROM auth_sessions').get().c;
-    return { ok: true, killed, skippedSelf, remaining: Number(remaining) };
+    // Remaining is scoped like the list: a branch admin must not learn
+    // the company-wide session count.
+    const remaining = conn.prepare(`
+      SELECT s.id, u.branch_id AS target_branch_id
+      FROM auth_sessions s JOIN auth_users u ON u.id = s.user_id`).all()
+      .filter((r) => inScope(r)).length;
+    return { ok: true, killed, skippedSelf, remaining };
   }
 
   /**
@@ -1310,7 +1348,10 @@ function createAuth({ app, gen, clock }) {
       }
       where += ' AND a.user_id = @userId'; whereArgs.userId = uid;
     }
-    if (q.action) { where += ' AND LOWER(a.action) LIKE @action'; whereArgs.action = `%${String(q.action).toLowerCase()}%`; }
+    if (q.action) {
+      where += " AND LOWER(a.action) LIKE @action ESCAPE '\\'";
+      whereArgs.action = `%${String(q.action).slice(0, 100).toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+    }
     if (q.from) { where += ' AND date(a.created_at) >= date(@from)'; whereArgs.from = String(q.from); }
     if (q.to) { where += ' AND date(a.created_at) <= date(@to)'; whereArgs.to = String(q.to); }
 

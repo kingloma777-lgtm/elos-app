@@ -22,7 +22,7 @@
  *     `inventory` 4625، `devices` 5586). ما لا نملكه لا نُلفّقه: يُحذف.
  */
 
-const { BackendError } = require('../backend/errors');
+const { BackendError, ValidationError } = require('../backend/errors');
 const authz = require('./authz');
 const { summarize } = require('../backend/inventory-revaluation');
 const { listLocations, KIND_TABLE } = require('../backend/item-location');
@@ -385,15 +385,20 @@ const accountTypeDenied = (ctx, payload, action) => {
 const blocked = (service, message) =>
   json({ error: message, code: 'EXTERNAL_SERVICE', service }, 503);
 
-/** يقرأ الجسم كما يقرأه `body(req)` عندهم: JSON، وفارغ يعني `{}`. */
+/** يقرأ الجسم: JSON object، وفارغ يعني `{}`. Invalid or non-object JSON
+ * is a 400 — silently treating it as {} executed default-action routes,
+ * and null/array bodies 500'd handlers that read p.<field>. */
 async function readBody(request) {
-  try {
-    const text = await request.text();
-    if (!text) return {};
-    return JSON.parse(text);
-  } catch (_err) {
-    return {};
+  const text = await request.text();
+  if (!text) return {};
+  let parsed;
+  try { parsed = JSON.parse(text); } catch (_err) {
+    throw new ValidationError('input', 'body', 'جسم الطلب غير صحيح');
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ValidationError('input', 'body', 'جسم الطلب غير صحيح');
+  }
+  return parsed;
 }
 
 const num = (v, dflt = 0) => (v === undefined || v === null || v === '' ? dflt : Number(v));
@@ -3932,7 +3937,10 @@ const ROUTES_METHOD = {
   'POST settings': {
     method: 'POST',
     async run(ctx, request) {
-      const p = await readBody(request);
+      let p;
+      try { p = await readBody(request); } catch (_e) {
+        return fail('لا توجد بيانات للحفظ', 400);
+      }
       return settingsJson(() => ctx.settings.saveBatch(p, actorOfSettings(ctx)));
     },
   },
@@ -5219,7 +5227,7 @@ const DYNAMIC_ROUTES = {
   // GET /accessories/:id — db.js:26245 · `{accessory}` مع اسم المورد وهاتفه
   'accessory-detail': {
     method: 'GET',
-    async run(ctx) { return json(ctx.accessories.get(ctx.params.id)); },
+    async run(ctx) { return json(ctx.accessories.get(ctx.params.id, actorOf(ctx))); },
   },
 
   // GET /devices/:id — db.js:5420 · الصفّ الخام كما في القاعدة.
@@ -5254,10 +5262,7 @@ const DYNAMIC_ROUTES = {
     method: 'PUT',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.accessories.update(ctx.params.id, p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-      }));
+      return json(ctx.accessories.update(ctx.params.id, p, actorOf(ctx)));
     },
   },
 
@@ -5265,9 +5270,7 @@ const DYNAMIC_ROUTES = {
   'accessory-delete': {
     method: 'DELETE',
     async run(ctx) {
-      return json(ctx.accessories.remove(ctx.params.id, {
-        userId: ctx.session ? ctx.session.userId : null,
-      }));
+      return json(ctx.accessories.remove(ctx.params.id, actorOf(ctx)));
     },
   },
 
@@ -5276,11 +5279,7 @@ const DYNAMIC_ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.accessories.addQuantity(ctx.params.id, p, {
-        userId: ctx.session ? ctx.session.userId : null,
-        username: ctx.session ? ctx.session.username : null,
-        branchId: ctx.session ? ctx.session.branchId : 1,
-      }));
+      return json(ctx.accessories.addQuantity(ctx.params.id, p, actorOf(ctx)));
     },
   },
 

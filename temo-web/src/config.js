@@ -54,7 +54,9 @@ function parseTrustProxy(value) {
   const v = String(value || '').trim();
   if (!v || v === 'true') return 'loopback';
   if (v === 'false') return false;
-  if (/^\d+$/.test(v)) return Number(v);
+  // Hop count capped: 999999 would trust the whole X-Forwarded-For
+  // chain and defeat IP rate limits exactly like literal 'true'.
+  if (/^\d+$/.test(v)) return Math.min(Number(v), 3);
   return v;
 }
 function intIn(value, fallback, min, max) {

@@ -149,11 +149,29 @@ class PosCheckoutBackend {
 
     // 🔁 Idempotency: لو نفس رقم الفاتورة اتسجّل قبل كده — نرجّع النتيجة الموجودة كنجاح.
     if (invoiceNumber) {
-      const prevSales = db.prepare('SELECT id FROM sales WHERE invoice_number=?').all(invoiceNumber).map((r) => r.id);
-      const prevAcc = db.prepare("SELECT id FROM accessory_movements WHERE invoice_number=? AND type='sale'").all(invoiceNumber).map((r) => 'acc_' + r.id);
-      const prevPart = db.prepare(`SELECT movement_id FROM repair_parts_pos_sales WHERE branch_id = ? AND invoice_number=?`).all(branchIdOf(db), invoiceNumber).map((r) => 'part_' + r.movement_id);
-      const prevIds = [...prevSales, ...prevAcc, ...prevPart];
+      const prevSales = db.prepare('SELECT id, device_id, sell_price, client_id FROM sales WHERE invoice_number=?').all(invoiceNumber);
+      const prevAcc = db.prepare("SELECT id, accessory_id, quantity, unit_price, client_id FROM accessory_movements WHERE invoice_number=? AND type='sale'").all(invoiceNumber);
+      const prevPart = db.prepare(`SELECT movement_id, part_id, quantity, unit_price, client_id FROM repair_parts_pos_sales WHERE branch_id = ? AND invoice_number=?`).all(branchIdOf(db), invoiceNumber);
+      const prevIds = [...prevSales.map((r) => r.id),
+        ...prevAcc.map((r) => 'acc_' + r.id), ...prevPart.map((r) => 'part_' + r.movement_id)];
       if (prevIds.length > 0) {
+        // Idempotent only for the SAME sale. Reusing the number for a
+        // different payload must conflict, not silently lose the sale.
+        const prevLines = [
+          ...prevSales.map((r) => `device:${r.device_id}:1:${Number(r.sell_price)}:${r.client_id ?? ''}`),
+          ...prevAcc.map((r) => `accessory:${r.accessory_id}:${Math.abs(Number(r.quantity))}:${Number(r.unit_price)}:${r.client_id ?? ''}`),
+          ...prevPart.map((r) => `repair_part:${r.part_id}:${Number(r.quantity)}:${Number(r.unit_price)}:${r.client_id ?? ''}`),
+        ].sort();
+        const reqLines = items.map((it) => {
+          if (!it || typeof it !== 'object') return 'invalid';
+          if (it.kind === 'device') return `device:${it.id}:1:${Number(it.price)}:${clientId ?? ''}`;
+          if (it.kind === 'accessory') return `accessory:${it.accessory_id}:${Number(it.quantity ?? 1)}:${Number(it.unit_price ?? it.price ?? 0)}:${clientId ?? ''}`;
+          if (it.kind === 'repair_part') return `repair_part:${it.part_id}:${Number(it.quantity ?? 1)}:${Number(it.unit_price ?? it.price ?? 0)}:${clientId ?? ''}`;
+          return `other:${it.kind}`;
+        }).sort();
+        if (JSON.stringify(prevLines) !== JSON.stringify(reqLines)) {
+          throw new PosCheckoutError('رقم الفاتورة مستخدم بالفعل لعملية مختلفة', 409);
+        }
         console.warn('[POS-CHECKOUT] duplicate invoice ' + invoiceNumber + ' → idempotent success (no double charge)');
         return { ok: true, sale_ids: prevIds, count: prevIds.length, duplicate: true };
       }

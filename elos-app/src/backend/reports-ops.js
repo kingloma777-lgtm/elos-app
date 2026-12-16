@@ -132,10 +132,16 @@ class ReportsOpsBackend {
     const db = this.conn;
     const dp = this._dp();
     const q = Object.fromEntries(url.searchParams.entries());
-    if ((q.from && !this._validDate(q.from)) || (q.to && !this._validDate(q.to))
-      || (q.from && q.to && q.from > q.to)) throw this._fail('نطاق التاريخ غير صحيح', 400);
-    const from = q.from || '1970-01-01';
-    const to = q.to || '2999-12-31';
+    // Original behaviour (parity contract): malformed/missing dates fall
+    // back to all-time defaults, echoed in from/to; a well-formed but
+    // impossible calendar date (2026-02-30) is a hard 400 (Audit-D).
+    for (const v of [q.from, q.to]) {
+      if (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !this._validDate(v)) {
+        throw this._fail('نطاق التاريخ غير صحيح', 400);
+      }
+    }
+    const from = this._validDate(q.from) ? q.from : '1970-01-01';
+    const to = this._validDate(q.to) ? q.to : '2999-12-31';
     const params = { from, to };
 
     const empty = () => ({ revenue: 0, cost: 0, profit: 0, count: 0 });
@@ -202,9 +208,16 @@ class ReportsOpsBackend {
     const dp = this._dp();
     try {
       const q = Object.fromEntries(url.searchParams.entries());
-      if (q.type && !['accessories', 'repair_parts'].includes(q.type)) throw this._fail('نوع التقرير غير صحيح', 400);
-      if ((q.from && !this._validDate(q.from)) || (q.to && !this._validDate(q.to))
-        || (q.from && q.to && q.from > q.to)) throw this._fail('نطاق التاريخ غير صحيح', 400);
+      // Original: a known-but-unsupported type (devices) falls back to
+      // accessories; a bogus type and impossible calendar dates 400.
+      if (q.type && !['accessories', 'repair_parts', 'devices'].includes(q.type)) {
+        throw this._fail('نوع التقرير غير صحيح', 400);
+      }
+      for (const v of [q.from, q.to]) {
+        if (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !this._validDate(v)) {
+          throw this._fail('نطاق التاريخ غير صحيح', 400);
+        }
+      }
       const kind = q.type === 'repair_parts' ? 'repair_parts' : 'accessories';
       const from = isoDate(q.from, '1970-01-01');
       const to = isoDate(q.to, '2999-12-31');

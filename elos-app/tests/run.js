@@ -269,3 +269,4 @@ require('./purchase-invoices-writes.test'); // تلف إكسسوار/تعديل 
 require('./section01-auth.test'); // Section01: مصادقة C1/C2/H3/H7 + تحقق
 
 require('./section01-reverification.test'); // Section01 reopened: سباق جلسة/تقنيع/صلاحيات مخصصة
+require('./quality-whole-system.test'); // Quality: adversarial whole-system probes (20)

@@ -312,7 +312,17 @@ class AccessoryBackend {
    * GET /accessories/:id — db.js:26245.
    * ردّهم `{accessory}` مع اسم المورد وهاتفه. غير الموجود أو المؤرشف ← 404.
    */
-  get(id) {
+  // Branch isolation: a branch-bound actor sees only own-branch rows;
+  // other branches' accessories are 404 (no existence leak). Unbound
+  // company admin keeps oversight.
+  _assertOwn(row, actor) {
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && Number(row.branch_id) !== bound) {
+      throw new NotFoundError('accessories', `الإكسسوار #${row.id}`);
+    }
+  }
+
+  get(id, actor = {}) {
     const accId = posInt(id, 'رقم الإكسسوار غير صحيح', 'id');
     const accessory = this.conn.prepare(`
       SELECT a.*, s.name AS supplier_name, s.phone AS supplier_phone
@@ -321,6 +331,7 @@ class AccessoryBackend {
        WHERE a.id = ? AND a.is_active = 1
     `).get(accId);
     if (!accessory) throw new NotFoundError('accessories', `الإكسسوار #${accId}`);
+    this._assertOwn(accessory, actor);
     return { accessory };
   }
 
@@ -381,8 +392,9 @@ class AccessoryBackend {
 
     return this._tx(() => {
       const db = this.conn;
-      const row = db.prepare('SELECT id FROM accessories WHERE id = ? AND is_active = 1').get(accId);
+      const row = db.prepare('SELECT id, branch_id FROM accessories WHERE id = ? AND is_active = 1').get(accId);
       if (!row) throw new NotFoundError('accessories', `الإكسسوار #${accId}`);
+      this._assertOwn(row, actor);
 
       const updates = [];
       const values = [];
@@ -423,8 +435,9 @@ class AccessoryBackend {
   remove(id, actor = {}) {
     const accId = posInt(id, 'رقم الإكسسوار غير صحيح', 'id');
     return this._tx(() => {
-      const row = this.conn.prepare('SELECT id FROM accessories WHERE id = ? AND is_active = 1').get(accId);
+      const row = this.conn.prepare('SELECT id, branch_id FROM accessories WHERE id = ? AND is_active = 1').get(accId);
       if (!row) throw new NotFoundError('accessories', `الإكسسوار #${accId}`);
+      this._assertOwn(row, actor);
 
       this.conn.prepare('UPDATE accessories SET is_active = 0 WHERE id = ?').run(accId);
       this._queueCloudDelete('sync_accessories', accId);
@@ -451,12 +464,12 @@ class AccessoryBackend {
     }
     const purchasePrice = num(p.purchase_price, 0);
     const notes = p.notes || '';
-    const branch = Number(actor.branchId) || 1;
 
     return this._tx(() => {
       const db = this.conn;
       const acc = db.prepare('SELECT * FROM accessories WHERE id = ? AND is_active = 1').get(accId);
       if (!acc) throw new NotFoundError('accessories', `الإكسسوار #${accId}`);
+      this._assertOwn(acc, actor);
 
       const before = Number(acc.quantity) || 0;
       const after = before + quantity;
@@ -479,7 +492,7 @@ class AccessoryBackend {
       `).run(
         accId, quantity, before, after,
         purchasePrice, roundMoney(purchasePrice * quantity, this._moneyDp()),
-        String(notes || ''), this._userIdOrNull(actor.userId), branch
+        String(notes || ''), this._userIdOrNull(actor.userId), Number(acc.branch_id) || 1
       );
 
       this._audit('ACCESSORY_QUANTITY_ADDED', { id: accId, quantity, purchasePrice, notes }, actor.userId);
