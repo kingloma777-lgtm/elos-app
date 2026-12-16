@@ -14,6 +14,12 @@
  *
  *   ٣. أي ساعة: بصمة الساعة، لا ساعة النظام، حتى لا يمدّ التراجع الزمني
  *      ترخيصًا.
+ *
+ * ونبضة الترخيص تُجدوَل هنا أيضًا (Audit F2): عند الإقلاع وكل بضع ساعات،
+ * ما دام مفتاح محفوظ. كانت `heartbeat()` موجودة ولا يناديها أحد، فإيقاف
+ * الخادم لا يصل إلى جهاز يعمل أبدًا. النبضة لا تمنع إقلاعًا ولا بيعًا:
+ * فشل النقل يبقي آخر حالة متحققة، وجواب إيقاف موقّع مربوط يحلّ محلّها
+ * في الحالة المحفوظة (سياسة بوابة الإقلاع قرار منفصل لم يُمسّ).
  */
 
 const fs = require('node:fs');
@@ -26,6 +32,10 @@ const { deviceIdentity } = require('../backend/device-id');
 
 const CONFIG_PATH = path.join(__dirname, '..', '..', 'config', 'licence.json');
 
+// الخادم يتوقع نبضة كل بضع ساعات (temo-web/API.md)؛ ست ساعات توازن بين
+// وصول الإيقاف وحمل الخادم، وقابلة للضبط من config/licence.json.
+const DEFAULT_HEARTBEAT_MS = 6 * 60 * 60 * 1000;
+
 function readConfig() {
   let file = {};
   try {
@@ -36,6 +46,72 @@ function readConfig() {
   return {
     baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || 'https://inseka.net',
     timeoutMs: Number(file.timeoutMs) > 0 ? Number(file.timeoutMs) : 8000,
+    heartbeatMs: Number(file.heartbeatMs) > 0 ? Number(file.heartbeatMs) : DEFAULT_HEARTBEAT_MS,
+  };
+}
+
+/**
+ * جدولة نبضة الترخيص: نداء فوري غير حاجب عند البدء، ثم دوريًا.
+ *
+ * بلا مفتاح محفوظ لا نداء (النبضة لا تربط ولا تُنشئ). النداءات لا تتراكب:
+ * نبضة بطيئة تُسقط التي بعدها لا تُضاعفها. ولا ترمي أبدًا — كل فشل يُسلَّم
+ * إلى `onResult`/`onError` ويُنسى حتى الموعد التالي، لأن غياب الجواب
+ * يعني: بِع على آخر ما تحقّق.
+ *
+ * @param {{client:object, identity:Function, intervalMs?:number,
+ *          onResult?:Function, onError?:Function,
+ *          setIntervalImpl?:Function, clearIntervalImpl?:Function}} deps
+ * @returns {{tick:Function, stop:Function}}
+ */
+function startLicenceHeartbeat({
+  client,
+  identity,
+  intervalMs = DEFAULT_HEARTBEAT_MS,
+  onResult = null,
+  onError = null,
+  setIntervalImpl = setInterval,
+  clearIntervalImpl = clearInterval,
+}) {
+  let inFlight = null;
+  let stopped = false;
+
+  function tick() {
+    if (stopped) return Promise.resolve(null);
+    if (inFlight) return inFlight;
+    inFlight = (async () => {
+      try {
+        const state = client.readState();
+        if (!state || !state.licenceKey) return null;
+        const id = identity();
+        const out = await client.heartbeat({
+          key: state.licenceKey,
+          fingerprint: id.fingerprint,
+          installId: id.installId,
+          hardware: id.hardware,
+        });
+        if (onResult) onResult(out);
+        return out;
+      } catch (err) {
+        if (onError) onError(err);
+        return null;
+      } finally {
+        inFlight = null;
+      }
+    })();
+    return inFlight;
+  }
+
+  // نبضة الإقلاع: تُطلق ولا تُنتظر — الإقلاع لا يقف على شبكة.
+  tick();
+  const timer = setIntervalImpl(() => { tick(); }, intervalMs);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+
+  return {
+    tick,
+    stop() {
+      stopped = true;
+      clearIntervalImpl(timer);
+    },
   };
 }
 
@@ -65,7 +141,17 @@ function createLicence({ app, dataDir, transport }) {
     return deviceIdentity({ dataDir });
   }
 
-  return { client, clock, trust, identity, baseUrl: cfg.baseUrl };
+  /** نبضة الإقلاع والدورية لهذا العميل بهوية هذا الجهاز. */
+  function startHeartbeat(opts = {}) {
+    return startLicenceHeartbeat({
+      client,
+      identity,
+      intervalMs: cfg.heartbeatMs,
+      ...opts,
+    });
+  }
+
+  return { client, clock, trust, identity, startHeartbeat, baseUrl: cfg.baseUrl };
 }
 
-module.exports = { createLicence, CONFIG_PATH };
+module.exports = { createLicence, startLicenceHeartbeat, DEFAULT_HEARTBEAT_MS, CONFIG_PATH };

@@ -62,6 +62,12 @@ function scrubBrand(text, cfg = supportConfig()) {
     // التقديم حتى يفرض الخادم المحلي دور المدير بعد الإعداد الأول.
     .replace(/'X-Elos-Local': window\.ELOS_LOCAL_TOKEN \|\| localStorage\.getItem\('ELOS_LOCAL_TOKEN'\) \|\| ''/g,
       "'X-Elos-Local': window.ELOS_LOCAL_TOKEN || localStorage.getItem('ELOS_LOCAL_TOKEN') || '', 'x-session-id': localStorage.getItem('sessionId') || ''")
+    // معرّف الجلسة لا يُطبع في كونسول الريندرر المقدَّم: ملفات البائع
+    // تطبع أول 16 حرفًا منه (app.html/session-inject/spa) وشاشة الدخول
+    // تطبع الجلسة كاملة في owner-login-ok — وسجل الالتقاط ينسخ الكونسول
+    // إلى stderr. التخزين والهيدر لا يُلمسان، الطباعة وحدها تُحجب.
+    .replace(/sessionId\.substring\(0,\s*\d+\)(\s*\+\s*'\.\.\.')?/g, "'<redacted>'")
+    .replace(/(console\.log\('owner-login-ok:'[^\n]*?sessionId:\s*)[\w$.]+/g, "$1'<redacted>'")
     // اسم النظام الظاهر فقط؛ المعرفات الداخلية (elos-db، elos-theme، ELOS_*) تبقى.
     .replace(/(?<![\w-])ELOS(?![\w-])/g, 'تيمو')
     .replace(/(?<![\w-])ElOs(?![\w-])/g, 'تيمو');

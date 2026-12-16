@@ -165,11 +165,34 @@ function validateSettingValue(key, valueStr) {
       && !['EG', 'KW', 'SA', 'AE'].includes(valueStr.trim().toUpperCase())) {
     throw new ValidationError('settings', key, 'رمز الدولة غير صحيح');
   }
+  // بريد ربط الموبايل: حتى المدير لا يكتب قيمة ليست بريدًا من الباب
+  // العام (المسار المخصّص set-login يتحقق؛ هنا لا يمرّ ما يفسده).
+  if (String(key).toLowerCase() === 'mobile_link_email' && valueStr.trim()
+      && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valueStr.trim())) {
+    throw new ValidationError('settings', key, 'البريد الإلكتروني غير صحيح');
+  }
+  // أمر فتح الدرج من قائمة الشاشة وحدها — لا نص حر يُبثّ للطابعة.
+  if (String(key).toLowerCase() === 'cashdrawercommand' && valueStr.trim()
+      && !['both', 'pin2', 'pin5', 'long', 'ascii', 'dle', 'custom'].includes(valueStr.trim())) {
+    throw new ValidationError('settings', key, 'أمر فتح الدرج غير صحيح');
+  }
 }
+
+/** مفاتيح لها مسار مخصّص محروس (ربط الموبايل/اقتران الشبكة/أمر فتح
+ * الدرج الخام) — كتابتها من الإعدادات العامة للمدير وحده، فلا يزرع
+ * صاحب settings/write بريد ربط أو PIN اقتران أو أمر درج من الباب الخلفي.
+ * `cashDrawerCustom` رفيق الأمر (بايتات خام) فيأخذ حكمه. */
+const DEDICATED_ADMIN_SETTING_KEYS = new Set([
+  'mobile_link_email', 'network_pairing_pin',
+  'cashdrawercommand', 'cashdrawercustom',
+]);
+const isDedicatedAdminSettingKey = (key) =>
+  DEDICATED_ADMIN_SETTING_KEYS.has(String(key || '').toLowerCase());
 
 function guardSettingKeys(keys, actor = {}) {
   const role = String(actor.role || '');
-  if (keys.some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k))) {
+  if (keys.some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k)
+      || isDedicatedAdminSettingKey(k))) {
     if (role !== 'admin') throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
   }
   const bound = Number(actor.branchId) || 0;
@@ -511,6 +534,7 @@ module.exports = {
   readSetting,
   writeSetting,
   isSensitiveSettingKey,
+  isDedicatedAdminSettingKey,
   maskSettingValue,
   validateSettingValue,
   EXPENSE_KINDS,

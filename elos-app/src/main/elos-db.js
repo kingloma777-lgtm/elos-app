@@ -634,11 +634,13 @@ const ROUTES = {
     },
   },
 
-  // POST /session/keepalive — db.js:4413 · يجدّد النشاط ويرجّع الساعات الباقية
+  // POST /session/keepalive — db.js:4413 · يتحقق ويرجّع الساعات الباقية.
+  // F8: نبضة دورية لا نشاط مستخدم — `touch:false` فلا تُزلّق انتهاء
+  // الخمول (وإلا عاشت جلسة مهجورة حتى السقف المطلق).
   'session/keepalive': {
     method: 'POST',
     async run(ctx, request) {
-      const s = ctx.auth.session(request.headers.get('x-session-id'));
+      const s = ctx.auth.session(request.headers.get('x-session-id'), { touch: false });
       if (!s) return fail('Session expired', 401);
       return json({
         success: true,
@@ -2489,7 +2491,9 @@ const ROUTES = {
         });
       }
 
-      if (out.sell && out.payload) {
+      // نجاح التفعيل يعني رد هذا المفتاح قُبل وحُفظ — لا ترخيصًا قديمًا
+      // صالحًا بقينا عليه بعد فشل النداء.
+      if (out.accepted && out.sell && out.payload) {
         return json({ success: true, valid: true, ...detailOf(out.payload) });
       }
 
@@ -2520,7 +2524,7 @@ const ROUTES = {
         hardware: id.hardware,
       });
 
-      if (out.sell && out.payload) {
+      if (out.accepted && out.sell && out.payload) {
         const endsAt = out.trialEndsAt || out.payload.trial_ends_at || out.payload.expires_at;
         return json({
           success: true,
@@ -3756,12 +3760,13 @@ const ROUTES_METHOD = {
     },
   },
 
-  // POST /transfer-to-cash-drawer — db.js:18461 · من نقطة البيع بلا بوابة
+  // POST /transfer-to-cash-drawer — db.js:18461 · الهوية من الجلسة لا الجسم،
+  // والسياسة داخل الشريحة: مدير أو باسورد المدير (كـsafe-to-drawer-transfer).
   'POST transfer-to-cash-drawer': {
     method: 'POST',
     async run(ctx, request) {
       const p = await readBody(request);
-      return json(ctx.drawer.transferToDrawer(p));
+      return json(ctx.drawer.transferToDrawer(p, actorOf(ctx)));
     },
   },
 
@@ -6086,7 +6091,9 @@ function createElosDb(deps) {
       // تحذف الصفّ عند القراءة.
       const _sid = request.headers.get('x-session-id');
       const _peek = _sid && auth.peekReject ? auth.peekReject(_sid) : null;
-      session = auth.session(_sid);
+      // F8: keepalive نبضة لا نشاط — البوابة نفسها لا تُزلّق الخمول
+      // قبل أن يصل الطلب لمعالجه (وإلا لم ينفع touch:false هناك).
+      session = auth.session(_sid, route === 'session/keepalive' ? { touch: false } : undefined);
       // POST setup-admin بلا جلسة يصل معالجَه ليردّ رسالة الإعداد المكتمل
       // 401 حرفًا (db.js:4099) لا رسالة البوابة العامة.
       if (!session && !isPublic
@@ -6138,7 +6145,8 @@ function createElosDb(deps) {
       if (request.body && len <= 16 * 1024 * 1024) {
         try { await request.clone().text(); } catch (_e) { /* الجسم الفاسد يعالجه المعالج */ }
       }
-      const fresh = auth.session(request.headers.get('x-session-id'));
+      const fresh = auth.session(request.headers.get('x-session-id'),
+        route === 'session/keepalive' ? { touch: false } : undefined);
       if (!fresh) return fail('غير مصرح - يرجى تسجيل الدخول', 401);
       session = fresh;
       if (!AUTHZ_SKIP.has(route) && AUTHZ_SKIP_METHOD.get(route) !== method

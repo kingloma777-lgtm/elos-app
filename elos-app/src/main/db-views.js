@@ -1,5 +1,6 @@
 'use strict';
 
+const { AsyncLocalStorage } = require('node:async_hooks');
 const {
   computeStatement, ownerWithdrawalWhere, safeExpenseWhere, profitExpenseWhere, statsSelect,
   EXPENSE_KEYS, OWNER_WITHDRAWAL_KEYS, EXPR, safeFlowSelect,
@@ -134,21 +135,41 @@ function createViews({ app }) {
    * يقرأ `currentBranch()` — النطاق والاستعلامات و`branch-scopes` — على
    * فرع المستخدم لا على فرع الجهاز.
    *
-   * آمن بلا أقفال: أجسام مسارات القراءة كلها متزامنة (استعلامات
-   * `node:sqlite` بلا `await`)، فلا يتسلّل طلب بين الضبط والتنفيذ.
+   * F6: النطاق **لكل طلب** لا متغيّر عام. كان `branchOverride` عامًا
+   * بحجّة أن أجسام المسارات متزامنة، لكن المعالجات `async` (قراءة جسم،
+   * شبكة، ملفات): طلب فرع B يضبط العام ثم `await`، فيقرأ طلب فرع C —
+   * أو يكمل الأول بعد ضبط الثاني فيقرأ فرع غيره (تسريب عبر الفروع).
+   * الآن `AsyncLocalStorage`: الموزّع ينادي `useBranch()` قبل التنفيذ
+   * فيدخل سياق الطلب الحالي وحده، وكل `await` بعده يحمل فرعه،
+   * والطلبات المتداخلة لا تتشارك شيئًا. `runWithBranch` هو الشكل
+   * الأنظف (سياق محصور يُستعاد بعده) لمن يستطيع لفّ التنفيذ؛
+   * و`useBranch` باقٍ لتوافق المنادين القائمين (الموزّع والاختبارات
+   * المتزامنة: ضبط ثم قراءة ثم تصفير).
    */
-  let branchOverride = 0;
+  const branchContext = new AsyncLocalStorage();
 
   function useBranch(id) {
-    branchOverride = Number(id) || 0;
-    return branchOverride;
+    const branch = Number(id) || 0;
+    // مخزن جديد دائمًا لا تعديل القائم: طلبان يبدآن في نفس السياق
+    // المتزامن يتشاركان المخزن لو عُدِّل، فيقرأ أحدهما فرع الآخر.
+    branchContext.enterWith({ branch });
+    return branch;
   }
 
-  /** فرع المستخدم المربوط (0 = غير مربوط/HQ مشرف). */
-  function boundBranch() { return branchOverride; }
+  /** تنفيذ `fn` بنطاق فرع محصور في سياقه — لا يتسرّب للمنادي ولا لطلب آخر. */
+  function runWithBranch(id, fn) {
+    return branchContext.run({ branch: Number(id) || 0 }, fn);
+  }
+
+  /** فرع المستخدم المربوط في سياق الطلب الحالي (0 = غير مربوط/HQ مشرف). */
+  function boundBranch() {
+    const store = branchContext.getStore();
+    return store ? store.branch : 0;
+  }
 
   function currentBranch() {
-    if (branchOverride) return branchOverride;
+    const bound = boundBranch();
+    if (bound) return bound;
     const row = conn.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
     return row && row.branch_id ? row.branch_id : 1;
   }
@@ -173,7 +194,8 @@ function createViews({ app }) {
     // own branch even when bound to HQ — scope params/session scope must
     // never widen a bound user to other branches. Unbound HQ oversight
     // (branch_scope=all/numeric) is unchanged, as in the original.
-    if (branchOverride) return `${col} = ${branchOverride}`;
+    const bound = boundBranch();
+    if (bound) return `${col} = ${bound}`;
     if (!isHq()) return `${col} = ${me}`;
     const raw = String(
       (url && url.searchParams.get('branch_scope'))
@@ -241,7 +263,8 @@ function createViews({ app }) {
    */
   function canAccessBranch(branchId) {
     const b = Number(branchId) || 1;
-    if (branchOverride) return b === branchOverride;
+    const bound = boundBranch();
+    if (bound) return b === bound;
     if (!isHq()) return b === currentBranch();
     return true;
   }
@@ -333,7 +356,7 @@ function createViews({ app }) {
 
     // مستخدم مربوط بفرع: نطاقه فرعه، لا فرع الجهاز. لا مبدّل ولا «كل
     // الفروع» — حتى لو كان فرعه هو الرئيسي، لأن الربط صريح.
-    if (branchOverride) {
+    if (boundBranch()) {
       return { isHq: false, current: me, options: [{ value: String(me), label: mine.name }] };
     }
 
@@ -423,7 +446,7 @@ function createViews({ app }) {
         WHERE short_code IS NOT NULL AND short_code != ''
         AND CAST(short_code AS INTEGER) >= 500000
         AND CAST(short_code AS INTEGER) < 900000
-        ${branchOverride ? `AND branch_id = ${branchOverride}` : ''}
+        ${boundBranch() ? `AND branch_id = ${boundBranch()}` : ''}
       `).get();
       return { lastCode: (lastCode && lastCode.lastCode) || null };
     }
@@ -4366,7 +4389,8 @@ function createViews({ app }) {
   // a branch-bound session is clamped to its own branch even on the
   // HQ device (PARTIAL-security: ref scopes by device only).
   function devicesList(url) {
-    const cond = branchOverride ? `branch_id = ${branchOverride}` : scope('', url);
+    const bound = boundBranch();
+    const cond = bound ? `branch_id = ${bound}` : scope('', url);
     const shortCode = url.searchParams.get('short_code');
     if (shortCode) {
       const device = conn.prepare(`
@@ -4402,7 +4426,7 @@ function createViews({ app }) {
   function invoiceByNumber(number) {
     const num = String(number || '');
     if (!num) return { __status: 400, error: 'رقم الفاتورة مطلوب' };
-    const bound = branchOverride || 0;
+    const bound = boundBranch();
     const bCond = (alias) => (bound ? ` AND ${alias}.branch_id = ${bound}` : '');
 
     const retRows = conn.prepare(
@@ -6040,6 +6064,7 @@ function createViews({ app }) {
     scope,
     skuKey,
     useBranch,
+    runWithBranch,
     boundBranch,
     readSetting,
     clientBalanceSQL,

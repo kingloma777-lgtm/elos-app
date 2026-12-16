@@ -366,22 +366,168 @@ test('s01: setupAdmin يعيد التفعيل ويفكّ القفل ويُدقَ
   } finally { f.close(); }
 });
 
-test('s01 H4: استعادة البريد مربوطة ببريد ربط المحل إن ضُبط', async () => {
+test('s01 H4: استعادة البريد مربوطة ببريد المحل مغلقة وتوكن موقّع فقط', async () => {
   const f = fixture();
   try {
-    f.d.prepare("INSERT INTO settings (branch_id, key, value, category) VALUES (1,'mobile_link_email','shop@shop.example','mobile_link')").run();
+    const crypto = require('node:crypto');
+    const { kidOf } = require('../src/backend/trust');
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+    const kid = kidOf(publicKey);
+    const signed = (email) => {
+      const payload = { kind: 'password_reset', v: 1, account_id: 1, licence_id: null,
+        email_hash: crypto.createHash('sha256').update('temo-pwreset-email:' + email).digest('hex'),
+        request_id: 1, jti: crypto.randomBytes(16).toString('hex'),
+        issued_at: new Date().toISOString(), expires_at: new Date(Date.now() + 600000).toISOString() };
+      const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+      const sig = crypto.sign(null, Buffer.from(body), privateKey).toString('base64url');
+      return Buffer.from(JSON.stringify({ alg: 'Ed25519', kid, payload: body, sig })).toString('base64url');
+    };
+    let currentEmail = 'shop@shop.example';
     const fetchImpl = async () => ({
       status: 200,
       headers: { get: () => null },
-      text: async () => JSON.stringify({ reset_token: 'tok', expires_in: 600 }),
+      text: async () => JSON.stringify({ reset_token: signed(currentEmail), expires_in: 600 }),
     });
-    const svc = createPasswordReset({ getAuth: () => f.auth, fetchImpl });
+    const svc = createPasswordReset({
+      getAuth: () => f.auth, fetchImpl,
+      trust: { get: (k) => (k === kid ? publicKey : null) },
+    });
+    // غير مضبوط = مغلق: كود أي بريد آخر لا يفتح الجهاز.
+    const unbound = await svc.verify('shop@shop.example', '123456');
+    assert.strictEqual(unbound.code, 'EMAIL_NOT_BOUND');
+    f.d.prepare("INSERT INTO settings (branch_id, key, value, category) VALUES (1,'mobile_link_email','shop@shop.example','mobile_link')").run();
+    currentEmail = 'other@shop.example';
     const other = await svc.verify('other@shop.example', '123456');
     assert.strictEqual(other.ok, false);
     assert.strictEqual(other.code, 'EMAIL_NOT_BOUND');
+    currentEmail = 'shop@shop.example';
     const bound = await svc.verify(' Shop@Shop.Example ', '123456');
     assert.strictEqual(bound.ok, true, JSON.stringify(bound));
     const applied = await svc.apply({ userId: f.ids.owner, newPassword: 'newpass123' });
     assert.strictEqual(applied.ok, true, JSON.stringify(applied));
+  } finally { f.close(); }
+});
+
+test('s01 F6: نطاق الفرع لكل طلب — طلبان متداخلان بفرعين لا يتشاركان', async () => {
+  const f = fixture();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    // نمط الموزّع الحالي: useBranch قبل التنفيذ، ثم await داخل المعالج.
+    // بالمتغيّر العام القديم كان الأبطأ يقرأ فرع الأسرع بعد استيقاظه.
+    const flow = async (branch, ms) => {
+      f.views.useBranch(branch);
+      await sleep(ms);
+      return {
+        bound: f.views.boundBranch(),
+        current: f.views.branchScopes().current,
+        scope: f.views.scope('x', new URL('http://x/s?branch_scope=all')),
+      };
+    };
+    const [slow2, fast3] = await Promise.all([flow(2, 40), flow(3, 5)]);
+    assert.deepStrictEqual(slow2, { bound: 2, current: 2, scope: 'x.branch_id = 2' });
+    assert.deepStrictEqual(fast3, { bound: 3, current: 3, scope: 'x.branch_id = 3' });
+
+    // runWithBranch: سياق محصور يُستعاد بعده، والتداخل الداخلي لا يسرّب.
+    const nested = await f.views.runWithBranch(2, async () => {
+      await sleep(5);
+      const inner = await f.views.runWithBranch(3, async () => {
+        await sleep(1);
+        return f.views.boundBranch();
+      });
+      return { inner, outer: f.views.boundBranch() };
+    });
+    assert.deepStrictEqual(nested, { inner: 3, outer: 2 });
+
+    // توافق المنادين المتزامنين القائمين: ضبط ثم قراءة ثم تصفير.
+    f.views.useBranch(2);
+    assert.strictEqual(f.views.branchScopes().current, 2);
+    f.views.useBranch(0);
+    assert.strictEqual(f.views.branchScopes().current, 1, 'بعد التصفير يعود لفرع الجهاز');
+
+    // وعبر الجسر نفسه: جلستا فرعين بالتوازي، كلٌّ ترى فرعها.
+    const sid3 = f.auth.createSession(f.ids.otherCashier).id;
+    const [as2, as3] = await Promise.all([
+      f.call('branch-scopes', 'GET', null, f.sessions.branchAdmin),
+      f.call('branch-scopes', 'GET', null, sid3),
+    ]);
+    assert.strictEqual(as2.body.current, 2);
+    assert.strictEqual(as3.body.current, 3);
+  } finally {
+    f.views.useBranch(0);
+    f.close();
+  }
+});
+
+test('s01 F8: سقف مطلق صريح في session/listSessions، وkeepalive لا يزلّق الخمول', async () => {
+  const f = fixture();
+  try {
+    const { MAX_SESSION_AGE, SESSION_IDLE } = f.auth._consts;
+    const now = Date.now();
+    const row = (sid) => f.d.prepare(
+      'SELECT created_at, last_seen_at, expires_at FROM auth_sessions WHERE id = ?').get(sid);
+
+    // صفٌّ تجاوز السقف المطلق لكن expires_at في المستقبل: يُرفض ويُحذف.
+    const old = f.auth.createSession(f.ids.cashier).id;
+    f.d.prepare('UPDATE auth_sessions SET created_at = ?, expires_at = ? WHERE id = ?')
+      .run(now - MAX_SESSION_AGE - 1000, now + SESSION_IDLE, old);
+    assert.strictEqual(f.auth.session(old), null, 'السقف المطلق يرفض ولو الخمول لم ينتهِ');
+    assert.strictEqual(row(old), undefined, 'ويُحذف عند القراءة');
+
+    // وقائمة الجلسات لا تعرضه أصلًا (قبل أي قراءة تحذفه).
+    const oldListed = f.auth.createSession(f.ids.otherCashier).id;
+    f.d.prepare('UPDATE auth_sessions SET created_at = ?, expires_at = ? WHERE id = ?')
+      .run(now - MAX_SESSION_AGE - 1000, now + SESSION_IDLE, oldListed);
+    const listed = f.auth.listSessions(f.sessions.owner, { branchId: 0 });
+    assert.ok(!listed.some((s) => s.userId === f.ids.otherCashier),
+      'listSessions تستبعد متجاوز السقف المطلق');
+    assert.ok(listed.some((s) => s.userId === f.ids.owner), 'والحيّة باقية');
+
+    // قرب السقف: التجديد يُقصّ عنده لا يتجاوزه.
+    const near = f.auth.createSession(f.ids.manager).id;
+    const created = now - MAX_SESSION_AGE + 3600000;
+    f.d.prepare('UPDATE auth_sessions SET created_at = ?, expires_at = ? WHERE id = ?')
+      .run(created, now + SESSION_IDLE, near);
+    const nearSess = f.auth.session(near);
+    assert.strictEqual(nearSess.expiresAt, created + MAX_SESSION_AGE);
+
+    // keepalive: تحقق بلا إزلاق — لا expires_at ولا last_seen_at يتغيّر.
+    const sid = f.auth.createSession(f.ids.cashier).id;
+    const idleExpiry = now + 30 * 60000;
+    const lastSeen = now - SESSION_IDLE + 30 * 60000;
+    f.d.prepare('UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?')
+      .run(lastSeen, idleExpiry, sid);
+    const ka = await f.call('session/keepalive', 'POST', {}, sid);
+    assert.strictEqual(ka.status, 200, JSON.stringify(ka.body));
+    assert.strictEqual(row(sid).expires_at, idleExpiry, 'keepalive لا يمدّ الخمول');
+    assert.strictEqual(row(sid).last_seen_at, lastSeen, 'ولا يدّعي نشاطًا');
+    const peeked = f.auth.session(sid, { touch: false });
+    assert.strictEqual(peeked.expiresAt, idleExpiry);
+    assert.strictEqual(peeked.lastSeenAt, lastSeen);
+    // والنشاط الحقيقي (session بلا خيار) ما زال يزلّق كما كان.
+    const touched = f.auth.session(sid);
+    assert.ok(touched.expiresAt > idleExpiry, 'اللمس العادي يجدّد الخمول');
+  } finally { f.close(); }
+});
+
+test('s01 F9: تغيير فرع الحساب يُلغي جلساته، ونفس الفرع لا يمسّها', () => {
+  const f = fixture();
+  try {
+    const sid = f.auth.createSession(f.ids.cashier).id; // فرع 2
+    assert.ok(f.auth.session(sid));
+    // نفس الفرع صراحةً: لا إلغاء.
+    assert.strictEqual(
+      f.auth.adminUpdateUser(f.ids.cashier, { work_branch_id: 2 }).ok, true);
+    assert.ok(f.auth.session(sid), 'نفس الفرع لا يُلغي الجلسة');
+    // نقل لفرع آخر: إلغاء فوري.
+    assert.strictEqual(
+      f.auth.adminUpdateUser(f.ids.cashier, { work_branch_id: 3 }).ok, true);
+    assert.strictEqual(f.auth.session(sid), null, 'الجلسة القديمة ماتت بالنقل');
+    // وفكّ الربط (إلى 0) نقلٌ أيضًا.
+    const sid2 = f.auth.createSession(f.ids.cashier).id;
+    assert.strictEqual(
+      f.auth.adminUpdateUser(f.ids.cashier, { work_branch_id: 0 }).ok, true);
+    assert.strictEqual(f.auth.session(sid2), null, 'فكّ الربط يُلغي كذلك');
+    // جلسة مستخدم آخر لم تُمسّ.
+    assert.ok(f.auth.session(f.sessions.owner));
   } finally { f.close(); }
 });

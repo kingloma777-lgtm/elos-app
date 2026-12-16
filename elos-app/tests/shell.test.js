@@ -415,7 +415,7 @@ function harness(fn) {
   const devices = new DeviceBackend({ db: app });
 
   const ipc = fakeIpc();
-  registerIpc(ipc, { backend: () => ({ app, slice, returns, devices }) });
+  registerIpc(ipc, { session: () => ({ userId: 1, username: 'owner', role: 'admin' }), backend: () => ({ app, slice, returns, devices }) });
 
   try {
     return fn({ ipc, app, dbPath, dir });
@@ -681,5 +681,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٦ (حارس واجهة مملوك: عيوب الجولة الشاملة) = 960.
   // + ١٦ (Section01 مصادقة: C1/C2/H3/H7/H4 + تحقق مدخلات) = 976.
   // + ٤ (Section01 إعادة تحقق: سباق جلسة/تقنيع/صلاحيات مخصّصة) = 980.
-  assert.strictEqual(count, 980, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٤ (Section01 درج/إعدادات مخصّصة/IPC بلا جلسة/حجب جلسة الكونسول) = 991 (تصحيح عدّاد بعد دمج دفعات القسم).
+  assert.strictEqual(count, 991, `عدد الاختبارات تغيّر: ${count}`);
 });

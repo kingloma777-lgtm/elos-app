@@ -128,7 +128,7 @@ test('t200 — التفعيل يرسل رقم التنصيب والدليل، و
       if (mode === 'conflict') {
         return response(409, { kind: 'error', code: 'DEVICE_CONFLICT', action: 'operator_required' });
       }
-      return response(200, sign(ACTIVE));
+      return response(200, sign({ ...ACTIVE, licence_key: 'TMO-A', device_fingerprint: identity.fingerprint, issued_at: new Date().toISOString() }));
     };
 
     const client = createLicenceClient({ app, baseUrl: 'https://example.test', trust, transport, clock });
@@ -172,6 +172,9 @@ test('t201 — start-trial يتحقق ويحفظ كأي ظرف، ويقرأ «م
     const identity = deviceIdentity({ dataDir: dir });
     const trialPayload = {
       ...ACTIVE,
+      licence_key: 'TMO-TRIAL',
+      device_fingerprint: identity.fingerprint,
+      issued_at: new Date().toISOString(),
       plan: 'trial',
       trial_ends_at: new Date(Date.now() + 7 * 86400000).toISOString(),
       expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
@@ -283,7 +286,7 @@ test('t203 — التجربة تنتهي: الشِل يُغلق، وبصمة م�
       trust,
       clock,
       transport: async () =>
-        response(200, sign({ ...ACTIVE, plan: 'trial', trial_ends_at: endsAt, expires_at: endsAt })),
+        response(200, sign({ ...ACTIVE, licence_key: 'TMO-TRIAL', device_fingerprint: identity.fingerprint, issued_at: new Date().toISOString(), plan: 'trial', trial_ends_at: endsAt, expires_at: endsAt })),
     });
 
     const started = await client.startTrial({

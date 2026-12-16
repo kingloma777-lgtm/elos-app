@@ -10,6 +10,12 @@
  * التسجيل هنا لا في main.js لسببين: (1) القائمة تصير قابلة للطباعة من مصدر
  * واحد، (2) الاختبار يشغّل نفس المعالجات بلا نافذة — فيمرّ من نفس الكود الذي
  * يمرّ منه المنتج، لا من نسخة تشبهه.
+ *
+ * ⚠️ لا قناة من هذه معرّضة في preload ولا يناديها الريندرر (contextIsolation
+ * + sandbox، ولا invoke عام) — فهي غير قابلة للوصول من الشاشة أصلًا.
+ * ومع ذلك لا تُسجَّل بلا جلسة: بلا `deps.session` لا يُسجَّل أي معالج
+ * (main الحالي لا يمرّرها، فلا سطح مفتوح)، وبها يُرفض كل نداء بلا جلسة
+ * حية. بيع/مرتجع/حذف ضمني بلا مصادقة لا يبقى مسجّلًا «احتياطًا».
  */
 
 const { BackendError, asBusyError } = require('../backend/errors');
@@ -61,17 +67,31 @@ function failure(err) {
 
 /**
  * @param {{handle: Function}} ipc ipcMain الحقيقي، أو بديل في الاختبار
- * @param {{backend: Function, status?: Function}} deps
- *   backend() → {app, slice, returns}
+ * @param {{backend: Function, status?: Function, session?: Function}} deps
+ *   backend() → {app, slice, returns} · session() → جلسة حية أو null
  */
 function registerIpc(ipc, deps) {
   const backend = deps.backend;
+  // بلا موفّر جلسة: لا تسجيل أصلًا — القنوات غير مستخدمة من الريندرر.
+  if (typeof deps.session !== 'function') return CHANNELS;
   const run = (fn) => {
-    try { return { ok: true, data: fn() }; } catch (err) { return failure(err); }
+    try {
+      const session = deps.session();
+      if (!session || !(session.userId || session.username)) {
+        return {
+          ok: false,
+          error: { code: 'E_FORBIDDEN', message: 'مطلوب تسجيل الدخول' },
+        };
+      }
+      return { ok: true, data: fn(session) };
+    } catch (err) { return failure(err); }
   };
 
   if (typeof deps.status === 'function') {
-    ipc.handle(CHANNELS.status, () => deps.status());
+    ipc.handle(CHANNELS.status, () => {
+      const gated = run(() => deps.status());
+      return gated.ok ? gated.data : gated;
+    });
   }
 
   // ── قراءة مشتركة للشاشات الثلاث ────────────────────────────────

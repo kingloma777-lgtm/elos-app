@@ -558,15 +558,25 @@ function createAuth({ app, gen, clock }) {
   /**
    * جلسة صالحة أو `null`. المنتهية تُحذف عند القراءة — لا تبقى صفوفًا
    * ميتة، ولا تُقبل مرة أخرى.
+   *
+   * F8: سقف مطلق صريح — `created_at + MAX_SESSION_AGE` حدٌّ قائم بذاته
+   * لا نتيجة جانبية لقصّ التجديد: صفٌّ `expires_at` فيه أبعد من السقف
+   * (قديم/معدَّل/ساعة انحرفت) يُرفض ويُحذف متى بلغ السقف، ولا يُقبل
+   * لأن انتهاء الخمول لم يحن بعد.
+   *
+   * `touch:false` (keepalive): تحقق فقط بلا كتابة — نبضة الواجهة
+   * الدورية ليست نشاط مستخدم، فلا تُزلّق انتهاء الخمول ولا
+   * `last_seen_at`؛ وإلا بقيت جلسة مهجورة حيّة حتى السقف المطلق.
    */
-  function session(id) {
+  function session(id, opts) {
     provision();
     if (!id) return null;
     const row = conn.prepare('SELECT * FROM auth_sessions WHERE id = ?').get(String(id));
     if (!row) return null;
 
     const at = now();
-    if (at >= Number(row.expires_at)) {
+    const absoluteExpiry = Number(row.created_at) + MAX_SESSION_AGE;
+    if (at >= Number(row.expires_at) || at >= absoluteExpiry) {
       conn.prepare('DELETE FROM auth_sessions WHERE id = ?').run(String(id));
       return null;
     }
@@ -577,10 +587,14 @@ function createAuth({ app, gen, clock }) {
       return null;
     }
 
-    const maxExpiry = Number(row.created_at) + MAX_SESSION_AGE;
-    const nextExpiry = Math.min(maxExpiry, at + SESSION_IDLE);
-    conn.prepare('UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?')
-      .run(at, nextExpiry, String(id));
+    const touch = !opts || opts.touch !== false;
+    const nextExpiry = touch
+      ? Math.min(absoluteExpiry, at + SESSION_IDLE)
+      : Math.min(absoluteExpiry, Number(row.expires_at));
+    if (touch) {
+      conn.prepare('UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?')
+        .run(at, nextExpiry, String(id));
+    }
 
     return {
       id: String(id),
@@ -592,7 +606,7 @@ function createAuth({ app, gen, clock }) {
       branchId: Number(user.branch_id) || 0,
       permissions: permissionsFor(user),
       createdAt: Number(row.created_at),
-      lastSeenAt: at,
+      lastSeenAt: touch ? at : Number(row.last_seen_at),
       expiresAt: nextExpiry,
     };
   }
@@ -976,6 +990,10 @@ function createAuth({ app, gen, clock }) {
         return { ok: false, status: 400, error: 'فرع العمل غير موجود' };
       }
       sets.push('branch_id = ?'); args.push(wb);
+      // F9: نقل الحساب لفرع آخر (أو فكّ ربطه/ربطه) يُلغي جلساته
+      // القائمة — جلسة أُنشئت بنطاق فرع لا تعيش بعد نقل صاحبها منه.
+      // نفس الفرع صراحةً لا يمسّ الجلسات.
+      if (wb !== Number(current.branch_id)) killSessions = true;
     }
     if (patch.password !== undefined && patch.password !== '') {
       const pw = validPasswordValue(patch.password);
@@ -1173,9 +1191,9 @@ function createAuth({ app, gen, clock }) {
       FROM auth_sessions s
       JOIN auth_users u ON u.id = s.user_id
       JOIN auth_roles r ON r.id = u.role_id
-      WHERE s.expires_at > ? AND u.is_active = 1
+      WHERE s.expires_at > ? AND s.created_at + ? > ? AND u.is_active = 1
       ORDER BY s.created_at ASC, s.rowid ASC
-    `).all(at, at);
+    `).all(at, at, MAX_SESSION_AGE, at);
 
     return rows
       .filter((r) => sessionInScope(scopeBranch, r.target_branch_id,
@@ -1332,8 +1350,9 @@ function createAuth({ app, gen, clock }) {
       SELECT u.id, u.username, u.full_name
       FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
       WHERE COALESCE(u.base_role, r.name) = 'admin' AND u.is_active = 1
+        AND (COALESCE(u.branch_id, 0) = 0 OR u.branch_id = ?)
       ORDER BY u.id ASC
-    `).all().map((r) => ({
+    `).all(deviceBranchId()).map((r) => ({
       id: Number(r.id),
       username: r.username,
       displayName: r.full_name || r.username,
@@ -1354,11 +1373,14 @@ function createAuth({ app, gen, clock }) {
       return { ok: false, status: 400, error: 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 256) وفيها حرف ورقم' };
     }
     const target = conn.prepare(`
-      SELECT u.id, u.username, u.is_active, COALESCE(u.base_role, r.name) AS role
+      SELECT u.id, u.username, u.is_active, u.branch_id,
+             COALESCE(u.base_role, r.name) AS role
       FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
       WHERE u.id = ?
     `).get(Number(userId));
-    if (!target || !target.is_active || target.role !== 'admin') {
+    const deviceBranch = deviceBranchId();
+    if (!target || !target.is_active || target.role !== 'admin'
+        || !(Number(target.branch_id || 0) === 0 || Number(target.branch_id) === deviceBranch)) {
       return { ok: false, status: 404, error: 'الحساب ده غير متاح للاستعادة على الجهاز ده.' };
     }
     const { hash, salt } = hashPassword(pass);
