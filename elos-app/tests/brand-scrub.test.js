@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { scrubBrand, supportConfig, PARENT_PATTERNS } = require('../src/main/brand-scrub');
+const { scrubBrand, supportConfig, PARENT_PATTERNS, TEMO_ICON_SVG, TEMO_ICON_URL } = require('../src/main/brand-scrub');
 const ROOT = path.join(__dirname, '..');
 const SAMPLE = [
   'ossama3abss@gmail.com', 'https://wa.me/201550320914', '+20 155 032 0914',
@@ -35,4 +35,14 @@ test('brand-scrub: main يطهّر كل نص مقدَّم والمعرفات ا�
   const out = scrubBrand('elos-db://x elos-theme ELOS_DATA_DIR app://elos/login.html',
     supportConfig({}));
   assert.strictEqual(out, 'elos-db://x elos-theme ELOS_DATA_DIR app://elos/login.html');
+});
+
+test('brand-scrub: شعار البائع المرئي يُستبدل بأيقونة تيمو المملوكة', () => {
+  const html = '<div class="brand-mark"><img src="assets/elos-icon-128.png" alt="ELOS"></div>';
+  const out = scrubBrand(html, supportConfig({}));
+  assert.ok(!out.includes('elos-icon'), 'بقي مرجع شعار البائع');
+  assert.ok(out.includes(TEMO_ICON_URL) && out.includes('alt="تيمو"'));
+  assert.ok(TEMO_ICON_SVG.includes('#0a1215') && TEMO_ICON_SVG.includes('#d7a13c'));
+  const main = fs.readFileSync(path.join(ROOT, 'src/main/main.js'), 'utf8');
+  assert.ok(main.includes("'/__owned/temo-icon.svg'") && main.includes('TEMO_ICON_SVG'));
 });
