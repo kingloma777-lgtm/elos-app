@@ -53,7 +53,7 @@ const { createLicence } = require('./licence');
 const backupSchedule = require('./backup-schedule');
 const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
-const { scrubBrand } = require('./brand-scrub');
+const { scrubBrand, TEMO_ICON_SVG } = require('./brand-scrub');
 const { createDeviceMode } = require('../device-mode');
 const { createLanRegistry } = require('../lan-registry');
 const { createRequestLog } = require('../request-log');
@@ -203,6 +203,13 @@ function serveRenderer() {
       } catch (_err) {
         return new Response('not found', { status: 404 });
       }
+    }
+
+    // ── أيقونة تيمو: بديل شعار البائع، تُخدم من الكود المملوك ──
+    if (url.hostname === 'elos' && url.pathname === '/__owned/temo-icon.svg') {
+      return new Response(TEMO_ICON_SVG, {
+        headers: { 'content-type': 'image/svg+xml', ...NO_STORE },
+      });
     }
 
     // ── واجهة المتجر المملوكة (S5): مسارات محجوزة من src/owned-ui ──
