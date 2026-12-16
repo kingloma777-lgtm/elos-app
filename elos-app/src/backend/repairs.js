@@ -2004,8 +2004,18 @@ class RepairBackend {
       args.device_passcode = p.device_passcode ? sanitizeText(p.device_passcode, 50) : null;
     }
     if (p.package_price !== undefined) {
+      const newPrice = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
+      // Audit-456: تنزيل السعر تحت المحصّل يترك متبقيًا سالبًا وتقارير
+      // متناقضة — الاسترداد أولًا، مثل حارس total_cost.
+      if (newPrice != null) {
+        const paidNet = this._paidDirect(ticket.id);
+        if (newPrice < paidNet - 0.005) {
+          throw new ConflictError('repairs',
+            'سعر الصيانة الجديد أقل من المحصّل من العميل — سجّل استردادًا أولًا بدل تنزيل السعر');
+        }
+      }
       sets.push('package_price = @package_price');
-      args.package_price = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
+      args.package_price = newPrice;
     }
     if (p.warranty_days !== undefined) {
       sets.push('warranty_days = @warranty_days');
@@ -2229,8 +2239,16 @@ class RepairBackend {
     const lock = checkRepairTicketLock(this.conn, ticket, a);
     if (lock) throw new ConflictError('repairs', lock);
 
+    // Audit-456: دفعة على تذكرة ملغية كانت تُقبل (batch يرفضها أصلًا)،
+    // وtrue/[100] كانت تتحول لمبلغ. الملغية/المستردة لا تستلم مالًا.
+    if (['cancelled', 'canceled', 'refunded'].includes(ticket.status)
+      || Number(ticket.cancel_pending) === 1) {
+      throw new ValidationError('repairs', 'status', 'التذكرة ملغية — مينفعش تستلم عليها');
+    }
+    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > MAX_REPAIR_MONEY) {
+      throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
+    }
     const amount = num(p.amount, 0);
-    if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
 
     const totalCost = Number(ticket.total_cost) || 0;
     if (totalCost > 0) {
@@ -2270,8 +2288,10 @@ class RepairBackend {
         const tid = posInt(it && it.ticket_id, 'معرف التذكرة غير صحيح');
         if (seen.has(tid)) throw new ValidationError('repairs', 'items', `التذكرة ${tid} مكررة في الطلب`);
         seen.add(tid);
+        if (!isValidMoney(it.amount, { positive: true }) || Number(it.amount) > MAX_REPAIR_MONEY) {
+          throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
+        }
         const amount = num(it.amount, 0);
-        if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
         // 🔒 فرع الجهاز بس: الأصل (db.js:37171) بيجيب التذكرة من غير فلتر
         // فرع فيقدر كاشير فرع يدفع على تذكرة فرع تاني. قاعدة المستخدم:
         // لا تسريب فلوس بين الفروع — التذكرة برّه الفرع = غير موجودة.

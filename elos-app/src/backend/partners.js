@@ -35,7 +35,7 @@ const {
   BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
+const { moneyDp, moneyEpsilon, roundMoney, isValidMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { reqStr, num, posInt, posNum, sanitizeEnum } = require('./text');
 const partnerDraws = require('./partner-draws');
@@ -255,6 +255,17 @@ class PartnerBackend {
       );
     }
 
+    // Audit-456: نسب توزيع الربح في التعديل كانت بلا سقف (الإضافة مقيدة).
+    for (const k of ['profit_share_devices', 'profit_share_accessories', 'profit_share_repair_parts',
+      'profit_share_repairs', 'profit_share_transfers', 'profit_share_other', 'profit_share_all']) {
+      if (p[k] !== null && p[k] !== undefined) {
+        const v = Number(p[k]);
+        if (typeof p[k] === 'boolean' || Array.isArray(p[k])
+          || !Number.isFinite(v) || v < 0 || v > 100) {
+          throw new ValidationError('partners', k, 'نسبة توزيع الربح يجب أن تكون بين 0 و 100');
+        }
+      }
+    }
     const pick = (key, curVal) => (p[key] !== null && p[key] !== undefined ? p[key] : curVal);
     const pickNum = (key, curVal) => (p[key] !== null && p[key] !== undefined ? Number(p[key]) : (curVal ?? 0));
 
@@ -395,6 +406,9 @@ class PartnerBackend {
     txType = sanitizeEnum(txType, ['investment', 'withdrawal', 'profit_distribution'], null);
     if (!txType) throw new ValidationError('partners', 'type', 'نوع المعاملة غير صالح');
 
+    if (!isValidMoney(p.amount, { positive: true })) {
+      throw new ValidationError('partners', 'amount', 'invalid_amount');
+    }
     const txAmount = posNum(p.amount, 'invalid_amount');
     const txDesc = (p.description || '').trim() || null;
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
@@ -471,8 +485,23 @@ class PartnerBackend {
     const p = payload;
     const month = reqStr(p.month, 'month_required');
     const distributions = p.distributions;
-    if (!distributions || !Array.isArray(distributions)) {
+    if (!distributions || !Array.isArray(distributions) || !distributions.length
+      || distributions.length > 200) {
       throw new ValidationError('partners', 'distributions', 'distributions_required');
+    }
+    // Audit-456: شهر وهمي/نصيب سالب أو ضخم كان يُقيَّد ويُدفع، وفشل صف
+    // متأخر كان يترك صفوفًا سابقة (partial write). تحقق الكل قبل أي كتابة.
+    if (!partnerDraws.isMonth(month)) {
+      throw new ValidationError('partners', 'month', 'شهر التوزيع غير صحيح (YYYY-MM)');
+    }
+    for (const dist of distributions) {
+      const pid = dist && dist.partner_id;
+      if (!pid || !this.conn.prepare('SELECT id FROM partners WHERE id = ?').get(pid)) {
+        throw new ValidationError('partners', 'partner_id', 'الشريك غير موجود');
+      }
+      if (!isValidMoney(dist.total_share)) {
+        throw new ValidationError('partners', 'total_share', 'نصيب الشريك غير صحيح');
+      }
     }
 
     // Batch14 parity: original confirm is NOT transactional — a later

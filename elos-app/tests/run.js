@@ -258,3 +258,4 @@ require('./branch-sync.test'); // مزامنة الفروع branch-sync/* عبر
 require('./audit-a-deep.test'); // Audit-A deep: مال/مخزون/نماذج
 
 require('./audit-b.test'); // Audit-B: تحقق نظام/نماذج سطح المكتب
+require('./audit-456.test'); // Audit-456: صيانة/توريد/خزنة/شركاء/موظفين
