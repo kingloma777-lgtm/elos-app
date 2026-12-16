@@ -638,7 +638,7 @@ function createWindow(showWindow = true) {
     minHeight: 700,
     show: false,
     backgroundColor: '#0f1115',
-    title: 'ELOS V4 - نظام المحاسبة',
+    title: 'Temo - تيمو',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -764,6 +764,37 @@ function registerBridgeIpc() {
   ipcMain.on('elos:bridge-hit', (_e, payload) => {
     if (!payload || !payload.global || !payload.method) return;
     countHit(payload.global, payload.method, payload.kind === 'implemented' ? 'implemented' : 'stub');
+  });
+
+  // ── تحكم النافذة من شاشتهم (authBridge) — كان بدائل صامتة ──
+  ipcMain.on('window:minimize', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (win && !win.isDestroyed()) win.minimize();
+  });
+  ipcMain.on('window:maximize-toggle', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return;
+    if (win.isMaximized()) win.unmaximize(); else win.maximize();
+  });
+  ipcMain.on('window:close', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (win && !win.isDestroyed()) win.close();
+  });
+  ipcMain.on('app:quit', () => app.quit());
+  ipcMain.on('app:restart', () => { app.relaunch(); app.quit(); });
+  ipcMain.on('app:navigate-login', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (win && !win.isDestroyed()) win.loadURL(`${APP_ORIGIN}/login.html`);
+  });
+  // فتح خارجي مقيد: واتساب وموقع تيمو فقط — لا أي رابط من الريندرر.
+  ipcMain.handle('app:open-external', async (_e, payload) => {
+    let url;
+    try { url = new URL(String((payload && payload.url) || '')); } catch (_err) { return { ok: false }; }
+    const allowed = url.protocol === 'https:'
+      && (url.hostname === 'wa.me' || url.hostname === 'inseka.net' || url.hostname.endsWith('.inseka.net'));
+    if (!allowed) return { ok: false };
+    await shell.openExternal(url.toString());
+    return { ok: true };
   });
 
   // ── الطباعة: قائمة الطابعات والطباعة الصامتة (print.js) ─────────
