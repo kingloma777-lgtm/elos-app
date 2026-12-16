@@ -23,7 +23,7 @@
 
 const { withTransaction } = require('./tx');
 const { readSetting } = require('./settings');
-const { roundMoney, moneyDp, isValidMoney, isValidQty, MAX_MONEY } = require('./money');
+const { roundMoney, moneyDp, isValidMoney, isValidQty, MAX_MONEY, strictNum, strictId } = require('./money');
 const {
   sanitizeText, sanitizeName, sanitizePhone, sanitizeNotes, sanitizeEnum, num,
   posInt: _posInt, posNum: _posNum,
@@ -95,6 +95,12 @@ class PosCheckoutBackend {
     if (_posSeller.error) throw new PosCheckoutError(_posSeller.error, 400);
     const posSeller = _posSeller.seller;
 
+    // Violent-audit: رقم فاتورة >50 كان يُقصّ صامتًا فيتصادم مع فاتورة
+    // أخرى فيُقرأ تكرارًا ولا يُباع. غير النصّ/الأطول يُرفض صراحةً.
+    if (p.invoice_number !== undefined && p.invoice_number !== null && p.invoice_number !== ''
+        && (typeof p.invoice_number !== 'string' || p.invoice_number.trim().length > 50)) {
+      throw new PosCheckoutError('رقم الفاتورة غير صحيح', 400);
+    }
     const invoiceNumber = p.invoice_number ? sanitizeText(p.invoice_number, 50) : null;
     const clientId = p.client_id ? posInt(p.client_id, 'invalid_client_id') : null;
     const custName = p.customer_name ? sanitizeName(p.customer_name, 100) : null;
@@ -162,16 +168,20 @@ class PosCheckoutBackend {
     // (تُضخّم المخزون بدل خصمه) وسعرًا/مدفوعًا سالبًا وكمية غير رقمية
     // (تسقط إلى 1 صامتة). الفاتورة المعلّقة ترفض السالب أصلًا؛ هنا نفس
     // القاعدة قبل أي كتابة: كمية موجبة، وباقي المبالغ غير سالبة.
-    const checkedNum = (value, fallback, message) => {
-      if (value === undefined || value === null || value === '') return fallback;
-      const n = Number(value);
-      if (!Number.isFinite(n)) throw new PosCheckoutError(message, 400);
+    const checkedNum = (value, fallback, message, optional = false) => {
+      if (value === undefined) return fallback;
+      if (value === null || value === '') {
+        if (optional) return fallback;
+        throw new PosCheckoutError(message, 400);
+      }
+      const n = strictNum(value);
+      if (n === null) throw new PosCheckoutError(message, 400);
       return n;
     };
     for (const it of items) {
       if (!it || typeof it !== 'object') throw new PosCheckoutError('سطر فاتورة غير صالح', 400);
-      const nonNeg = (field, message) => {
-        const n = checkedNum(it[field], 0, message);
+      const nonNeg = (field, message, optional = false) => {
+        const n = checkedNum(it[field], 0, message, optional);
         if (n < 0 || n > MAX_MONEY) throw new PosCheckoutError(message, 400);
         return n;
       };
@@ -189,15 +199,30 @@ class PosCheckoutBackend {
           if (!pm || typeof pm !== 'object' || !isValidMoney(pm.amount)) {
             throw new PosCheckoutError('مبلغ طريقة دفع غير صالح', 400);
           }
+          if (pm.method !== undefined && pm.method !== null && pm.method !== ''
+              && !['cash', 'visa', 'instapay', 'mixed', 'mobile_wallet', 'bank', 'transfer', 'deferred', 'installment', 'card'].includes(String(pm.method).trim().toLowerCase())) {
+            throw new PosCheckoutError('طريقة دفع غير صحيحة', 400);
+          }
+          if (pm.wallet_id !== undefined && pm.wallet_id !== null && pm.wallet_id !== '') {
+            if (strictId(pm.wallet_id) === null) {
+              throw new PosCheckoutError('معرف المحفظة غير صحيح', 400);
+            }
+            // محفظة فرع آخر/مجهولة كانت تُحوَّل صامتًا لافتراضية الفرع.
+            const w = db.prepare('SELECT id FROM payment_wallets WHERE id = ? AND is_active = 1 AND branch_id = ?')
+              .get(strictId(pm.wallet_id), branchIdOf(db));
+            if (!w) throw new PosCheckoutError('المحفظة غير موجودة أو معطلة', 400);
+          }
         }
       }
       if (it.kind === 'device') {
+        if (strictId(it.id) === null) throw new PosCheckoutError('invalid_id', 400);
         const price = checkedNum(it.price, 0, 'سعر غير صالح');
+        if (!(price > 0)) throw new PosCheckoutError('سعر غير صالح', 400);
         if (price > MAX_MONEY) throw new PosCheckoutError('سعر غير صالح', 400);
         const paid = nonNeg('amount_paid', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
-        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
-        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
-        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة');
+        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا', true);
+        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة', true);
+        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة', true);
         // خصم أكبر من السعر+الرسوم أو مدفوع أكبر من المستحق = مال من العدم
         if (discount > price + extraFees + 0.005) throw new PosCheckoutError('الخصم أكبر من سعر الجهاز', 400);
         if (paid > Math.max(0, price - discount + extraFees) + 0.005) {
@@ -205,19 +230,22 @@ class PosCheckoutBackend {
         }
         ['price', 'amount_paid', 'discount', 'extra_fees'].forEach(roundField);
       } else if (it.kind === 'accessory' || it.kind === 'repair_part') {
+        if (strictId(it.kind === 'accessory' ? it.accessory_id : it.part_id) === null) {
+          throw new PosCheckoutError(it.kind === 'accessory' ? 'invalid_accessory' : 'invalid_part', 400);
+        }
         const quantity = checkedNum(it.quantity, 1, 'كمية غير صالحة');
         if (!isValidQty(quantity)) throw new PosCheckoutError('الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر', 400);
         const unitPrice = nonNeg('unit_price', 'السعر لا يمكن أن يكون سالبًا');
-        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
-        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
-        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة');
+        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا', true);
+        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة', true);
+        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة', true);
         const gross = unitPrice * quantity;
         if (gross > MAX_MONEY) throw new PosCheckoutError('إجمالي السطر غير صالح', 400);
         if (discount > gross + extraFees + 0.005) throw new PosCheckoutError('الخصم أكبر من إجمالي السطر', 400);
         // total_price عند الشاشة إما الإجمالي قبل الخصم أو بعده — غير
         // ذلك (250×1 بإجمالي 1) دفتر يكذب: مخزون يخرج وإيراد لا يطابقه.
         let totalPrice;
-        if (it.total_price === undefined || it.total_price === null || it.total_price === '') {
+        if (it.total_price === undefined) {
           totalPrice = Math.max(0, gross - discount);
         } else {
           totalPrice = nonNeg('total_price', 'إجمالي السطر لا يمكن أن يكون سالبًا');
@@ -226,7 +254,7 @@ class PosCheckoutBackend {
             throw new PosCheckoutError('إجمالي السطر لا يطابق السعر × الكمية', 400);
           }
         }
-        const paid = it.paid_amount === undefined || it.paid_amount === null || it.paid_amount === ''
+        const paid = it.paid_amount === undefined
           ? totalPrice
           : nonNeg('paid_amount', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
         const due = Math.max(totalPrice, Math.max(0, gross - discount)) + extraFees;
@@ -439,7 +467,10 @@ class PosCheckoutBackend {
       //    (بلا `.message`)، فالشرط `txError.message.startsWith` بيرمي TypeError
       //    ويطلع 500 بنفس رسالة المحرّك. `PosCheckoutRaw` هنا بديل الـResponse،
       //    فبنعامله كـ`undefined` في نفس المكان عشان النتيجة تفضل مطابقة.
-      const txMsg = (txError instanceof PosCheckoutRaw) ? undefined : txError.message;
+      // Violent-audit: كان هذا يرمي TypeError فيردّ 500 على إدخال خاطئ
+      // (معرّف/سعر) — الإدخال الخاطئ 400 برسالة واضحة، والتراجع كامل.
+      if (txError instanceof PosCheckoutRaw) throw new PosCheckoutError(txError.message, 400);
+      const txMsg = txError.message || '';
       if (txMsg === 'device_not_found') throw new PosCheckoutError('أحد الأجهزة غير موجود', 404);
       if (txMsg === 'device_not_in_stock') throw new PosCheckoutError('أحد الأجهزة تم بيعه بالفعل', 409);
       if (txMsg.startsWith('loss_sale_blocked:')) {

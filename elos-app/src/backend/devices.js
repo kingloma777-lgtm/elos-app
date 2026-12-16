@@ -690,6 +690,14 @@ class DeviceBackend {
     const box = src.box === 'with_box' ? 1 : 0;
     const finalHasBox = hasBox || box;
     const status = src.status || 'in_stock';
+    if (!['in_stock', 'reserved', 'damaged', 'maintenance'].includes(status)) {
+      throw new BackendError('E_INVALID_INPUT', 'حالة الجهاز غير صحيحة', { status: 400 });
+    }
+    if (src.supplier_id !== undefined && src.supplier_id !== null && src.supplier_id !== ''
+        && !(Number.isInteger(Number(src.supplier_id)) && Number(src.supplier_id) > 0
+          && /^[0-9]+$/.test(String(src.supplier_id).trim()))) {
+      throw new BackendError('E_INVALID_INPUT', 'معرف المورد غير صحيح', { status: 400 });
+    }
     // الافتراضي 'manual' لا 'purchase': الإضافة اليدوية ليست فاتورة مورد،
     // واسم المورّد/الزبون في `source_name`.
     const source = String(src.source || 'manual').trim() || 'manual';
@@ -703,8 +711,9 @@ class DeviceBackend {
       throw new BackendError('E_INVALID_INPUT', 'IMEI 1 و IMEI 2 متطابقين — راجع الأرقام', { status: 400 });
     }
     // الحالات التي يجوز فيها تكرار IMEI: إعادة شراء جهاز خرج من المخزون.
+    // Violent-audit: IMEI بحالة أحرف مختلفة كان يمرّ كجهاز ثانٍ.
     const dupSql = `SELECT id, model FROM devices
-                     WHERE (imei1 = ? OR imei2 = ?)
+                     WHERE (imei1 = ? COLLATE NOCASE OR imei2 = ? COLLATE NOCASE)
                        AND status NOT IN ('sold','archived','scrapped','returned')${this._dupScope()}`;
     if (imei1) {
       const dup1 = this.conn.prepare(dupSql).get(imei1, imei1);

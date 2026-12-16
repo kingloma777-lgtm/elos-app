@@ -25,7 +25,7 @@ const {
   BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError, CODES,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, roundMoney, isValidMoney } = require('./money');
+const { moneyDp, moneyScale, roundMoney, isValidMoney, strictNum } = require('./money');
 const { currentBranchId } = require('./settings');
 const { walletAvailable, safeNegativeBlocked } = require('./safe-balance');
 const { supplierBalanceSQL } = require('../main/db-views');
@@ -206,9 +206,17 @@ class SafeBackend {
     const p = payload || {};
     const type = String(p.type == null ? '' : p.type).trim();
     if (!type) throw new ValidationError('safe', 'type', 'type_required');
-    // Audit-456: isValidMoney على الخام — true/[500] لا تتحول لمال.
+    // Violent-audit: نوع مجهول ('withdraw'/'steal') كان يسقط على CHECK
+    // في القاعدة فيردّ 500 خامًا — القائمة هي قائمة القيد نفسه.
+    if (!['deposit', 'withdrawal', 'sale', 'purchase', 'expense', 'transfer'].includes(type)) {
+      throw new ValidationError('safe', 'type', 'نوع حركة الخزنة غير صحيح');
+    }
     if (!isValidMoney(p.amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
-    const amount = Number(p.amount);
+    const amount = strictNum(p.amount);
+    // Violent-audit: 0.001 في عملة بمنزلتين كان يدخل الخزنة كما هو.
+    if (Math.abs(amount * moneyScale(this._dp()) - Math.round(amount * moneyScale(this._dp()))) > 1e-6) {
+      throw new ValidationError('safe', 'amount', 'المبلغ أدق من منازل العملة');
+    }
 
     const rawWalletId = p.wallet_id ? Number(p.wallet_id) : null;
     if (rawWalletId !== null && (!Number.isInteger(rawWalletId) || rawWalletId <= 0)) {
@@ -344,7 +352,11 @@ class SafeBackend {
   transferAdd(payload = {}, actor = {}) {
     const p = payload || {};
     if (!isValidMoney(p.amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
-    const amount = Number(p.amount);
+    const amount = strictNum(p.amount);
+    // Violent-audit: 0.001 في عملة بمنزلتين كان يدخل الخزنة كما هو.
+    if (Math.abs(amount * moneyScale(this._dp()) - Math.round(amount * moneyScale(this._dp()))) > 1e-6) {
+      throw new ValidationError('safe', 'amount', 'المبلغ أدق من منازل العملة');
+    }
 
     const resolve = (wid, wtype) => {
       if (wid) {

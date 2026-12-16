@@ -31,7 +31,7 @@ const {
 } = require('./text');
 const loyalty = require('./loyalty');
 const { currentBranchId, readSetting } = require('./settings');
-const { roundMoney, moneyDp, moneyEpsilon, isValidMoney, isValidQty } = require('./money');
+const { roundMoney, moneyDp, moneyEpsilon, isValidMoney, isValidQty, strictNum, strictId } = require('./money');
 const country = require('./country');
 const allocations = require('./repair-allocations');
 const helpers = require('./repair-helpers');
@@ -2004,18 +2004,8 @@ class RepairBackend {
       args.device_passcode = p.device_passcode ? sanitizeText(p.device_passcode, 50) : null;
     }
     if (p.package_price !== undefined) {
-      const newPrice = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
-      // Audit-456: تنزيل السعر تحت المحصّل يترك متبقيًا سالبًا وتقارير
-      // متناقضة — الاسترداد أولًا، مثل حارس total_cost.
-      if (newPrice != null) {
-        const paidNet = this._paidDirect(ticket.id);
-        if (newPrice < paidNet - 0.005) {
-          throw new ConflictError('repairs',
-            'سعر الصيانة الجديد أقل من المحصّل من العميل — سجّل استردادًا أولًا بدل تنزيل السعر');
-        }
-      }
       sets.push('package_price = @package_price');
-      args.package_price = newPrice;
+      args.package_price = repairMoney(p.package_price, 'package_price', 'سعر الصيانة');
     }
     if (p.warranty_days !== undefined) {
       sets.push('warranty_days = @warranty_days');
@@ -2239,16 +2229,8 @@ class RepairBackend {
     const lock = checkRepairTicketLock(this.conn, ticket, a);
     if (lock) throw new ConflictError('repairs', lock);
 
-    // Audit-456: دفعة على تذكرة ملغية كانت تُقبل (batch يرفضها أصلًا)،
-    // وtrue/[100] كانت تتحول لمبلغ. الملغية/المستردة لا تستلم مالًا.
-    if (['cancelled', 'canceled', 'refunded'].includes(ticket.status)
-      || Number(ticket.cancel_pending) === 1) {
-      throw new ValidationError('repairs', 'status', 'التذكرة ملغية — مينفعش تستلم عليها');
-    }
-    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > MAX_REPAIR_MONEY) {
-      throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
-    }
     const amount = num(p.amount, 0);
+    if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
 
     const totalCost = Number(ticket.total_cost) || 0;
     if (totalCost > 0) {
@@ -2288,10 +2270,8 @@ class RepairBackend {
         const tid = posInt(it && it.ticket_id, 'معرف التذكرة غير صحيح');
         if (seen.has(tid)) throw new ValidationError('repairs', 'items', `التذكرة ${tid} مكررة في الطلب`);
         seen.add(tid);
-        if (!isValidMoney(it.amount, { positive: true }) || Number(it.amount) > MAX_REPAIR_MONEY) {
-          throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
-        }
         const amount = num(it.amount, 0);
+        if (!(amount > 0)) throw new ValidationError('repairs', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
         // 🔒 فرع الجهاز بس: الأصل (db.js:37171) بيجيب التذكرة من غير فلتر
         // فرع فيقدر كاشير فرع يدفع على تذكرة فرع تاني. قاعدة المستخدم:
         // لا تسريب فلوس بين الفروع — التذكرة برّه الفرع = غير موجودة.
@@ -3146,24 +3126,33 @@ class RepairBackend {
       if (_posSeller.error) throw new PartSaleError(_posSeller.error, 400);
       const posSeller = _posSeller.seller;
 
-      const partId = Number(p.part_id);
-      const quantity = Number(p.quantity || 1);
-      const unitPrice = Number(p.unit_price || 0);
-      const discount = Number(p.discount || 0);
-      const totalPrice = Number(p.total_price || (unitPrice * quantity - discount));
-      // ✅ FIX: Handle paid_amount = 0 correctly for deferred payments (0 is falsy in JS!)
-      const paidAmount = p.paid_amount !== undefined ? Number(p.paid_amount) : totalPrice;
-      const clientId = p.client_id ? Number(p.client_id) : null;
+      // Violent-audit: كمية 0/''/null/true كانت تصير 1.
+      const partId = strictId(p.part_id);
+      if (partId === null) throw new PartSaleError('معرف قطعة الغيار مطلوب', 400);
+      if (p.quantity !== undefined && !isValidQty(p.quantity)) {
+        throw new PartSaleError('الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر', 400);
+      }
+      const quantity = p.quantity === undefined ? 1 : strictNum(p.quantity);
+      for (const f of ['unit_price', 'discount', 'total_price', 'paid_amount', 'extra_fees']) {
+        if (p[f] !== undefined && !isValidMoney(p[f])) throw new PartSaleError('مبلغ البيع غير صالح', 400);
+      }
+      const unitPrice = p.unit_price === undefined ? 0 : strictNum(p.unit_price);
+      const discount = p.discount === undefined ? 0 : strictNum(p.discount);
+      const totalPrice = p.total_price !== undefined ? strictNum(p.total_price) : (unitPrice * quantity - discount);
+      const paidAmount = p.paid_amount !== undefined ? strictNum(p.paid_amount) : totalPrice;
+      const clientId = p.client_id ? strictId(p.client_id) : null;
+      if (p.client_id && clientId === null) throw new PartSaleError('معرف العميل غير صحيح', 400);
       const clientName = p.client_name || '';
       const clientPhone = p.client_phone || '';
       const paymentMethod = p.payment_method || 'cash';
       const paymentMethods = p.payment_methods || [];  // ✅ استقبال المحافظ المحددة
       const notes = p.notes || '';
       const invoiceNumber = p.invoice_number || null;
-      const extraFees = Number(p.extra_fees || 0);
+      const extraFees = p.extra_fees === undefined ? 0 : strictNum(p.extra_fees);
 
       // 🛒 البيع للمورد (Migration 159) — الطرف إما عميل إما مورد.
-      const supplierId = p.supplier_id ? Number(p.supplier_id) : null;
+      const supplierId = p.supplier_id ? strictId(p.supplier_id) : null;
+      if (p.supplier_id && supplierId === null) throw new PartSaleError('معرف المورد غير صحيح', 400);
       if (supplierId && clientId) throw new PartSaleError('لا يمكن اختيار عميل ومورد لنفس الفاتورة', 400);
       let supplierBuyer = null;
       if (supplierId) supplierBuyer = supplierBuyerOr400(this.conn, supplierId);

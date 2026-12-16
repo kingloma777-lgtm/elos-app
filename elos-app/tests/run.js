@@ -260,3 +260,4 @@ require('./audit-a-deep.test'); // Audit-A deep: مال/مخزون/نماذج
 require('./audit-b.test'); // Audit-B: تحقق نظام/نماذج سطح المكتب
 require('./audit-456.test'); // Audit-456: صيانة/توريد/خزنة/شركاء/موظفين
 require('./audit-d78.test'); // Audit-D78: فروع/مزامنة/هب/نسخ + مصادقة/ترخيص/استعادة/موبايل
+require('./violent-audit-1-3.test'); // Violent audit 1-3: POS/مخزون/عملاء وأقساط

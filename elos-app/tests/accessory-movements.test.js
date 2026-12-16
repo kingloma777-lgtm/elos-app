@@ -276,7 +276,7 @@ test('t-B5a-13 فشل في منتصف المعاملة يتراجع كاملًا
     accessory_id: itemId, type: 'purchase', quantity: 5, unit_price: 300,
     total_price: 1500, paid_amount: 1500, client_id: 999999,
   });
-  assert.strictEqual(r.status, 500, JSON.stringify(r.body));
+  assert.strictEqual(r.status, 409, JSON.stringify(r.body)); // Violent-audit: FK مجهول 409 لا 500 خام
 
   assert.strictEqual(Number(one(d, 'SELECT quantity FROM accessories WHERE id = ?', itemId).quantity), 10,
     'الكمية يجب أن ترجع كما كانت');

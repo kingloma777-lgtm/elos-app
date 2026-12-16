@@ -21,7 +21,7 @@
 
 const { BackendError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
-const { roundMoney, moneyDp } = require('./money');
+const { roundMoney, moneyDp, isValidMoney, isValidQty, strictNum, strictId } = require('./money');
 const { readSetting, currentBranchId } = require('./settings');
 const {
   sanitizeText, sanitizeName, sanitizePhone, sanitizeNotes, sanitizeEnum,
@@ -185,6 +185,20 @@ function sellRoute(db, p = {}, session = null) {
   if (supplierId && clientId) throw fail('لا يمكن اختيار عميل ومورد لنفس الفاتورة', 400);
   const supplierBuyer = supplierId ? supplierOrFail(db, supplierId) : null;
 
+  // Violent-audit: مسار البيع المفرد كان بلا سقف/تحقق (سعر 1e15 يمرّ،
+  // مدفوع/خصم سالب أو أكبر من المستحق يفسد الدرج والدين).
+  if (!isValidMoney(price, { positive: true })) throw fail('سعر غير صالح', 400);
+  for (const [f, v] of [['amount_paid', p.amount_paid], ['discount', p.discount], ['extra_fees', p.extra_fees]]) {
+    if (v !== undefined && v !== null && v !== '' && !isValidMoney(v)) throw fail('مبلغ غير صالح', 400);
+  }
+  if (discount > price + extraFees + 0.005) throw fail('الخصم أكبر من سعر الجهاز', 400);
+  if (paid > Math.max(0, price - discount + extraFees) + 0.005) throw fail('المبلغ المدفوع أكبر من المستحق', 400);
+  if (Array.isArray(paymentMethods)) {
+    for (const pm of paymentMethods) {
+      if (!pm || typeof pm !== 'object' || !isValidMoney(pm.amount)) throw fail('مبلغ طريقة دفع غير صالح', 400);
+    }
+  }
+
   // حارس «البيع الشبح» — db.js:7354
   const netDue = Math.max(0, price - discount + extraFees - Math.max(0, paid));
   const isDeferredSale = paymentMethod === 'deferred' || paymentMethod === 'installment';
@@ -330,29 +344,42 @@ function accessorySaleRoute(app, p = {}, session = null) {
     if (_posSeller.error) throw fail(_posSeller.error, 400);
     const posSeller = _posSeller.seller;
 
-    const accessoryId = Number(p.accessory_id);
-    const quantity = Number(p.quantity || 1);
-    const unitPrice = Number(p.unit_price || 0);
-    const discount = Number(p.discount || 0);
-    const totalPrice = Number(p.total_price || (unitPrice * quantity - discount));
+    // Violent-audit: كمية 0/''/null/true كانت تصير 1 و'0x10' تصير 16
+    // بإجمالي وحدة واحدة — مخزون يخرج بلا مقابل.
+    const accessoryId = strictId(p.accessory_id);
+    if (accessoryId === null) throw fail('معرف الإكسسوار مطلوب', 400);
+    if (p.quantity !== undefined && !isValidQty(p.quantity)) throw fail('الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر', 400);
+    const quantity = p.quantity === undefined ? 1 : strictNum(p.quantity);
+    for (const f of ['unit_price', 'discount', 'total_price', 'paid_amount', 'extra_fees']) {
+      if (p[f] !== undefined && !isValidMoney(p[f])) throw fail('مبلغ البيع غير صالح', 400);
+    }
+    const unitPrice = num(p.unit_price, 0);
+    const discount = num(p.discount, 0);
+    const totalPrice = p.total_price !== undefined ? strictNum(p.total_price) : (unitPrice * quantity - discount);
+    if (discount > unitPrice * quantity + num(p.extra_fees, 0) + 0.005) throw fail('الخصم أكبر من إجمالي البيع', 400);
+    if (p.total_price !== undefined
+        && Math.abs(totalPrice - unitPrice * quantity) > 0.01
+        && Math.abs(totalPrice - Math.max(0, unitPrice * quantity - discount)) > 0.01) {
+      throw fail('إجمالي البيع لا يطابق السعر × الكمية', 400);
+    }
     // الغائب = مدفوع كاملًا؛ الصفر الصريح = آجل (عكس sell تمامًا)
-    const paidAmount = p.paid_amount !== undefined ? Number(p.paid_amount) : totalPrice;
-    const clientId = p.client_id ? Number(p.client_id) : null;
+    const paidAmount = p.paid_amount !== undefined ? strictNum(p.paid_amount) : totalPrice;
+    if (paidAmount > Math.max(totalPrice, unitPrice * quantity - discount) + num(p.extra_fees, 0) + 0.005) {
+      throw fail('المبلغ المدفوع أكبر من المستحق', 400);
+    }
+    const clientId = p.client_id ? posInt(p.client_id, 'invalid_client_id') : null;
     const clientName = p.client_name || '';
     const clientPhone = p.client_phone || '';
     const paymentMethod = p.payment_method || 'cash';
     const paymentMethods = p.payment_methods || [];
     const notes = p.notes || '';
     const invoiceNumber = p.invoice_number || null;
-    const extraFees = Number(p.extra_fees || 0);
+    const extraFees = num(p.extra_fees, 0);
     const isWholesale = (p.is_wholesale === 1 || p.is_wholesale === true);
 
-    const supplierId = p.supplier_id ? Number(p.supplier_id) : null;
+    const supplierId = p.supplier_id ? posInt(p.supplier_id, 'invalid_supplier_id') : null;
     if (supplierId && clientId) throw fail('لا يمكن اختيار عميل ومورد لنفس الفاتورة', 400);
     const supplierBuyer = supplierId ? supplierOrFail(db, supplierId) : null;
-
-    if (!accessoryId) throw fail('معرف الإكسسوار مطلوب', 400);
-    if (quantity <= 0) throw fail('الكمية يجب أن تكون أكبر من صفر', 400);
 
     const accessory = db.prepare('SELECT * FROM accessories WHERE id = ?').get(accessoryId);
     if (!accessory) throw fail('الإكسسوار غير موجود', 404);

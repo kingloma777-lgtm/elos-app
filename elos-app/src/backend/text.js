@@ -12,6 +12,7 @@
  */
 
 const { ValidationError } = require('./errors');
+const { strictNum, strictId } = require('./money');
 
 /** خريطة الكيانات — `_HTML_ENTITY_MAP` عندهم (context.js:270). */
 const HTML_ENTITY_MAP = {
@@ -107,34 +108,29 @@ function reqStr(value, message, field = 'value') {
   return s;
 }
 
-/** `num` — context.js:88. رقم أو البديل؛ لا يرمي. */
+/**
+ * `num` — context.js:88. رقم أو البديل؛ لا يرمي.
+ * Violent-audit: التحويل صارم — true/[]/'0x10' ليست أرقامًا فتسقط
+ * للبديل بدل أن تصير 1/0/16 في مال أو مخزون.
+ */
 function num(value, fallback = 0) {
-  // Audit-456: true/[500]/{}/[] كانت تتحول لأموال (1/500/0) عبر Number().
-  if (typeof value === 'boolean' || Array.isArray(value)
-    || (value !== null && typeof value === 'object')) return fallback;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : fallback;
+  const n = strictNum(value);
+  return n === null ? fallback : n;
 }
 
 /** `posNum` — context.js:93. أكبر من صفر أو 400. */
 function posNum(value, message, field = 'value') {
-  if (typeof value === 'boolean' || Array.isArray(value)
-    || (value !== null && typeof value === 'object')) {
-    throw new ValidationError('input', field, message);
-  }
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) throw new ValidationError('input', field, message);
+  const n = strictNum(value);
+  if (n === null || n <= 0) throw new ValidationError('input', field, message);
   return n;
 }
 
 /** `posInt` — context.js:99. صحيح موجب أو 400. */
 function posInt(value, message, field = 'value') {
-  if (typeof value === 'boolean' || Array.isArray(value)
-    || (value !== null && typeof value === 'object')) {
-    throw new ValidationError('input', field, message);
-  }
-  const n = parseInt(value, 10);
-  if (!Number.isFinite(n) || n <= 0) throw new ValidationError('input', field, message);
+  // Violent-audit: parseInt كان يقتطع 1.5 و'1 OR 1=1' إلى 1 فيُحذف/
+  // يُباع سجل غير المقصود. المعرّف صحيح موجب كامل أو 400.
+  const n = strictId(value);
+  if (n === null) throw new ValidationError('input', field, message);
   return n;
 }
 
