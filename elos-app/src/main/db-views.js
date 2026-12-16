@@ -3155,9 +3155,14 @@ function createViews({ app }) {
     return w;
   }
 
-  /** تطبيع عربي للبحث — `arNormSQL` (db.js) مختصرة إلى الحروف الفارقة. */
+  /** تطبيع عربي للبحث — `arNormSQL` (db.js) مختصرة إلى الحروف الفارقة.
+   *  الطرفان يُطبَّعان: العمود في SQL وعبارة البحث في JS بنفس الحروف،
+   *  وإلا «مورد الجودة» لا يطابق «مورد الجوده» المطبَّعة فيختفي المورد. */
   const arNormSQL = (col) =>
     `REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${col},'أ','ا'),'إ','ا'),'آ','ا'),'ة','ه'),'ى','ي')`;
+  const arNorm = (v) => String(v == null ? '' : v)
+    .replace(/أ/g, 'ا').replace(/إ/g, 'ا').replace(/آ/g, 'ا')
+    .replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 
   // ── safe-balance — db.js:19498 ─────────────────────────────────
   // الشكل: {balance, deposits, withdrawals, expenses, netFlow, expense_keys,
@@ -3329,7 +3334,7 @@ function createViews({ app }) {
 
     if (q) {
       conds.push(`(${arNormSQL('s.name')} LIKE @qn OR s.phone LIKE @q)`);
-      args.qn = `%${q}%`;
+      args.qn = `%${arNorm(q)}%`;
       args.q = `%${q}%`;
     }
 

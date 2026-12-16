@@ -13,8 +13,18 @@
     return { store, requests, badgeOn: store ? 'store' : (requests ? 'requests' : null) };
   }
   function shouldStopPolling(status) { return status === 401 || status === 403 || status === 404; }
+  // الشل الحالي شريط سفلي (.bottom-dock > .dock-nav)؛ .sidebar-nav بقايا
+  // CSS بلا عنصر — البحث عنها وحدها كان يجعل المتجر غير قابل للوصول.
+  const NAV_SELECTORS = ['#app-dock .dock-nav', '.bottom-dock .dock-nav', '.sidebar-nav'];
+  function findNav(doc) {
+    for (const sel of NAV_SELECTORS) {
+      const el = doc && doc.querySelector(sel);
+      if (el) return el;
+    }
+    return null;
+  }
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { navVisibility, shouldStopPolling };
+    module.exports = { navVisibility, shouldStopPolling, NAV_SELECTORS, findNav };
     return;
   }
 
@@ -71,7 +81,7 @@
   }
 
   function addNavItem(route, label, withBadge) {
-    const nav = document.querySelector('.sidebar-nav');
+    const nav = findNav(document);
     if (!nav) return null;
     const a = document.createElement('a');
     a.className = 'nav-item';

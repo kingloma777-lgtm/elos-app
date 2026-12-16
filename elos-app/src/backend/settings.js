@@ -476,6 +476,10 @@ class SettingsBackend {
         }
         // هوية الجهاز: الافتراضي الفرع 1 — الصف قد يكون غائبًا على قاعدة جديدة.
         this.conn.prepare('INSERT OR IGNORE INTO sync_control (id, branch_id) VALUES (1, 1)').run();
+        // مخازن الفرع الرئيسي الأربعة — بلا زرعها يبقى HQ بلا مخزن،
+        // وأول فرع إضافي يأخذ المخازن 1-4 لنفسه فتختفي أجهزة الرئيسي
+        // من قائمة مخزنه. require كسول: branches يستورد settings.
+        require('./branches').provisionBranchWarehouses(this.conn, 1);
       }
 
       // 🌍 محافظ الدولة من أول يوم (الكويت: K-NET + تحويل بنكي) — db.js:4066.

@@ -53,7 +53,7 @@ const { createLicence } = require('./licence');
 const backupSchedule = require('./backup-schedule');
 const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
-const { scrubBrand, TEMO_ICON_SVG } = require('./brand-scrub');
+const { scrubBrand, TEMO_ICON_SVG, fixVendorRuntime } = require('./brand-scrub');
 const { createPasswordReset, registerPasswordResetIpc } = require('./password-reset');
 const { createDeviceMode } = require('../device-mode');
 const { createLanRegistry } = require('../lan-registry');
@@ -294,7 +294,8 @@ function serveRenderer() {
       if (url.hostname === 'assets') headers['access-control-allow-origin'] = '*';
       // تطهير الهوية: لا بيانات شركة أم في أي نص يصل للمستخدم.
       if (/\.(html|js|css|json|svg|txt)$/i.test(rel)) {
-        return new Response(scrubBrand(body.toString('utf8')), { headers });
+        return new Response(
+          fixVendorRuntime(scrubBrand(body.toString('utf8')), rel), { headers });
       }
       return new Response(body, { headers });
     } catch (_err) {
