@@ -253,3 +253,4 @@ require('./store-ui.test'); // S5: واجهة المتجر المملوكة
 require('./hub.test');
 require('./brand-scrub.test'); // تطهير هوية الشركة الأم
 require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
+require('./mobile-link.test'); // ربط الموبايل وبريد المحل /mobile-link/*

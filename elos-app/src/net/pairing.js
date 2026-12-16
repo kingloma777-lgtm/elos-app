@@ -73,6 +73,7 @@ const HOST_ONLY = Object.freeze([
   'api/network/connected-clients',
   'api/backup',
   'api/licence',
+  'mobile-link',
 ]);
 
 function isHostOnly(route) {

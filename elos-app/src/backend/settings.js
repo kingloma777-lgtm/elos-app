@@ -49,7 +49,9 @@ const BRANCH_SCOPED_SETTINGS = new Set([
   // 🌐 الشبكة والواتساب
   'network_pairing_pin', 'connected_clients', 'whatsappConnectedNumber',
   // 📱 حساب الموبايل لكل فرع
-  'mobile_link_email', 'mobile_link_password', 'mobile_link_shop_id', 'mobile_machine_id',
+  'mobile_link_email', 'mobile_link_password', 'mobile_link_password_hash',
+  'mobile_link_shop_id', 'mobile_machine_id', 'mobile_link_qr_token_hash',
+  'mobile_link_qr_expires_at', 'mobile_link_invites',
   // ☁️ حالة الرفع السحابي — لكل جهاز
   'cloud_backup_last_hash', 'cloud_backup_last_at', 'cloud_backup_last_status',
   // 🔓 درج الكاش
@@ -74,7 +76,8 @@ function settingScope(key, db, actorBranchId) {
 }
 
 /** مفاتيح سرّية — db.js:23890 عندهم. لا تُعاد قيمتها في أي ردّ أو سجلّ. */
-const SENSITIVE_SETTING_KEYS = new Set(['mobile_link_sync_token', 'mobile_link_password']);
+const SENSITIVE_SETTING_KEYS = new Set(['mobile_link_sync_token', 'mobile_link_password',
+  'mobile_link_password_hash', 'mobile_link_qr_token_hash', 'mobile_link_invites']);
 function isSensitiveSettingKey(key) {
   const k = String(key || '').toLowerCase();
   return SENSITIVE_SETTING_KEYS.has(k) || /_(?:token|secret|password)$/.test(k);

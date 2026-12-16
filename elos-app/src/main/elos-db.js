@@ -42,6 +42,7 @@ const { HeldInvoicesBackend, errorResponse: heldErrorResponse } = require('../ba
 const { HeldPurchasesBackend } = require('../backend/held-purchases');
 const { StoreBackend } = require('../backend/store');
 const { StoreRequestsBackend } = require('../backend/store-requests');
+const mobileLink = require('../backend/mobile-link');
 
 const APP_VERSION = (() => {
   try { return require('../../package.json').version; } catch (_err) { return null; }
@@ -661,6 +662,65 @@ const ROUTES = {
         username: s.username,
         permissions: s.permissions,
       });
+    },
+  },
+
+
+  // ── ربط الموبايل وبريد المحل: /mobile-link/* (بديل تيمو المحلي) ──
+  // الأصل خدمة خارجية للشركة الأم؛ هنا محلي بنطاق الفرع، كلمة المرور
+  // scrypt ولا تُعاد أبدًا، وQR توكن لمرة واحدة. الحراس داخل كل معالج:
+  // set-login للإعداد الأول أو المدير، والباقي للمدير (status لأي جلسة).
+  'mobile-link/status': {
+    method: 'GET',
+    async run(ctx) { return json(mobileLink.status(ctx.app.db, actorOf(ctx))); },
+  },
+  'mobile-link/set-login': {
+    method: 'POST',
+    async run(ctx, request) {
+      const setupDone = ctx.settings && ctx.settings.isSetupCompleted();
+      if (setupDone) { const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403); }
+      const out = mobileLink.setLogin(ctx.app.db, await readBody(request), actorOf(ctx));
+      return json(out.json, out.status);
+    },
+  },
+  'mobile-link/generate': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      const out = mobileLink.generate(ctx.app.db, actorOf(ctx));
+      return json(out.json, out.status);
+    },
+  },
+  'mobile-link/legacy-credentials': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      const out = mobileLink.legacyCredentials();
+      return json(out.json, out.status);
+    },
+  },
+  'mobile-link/invite': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      const out = mobileLink.invite(ctx.app.db, await readBody(request), actorOf(ctx));
+      return json(out.json, out.status);
+    },
+  },
+  'mobile-link/reset': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      const out = mobileLink.reset(ctx.app.db, actorOf(ctx));
+      return json(out.json, out.status);
+    },
+  },
+  'mobile-link/link-by-code': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      const out = mobileLink.linkByCode(ctx.app.db, await readBody(request), actorOf(ctx));
+      return json(out.json, out.status);
     },
   },
 
@@ -5426,6 +5486,8 @@ const PUBLIC_METHOD = new Map([
   // من أجهزة LAN في HOST_ONLY (net/pairing.js) لا في بوابة الجلسة.
   ['api/network/local-ips', 'GET'],
   ['api/sync/check', 'POST'],
+  // set-login أثناء الإعداد الأول بلا جلسة؛ بعد الإعداد المدير فقط داخل المعالج.
+  ['mobile-link/set-login', 'POST'],
 ]);
 
 /**
@@ -5447,6 +5509,10 @@ const AUTHZ_SKIP = new Set([
   // فقط) — بدونها الكاشير يُرفض 403 ولا تُدمَّر جلسته أصلًا.
   'auth/logout', 'logout',
   'users/active', 'system-info', 'clear-all-data',
+  // ربط الموبايل: حراسه داخل المعالجات (مدير/إعداد أول)، لا صلاحية مركزية.
+  'mobile-link/status', 'mobile-link/set-login', 'mobile-link/generate',
+  'mobile-link/legacy-credentials', 'mobile-link/invite', 'mobile-link/reset',
+  'mobile-link/link-by-code',
 ]);
 // إعفاءات بفعل واحد: عندهم `users/update-login` معفاة بفعلها PUT وحده
 // (db.js:4192) و`users/setup-admin` قبل البوابة بـPOST وحده (db.js:4093) —
@@ -5655,7 +5721,8 @@ function createElosDb(deps) {
     // `users/setup-admin` يقرأ الجلسة إن وُجدت حتى وهو «عام» قبل رفع
     // العلامة: معالجُه يفرّق بين لا جلسة (401) وغير مدير (403) ومدير
     // يعيد الضبط — وبلا هذا كان المدير يُرفض في منتصف التنصيب.
-    if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup') {
+    if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup'
+        || route === 'mobile-link/set-login') {
       // requireAuth عندهم (middleware.js:749): جلسة حيّة لمستخدم معطّل/
       // محذوف ← تُحذف الجلسة والرد 403 لا 401. الفحص قبل session() لأنها
       // تحذف الصفّ عند القراءة.
@@ -5715,7 +5782,8 @@ function createElosDb(deps) {
       // families -> 404 Route not found (union of cluster lists).
       // Batch19 cluster A: accessories فعل خاطئ (PUT/DELETE/PATCH) و
       // sales/purchases بمقطع زائد يسقطان لآخر db.js فيردّان 404 لا 501.
-      if (route === 'accessories' || route.startsWith('sales/') || route.startsWith('purchases/')) {
+      if (route === 'accessories' || route.startsWith('sales/') || route.startsWith('purchases/')
+        || route.startsWith('mobile-link/')) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
