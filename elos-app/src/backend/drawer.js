@@ -27,13 +27,12 @@
 const {
   ValidationError, NotFoundError, ForbiddenError,
 } = require('./errors');
-const crypto = require('node:crypto');
 const { withTransaction } = require('./tx');
 const { moneyDp, roundMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { posNum, num, posInt } = require('./text');
 const { safeNegativeBlocked, walletAvailable } = require('./safe-balance');
-const { verifyPassword } = require('../main/auth');
+const { verifyAdminOnConn } = require('../main/auth');
 
 /** أسماء المحافظ في الرسائل — db.js:18486 · 33548. */
 const WALLET_NAMES = Object.freeze({
@@ -233,7 +232,7 @@ class DrawerBackend {
     const isAdmin = actor && String(actor.role) === 'admin';
     if (!isAdmin) {
       if (!adminPassword) throw new ForbiddenError('drawer', 'مطلوب باسورد المدير لإتمام العملية');
-      if (!this._adminPasswordOk(adminPassword)) {
+      if (!this._adminPasswordOk(adminPassword, actor)) {
         throw new ForbiddenError('drawer', 'باسورد المدير غير صحيح');
       }
     }
@@ -274,47 +273,19 @@ class DrawerBackend {
   }
 
   /**
-   * `admin_password` — الأصل يفحصها على جدول `users` (db.js:33513) بصيغة
-   * `salt:hash` بـPBKDF2-SHA512. في هذه الإعادة حسابات الدخول في `auth_users`
-   * (scrypt + ملح في عمود مستقل)، و`users` بقي جدول الموظفين.
-   *
-   * فنفحص **الاثنين بصيغتيهما**: رفض باسورد صحيح هنا يعني تعطيل مسار مالي
-   * بالكامل لغير المدير — وهو أسوأ من فحصين.
+   * `admin_password` — حسابات الدخول الفعلية وحدها (`auth_users`،
+   * scrypt) عبر التحقق الموحّد: base_role=admin، نشط، غير مقفل،
+   * ومدير مربوط بفرع آخر لا يعتمد من هذا الجهاز. تجزئة `users`
+   * القديمة (PBKDF2) لا تُقبل: صفّها مرآة/مستورد قديم لا حساب دخول،
+   * وقبولها باب ثانٍ بكلمة قديمة لا يغيّرها تغيير كلمة الحساب.
    */
-  _adminPasswordOk(plain) {
-    const pass = String(plain || '');
-    if (!pass) return false;
-
-    // (١) حسابات الدخول الفعلية — scrypt، ملح مستقل. الدور في `auth_roles`
-    //     لا في عمود `role` على المستخدم.
+  _adminPasswordOk(plain, actor) {
+    if (typeof plain !== 'string' || !plain.trim()) return false;
     try {
-      const rows = this.conn.prepare(`
-        SELECT u.password_hash, u.password_salt
-        FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-        WHERE r.name = 'admin' AND u.is_active = 1
-      `).all();
-      for (const r of rows) {
-        if (r.password_hash && r.password_salt && verifyPassword(pass, r.password_hash, r.password_salt)) return true;
-      }
-    } catch (_e) { /* جدول غائب في قاعدة قديمة — نجرّب الثاني */ }
-
-    // (٢) صيغة الأصل `salt:hash` (pbkdf2) — لبيانات مستوردة لم تُرقَّ بعد.
-    try {
-      const rows = this.conn.prepare(
-        "SELECT password_hash FROM users WHERE role = 'admin' AND is_active = 1"
-      ).all();
-      for (const r of rows) {
-        const stored = String(r.password_hash || '');
-        if (!stored.includes(':')) continue;   // بلا ملح = غير قابل للتحقق، لا يُقبل
-        const [salt, hash] = stored.split(':');
-        const candidate = crypto.pbkdf2Sync(pass, salt, 10000, 64, 'sha512').toString('hex');
-        const a = Buffer.from(hash);
-        const b = Buffer.from(candidate);
-        if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
-      }
-    } catch (_e) { /* لا جدول — النتيجة رفض */ }
-
-    return false;
+      return verifyAdminOnConn(this.conn, {
+        password: plain, source: 'safe-to-drawer',
+      }).ok;
+    } catch (_e) { return false; }
   }
 
   // ══════════════════════════════════════════════════════════════════

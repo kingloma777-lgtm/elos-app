@@ -266,3 +266,4 @@ require('./violent-audit-1-3.test'); // Violent audit 1-3: POS/مخزون/عمل
 require('./account-vouchers.test'); // سندات الحسابات: قيود/قبض/صرف مسجَّلة بأفعالها + كنس الريندرر
 require('./repair-ticket-actions.test'); // أفعال التذكرة التسعة: تعديل/فاتورة/قطع/ولاء/مرتجع/تعديل دفعة
 require('./purchase-invoices-writes.test'); // تلف إكسسوار/تعديل جهاز/فواتير توريد/حذف توريد
+require('./section01-auth.test'); // Section01: مصادقة C1/C2/H3/H7 + تحقق

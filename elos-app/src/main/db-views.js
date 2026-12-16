@@ -5,7 +5,7 @@ const {
   EXPENSE_KEYS, OWNER_WITHDRAWAL_KEYS, EXPR, safeFlowSelect,
 } = require('./statement');
 const { withTransaction } = require('../backend/tx');
-const { verifyPassword } = require('./auth');
+const { verifyAdminOnConn } = require('./auth');
 // تعريف رصيد العميل الواحد — db.js:967. مشترك مع `src/backend/clients.js`
 // عبر وحدة نقيّة (نصّ SQL فقط، بلا حالة) حتى لا يوجد رقمان لنفس العميل.
 const { clientBalanceSQL: clientBalanceSQLFrom, clientInvoiceCountSQL, clientInvoiceCountListSQL } = require('./balance-sql');
@@ -5215,24 +5215,15 @@ function createViews({ app }) {
   }
 
   /**
-   * المدير الذي طابقت كلمة المرور — عندهم أي صف نشط بدور
-   * `admin|manager` في `users` (db.js:9275)؛ عندنا `auth_users` +
-   * `auth_roles` (جدولهم `users` فارغ). الترتيب بالمعرّف كما قراءة
-   * جدولهم بلا ORDER BY. الاسم المُعاد هو من تُنسب إليه الملحوظات
-   * والتدقيق (`edited_by`)، لا مستخدم الجلسة بالضرورة.
+   * المدير الذي طابقت كلمة المرور — تحقق موحّد (auth.verifyAdminOnConn):
+   * base_role=admin حصرًا (manager مرفوض، كان مقبولًا)، نشط، غير
+   * مقفل، ومدير مربوط بفرع آخر لا يعتمد من جهاز هذا الفرع. قفل
+   * الجلسة في editInvoiceItem يبقى فوقه لأن الفشل هنا بلا حساب منسوب.
    */
   function verifiedAdminFor(password) {
-    const rows = conn.prepare(`
-      SELECT u.id, u.username, u.password_hash, u.password_salt, r.name AS role
-      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-      WHERE u.is_active = 1 AND r.name IN ('admin', 'manager')
-      ORDER BY u.id`).all();
-    for (const u of rows) {
-      if (verifyPassword(password, u.password_hash, u.password_salt)) {
-        return { id: u.id, username: u.username, role: u.role };
-      }
-    }
-    return null;
+    if (typeof password !== 'string' || !password.trim()) return null;
+    const r = verifyAdminOnConn(conn, { password, source: 'edit-invoice-item' });
+    return r.ok ? { id: r.user.id, username: r.user.username, role: 'admin' } : null;
   }
 
   function adminPasswordOk(password) {

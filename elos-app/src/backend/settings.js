@@ -77,10 +77,14 @@ function settingScope(key, db, actorBranchId) {
 
 /** مفاتيح سرّية — db.js:23890 عندهم. لا تُعاد قيمتها في أي ردّ أو سجلّ. */
 const SENSITIVE_SETTING_KEYS = new Set(['mobile_link_sync_token', 'mobile_link_password',
-  'mobile_link_password_hash', 'mobile_link_qr_token_hash', 'mobile_link_invites']);
+  'mobile_link_password_hash', 'mobile_link_qr_token_hash', 'mobile_link_invites',
+  'network_pairing_pin', 'mobile_link_email']);
 function isSensitiveSettingKey(key) {
   const k = String(key || '').toLowerCase();
-  return SENSITIVE_SETTING_KEYS.has(k) || /_(?:token|secret|password)$/.test(k);
+  // *_key و*pin: مفاتيح ترخيص/مزامنة وأرقام اقتران — لا تخرج في GET
+  // settings لأي جلسة، وكتابتها للمدير وحده (guardSettingKeys).
+  return SENSITIVE_SETTING_KEYS.has(k)
+    || /_(?:token|secret|password|key)$/.test(k) || /pin$/.test(k);
 }
 const maskSettingValue = (key, value) => (isSensitiveSettingKey(key) ? null : value);
 function maskChanges(p) {
@@ -131,7 +135,14 @@ function validateSettingValue(key, valueStr) {
   if (['__proto__', 'constructor', 'prototype'].includes(key)) {
     throw new ValidationError('settings', 'key', 'مفتاح الإعداد غير صحيح');
   }
-  if (valueStr.length > 50000) {
+  // شعار الشركة data-URL حتى 2MB عند الشاشة — سقف خاص به، وبصيغة صورة
+  // فقط؛ بقية القيم 50 ألفًا.
+  if (key === 'companyLogo') {
+    if (valueStr && (valueStr.length > 3000000
+        || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(valueStr))) {
+      throw new ValidationError('settings', key, 'شعار الشركة غير صحيح أو طويل جدًا');
+    }
+  } else if (valueStr.length > 50000) {
     throw new ValidationError('settings', key, 'قيمة الإعداد طويلة جدًا');
   }
   if (['taxRate', 'tax_rate', 'vatRate', 'vat_rate'].includes(key)) {
@@ -150,7 +161,8 @@ function validateSettingValue(key, valueStr) {
   if (key === 'currency' && (!valueStr.trim() || valueStr.trim().length > 10 || /[0-9<>]/.test(valueStr))) {
     throw new ValidationError('settings', key, 'رمز العملة غير صحيح');
   }
-  if (key === 'country' && valueStr && !/^[A-Za-z]{2}$/.test(valueStr.trim())) {
+  if (key === 'country' && valueStr
+      && !['EG', 'KW', 'SA', 'AE'].includes(valueStr.trim().toUpperCase())) {
     throw new ValidationError('settings', key, 'رمز الدولة غير صحيح');
   }
 }
@@ -358,23 +370,34 @@ class SettingsBackend {
     if (!p || Array.isArray(p) || typeof p !== 'object' || Object.keys(p).length === 0) {
       throw new ValidationError('settings', 'payload', 'لا توجد بيانات للحفظ');
     }
-    // النافذة العامة (قبل علامة الإكمال) لبيانات التنصيب فقط: لا مفاتيح
-    // سرّية ولا sync* بلا مصادقة — الأصل يقبلها فيُزرع توكن/كلمة مرور.
-    if (actor.public) {
-      if (Object.keys(p).some((k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k))) {
-        throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
-      }
-    } else {
-      guardSettingKeys(Object.keys(p), actor);
+    // مفاتيح لا مكان لها في التنصيب أصلًا — لا عامًّا ولا بيد مدير عبر
+    // هذا المسار: PIN اقتران، أمر درج خام، وكل mobile_link_* (لها
+    // مسارها المحروس set-login) وsync*/السرّية. زرعها هنا كان يفتح
+    // بابًا خلفيًا قبل وجود أي حساب.
+    const forbiddenKey = (k) => /^sync/i.test(String(k)) || isSensitiveSettingKey(k)
+      || /^mobile_link_/i.test(String(k)) || String(k) === 'cashDrawerCommand'
+      || String(k) === 'network_pairing_pin';
+    if (Object.keys(p).some(forbiddenKey)) {
+      throw new ForbiddenError('settings', 'هذه العملية مخصصة للمديرين فقط');
     }
+    if (!actor.public) guardSettingKeys(Object.keys(p), actor);
+    // تحقق القيم **قبل** أي كتابة: كائن/مصفوفة لا تتحول إلى
+    // '[object Object]'، وضريبة سالبة/دولة وهمية/قيمة ضخمة تُرفض
+    // بنفس قواعد حفظ الإعدادات العادي.
+    const entries = Object.entries(p).map(([key, value]) => {
+      if (value !== null && typeof value === 'object') {
+        throw new ValidationError('settings', key, 'قيمة الإعداد غير صحيحة');
+      }
+      const valueStr = typeof value === 'boolean' ? value.toString()
+        : value === null ? '' : String(value);
+      validateSettingValue(key, valueStr);
+      return [key, valueStr];
+    });
 
     return this._tx(() => {
-      for (const [key, value] of Object.entries(p)) {
-        const valueStr = typeof value === 'boolean' ? value.toString() : String(value);
+      for (const [key, valueStr] of entries) {
         writeSetting(this.conn, key, valueStr, undefined, undefined, actor.branchId);
       }
-      writeSetting(this.conn, 'setupCompleted', 'true');
-      writeSetting(this.conn, 'setupDate', new Date().toISOString());
 
       // 🏢 الفرع الرئيسي — Migration 135 عندهم (db/schema.js:7618) تزرعه على
       // قاعدة جديدة باسم المحل. زرعه هنا له نفس الأثر في اللحظة الصحيحة:
@@ -382,7 +405,7 @@ class SettingsBackend {
       // (بلا هذا يبقى `branches` فارغًا فلا تُسنَد مبيعات ولا مخزون لفرع،
       // وتظهر لوحة التحكم فارغة لمحلٍّ سجّل للتوّ.)
       const company = p.companyName !== undefined ? String(p.companyName).trim() : '';
-      try {
+      {
         const n = Number(this.conn.prepare('SELECT COUNT(*) AS n FROM branches').get().n) || 0;
         if (n === 0) {
           let shopName = 'الفرع الرئيسي';
@@ -402,7 +425,7 @@ class SettingsBackend {
         }
         // هوية الجهاز: الافتراضي الفرع 1 — الصف قد يكون غائبًا على قاعدة جديدة.
         this.conn.prepare('INSERT OR IGNORE INTO sync_control (id, branch_id) VALUES (1, 1)').run();
-      } catch (_e) { /* الفرع لا يمنع الإعداد — لكنه يُصلح لو أمكن */ }
+      }
 
       // 🌍 محافظ الدولة من أول يوم (الكويت: K-NET + تحويل بنكي) — db.js:4066.
       // تُنادى عند **وجود** `country` فقط، لا عند تغيّره: في التنصيب لا «قبل»
@@ -416,6 +439,10 @@ class SettingsBackend {
         }
       }
 
+      // العلامة أخيرًا داخل نفس المعاملة: فشل الفرع/الدولة قبلها يلغي
+      // كل شيء (rollback) فلا «اكتمل» بلا فرع ولا إعدادات نصف مكتوبة.
+      writeSetting(this.conn, 'setupCompleted', 'true');
+      writeSetting(this.conn, 'setupDate', new Date().toISOString());
       this._audit('FIRST_SETUP_COMPLETED', { keys: Object.keys(p) }, actor.userId);
       void countryChanges;
       return {
@@ -485,5 +512,6 @@ module.exports = {
   writeSetting,
   isSensitiveSettingKey,
   maskSettingValue,
+  validateSettingValue,
   EXPENSE_KINDS,
 };

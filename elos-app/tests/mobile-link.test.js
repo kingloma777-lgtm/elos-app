@@ -74,12 +74,12 @@ test('set-login: مدير فقط بعد الإعداد، بريد صحيح وك�
   } finally { f.close(); }
 });
 
-test('set-login: بلا جلسة أثناء الإعداد الأول فقط', async () => {
+test('set-login: علامة ضائعة مع مستخدمين قائمين لا تفتح الباب بلا جلسة', async () => {
   const f = fixture();
   try {
     f.setSetup(false);
-    const ok = await f.call('mobile-link/set-login', { body: { email: 'first@shop.example', password: 'pass1234' } });
-    assert.strictEqual(ok.status, 200);
+    const denied = await f.call('mobile-link/set-login', { body: { email: 'first@shop.example', password: 'pass1234' } });
+    assert.strictEqual(denied.status, 403);
   } finally { f.close(); }
 });
 

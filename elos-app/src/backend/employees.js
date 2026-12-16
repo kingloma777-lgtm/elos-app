@@ -506,20 +506,16 @@ class EmployeeBackend {
     return { ...late, deduction_id: deductionId };
   }
 
-  /** 🔐 تحقق one-shot من بيانات مدير نشط (db.js:1527) — على `auth_users`. */
+  /** 🔐 تحقق مدير موحّد (auth.verifyAdminOnConn): قصّ/UPPER،
+   * base_role=admin حصرًا، نشط، قفل محاولات، ربط فرع الجهاز، تدقيق. */
   _verifyAdmin(username, password) {
     try {
-      if (!username || !password) return null;
-      const { verifyPassword } = require('../main/auth');
-      const user = this.conn.prepare(`
-        SELECT u.id, u.username, u.password_hash, u.password_salt, u.is_active, r.name AS role
-        FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-        WHERE u.username = ? AND u.is_active = 1
-      `).get(username);
-      if (!user) return null;
-      if (!verifyPassword(password, user.password_hash, user.password_salt)) return null;
-      if (user.role !== 'admin') return null;
-      return user;
+      if (typeof username !== 'string' || typeof password !== 'string') return null;
+      const { verifyAdminOnConn } = require('../main/auth');
+      const r = verifyAdminOnConn(this.conn, {
+        username, password, source: 'employee-advance-override',
+      });
+      return r.ok ? r.user : null;
     } catch (_e) { return null; }
   }
 

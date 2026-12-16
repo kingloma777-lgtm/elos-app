@@ -689,16 +689,25 @@ const ROUTES = {
   // set-login للإعداد الأول أو المدير، والباقي للمدير (status لأي جلسة).
   'mobile-link/status': {
     method: 'GET',
-    async run(ctx) { return json(mobileLink.status(ctx.app.db, actorOf(ctx))); },
+    async run(ctx) {
+      // شاشة إعدادات المدير وحدها تناديه، وفيه بريد المحل — مدير فقط.
+      const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403);
+      return json(mobileLink.status(ctx.app.db, actorOf(ctx)));
+    },
   },
   'mobile-link/set-login': {
     method: 'POST',
     async run(ctx, request) {
       const setupDone = ctx.settings && ctx.settings.isSetupCompleted();
-      // Audit-B: بلا جلسة أثناء الإعداد الأول فقط ولأول ربط — لا دهس ربط قائم
-      // لو ضاعت علامة الإعداد.
+      // بلا جلسة في نافذة التنصيب الحقيقية فقط: لا مستخدم بعد، أو
+      // نافذة قصيرة فتحها إنشاء أول مالك في هذه العملية (شاشة
+      // التنصيب تنادي set-login بعد first-setup بلا جلسة). علامة
+      // ضائعة مع مستخدمين قائمين لا تفتح الباب.
       const alreadyLinked = mobileLink.status(ctx.app.db, actorOf(ctx)).linked;
-      if (setupDone || alreadyLinked) { const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403); }
+      let users = 1;
+      try { users = ctx.auth.userCount(); } catch (_e) { users = 1; }
+      const publicWindow = Boolean(ctx.setupWindow) || (!setupDone && users === 0);
+      if (alreadyLinked || !publicWindow) { const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403); }
       const out = mobileLink.setLogin(ctx.app.db, await readBody(request), actorOf(ctx));
       return json(out.json, out.status);
     },
@@ -753,6 +762,7 @@ const ROUTES = {
   'branch-sync/status': {
     method: 'GET',
     async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
       if (!ctx.hub) return json({ configured: false, error: 'خدمة المزامنة غير مهيأة على هذا الجهاز' });
       try {
         const s = ctx.hub.getStatus();
@@ -3929,7 +3939,13 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       // بعد اكتمال الإعداد: مدير فقط برسائل الأصل حرفًا (db.js:4043) —
       // لا settings/write. قبلها: نافذة التنصيب العامة بقيود backend.
-      const done = ctx.settings.isSetupCompleted();
+      let users = 1;
+      try { users = ctx.auth.userCount(); } catch (_e) { users = 1; }
+      // العلامة وحدها لا تكفي: مستخدمون قائمون + علامة ضائعة = إعداد
+      // مكتمل فعليًا، إلا داخل نافذة التنصيب التي فتحها إنشاء أول
+      // مالك للتوّ (السيكل الحقيقي: setup-admin ثم first-setup بلا جلسة).
+      const done = ctx.settings.isSetupCompleted()
+        || (users > 0 && !ctx.setupWindow);
       if (done) {
         if (!ctx.session) {
           return fail('الإعداد مكتمل بالفعل. هذه العملية تتطلب صلاحية المدير.', 401);
@@ -3967,15 +3983,16 @@ const ROUTES_METHOD = {
         }
       }
       const p = await readBody(request);
-      if (!p || !p.username || !p.password) {
+      if (!p || typeof p.username !== 'string' || !p.username.trim()
+          || typeof p.password !== 'string' || !p.password.trim()) {
         return fail('اسم المستخدم وكلمة المرور مطلوبان', 400);
+      }
+      if (p.username.trim().length > 64) return fail('اسم المستخدم طويل جدًا', 400);
+      if (p.password.trim().length < 4 || p.password.trim().length > 256) {
+        return fail('كلمة المرور: 4 أحرف على الأقل و256 على الأكثر', 400);
       }
       const fullName = p.fullName || 'المدير';
       if (ctx.auth.userCount() === 0) {
-        // أول مالك — التنصيب. كلمة ضعيفة تُرفض 400 لا تُخزَّن (عندهم أي طول).
-        if (typeof p.password !== 'string' || p.password.length < 4) {
-          return fail('كلمة المرور قصيرة', 400);
-        }
         let r;
         try {
           r = ctx.auth.createFirstOwner({
@@ -3990,7 +4007,7 @@ const ROUTES_METHOD = {
         return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
       }
       const r = ctx.auth.setupAdmin({
-        username: p.username, password: p.password, fullName,
+        username: p.username, password: p.password, fullName, actor: actorOf(ctx),
       });
       if (!r.ok) return fail(r.error, r.status || 400);
       return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
@@ -4363,6 +4380,7 @@ const ROUTES_METHOD = {
   'POST clear-all-data': {
     method: 'POST',
     async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
       const p = (await readBody(request)) || {};
       return json(ctx.miscOps.clearAllData(p, actorOf(ctx)));
     },
@@ -4372,7 +4390,7 @@ const ROUTES_METHOD = {
     method: 'POST',
     async run(ctx, request) {
       const p = (await readBody(request)) || {};
-      return json(ctx.miscOps.verifyAdmin(p));
+      return json(ctx.miscOps.verifyAdmin(p, actorOf(ctx)));
     },
   },
   // POST /quick-add — db.js:5810 · إضافة جهاز سريعة من المخزون
@@ -4899,8 +4917,12 @@ const DYNAMIC_ROUTES = {
   'users-update': {
     method: 'PUT',
     async run(ctx, request) {
+      // دور admin حصرًا فوق صلاحية users/write المركزية: دور مخصّص
+      // بصلاحية كتابة لا يرقّي نفسه/غيره ولا يحذف. والفاعل يمرّ
+      // ليُحبس مدير الفرع في فرعه (لا شركة ولا فرع آخر).
+      const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
-      const r = ctx.auth.adminUpdateUser(ctx.params.id, p);
+      const r = ctx.auth.adminUpdateUser(ctx.params.id, p, actorOf(ctx));
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true, changed: r.changed });
     },
@@ -4916,8 +4938,13 @@ const DYNAMIC_ROUTES = {
   'users-permissions': {
     method: 'GET',
     async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
       const user = ctx.auth.userById(ctx.params.id);
       if (!user) return fail('المستخدم غير موجود', 404);
+      const bound = Number(ctx.session && ctx.session.branchId) || 0;
+      if (bound > 0 && Number(user.branch_id) !== bound) {
+        return fail('المستخدم ده مش تابع لفرعك', 403);
+      }
       const templates = {};
       for (const r of ctx.auth.roles()) templates[r.name] = r.permissions;
       return json({
@@ -4935,7 +4962,8 @@ const DYNAMIC_ROUTES = {
   // 409 برسالة تسمّي البديل (تغيير الدور).
   'users-permissions-write': {
     method: 'PUT',
-    async run() {
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
       return json({
         error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — غيّر دور المستخدم',
         code: 'ROLE_BASED_PERMISSIONS',
@@ -4947,7 +4975,8 @@ const DYNAMIC_ROUTES = {
   // يُرجَع: لا استثناءات أصلًا. 409 بنفس السبب.
   'users-permissions-reset': {
     method: 'DELETE',
-    async run() {
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
       return json({
         error: 'الصلاحيات عندنا بالأدوار لا بالاستثناءات الفردية — لا شيء يُرجَع',
         code: 'ROLE_BASED_PERMISSIONS',
@@ -4959,7 +4988,9 @@ const DYNAMIC_ROUTES = {
   'users-delete': {
     method: 'DELETE',
     async run(ctx) {
-      const r = ctx.auth.adminDeleteUser(ctx.params.id, ctx.session ? ctx.session.userId : 0);
+      const no = adminOnly(ctx); if (no) return no;
+      const r = ctx.auth.adminDeleteUser(
+        ctx.params.id, ctx.session ? ctx.session.userId : 0, actorOf(ctx));
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true });
     },
@@ -5864,6 +5895,14 @@ const ALIASES = new Map([
 function createElosDb(deps) {
   const counter = deps.counter || (() => {});
 
+  // نافذة التنصيب: تُفتح ١٥ دقيقة فقط عند نجاح إنشاء أول مالك في
+  // هذه العملية، وتُغلق بنجاح set-login أو بانتهائها. بها يمرّ سيكل
+  // الشاشة (setup-admin ← first-setup ← set-login بلا جلسة) دون أن
+  // تبقى المسارات عامة لمجرد ضياع علامة الإعداد مع مستخدمين قائمين
+  // (استعادة نسخة قديمة كانت تفتح الإعداد والربط لأي منادٍ).
+  let setupWindow = null; // { until, firstSetupDone }
+  const setupWindowActive = () => Boolean(setupWindow && Date.now() < setupWindow.until);
+
   // حدّ المعدل عندهم (db.js:2373-2421 + db/middleware.js:1023): المفتاح
   // الجلسة وحدها لا المسار، الكتابة 200/دقيقة (1000 لمسارات الاستيراد،
   // و100/30ث للبيع/المرتجع/حذف البيع)، وقراءة sales/accessory-movements/
@@ -6022,13 +6061,18 @@ function createElosDb(deps) {
     const auth = ctx.auth;
 
     // ── البوابة: جلسة، ثم صلاحية ──────────────────────────────────
-    // المساران العامّان أثناء التنصيب يُحكمان بـ**علامة الإعداد** وحدها —
-    // لا بوجود مستخدم. شاشة التنصيب تنادي `setup-admin` ثم `first-setup`
-    // بلا جلسة، فلو دخل وجود المستخدم في الشرط لصار `first-setup` محميًّا
-    // في منتصف السيكل (401) بعد إنشاء الحساب. الثقب (حساب بلا علامة) يسدّه
-    // شرط «مدير فقط إن وُجد مستخدم» داخل معالج `users/setup-admin`.
+    // العامّ أثناء التنصيب مشروط بالعلامة **و**بعدم وجود مستخدمين،
+    // أو بنافذة التنصيب القصيرة بعد إنشاء أول مالك (انظر setupWindow).
+    // علامة ضائعة مع حسابات قائمة لا تعيد فتح الإعداد لأي منادٍ.
+    let preUserCount = null;
+    if (PUBLIC_UNTIL_SETUP.has(route) || route === 'mobile-link/set-login') {
+      try { preUserCount = ctx.auth.userCount(); } catch (_e) { preUserCount = 1; }
+    }
+    const windowForRoute = route === 'settings/first-setup'
+      ? setupWindowActive() && !setupWindow.firstSetupDone
+      : setupWindowActive();
     const needsSetup = !PUBLIC_ALWAYS.has(route) && PUBLIC_UNTIL_SETUP.has(route)
-      ? !ctx.settings.isSetupCompleted()
+      ? !ctx.settings.isSetupCompleted() && (preUserCount === 0 || windowForRoute)
       : false;
     // health عامة بـGET فقط (خادمهم يردّ على /health بلا فعل آخر).
     const isPublic = (PUBLIC_ALWAYS.has(route) && !(route === 'health' && method !== 'GET'))
@@ -6306,7 +6350,18 @@ function createElosDb(deps) {
       if (ctx.views && typeof ctx.views.useBranch === 'function') {
         ctx.views.useBranch(session ? session.branchId : 0);
       }
-      const response = await spec.run({ ...ctx, session, params: spec.params || {} }, request, url);
+      const response = await spec.run(
+        { ...ctx, session, setupWindow: windowForRoute, params: spec.params || {} }, request, url);
+      // انتقالات نافذة التنصيب على نجاح الخطوات وحدها.
+      if (response.status >= 200 && response.status < 300 && method === 'POST') {
+        if (route === 'users/setup-admin' && preUserCount === 0) {
+          setupWindow = { until: Date.now() + 15 * 60 * 1000, firstSetupDone: false };
+        } else if (route === 'settings/first-setup' && setupWindowActive()) {
+          setupWindow.firstSetupDone = true;
+        } else if (route === 'mobile-link/set-login' && setupWindowActive()) {
+          setupWindow = null;
+        }
+      }
       // ختم طابع الجدول لفحص LAN (db.js:43147 autoMarkModified).
       try { syncCheckOf(ctx).autoMarkModified(route, method, response.status); } catch (_e) {}
       // تحذير allow_warn عندهم header على الرد الناجح (db.js:42946-42963):

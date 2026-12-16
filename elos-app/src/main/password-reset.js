@@ -48,9 +48,12 @@ function normalizeEmail(email) {
 
 /** سياسة كلمة المرور الجديدة — نفس ما تعلنه شاشة الدخول: ٨+ وحرف ورقم. */
 function passwordPolicyError(password) {
-  const p = String(password == null ? '' : password);
-  if (p.length < 8 || p.length > 128 || !/[a-zA-Z]/.test(p) || !/[0-9]/.test(p)) {
-    return 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 128) وفيها حرف ورقم';
+  if (typeof password !== 'string') {
+    return 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 256) وفيها حرف ورقم';
+  }
+  const p = password.trim();
+  if (p.length < 8 || p.length > 256 || !/[a-zA-Z]/.test(p) || !/[0-9]/.test(p)) {
+    return 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 256) وفيها حرف ورقم';
   }
   return null;
 }
@@ -84,6 +87,18 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
   let pending = null; // { email, token, expiresAt } — ذاكرة main فقط
   let requestInFlight = null;
   let verifyInFlight = null;
+
+  // H4: البريد المتحقق منه يجب أن يكون بريد ربط المحل نفسه إن كان
+  // مضبوطًا على هذا الجهاز — كود وصل لبريد آخر (حساب خادم آخر) لا
+  // يعيد تعيين مدير هذا المحل. غير مضبوط = لا ربط محلي يُفرض.
+  function emailBoundToShop(clean) {
+    try {
+      const auth = getAuth();
+      const shop = auth && typeof auth.shopLinkEmail === 'function'
+        ? auth.shopLinkEmail() : null;
+      return !shop || String(shop).trim().toLowerCase() === clean;
+    } catch (_e) { return true; }
+  }
 
   async function post(pathname, payload) {
     const url = `https://${RESET_HOST}${pathname}`;
@@ -204,6 +219,12 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
           error: 'ردّ خادم تيمو ناقص. حاول تاني بعد شوية.',
         };
       }
+      if (!emailBoundToShop(clean)) {
+        return {
+          ok: false, code: 'EMAIL_NOT_BOUND',
+          error: 'البريد ده مش بريد المحل المسجّل على الجهاز ده. استخدم بريد المحل أو كلّم دعم تيمو.',
+        };
+      }
       const serverTtl = Number(r.body.expires_in) > 0 ? Number(r.body.expires_in) * 1000 : TOKEN_TTL_MS;
       pending = {
         email: clean,
@@ -245,11 +266,18 @@ function createPasswordReset({ getAuth, fetchImpl = null, clock = () => Date.now
         error: 'انتهت جلسة الاستعادة. اطلب كود جديد واتأكد منه الأول.',
       };
     }
+    if (!emailBoundToShop(pending.email)) {
+      pending = null;
+      return {
+        ok: false, code: 'EMAIL_NOT_BOUND',
+        error: 'البريد ده مش بريد المحل المسجّل على الجهاز ده. استخدم بريد المحل أو كلّم دعم تيمو.',
+      };
+    }
     const policy = passwordPolicyError(newPassword);
     if (policy) return { ok: false, code: 'WEAK_PASSWORD', error: policy };
     let res;
     try {
-      res = getAuth().resetPasswordByEmail(Number(userId), String(newPassword));
+      res = getAuth().resetPasswordByEmail(Number(userId), newPassword.trim());
     } catch (_e) {
       return { ok: false, code: 'LOCAL_ERROR', error: 'ما قدرناش نغيّر كلمة المرور على الجهاز ده. حاول تاني.' };
     }
