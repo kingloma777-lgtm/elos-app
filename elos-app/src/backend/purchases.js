@@ -353,6 +353,46 @@ class PurchasesBackend {
       }
     }
 
+    // Audit-456: مخزن مجهول/فرع آخر كان ينقل الجهاز له، وتوريد نفس
+    // الجهاز الموجود بالمخزن مرتين كان يكرر الدين والسحب (double-submit)،
+    // وIMEI جهاز آخر كان يُقيَّد على توريد جديد.
+    if (warehouseId != null && !isNaN(warehouseId)) {
+      const wh = conn.prepare('SELECT id, branch_id FROM warehouses WHERE id = ?').get(warehouseId);
+      if (!wh) throw new BackendError(CODES.INVALID_INPUT, 'المخزن غير موجود');
+      if (wh.branch_id != null && Number(wh.branch_id) !== Number(this._branch())
+        && !(this.views && this.views.isHq && this.views.isHq())) {
+        throw new BackendError(CODES.INVALID_INPUT, 'المخزن تابع لفرع آخر');
+      }
+      if (wh.branch_id != null && Number(wh.branch_id) !== Number(this._branch())) {
+        const devRow = conn.prepare('SELECT branch_id FROM devices WHERE id = ?').get(deviceId);
+        if (devRow && Number(devRow.branch_id) !== Number(wh.branch_id)) {
+          throw new BackendError(CODES.INVALID_INPUT, 'المخزن تابع لفرع آخر غير فرع الجهاز');
+        }
+      }
+    }
+    {
+      const devRow = conn.prepare('SELECT status FROM devices WHERE id = ?').get(deviceId);
+      if (devRow && devRow.status === 'in_stock') {
+        const prior = conn.prepare(
+          `SELECT p.id FROM purchases p
+            WHERE p.device_id = ?
+              AND NOT EXISTS (SELECT 1 FROM purchase_returns pr WHERE pr.purchase_id = p.id)
+            LIMIT 1`).get(deviceId);
+        if (prior) {
+          throw new BackendError(CODES.CONFLICT || CODES.INVALID_INPUT,
+            'الجهاز ده متورّد بالفعل وموجود بالمخزن — التوريد المكرر مرفوض');
+        }
+      }
+      if (imei1) {
+        const dupImei = conn.prepare(
+          'SELECT id FROM devices WHERE imei1 = ? AND id != ? LIMIT 1').get(imei1, deviceId);
+        if (dupImei) {
+          throw new BackendError(CODES.CONFLICT || CODES.INVALID_INPUT,
+            'رقم IMEI ده مسجل على جهاز آخر بالفعل');
+        }
+      }
+    }
+
     return withTransaction(conn, () => {
       purchaseDedupe.removeFreshPlaceholderForDevice(conn, deviceId);
       const machine = machineFields(p);

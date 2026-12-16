@@ -206,8 +206,9 @@ class SafeBackend {
     const p = payload || {};
     const type = String(p.type == null ? '' : p.type).trim();
     if (!type) throw new ValidationError('safe', 'type', 'type_required');
+    // Audit-456: isValidMoney على الخام — true/[500] لا تتحول لمال.
+    if (!isValidMoney(p.amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
     const amount = Number(p.amount);
-    if (!isValidMoney(amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
 
     const rawWalletId = p.wallet_id ? Number(p.wallet_id) : null;
     if (rawWalletId !== null && (!Number.isInteger(rawWalletId) || rawWalletId <= 0)) {
@@ -342,8 +343,8 @@ class SafeBackend {
    */
   transferAdd(payload = {}, actor = {}) {
     const p = payload || {};
+    if (!isValidMoney(p.amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
     const amount = Number(p.amount);
-    if (!isValidMoney(amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
 
     const resolve = (wid, wtype) => {
       if (wid) {

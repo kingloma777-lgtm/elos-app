@@ -24,7 +24,7 @@
 
 const { ValidationError, NotFoundError, ConflictError, ForbiddenError, BackendError, CODES } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
+const { moneyDp, moneyEpsilon, roundMoney, isValidMoney, MAX_MONEY } = require('./money');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const { currentBranchId } = require('./settings');
 const { walletAvailable, safeNegativeBlocked } = require('./safe-balance');
@@ -102,6 +102,12 @@ class SupplierBackend {
   add(payload = {}, actor = {}) {
     this._viewerGuard(actor);
     const p = payload || {};
+    if (p.opening_balance != null && p.opening_balance !== ''
+      && (typeof p.opening_balance === 'boolean' || Array.isArray(p.opening_balance)
+        || !Number.isFinite(Number(p.opening_balance))
+        || Math.abs(Number(p.opening_balance)) > MAX_MONEY)) {
+      throw new ValidationError('suppliers', 'opening_balance', 'الرصيد الافتتاحي غير صحيح');
+    }
     const openingBalance = num(p.opening_balance, 0);
 
     return this._tx(() => {
@@ -171,6 +177,12 @@ class SupplierBackend {
           const phone = sanitizePhone(raw.phone);
           const address = sanitizeText(raw.address, 200) || null;
           const notes = sanitizeNotes(raw.notes) || null;
+          if (raw.opening_balance != null && raw.opening_balance !== ''
+            && (typeof raw.opening_balance === 'boolean' || Array.isArray(raw.opening_balance)
+              || !Number.isFinite(Number(raw.opening_balance))
+              || Math.abs(Number(raw.opening_balance)) > MAX_MONEY)) {
+            errors.push({ row: i + 1, error: 'الرصيد الافتتاحي غير صحيح' }); return;
+          }
           const openingBalance = num(raw.opening_balance, 0);
 
           const existing = phone ? findByPhone.get(phone) : null;
@@ -216,6 +228,13 @@ class SupplierBackend {
     const p = payload || {};
     const id = posInt(p.id, 'invalid_id');
 
+    for (const f of ['opening_balance', 'balance']) {
+      if (p[f] != null && p[f] !== ''
+        && (typeof p[f] === 'boolean' || Array.isArray(p[f])
+          || !Number.isFinite(Number(p[f])) || Math.abs(Number(p[f])) > MAX_MONEY)) {
+        throw new ValidationError('suppliers', f, 'رصيد المورد غير صحيح');
+      }
+    }
     return this._tx(() => {
       const cur = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(id);
       if (!cur) throw new BackendError(CODES.NOT_FOUND, 'not_found', { route: 'suppliers', id });
@@ -372,11 +391,14 @@ class SupplierBackend {
     if (!Number.isFinite(id) || id <= 0) {
       throw new ValidationError('suppliers', 'supplier_id', 'invalid_supplier_id');
     }
-    const amount = Number(p.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!isValidMoney(p.amount, { positive: true })) {
       throw new ValidationError('suppliers', 'amount', 'invalid_amount');
     }
+    const amount = Number(p.amount);
     const paymentMethod = p.payment_method || 'cash';
+    if (!['cash', 'card', 'transfer', 'mobile_wallet', 'bank'].includes(paymentMethod)) {
+      throw new ValidationError('suppliers', 'payment_method', 'طريقة الدفع غير صحيحة');
+    }
     const notes = p.notes || '';
     const fromPOS = p.from_pos === true;
 

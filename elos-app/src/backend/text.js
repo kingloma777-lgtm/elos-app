@@ -109,12 +109,19 @@ function reqStr(value, message, field = 'value') {
 
 /** `num` — context.js:88. رقم أو البديل؛ لا يرمي. */
 function num(value, fallback = 0) {
+  // Audit-456: true/[500]/{}/[] كانت تتحول لأموال (1/500/0) عبر Number().
+  if (typeof value === 'boolean' || Array.isArray(value)
+    || (value !== null && typeof value === 'object')) return fallback;
   const n = Number(value);
   return Number.isFinite(n) ? n : fallback;
 }
 
 /** `posNum` — context.js:93. أكبر من صفر أو 400. */
 function posNum(value, message, field = 'value') {
+  if (typeof value === 'boolean' || Array.isArray(value)
+    || (value !== null && typeof value === 'object')) {
+    throw new ValidationError('input', field, message);
+  }
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) throw new ValidationError('input', field, message);
   return n;
@@ -122,6 +129,10 @@ function posNum(value, message, field = 'value') {
 
 /** `posInt` — context.js:99. صحيح موجب أو 400. */
 function posInt(value, message, field = 'value') {
+  if (typeof value === 'boolean' || Array.isArray(value)
+    || (value !== null && typeof value === 'object')) {
+    throw new ValidationError('input', field, message);
+  }
   const n = parseInt(value, 10);
   if (!Number.isFinite(n) || n <= 0) throw new ValidationError('input', field, message);
   return n;

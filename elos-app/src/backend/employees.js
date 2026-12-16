@@ -1101,6 +1101,22 @@ class EmployeeBackend {
 
   /** POST /employee-add — db.js:22988. */
   add(p, actor) {
+    // Audit-456: راتب سالب/ضخم ونسب عمولة خارج 0..100 كانت تُحفظ كما هي.
+    for (const f of ['salary', 'hourly_rate', 'allowances', 'monthly_target', 'target_reward']) {
+      if (p && p[f] != null && p[f] !== ''
+        && (!isValidMoney(p[f]) || Number(p[f]) > 10000000)) {
+        throw new ValidationError('employee-add', f, 'مبلغ الموظف غير صحيح');
+      }
+    }
+    for (const f of ['repair_commission_pct', 'sales_commission_pct', 'over_target_pct']) {
+      if (p && p[f] != null && p[f] !== '') {
+        const v = Number(p[f]);
+        if (typeof p[f] === 'boolean' || Array.isArray(p[f])
+          || !Number.isFinite(v) || v < 0 || v > 100) {
+          throw new ValidationError('employee-add', f, 'نسبة العمولة يجب أن تكون بين 0 و 100');
+        }
+      }
+    }
     if (p && p.linked_user_id !== undefined) this._checkLinkedUser(p.linked_user_id, this._branch());
     const info = this.conn.prepare(`
       INSERT INTO employees(name,phone,email,national_id,job_title,department,salary,salary_type,pay_cycle,hourly_rate,allowances,vacation_balance,hire_date,status,address,notes,repair_commission_pct,sales_commission_pct,monthly_target,target_reward,over_target_pct,target_scope,repair_incentive_mode,repair_target_count,repair_target_reward,repair_over_incentive_type,repair_over_incentive_value,shift_start,shift_end,late_grace_minutes,late_deduct_mode,late_deduct_value,branch_id,updated_at)
@@ -1152,6 +1168,21 @@ class EmployeeBackend {
   update(id, p, actor) {
     const cur = this._gateEmployee(
       this.conn.prepare('SELECT * FROM employees WHERE id=?').get(id), 'employee-update');
+    for (const f of ['salary', 'hourly_rate', 'allowances', 'monthly_target', 'target_reward']) {
+      if (p && p[f] != null && p[f] !== ''
+        && (!isValidMoney(p[f]) || Number(p[f]) > 10000000)) {
+        throw new ValidationError('employee-update', f, 'مبلغ الموظف غير صحيح');
+      }
+    }
+    for (const f of ['repair_commission_pct', 'sales_commission_pct', 'over_target_pct']) {
+      if (p && p[f] != null && p[f] !== '') {
+        const v = Number(p[f]);
+        if (typeof p[f] === 'boolean' || Array.isArray(p[f])
+          || !Number.isFinite(v) || v < 0 || v > 100) {
+          throw new ValidationError('employee-update', f, 'نسبة العمولة يجب أن تكون بين 0 و 100');
+        }
+      }
+    }
     if (p && p.linked_user_id !== undefined) this._checkLinkedUser(p.linked_user_id, cur.branch_id);
 
     this.conn.prepare(`
@@ -1350,6 +1381,22 @@ class EmployeeBackend {
     } else {
       salMonth = reqStr(p.month, 'month_required');
       salYear = posInt(p.year, 'year_required');
+      // Audit-456: شهر 13/سنة 99999 كانا يصنعان راتبًا وهميًا قابلًا للصرف.
+      const mNum0 = Number(salMonth);
+      const monthOk = (Number.isInteger(mNum0) && mNum0 >= 1 && mNum0 <= 12)
+        || AR_MONTHS.includes(salMonth);
+      if (!monthOk) throw new ValidationError('employee-salary-add', 'month', 'شهر الراتب غير صحيح');
+      if (salYear < 2000 || salYear > 2100) {
+        throw new ValidationError('employee-salary-add', 'year', 'سنة الراتب غير صحيحة');
+      }
+    }
+    for (const f of ['base_salary', 'allowances', 'bonus', 'overtime',
+      'repair_commission', 'sales_commission', 'absence_deduction', 'insurance',
+      'advance_deduction', 'deductions']) {
+      if (p[f] != null && p[f] !== ''
+        && (!isValidMoney(p[f]) || Number(p[f]) > 10000000)) {
+        throw new ValidationError('employee-salary-add', f, 'مبلغ الراتب غير صحيح');
+      }
     }
 
     if (week) {
@@ -1888,8 +1935,17 @@ class EmployeeBackend {
   attendanceAdd(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
     const date = reqStr(p.date, 'date_required');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || Number.isNaN(Date.parse(`${date}T00:00:00Z`))
+      || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) {
       throw new ValidationError('employee-attendance-add', 'date', 'تاريخ الحضور غير صحيح');
+    }
+    // Audit-456: حضور في المستقبل البعيد (2099) كان يُسجَّل ويخصم تأخيرًا.
+    {
+      const today = this.conn.prepare("SELECT date('now','localtime','+1 day') d").get().d;
+      if (date > today) {
+        throw new ValidationError('employee-attendance-add', 'date', 'تاريخ الحضور في المستقبل');
+      }
     }
     this._ownEmployeeOr404('employee-attendance-add', empId);
     const dupAtt = this.conn.prepare(
@@ -2007,11 +2063,26 @@ class EmployeeBackend {
   /** POST /employee-advance-add — db.js:22146 · `active` = صرف فوري. */
   advanceAdd(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
-    const amount = Number(p.amount) || 0;
-    if (!isValidMoney(amount, { positive: true }) || amount > 10000000) {
+    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > 10000000) {
       throw new ValidationError('employee-advance-add', 'amount', 'مبلغ السلفة يجب أن يكون أكبر من صفر');
     }
+    const amount = Number(p.amount) || 0;
     const status = p.status || 'pending';
+    if (!['pending', 'active', 'approved'].includes(status)) {
+      throw new ValidationError('employee-advance-add', 'status', 'حالة السلفة غير صحيحة');
+    }
+    // Audit-456: أقساط 0/100000 كانت تُحفظ وتفسد حساب القسط.
+    if (p.installments_count != null && p.installments_count !== '') {
+      const ic = Number(p.installments_count);
+      if (typeof p.installments_count === 'boolean' || Array.isArray(p.installments_count)
+        || !Number.isInteger(ic) || ic < 1 || ic > 60) {
+        throw new ValidationError('employee-advance-add', 'installments_count', 'عدد الأقساط يجب أن يكون بين 1 و 60');
+      }
+    }
+    if (p.installment_amount != null && p.installment_amount !== ''
+      && !isValidMoney(p.installment_amount)) {
+      throw new ValidationError('employee-advance-add', 'installment_amount', 'قيمة القسط غير صحيحة');
+    }
     const paymentMethod = p.payment_method || 'cash';
     const walletType = p.wallet_type || paymentMethod;
     const walletId = p.wallet_id ? parseInt(p.wallet_id, 10) : null;
@@ -2097,8 +2168,8 @@ class EmployeeBackend {
    */
   drawerAdvance(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
+    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > 10000000) throw new ValidationError('drawer-employee-advance', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
     const amount = Number(p.amount) || 0;
-    if (!isValidMoney(amount, { positive: true }) || amount > 10000000) throw new ValidationError('drawer-employee-advance', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
     const note = sanitizeText(p.note || '', 500);
     const walletId = p.wallet_id ? posInt(p.wallet_id, 'معرف المحفظة غير صحيح') : null;
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
@@ -2110,6 +2181,13 @@ class EmployeeBackend {
       throw new NotFoundError('drawer-employee-advance', 'employee', 'الموظف غير موجود');
     }
 
+    if (p.installments_count != null && p.installments_count !== '') {
+      const ic = Number(p.installments_count);
+      if (typeof p.installments_count === 'boolean' || Array.isArray(p.installments_count)
+        || !Number.isInteger(ic) || ic < 1 || ic > 60) {
+        throw new ValidationError('drawer-employee-advance', 'installments_count', 'عدد الأقساط يجب أن يكون بين 1 و 60');
+      }
+    }
     const cap = this._advanceCap(empId, amount, p, 'drawer');
     if (cap) return cap.blocked;
 
@@ -2155,8 +2233,23 @@ class EmployeeBackend {
   }
 
   /** POST /employee-advance-approve/:id — db.js:22306. */
+  _gateAdvance(id, route) {
+    const adv = this.conn.prepare('SELECT * FROM employee_advances WHERE id=?').get(id);
+    if (!adv) throw new NotFoundError(route, 'advance', 'السلفة غير موجودة');
+    const emp = this.conn.prepare('SELECT branch_id FROM employees WHERE id = ?').get(adv.employee_id);
+    const own = Number(adv.branch_id) === Number(this._branch())
+      || (emp && Number(emp.branch_id) === Number(this._branch()));
+    if (!own && !this._isHq()) throw new NotFoundError(route, 'advance', 'السلفة غير موجودة');
+    return adv;
+  }
+
   advanceApprove(rawId) {
     const id = posInt(rawId, 'invalid_id');
+    // Audit-456: اعتماد/رفض/سداد بأي ترتيب وأي فرع كان يمر — آلة حالات.
+    const adv = this._gateAdvance(id, 'employee-advance-approve');
+    if (!['pending'].includes(adv.status)) {
+      throw new ConflictError('employee-advance-approve', 'السلفة ليست بانتظار الاعتماد');
+    }
     this.conn.prepare("UPDATE employee_advances SET status='active', approved_at=datetime('now', 'localtime') WHERE id=?").run(id);
     return { ok: true };
   }
@@ -2164,6 +2257,10 @@ class EmployeeBackend {
   /** POST /employee-advance-reject/:id — db.js:22312. */
   advanceReject(rawId) {
     const id = posInt(rawId, 'invalid_id');
+    const adv = this._gateAdvance(id, 'employee-advance-reject');
+    if (!['pending'].includes(adv.status)) {
+      throw new ConflictError('employee-advance-reject', 'لا يمكن رفض سلفة معتمدة أو مصروفة');
+    }
     this.conn.prepare("UPDATE employee_advances SET status='rejected' WHERE id=?").run(id);
     return { ok: true };
   }
@@ -2171,9 +2268,14 @@ class EmployeeBackend {
   /** POST /employee-advance-pay/:id — db.js:22318 · الإقفال بهامش قرش. */
   advancePay(rawId, p) {
     const id = posInt(rawId, 'invalid_id');
+    if (p.amount != null && p.amount !== '' && !isValidMoney(p.amount, { positive: true })) {
+      throw new ValidationError('employee-advance-pay', 'amount', 'مبلغ السداد غير صحيح');
+    }
     const amount = Number(p.amount) || 0;
-    const advance = this.conn.prepare('SELECT * FROM employee_advances WHERE id=?').get(id);
-    if (!advance) throw new NotFoundError('employee-advance-pay', 'advance', 'السلفة غير موجودة');
+    const advance = this._gateAdvance(id, 'employee-advance-pay');
+    if (!['active', 'approved'].includes(advance.status)) {
+      throw new ConflictError('employee-advance-pay', 'السلفة ليست نشطة — لا يمكن سداد قسط منها');
+    }
 
     const remaining = Math.max(0, (advance.amount || 0) - (advance.paid_amount || 0));
     const credit = Math.min(amount, remaining);
@@ -2191,8 +2293,7 @@ class EmployeeBackend {
   /** POST /employee-advance-delete/:id — db.js:22340 · عكس حركة الخزينة (soft-delete). */
   advanceDelete(rawId, actor) {
     const id = posInt(rawId, 'invalid_id');
-    const adv = this.conn.prepare('SELECT * FROM employee_advances WHERE id=?').get(id);
-    if (!adv) throw new NotFoundError('employee-advance-delete', 'advance', 'السلفة غير موجودة');
+    const adv = this._gateAdvance(id, 'employee-advance-delete');
     // لو خُصم منها أقساط من الرواتب لا تُحذف — وإلا رجع كاش أكثر من اللازم.
     if ((adv.paid_amount || 0) > 0) {
       throw new ValidationError('employee-advance-delete', 'id', 'السلفة اتخصم منها أقساط بالفعل — لا يمكن حذفها');
@@ -2325,17 +2426,42 @@ class EmployeeBackend {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
     const emp = this.conn.prepare('SELECT branch_id FROM employees WHERE id = ?').get(empId);
     if (emp) this._gateEmployee(emp, 'employee-vacation-add');
+    // Audit-456: تواريخ وهمية/معكوسة وأيام من العميل وحالة approved
+    // جاهزة كانت تمر — الاعتماد هو من يخصم الرصيد، فالإنشاء pending دائمًا
+    // والأيام تُحسب من التواريخ إن غابت ولا تتجاوز مدى الإجازة.
+    const fromDate = reqStr(p.from_date, 'from_date_required');
+    const toDate = reqStr(p.to_date, 'to_date_required');
+    const validDay = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x)
+      && !Number.isNaN(Date.parse(`${x}T00:00:00Z`))
+      && new Date(`${x}T00:00:00Z`).toISOString().slice(0, 10) === x;
+    if (!validDay(fromDate) || !validDay(toDate) || toDate < fromDate) {
+      throw new ValidationError('employee-vacation-add', 'from_date', 'تواريخ الإجازة غير صحيحة');
+    }
+    const spanDays = Math.round(
+      (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000) + 1;
+    if (spanDays > 366) {
+      throw new ValidationError('employee-vacation-add', 'to_date', 'مدة الإجازة أكبر من المسموح');
+    }
+    let daysCount = spanDays;
+    if (p.days_count != null && p.days_count !== '') {
+      const dc = Number(p.days_count);
+      if (typeof p.days_count === 'boolean' || Array.isArray(p.days_count)
+        || !Number.isFinite(dc) || dc <= 0 || dc > spanDays) {
+        throw new ValidationError('employee-vacation-add', 'days_count', 'عدد أيام الإجازة غير صحيح');
+      }
+      daysCount = dc;
+    }
     const info = this.conn.prepare(`
       INSERT INTO employee_vacations(employee_id,vacation_type,from_date,to_date,days_count,reason,status,branch_id)
       VALUES (@empId,@type,@from,@to,@days,@reason,@status,@branch)
     `).run({
       empId,
       type: p.vacation_type || 'annual',
-      from: reqStr(p.from_date, 'from_date_required'),
-      to: reqStr(p.to_date, 'to_date_required'),
-      days: Number(p.days_count) || 0,
+      from: fromDate,
+      to: toDate,
+      days: daysCount,
       reason: (p.reason || '').trim() || null,
-      status: p.status || 'pending',
+      status: 'pending',
       branch: this._branch(),
     });
     return { ok: true, id: Number(info.lastInsertRowid) };
@@ -2355,6 +2481,13 @@ class EmployeeBackend {
   vacationApprove(id) {
     const vacation = this._gateVacation(id, 'employee-vacation-approve');
     if (!vacation) throw new NotFoundError('employee-vacation-approve', 'vacation', 'الإجازة غير موجودة');
+    // Audit-456: الاعتماد المكرر كان يخصم رصيد الإجازة كل مرة.
+    if (vacation.status === 'approved') {
+      throw new ConflictError('employee-vacation-approve', 'الإجازة معتمدة بالفعل');
+    }
+    if (vacation.status === 'rejected') {
+      throw new ConflictError('employee-vacation-approve', 'الإجازة مرفوضة — أنشئ طلبًا جديدًا');
+    }
 
     this._tx(() => {
       this.conn.prepare("UPDATE employee_vacations SET status='approved', approved_at=datetime('now', 'localtime') WHERE id=?").run(id);
@@ -2368,15 +2501,33 @@ class EmployeeBackend {
 
   /** POST /employee-vacation-reject/:id — db.js:22542. */
   vacationReject(id) {
-    this._gateVacation(id, 'employee-vacation-reject');
-    this.conn.prepare("UPDATE employee_vacations SET status='rejected' WHERE id=?").run(id);
+    const vacation = this._gateVacation(id, 'employee-vacation-reject');
+    if (!vacation) throw new NotFoundError('employee-vacation-reject', 'vacation', 'الإجازة غير موجودة');
+    if (vacation.status === 'rejected') {
+      throw new ConflictError('employee-vacation-reject', 'الإجازة مرفوضة بالفعل');
+    }
+    this._tx(() => {
+      // رفض بعد اعتماد يعيد رصيد الإجازة السنوية المخصوم.
+      if (vacation.status === 'approved' && vacation.vacation_type === 'annual') {
+        this.conn.prepare('UPDATE employees SET vacation_balance = vacation_balance + ? WHERE id=?')
+          .run(vacation.days_count, vacation.employee_id);
+      }
+      this.conn.prepare("UPDATE employee_vacations SET status='rejected' WHERE id=?").run(id);
+    });
     return { ok: true };
   }
 
   /** POST /employee-vacation-delete/:id — db.js:22548. */
   vacationDelete(id) {
-    this._gateVacation(id, 'employee-vacation-delete');
-    this.conn.prepare('DELETE FROM employee_vacations WHERE id=?').run(id);
+    const vacation = this._gateVacation(id, 'employee-vacation-delete');
+    if (!vacation) throw new NotFoundError('employee-vacation-delete', 'vacation', 'الإجازة غير موجودة');
+    this._tx(() => {
+      if (vacation.status === 'approved' && vacation.vacation_type === 'annual') {
+        this.conn.prepare('UPDATE employees SET vacation_balance = vacation_balance + ? WHERE id=?')
+          .run(vacation.days_count, vacation.employee_id);
+      }
+      this.conn.prepare('DELETE FROM employee_vacations WHERE id=?').run(id);
+    });
     return { ok: true };
   }
 }
