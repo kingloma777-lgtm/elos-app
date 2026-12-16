@@ -60,7 +60,7 @@ const purchaseAttachments = require('./purchase-attachments');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const { dateRangeSargable } = require('./date-range');
 const { isoDate } = require('./purchases');
-const { verifyPassword } = require('../main/auth');
+const { verifyAdminOnConn } = require('../main/auth');
 const backupArchive = require('../main/backup-archive');
 const { seedBranchIdRanges } = require('../sync/id-blocks');
 const { restampOwnedRows } = require('../sync/engine');
@@ -221,6 +221,12 @@ class MiscOpsBackend {
   // ══════════════════════════════════════════════════════════════════
   clearAllData(p, actor) {
     if (!this._isAdmin(actor)) throw this._fail('هذه العملية مخصصة للمديرين فقط', 403);
+    // المسح على الشركة كلها: مدير مربوط بفرع غير الرئيسي لا يمسح
+    // بيانات بقية الفروع من جهازه.
+    const bound = Number(actor && actor.branchId) || 0;
+    if (bound > 0 && bound !== 1) {
+      throw this._fail('مسح كل البيانات لمدير الشركة أو الفرع الرئيسي فقط', 403);
+    }
 
     const CONFIRM_PHRASE = 'حذف جميع البيانات';
     if (!p || String(p.confirm || '').trim() !== CONFIRM_PHRASE) {
@@ -326,22 +332,22 @@ class MiscOpsBackend {
   // ══════════════════════════════════════════════════════════════════
   // POST /auth/verify-admin — db.js:4386
   // ══════════════════════════════════════════════════════════════════
-  verifyAdmin(p) {
-    if (!p || !p.username || !p.password) {
+  verifyAdmin(p, actor) {
+    if (!p || typeof p.username !== 'string' || !p.username.trim()
+        || typeof p.password !== 'string' || !p.password.trim()) {
       throw this._fail('أدخل اسم المستخدم وكلمة المرور', 400);
     }
-    let user = null;
-    try {
-      user = this.conn.prepare(`
-        SELECT u.id, u.username, u.password_hash, u.password_salt, r.name AS role
-        FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
-        WHERE UPPER(u.username) = UPPER(?) AND u.is_active = 1
-      `).get(String(p.username));
-    } catch (_e) { user = null; }
-    if (!user || user.role !== 'admin'
-      || !verifyPassword(String(p.password), user.password_hash, user.password_salt)) {
-      throw this._fail('بيانات المدير غير صحيحة أو المستخدم ليس مديراً', 401);
+    // نفس حماية الدخول موحّدة في auth.verifyAdminOnConn: قصّ/UPPER،
+    // base_role=admin، نشط، عدّاد قفل، ربط فرع الجهاز، وتدقيق.
+    const r = verifyAdminOnConn(this.conn, {
+      username: p.username, password: p.password, source: 'auth/verify-admin',
+    });
+    if (!r.ok) {
+      throw this._fail(r.locked
+        ? 'الحساب مقفل مؤقتاً بسبب المحاولات الفاشلة'
+        : 'بيانات المدير غير صحيحة أو المستخدم ليس مديراً', r.locked ? 403 : 401);
     }
+    void actor;
     return { success: true, isAdmin: true };
   }
 

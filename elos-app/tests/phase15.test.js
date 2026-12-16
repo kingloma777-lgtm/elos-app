@@ -190,7 +190,7 @@ function fixture() {
   const viewerPerms = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'src', 'main', 'authz.gen.json'), 'utf8')
   ).templates.viewer;
-  d.prepare("INSERT INTO auth_roles (name, permissions, is_system) VALUES ('viewer', ?, 0)")
+  d.prepare("INSERT OR IGNORE INTO auth_roles (name, permissions, is_system) VALUES ('viewer', ?, 0)")
     .run(JSON.stringify(viewerPerms));
   auth.createUser({ username: 'viewer', password: 'viewer-1234', role: 'viewer' });
 

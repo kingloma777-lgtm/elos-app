@@ -1055,6 +1055,7 @@ test('t162 — كل دور مبذور يهبط على صفحة مسموحة مو
       'admin → home (pages/home.html)',
       'manager → home (pages/home.html)',
       'cashier → pos (pos.html)',
+      'viewer → warehouses (warehouses.html)',
     ], seen.join(' · '));
   } finally { f.close(); }
 });

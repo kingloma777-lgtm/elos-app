@@ -277,11 +277,12 @@ test('t-SET-9: اسم الشركة يُسمّي الفرع الرئيسي، وا
 
 test('t-SET-10: التنصيب الأول بدولة الكويت يزرع محافظها ويرفع العلامة', async () => {
   await fresh(async ({ d, call }) => {
+    // مستخدم قائم + علامة ضائعة: لا عامّ — المدير بجلسة (Section01 C2).
     const res = await call('settings/first-setup', 'POST', {
       companyName: 'متجر الكويت',
       country: 'KW',
       currency: 'د.ك',
-    }, null);
+    });
     assert.strictEqual(res.status, 200, JSON.stringify(res.body));
     assert.strictEqual(res.body.setupCompleted, true);
     assert.strictEqual(res.body.country_changes, undefined, 'الردّ بلا country_changes كما الأصل');

@@ -236,7 +236,7 @@ test('t135 — كل نصّ في جدول الأدوار موجود في المس
     const gen = JSON.parse(fs.readFileSync(GEN, 'utf8'));
 
     const roles = f.auth.roles();
-    assert.deepStrictEqual(roles.map((r) => r.name), ['admin', 'manager', 'cashier'], 'الأدوار');
+    assert.deepStrictEqual(roles.map((r) => r.name), ['admin', 'manager', 'cashier', 'viewer'], 'الأدوار');
     assert.ok(roles.every((r) => r.isSystem), 'كلها نظامية');
 
     // (ب) من الجدول إلى المستند
