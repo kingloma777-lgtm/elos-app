@@ -159,6 +159,16 @@ class PartnerBackend {
     }
 
     const investmentAmount = num(p.investment_amount, 0);
+    // Audit-B: استثمار سالب كان يُقيَّد في رأس المال بلا قيد خزنة مقابل.
+    if (!Number.isFinite(investmentAmount) || investmentAmount < 0 || investmentAmount > 1000000000) {
+      throw new ValidationError('partners', 'investment_amount', 'مبلغ الاستثمار غير صحيح');
+    }
+    for (const k of ['profit_share_devices','profit_share_accessories','profit_share_repair_parts','profit_share_repairs','profit_share_transfers','profit_share_other','profit_share_all']) {
+      const v = num(p[k], 0);
+      if (!Number.isFinite(v) || v < 0 || v > 100) {
+        throw new ValidationError('partners', k, 'نسبة توزيع الربح يجب أن تكون بين 0 و 100');
+      }
+    }
     const partnerName = reqStr(p.name, 'name_required');
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
     const walletId = p.wallet_id ? posInt(p.wallet_id, 'invalid_wallet_id') : null;

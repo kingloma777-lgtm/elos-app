@@ -667,6 +667,11 @@ function createAuth({ app, gen, clock }) {
     const roleRow = roleByName(role || 'cashier');
     if (!roleRow) return { ok: false, status: 400, error: `دور غير معروف: ${role}` };
 
+    // Audit-B: اسم عرض ضخم وفرع غير موجود كانا يُقبلان (حساب يتيم لا يدخل).
+    if (name.length > 64) return { ok: false, status: 400, error: 'اسم المستخدم طويل جدًا' };
+    if (displayName && String(displayName).length > 200) {
+      return { ok: false, status: 400, error: 'الاسم المعروض طويل جدًا' };
+    }
     const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name);
     if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
 
@@ -682,6 +687,9 @@ function createAuth({ app, gen, clock }) {
     if (!isHqDevice()) workBranch = deviceBranch();
     const bound = Number(actor && actor.branchId) || 0;
     if (bound > 0) workBranch = bound;
+    if (workBranch > 0 && !conn.prepare('SELECT id FROM branches WHERE id = ?').get(workBranch)) {
+      return { ok: false, status: 400, error: 'فرع العمل غير موجود' };
+    }
 
     const { hash, salt } = hashPassword(password);
     const linkedEmployeeId = employeeId === undefined || employeeId === null || employeeId === ''

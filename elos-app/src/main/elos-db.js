@@ -678,7 +678,10 @@ const ROUTES = {
     method: 'POST',
     async run(ctx, request) {
       const setupDone = ctx.settings && ctx.settings.isSetupCompleted();
-      if (setupDone) { const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403); }
+      // Audit-B: بلا جلسة أثناء الإعداد الأول فقط ولأول ربط — لا دهس ربط قائم
+      // لو ضاعت علامة الإعداد.
+      const alreadyLinked = mobileLink.status(ctx.app.db, actorOf(ctx)).linked;
+      if (setupDone || alreadyLinked) { const no = adminOnly(ctx); if (no) return json({ success: false, error: 'هذه العملية مخصصة للمديرين فقط' }, 403); }
       const out = mobileLink.setLogin(ctx.app.db, await readBody(request), actorOf(ctx));
       return json(out.json, out.status);
     },

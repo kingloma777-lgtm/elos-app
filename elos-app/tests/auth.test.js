@@ -429,6 +429,8 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
       ['license/start-trial', 'POST'],
       ['license/status', 'GET'],
       ['license/trial-status', 'GET'],
+      // Audit-B: ربط الموبايل الأول أثناء التنصيب بلا جلسة؛ الدهس/بعد الإعداد للمدير.
+      ['mobile-link/set-login', 'POST'],
     ]);
 
     // (هـ) `auth/login` عبر HTTP يصل إلى معالجه بلا جلسة، ويصير جلسة

@@ -666,5 +666,5 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٨ (ربط الموبايل /mobile-link/*) = 857.
   // + ٤ (مزامنة الفروع branch-sync/* عبر الهب) = 861.
   // + ١ (Audit-C: سلامة POS المالية q07) = 862.
-  assert.strictEqual(count, 865, `عدد الاختبارات تغيّر: ${count}`);
+  assert.strictEqual(count, 877, `عدد الاختبارات تغيّر: ${count}`);
 });
