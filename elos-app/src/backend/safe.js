@@ -25,7 +25,7 @@ const {
   BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError, CODES,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { walletAvailable, safeNegativeBlocked } = require('./safe-balance');
 const { supplierBalanceSQL } = require('../main/db-views');
@@ -207,7 +207,7 @@ class SafeBackend {
     const type = String(p.type == null ? '' : p.type).trim();
     if (!type) throw new ValidationError('safe', 'type', 'type_required');
     const amount = Number(p.amount);
-    if (!Number.isFinite(amount) || amount <= 0) throw new ValidationError('safe', 'amount', 'invalid_amount');
+    if (!isValidMoney(amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
 
     const rawWalletId = p.wallet_id ? Number(p.wallet_id) : null;
     if (rawWalletId !== null && (!Number.isInteger(rawWalletId) || rawWalletId <= 0)) {
@@ -343,7 +343,7 @@ class SafeBackend {
   transferAdd(payload = {}, actor = {}) {
     const p = payload || {};
     const amount = Number(p.amount);
-    if (!Number.isFinite(amount) || amount <= 0) throw new ValidationError('safe', 'amount', 'invalid_amount');
+    if (!isValidMoney(amount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
 
     const resolve = (wid, wtype) => {
       if (wid) {
@@ -542,7 +542,7 @@ class SafeBackend {
     const id = Number(p.id);
     if (!Number.isInteger(id) || id <= 0) throw new ValidationError('safe', 'id', 'معرف المعاملة غير صحيح');
     const newAmount = Number(p.amount);
-    if (!Number.isFinite(newAmount) || newAmount <= 0) throw new ValidationError('safe', 'amount', 'invalid_amount');
+    if (!isValidMoney(newAmount, { positive: true })) throw new ValidationError('safe', 'amount', 'invalid_amount');
     const newCategory = (p.category || '').trim() || null;
     const newDescription = (p.description || '').trim() || null;
     const editedBy = (p.edited_by || '').trim() || (actor.username ? String(actor.username) : 'system');

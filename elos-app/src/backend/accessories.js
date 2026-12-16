@@ -39,7 +39,7 @@
  */
 
 const { BackendError, ValidationError, NotFoundError, CODES } = require('./errors');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney, isValidQty } = require('./money');
 const { withTransaction } = require('./tx');
 const { sanitizeText, sanitizeNotes, num, posInt } = require('./text');
 const { autoSellPrice } = require('./auto-price');
@@ -182,6 +182,16 @@ class AccessoryBackend {
     const p = payload;
     const name = String(p.name || '').trim();
     if (!name) throw new Response('اسم الإكسسوار مطلوب', { status: 400 });
+    // 🛡️ Audit-A: كمية/أسعار سالبة أو كسرية كانت تُخزَّن كما هي.
+    for (const f of ['purchase_price', 'sale_price', 'sell_price', 'wholesale_price']) {
+      if (p[f] !== undefined && p[f] !== null && p[f] !== '' && !isValidMoney(p[f])) {
+        throw new ValidationError('accessories', f, 'السعر غير صالح');
+      }
+    }
+    if (p.quantity !== undefined && p.quantity !== null && p.quantity !== ''
+        && !isValidQty(p.quantity, { positive: false })) {
+      throw new ValidationError('accessories', 'quantity', 'الكمية يجب أن تكون عددًا صحيحًا غير سالب');
+    }
     // الفرع: المربوط بفرع يُختم بفرعه (أمان — الأصل يختم بفرع الجهاز
     // فيكتب المربوط في فرع الجهاز؛ فرق PARTIAL-security معلَن)، وغير
     // المربوط بفرع الجهاز كما trigger الأصل (جهاز فرع 2 يكتب فرع 2).
@@ -322,6 +332,15 @@ class AccessoryBackend {
   update(id, payload = {}, actor = {}) {
     const accId = posInt(id, 'رقم الإكسسوار غير صحيح', 'id');
     const p = payload || {};
+    for (const f of ['purchase_price', 'sale_price', 'sell_price', 'wholesale_price']) {
+      if (p[f] !== undefined && p[f] !== null && p[f] !== '' && !isValidMoney(p[f])) {
+        throw new ValidationError('accessories', f, 'السعر غير صالح');
+      }
+    }
+    if (p.quantity !== undefined && p.quantity !== null && p.quantity !== ''
+        && !isValidQty(p.quantity, { positive: false })) {
+      throw new ValidationError('accessories', 'quantity', 'الكمية يجب أن تكون عددًا صحيحًا غير سالب');
+    }
 
     const fields = {
       name: (v) => (v !== null && v !== undefined && v !== '' ? sanitizeText(String(v), 500) : null),
@@ -423,6 +442,11 @@ class AccessoryBackend {
     const accId = posInt(id, 'رقم الإكسسوار غير صحيح', 'id');
     const p = payload || {};
     const quantity = posInt(p.quantity, 'الكمية مطلوبة', 'quantity');
+    if (!isValidQty(quantity)) throw new ValidationError('accessories', 'quantity', 'الكمية غير صالحة');
+    if (p.purchase_price !== undefined && p.purchase_price !== null && p.purchase_price !== ''
+        && !isValidMoney(p.purchase_price)) {
+      throw new ValidationError('accessories', 'purchase_price', 'سعر الشراء غير صالح');
+    }
     const purchasePrice = num(p.purchase_price, 0);
     const notes = p.notes || '';
     const branch = Number(actor.branchId) || 1;
@@ -538,6 +562,10 @@ class AccessoryBackend {
           const purchasePrice = num(item.purchase_price, 0);
           const salePrice = autoSellPrice(db, 'accessories', purchasePrice, num(item.sale_price || item.sell_price, 0));
           const quantity = num(item.quantity, 0);
+          if (!isValidMoney(purchasePrice) || !isValidMoney(salePrice)
+              || !isValidQty(quantity, { positive: false })) {
+            errors.push({ index: i, name, error: 'كمية أو سعر غير صالح' }); continue;
+          }
           const minStock = num(item.min_stock, 5);
           const wholesalePrice = num(item.wholesale_price, 0);
           const itemSupplierId = item.supplier_id ? (parseInt(item.supplier_id, 10) || null) : null;
@@ -693,9 +721,24 @@ class AccessoryBackend {
     ).get(accessoryId);
     if (!accessory) throw new BackendError(CODES.NOT_FOUND, 'الإكسسوار غير موجود', { route: 'accessory-movements' });
 
+    // 🛡️ Audit-A: لا مخزون سالب بأي نوع حركة (damage/adjustment كانتا
+    // مستثناتين فوصلا بالمخزون إلى -1998)، ولا كمية كسرية/صفرية،
+    // ولا مبالغ سالبة أو مدفوع أكبر من الإجمالي.
+    if (!Number.isInteger(quantity) || quantity === 0 || Math.abs(quantity) > 1000000) {
+      throw new ValidationError('accessories', 'quantity', 'الكمية يجب أن تكون عددًا صحيحًا غير صفري');
+    }
+    if (!isValidMoney(unitPrice) || !isValidMoney(totalPrice) || !isValidMoney(paidAmount)) {
+      throw new ValidationError('accessories', 'amount', 'مبلغ الحركة غير صالح');
+    }
+    if (totalPrice > 0 && paidAmount > totalPrice + 0.005) {
+      throw new ValidationError('accessories', 'paid_amount', 'المدفوع أكبر من إجمالي الحركة');
+    }
+    if (type === 'purchase' && quantity < 0) {
+      throw new ValidationError('accessories', 'quantity', 'الكمية غير كافية — كمية التوريد يجب أن تكون موجبة');
+    }
     const quantityBefore = accessory.quantity;
     const quantityAfter = quantityBefore + quantity;
-    if (quantityAfter < 0 && !['damage', 'adjustment'].includes(type)) {
+    if (quantityAfter < 0) {
       throw new ValidationError('accessories', 'quantity', 'الكمية غير كافية');
     }
     if (type === 'purchase' && paymentMethod === 'deferred' && !supplierId) {

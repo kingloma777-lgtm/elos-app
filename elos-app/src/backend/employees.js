@@ -41,7 +41,7 @@ const {
   ValidationError, NotFoundError, ConflictError,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, moneyEpsilon, roundMoney } = require('./money');
+const { moneyDp, moneyEpsilon, roundMoney, isValidMoney } = require('./money');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const {
   num, reqStr, posInt, sanitizeText, sanitizeEnum,
@@ -2001,6 +2001,9 @@ class EmployeeBackend {
   advanceAdd(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
     const amount = Number(p.amount) || 0;
+    if (!isValidMoney(amount, { positive: true }) || amount > 10000000) {
+      throw new ValidationError('employee-advance-add', 'amount', 'مبلغ السلفة يجب أن يكون أكبر من صفر');
+    }
     const status = p.status || 'pending';
     const paymentMethod = p.payment_method || 'cash';
     const walletType = p.wallet_type || paymentMethod;
@@ -2087,8 +2090,8 @@ class EmployeeBackend {
    */
   drawerAdvance(p, actor) {
     const empId = posInt(p.employee_id, 'invalid_employee_id');
-    const amount = Math.abs(Number(p.amount) || 0);
-    if (amount <= 0) throw new ValidationError('drawer-employee-advance', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
+    const amount = Number(p.amount) || 0;
+    if (!isValidMoney(amount, { positive: true }) || amount > 10000000) throw new ValidationError('drawer-employee-advance', 'amount', 'المبلغ يجب أن يكون أكبر من صفر');
     const note = sanitizeText(p.note || '', 500);
     const walletId = p.wallet_id ? posInt(p.wallet_id, 'معرف المحفظة غير صحيح') : null;
     const walletType = sanitizeEnum(p.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');
@@ -2205,6 +2208,9 @@ class EmployeeBackend {
 
   /** POST /employee-deduction-add — db.js:22383. */
   deductionAdd(p, actor) {
+    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > 10000000) {
+      throw new ValidationError('employee-deduction-add', 'amount', 'مبلغ الخصم يجب أن يكون أكبر من صفر');
+    }
     this._ownEmployeeOr404('employee-deduction-add', posInt(p.employee_id, 'invalid_employee_id'));
     const info = this.conn.prepare(`
       INSERT INTO employee_deductions(employee_id, amount, reason, status, created_by, branch_id)
@@ -2259,6 +2265,9 @@ class EmployeeBackend {
 
   /** POST /employee-bonus-add — db.js:22441. */
   bonusAdd(p, actor) {
+    if (!isValidMoney(p.amount, { positive: true }) || Number(p.amount) > 10000000) {
+      throw new ValidationError('employee-bonus-add', 'amount', 'مبلغ المكافأة يجب أن يكون أكبر من صفر');
+    }
     this._ownEmployeeOr404('employee-bonus-add', posInt(p.employee_id, 'invalid_employee_id'));
     const info = this.conn.prepare(`
       INSERT INTO employee_bonuses(employee_id, amount, reason, status, created_by, branch_id)

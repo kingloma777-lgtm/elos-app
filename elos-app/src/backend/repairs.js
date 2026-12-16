@@ -31,7 +31,7 @@ const {
 } = require('./text');
 const loyalty = require('./loyalty');
 const { currentBranchId, readSetting } = require('./settings');
-const { roundMoney, moneyDp, moneyEpsilon } = require('./money');
+const { roundMoney, moneyDp, moneyEpsilon, isValidMoney, isValidQty } = require('./money');
 const country = require('./country');
 const allocations = require('./repair-allocations');
 const helpers = require('./repair-helpers');
@@ -3129,6 +3129,18 @@ class RepairBackend {
 
       if (!partId) throw new PartSaleError('معرف قطعة الغيار مطلوب', 400);
       if (quantity <= 0) throw new PartSaleError('الكمية يجب أن تكون أكبر من صفر', 400);
+      // 🛡️ Audit-A: كمية كسرية ومدفوع أكبر من الإجمالي وخصم أكبر منه.
+      if (!isValidQty(quantity)) throw new PartSaleError('الكمية يجب أن تكون عددًا صحيحًا', 400);
+      if (!isValidMoney(unitPrice) || !isValidMoney(totalPrice) || !isValidMoney(paidAmount)
+          || !isValidMoney(discount) || !isValidMoney(extraFees)) {
+        throw new PartSaleError('مبلغ البيع غير صالح', 400);
+      }
+      if (discount > unitPrice * quantity + extraFees + 0.005) {
+        throw new PartSaleError('الخصم أكبر من إجمالي البيع', 400);
+      }
+      if (paidAmount > Math.max(totalPrice, unitPrice * quantity - discount) + extraFees + 0.005) {
+        throw new PartSaleError('المبلغ المدفوع أكبر من المستحق', 400);
+      }
 
       // التحقق من وجود القطعة والكمية
       const part = this.conn.prepare(`SELECT * FROM repair_parts WHERE id = ?`).get(partId);

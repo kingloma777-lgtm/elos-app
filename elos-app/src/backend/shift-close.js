@@ -84,6 +84,29 @@ class ShiftCloseBackend {
     const username = session?.username || 'system';
 
     p = p || {};
+    // 🛡️ Audit-A: أرقام الشفت من الشاشة كانت تُقبل سالبة/ضخمة فتُودع
+    // مبالغ وهمية في الخزنة عند التقفيل.
+    for (const [k, v] of Object.entries(p)) {
+      if (v === null || v === undefined || v === '') continue;
+      if (/_count$/.test(k) && (!Number.isInteger(Number(v)) || Number(v) < 0 || Number(v) > 1000000)) {
+        fail('عدد غير صالح في بيانات تقفيل الشفت');
+      }
+      if (/(_total|_cash|_card|_transfer|_mobile|_bank|final_|_commissions|sales_)/.test(k)
+          && typeof v !== 'object'
+          && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1000000000)) {
+        fail('مبلغ غير صالح في بيانات تقفيل الشفت');
+      }
+    }
+    for (const arrKey of ['deposits_details', 'withdraws_details']) {
+      if (Array.isArray(p[arrKey])) {
+        for (const row of p[arrKey]) {
+          const amt = row && (row.amount !== undefined ? row.amount : row.total);
+          if (amt !== undefined && (!Number.isFinite(Number(amt)) || Number(amt) < 0 || Number(amt) > 1000000000)) {
+            fail('مبلغ غير صالح في تفاصيل تقفيل الشفت');
+          }
+        }
+      }
+    }
 
     // Required data
     const shiftDate = p.shift_date || new Date().toISOString().split('T')[0];

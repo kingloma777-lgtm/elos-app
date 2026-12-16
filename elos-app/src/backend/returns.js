@@ -1109,9 +1109,9 @@ class ReturnBackend {
   }
 
   /**
-   * POST return-invoice — db.js:8496-9233 حرفًا، بعيوبه المقصودة بقاءً:
-   * return_all يعيد كامل المدفوع/الكمية لبند مُرجع جزئيًا، والبنود
-   * المكررة تُعالج مرتين، وبنود الجهاز/الإكسسوار بلا نطاق فرع (قطع
+   * POST return-invoice — db.js:8496-9233. Audit-A أصلح عيبَي الأصل:
+   * return_all لم يعد يعيد كامل المدفوع/الكمية لبند مُرجع جزئيًا،
+   * والبنود المكررة تُرفض. يبقى: بنود الجهاز/الإكسسوار بلا نطاق فرع (قطع
    * الغيار بنطاق فرع الجهاز)، والسحب من الخزنة بلا حارس رصيد في
    * المعالج (تريجر الخزنة السالبة هو الحارس الوحيد)، ورقم RET يُولَّد
    * قبل المعاملة فيُحرق عند فشلها.
@@ -1179,22 +1179,54 @@ class ReturnBackend {
       return round(Math.min(maxRefund, Math.max(0, n)));
     };
 
+    // 🛡️ Audit-A: بنود مكررة في نفس الطلب كانت تُعالج مرتين (استرداد
+    // وإعادة مخزون مضاعفة)، وreturn_all كان يعيد كامل المدفوع/الكمية
+    // لبند مُرجع جزئيًا. السقف تراكمي: المدفوع − ما استُرد، والكمية
+    // المتاحة فقط.
+    if (!returnAll && Array.isArray(itemsToReturn)) {
+      const seenLines = new Set();
+      for (const ri of itemsToReturn) {
+        if (!ri || typeof ri !== 'object') throw routeError(400, 'بند مرتجع غير صالح');
+        const key = `${ri.item_type}:${ri.sale_id}`;
+        if (seenLines.has(key)) throw routeError(400, 'بند مرتجع مكرر في نفس الطلب');
+        seenLines.add(key);
+        if (ri.refund_amount !== undefined && ri.refund_amount !== null && ri.refund_amount !== ''
+            && !(Number(ri.refund_amount) >= 0)) {
+          throw routeError(400, 'مبلغ الاسترداد غير صالح');
+        }
+        if (ri.return_quantity !== undefined && ri.return_quantity !== null && ri.return_quantity !== ''
+            && !Number.isInteger(Number(ri.return_quantity))) {
+          throw routeError(400, 'كمية المرتجع يجب أن تكون عددًا صحيحًا');
+        }
+      }
+    }
+    const remainingRefund = (paid, already) => Math.max(0, round((Number(paid) || 0) - (Number(already) || 0)));
+
     if (returnAll) {
       deviceItems.forEach(item => {
         const netPrice = Math.max(0, Number(item.sell_price || 0) - Number(item.discount || 0));
-        const refundAmount = Number(item.paid_now || netPrice || 0);
+        const refundAmount = remainingRefund(Number(item.paid_now || netPrice || 0), item.refund_amount);
+        if (!(refundAmount > 0)) return;
         totalRefund += refundAmount;
         itemsToProcess.push({ ...item, item_type: 'device', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('device', item.id) });
       });
       accessoryItems.forEach(item => {
-        const refundAmount = Number(item.paid_amount || item.total_price || 0);
+        const totalQty = Math.abs(Number(item.quantity) || 1);
+        const returnedQty = Number(item.returned_quantity) || 0;
+        const availableQty = Math.max(0, totalQty - returnedQty);
+        const refundAmount = remainingRefund(Number(item.paid_amount || item.total_price || 0), item.refund_amount);
+        if (!(refundAmount > 0) || !(availableQty > 0)) return;
         totalRefund += refundAmount;
-        itemsToProcess.push({ ...item, item_type: 'accessory', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('accessory', item.id) });
+        itemsToProcess.push({ ...item, item_type: 'accessory', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('accessory', item.id), return_quantity: availableQty, total_quantity: totalQty, already_returned: returnedQty });
       });
       repairPartItems.forEach(item => {
-        const refundAmount = Number(item.paid_amount || item.total_price || 0);
+        const totalQty = Math.abs(Number(item.quantity) || 1);
+        const returnedQty = Number(item.returned_quantity) || 0;
+        const availableQty = Math.max(0, totalQty - returnedQty);
+        const refundAmount = remainingRefund(Number(item.paid_amount || item.total_price || 0), item.refund_amount);
+        if (!(refundAmount > 0) || !(availableQty > 0)) return;
         totalRefund += refundAmount;
-        itemsToProcess.push({ ...item, item_type: 'repair_part', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('repair_part', item.id) });
+        itemsToProcess.push({ ...item, item_type: 'repair_part', refund_amount: refundAmount, fee_now: 0, line_restock: lineRestock('repair_part', item.id), return_quantity: availableQty, total_quantity: totalQty, already_returned: returnedQty });
       });
     } else {
       itemsToReturn.forEach(returnItem => {
@@ -1202,7 +1234,7 @@ class ReturnBackend {
           const item = deviceItems.find(d => d.id === returnItem.sale_id);
           if (item) {
             const netPrice = Math.max(0, Number(item.sell_price || 0) - Number(item.discount || 0));
-            const maxRefund = round(Number(item.paid_now || netPrice || 0));
+            const maxRefund = remainingRefund(Number(item.paid_now || netPrice || 0), item.refund_amount);
             const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
             totalRefund += refundAmount;
             itemsToProcess.push({ ...item, item_type: 'device', refund_amount: refundAmount, fee_now: round(maxRefund - refundAmount), line_restock: lineRestock('device', item.id) });
@@ -1220,7 +1252,7 @@ class ReturnBackend {
             }
             if (qtyToReturn > 0) {
               const unitPrice = Number(item.paid_amount || item.total_price || 0) / totalQty;
-              const maxRefund = round(unitPrice * qtyToReturn);
+              const maxRefund = Math.min(round(unitPrice * qtyToReturn), remainingRefund(Number(item.paid_amount || item.total_price || 0), item.refund_amount));
               const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
               const feeNow = round(maxRefund - refundAmount);
               totalRefund += refundAmount;
@@ -1249,7 +1281,7 @@ class ReturnBackend {
             }
             if (qtyToReturn > 0) {
               const unitPrice = Number(item.paid_amount || item.total_price || 0) / totalQty;
-              const maxRefund = round(unitPrice * qtyToReturn);
+              const maxRefund = Math.min(round(unitPrice * qtyToReturn), remainingRefund(Number(item.paid_amount || item.total_price || 0), item.refund_amount));
               const refundAmount = pickRefund(returnItem.refund_amount, maxRefund);
               const feeNow = round(maxRefund - refundAmount);
               totalRefund += refundAmount;

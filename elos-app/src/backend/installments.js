@@ -33,7 +33,7 @@ const {
   BackendError, ValidationError, NotFoundError, ConflictError, ForbiddenError, CODES,
 } = require('./errors');
 const { withTransaction } = require('./tx');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { currentBranchId } = require('./settings');
 const { reqStr, num, posInt, posNum } = require('./text');
 const { deleteWithTombstones } = require('./cloud-tombstones');
@@ -163,8 +163,26 @@ class InstallmentBackend {
     const deviceName = p.device_name || '';
     const notes = p.notes || '';
 
+    // 🛡️ Audit-A: مقدم سالب/أكبر من الإجمالي، عدد أقساط ضخم (100000 صف
+    // وتذكير)، تاريخ غير صالح (500)، وعميل فرع آخر (خطة بفرع الجهاز
+    // باسم عميل فرع آخر تتسرب لقائمة الفرع).
+    if (!isValidMoney(totalAmount) || !isValidMoney(downPayment)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'مبلغ خطة الأقساط غير صالح');
+    }
+    if (downPayment > totalAmount + 0.005) {
+      throw new BackendError(CODES.INVALID_INPUT, 'المقدم أكبر من إجمالي الخطة');
+    }
+    if (installmentsCount < 1 || installmentsCount > 120) {
+      throw new BackendError(CODES.INVALID_INPUT, 'عدد الأقساط غير صحيح');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)
+        || Number.isNaN(new Date(startDate + 'T00:00:00').getTime())) {
+      throw new BackendError(CODES.INVALID_INPUT, 'تاريخ أول قسط غير صحيح');
+    }
     const client = this.conn.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
-    if (!client) throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
+    if (!client || (!this._isHq() && Number(client.branch_id) !== this._viewBranch())) {
+      throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
+    }
 
     const dp = this._dp();
     const r = (v) => roundMoney(v, dp);
@@ -175,10 +193,11 @@ class InstallmentBackend {
       const planResult = this.conn.prepare(`
         INSERT INTO installment_plans
           (sale_id, sale_type, client_id, total_amount, down_payment, remaining_amount,
-           installments_count, installment_amount, frequency, start_date, status, notes, invoice_number)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)
+           installments_count, installment_amount, frequency, start_date, status, notes, invoice_number, branch_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
       `).run(saleId, saleType, clientId, totalAmount, downPayment, remainingAmount,
-        installmentsCount, installmentAmount, frequency, startDate, notes, invoiceNumber);
+        installmentsCount, installmentAmount, frequency, startDate, notes, invoiceNumber,
+        Number(client.branch_id) || this._viewBranch());
       const id = Number(planResult.lastInsertRowid);
 
       for (let i = 0; i < installmentsCount; i++) {
@@ -735,8 +754,20 @@ class InstallmentBackend {
     const walletId = p.wallet_id ? parseInt(p.wallet_id, 10) : null;
     const notes = p.notes || '';
 
+    // 🛡️ Audit-A: تاريخ غير صالح وعميل/جهاز فرع آخر.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)
+        || Number.isNaN(new Date(startDate + 'T00:00:00').getTime())) {
+      throw new BackendError(CODES.INVALID_INPUT, 'تاريخ أول قسط غير صحيح');
+    }
+    for (const f of ['down_payment', 'admin_fees', 'discount', 'annual_rate', 'principal']) {
+      if (p[f] !== undefined && p[f] !== null && p[f] !== '' && !isValidMoney(p[f])) {
+        throw new BackendError(CODES.INVALID_INPUT, 'مبلغ عقد الأقساط غير صالح');
+      }
+    }
     const client = this.conn.prepare('SELECT * FROM clients WHERE id = ?').get(clientId);
-    if (!client) throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
+    if (!client || (!this._isHq() && Number(client.branch_id) !== this._viewBranch())) {
+      throw new BackendError(CODES.NOT_FOUND, 'العميل غير موجود');
+    }
     const dev = this.conn.prepare('SELECT * FROM devices WHERE id = ?').get(deviceId);
     if (!dev) throw new BackendError(CODES.NOT_FOUND, 'الجهاز غير موجود');
     if (dev.status !== 'in_stock') {

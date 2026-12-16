@@ -1662,8 +1662,8 @@ function createViews({ app }) {
    * تكلفة لقطة×كمية)، مشتريات بصافي التوريدة المرتجعة، صيانة محصّلة
    * وآجل وربح قطع مستهلكة، بيان أرباح واحد للصافي، مقارنة فترة سابقة
    * بنفس عدد الأيام. النطاق scope(url) في كل استعلام (كان فرع الجهاز
-   * دائمًا وقطع الغيار بلا نطاق أصلًا — تسريب). تاريخ غير صالح يرمي
-   * Invalid time value كما الأصل (500) لا أصفار صامتة.
+   * دائمًا وقطع الغيار بلا نطاق أصلًا — تسريب). Audit-A: تاريخ غير
+   * صالح يسقط لليوم بدل 500 Invalid time value.
    */
   function dashboardKpis(url) {
     const q = Object.fromEntries(url.searchParams.entries());
@@ -1675,8 +1675,11 @@ function createViews({ app }) {
       return { count: Number((row && row.count) || 0), revenue, cost, profit: r2(revenue - cost) };
     };
     const todayLocal = conn.prepare(`SELECT date('now','localtime') d`).get().d;
-    const from = q.from || todayLocal;
-    const to = q.to || from;
+    const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))
+      && !Number.isNaN(new Date(String(v) + 'T00:00:00').getTime())
+      && new Date(String(v) + 'T00:00:00').toISOString().slice(0, 10) === String(v);
+    const from = validDate(q.from) ? q.from : todayLocal;
+    const to = validDate(q.to) ? q.to : from;
     const saleAgg = (kind, fromSql, cond) => finalize(conn.prepare(`
       SELECT ${statsSelect(kind)} ${fromSql}
       WHERE ${cond} AND date(${kind === 'devices' ? 's' : kind === 'accessories' ? 'am' : kind === 'purchases' ? 'p' : 'rps'}.created_at) >= date(?)

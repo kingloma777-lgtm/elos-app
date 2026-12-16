@@ -42,7 +42,7 @@ const {
   ValidationError,
   NotFoundError,
 } = require('./errors');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { posInt, sanitizeText, reqStr, num } = require('./text');
 const { normalizeBrand } = require('./brands');
 const { autoSellPrice } = require('./auto-price');
@@ -668,6 +668,12 @@ class DeviceBackend {
     const type = normalizeBrand(reqStr(src.type, 'نوع الجهاز مطلوب', 'type'));
     const model = reqStr(src.model, 'الموديل مطلوب', 'model');
     const purchaseCost = num(src.purchase_cost, 0);
+    // 🛡️ Audit-A: تكلفة/أسعار سالبة كانت تدخل المخزون وتفسد الربح.
+    for (const f of ['purchase_cost', 'expected_price', 'selling_price', 'wholesale_price', 'ntra_tax']) {
+      if (src[f] !== undefined && src[f] !== null && src[f] !== '' && !isValidMoney(src[f])) {
+        throw new BackendError('E_INVALID_INPUT', 'سعر أو تكلفة الجهاز غير صالحة', { status: 400 });
+      }
+    }
     // فاضي/صفر + التسعير التلقائي شغّال ⇒ من التكلفة بالنسبة
     const expectedPrice = autoSellPrice(this.conn, 'devices', purchaseCost, num(src.selling_price || src.expected_price, 0));
     const wholesalePrice = num(src.wholesale_price, 0);

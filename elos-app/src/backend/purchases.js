@@ -15,7 +15,7 @@
  */
 
 const { BackendError, CODES } = require('./errors');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { withTransaction } = require('./tx');
 const { currentBranchId } = require('./settings');
 const { posInt, num } = require('./text');
@@ -292,6 +292,22 @@ class PurchasesBackend {
     let paymentMethod = String(p.payment_method || 'cash').toLowerCase();
     if (!['cash', 'card', 'transfer'].includes(paymentMethod)) paymentMethod = 'cash';
     const notes = String(p.notes || '').trim();
+    // 🛡️ Audit-A: تكلفة/مدفوع سالب أو غير رقمي أو مدفوع أكبر من التكلفة
+    // كان يحرّك رصيد المورد بالسالب ويخلق دينًا وهميًا.
+    if (!isValidMoney(p.total_cost) || !(totalCost > 0)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'تكلفة التوريد يجب أن تكون أكبر من صفر');
+    }
+    if (p.paid_now !== undefined && p.paid_now !== null && p.paid_now !== '' && !isValidMoney(p.paid_now)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'المدفوع عند التوريد غير صالح');
+    }
+    if (paidNow > totalCost + 0.005) {
+      throw new BackendError(CODES.INVALID_INPUT, 'المدفوع أكبر من تكلفة التوريد');
+    }
+    for (const f of ['ntra_tax', 'expected_price']) {
+      if (p[f] !== undefined && p[f] !== null && p[f] !== '' && !isValidMoney(p[f])) {
+        throw new BackendError(CODES.INVALID_INPUT, 'مبلغ التوريد غير صالح');
+      }
+    }
 
     const deviceType = normalizeBrand(String(p.device_type || ''));
     const deviceModel = String(p.device_model || '').trim();
@@ -707,6 +723,10 @@ class PurchasesBackend {
     const purchaseId = posInt(p.purchase_id, 'رقم التوريد مطلوب', 'purchase_id');
     const returnReason = String(p.reason || '').trim();
     const refundAmount = num(p.refund_amount, 0);
+    if (p.refund_amount !== undefined && p.refund_amount !== null && p.refund_amount !== ''
+        && !isValidMoney(p.refund_amount)) {
+      throw new BackendError(CODES.INVALID_INPUT, 'مبلغ استرداد التوريد غير صالح');
+    }
     const settlementOption = p.settlement_option || null;
 
     const purchase = conn.prepare('SELECT * FROM purchases WHERE id = ?').get(purchaseId);

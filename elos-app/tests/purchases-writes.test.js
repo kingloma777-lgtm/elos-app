@@ -200,8 +200,9 @@ test('t-PURW-2: purchase-add — صف + خزنة + دفتر مورد + مورد 
     assert.equal(noParty.status, 400);
     assert.equal(noParty.body.error, 'فيه 600.00 ج.م باقيين — اختار مورد أو اكتب اسمه عشان يتسجلوا عليه، أو ادفع المبلغ كله');
 
-    // حراسة: رصيد الخزنة لا يكفي
-    const neg = await call('purchase-add', 'POST', devBody(5, { supplier_id: 1, total_cost: 1000, paid_now: 2000000 }));
+    // حراسة: رصيد الخزنة لا يكفي (Audit-A: المدفوع ≤ التكلفة أولًا،
+    // فالسيناريو بتكلفة أكبر من المدفوع ليصل لحارس الخزنة نفسه)
+    const neg = await call('purchase-add', 'POST', devBody(5, { supplier_id: 1, total_cost: 3000000, paid_now: 2000000 }));
     assert.equal(neg.status, 400);
     assert.match(neg.body.error, /رصيد الكاش غير كافٍ/);
     assert.equal(d.prepare('SELECT COUNT(*) AS n FROM purchases WHERE device_id = 5').get().n, 0, 'الرفض قبل أي كتابة');

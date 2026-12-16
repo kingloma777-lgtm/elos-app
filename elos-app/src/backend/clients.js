@@ -35,7 +35,7 @@ const {
 } = require('./text');
 const { deleteWithTombstones, queueTombstone } = require('./cloud-tombstones');
 const { brokenImportError } = require('./import-text');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney, MAX_MONEY } = require('./money');
 const { currentBranchId } = require('./settings');
 const { walletAvailable, safeNegativeBlocked } = require('./safe-balance');
 const loyalty = require('./loyalty');
@@ -390,6 +390,14 @@ class ClientBackend {
     this._denyViewer(actor);
     const p = payload || {};
     const name = sanitizeName(reqStr(p.name, 'اسم العميل مطلوب'), 100);
+    if (p.credit_limit !== undefined && p.credit_limit !== null && p.credit_limit !== ''
+        && !isValidMoney(p.credit_limit)) {
+      throw new ValidationError('clients', 'credit_limit', 'الحد الائتماني غير صالح');
+    }
+    if (p.opening_balance !== undefined && p.opening_balance !== null && p.opening_balance !== ''
+        && !(Number.isFinite(Number(p.opening_balance)) && Math.abs(Number(p.opening_balance)) <= MAX_MONEY)) {
+      throw new ValidationError('clients', 'opening_balance', 'الرصيد الافتتاحي غير صالح');
+    }
     const phone = sanitizePhone(p.phone);
     if (phone) {
       const existing = this.conn.prepare(
@@ -468,6 +476,9 @@ class ClientBackend {
       const newName = p.name != null ? String(p.name).trim() : cur.name;
       const newAddress = p.address != null ? String(p.address).trim() : cur.address;
       const newNotes = p.notes != null ? String(p.notes).trim() : cur.notes;
+      if (p.credit_limit != null && !isValidMoney(p.credit_limit)) {
+        throw new ValidationError('clients', 'credit_limit', 'الحد الائتماني غير صالح');
+      }
       const newCreditLimit = p.credit_limit != null ? num(p.credit_limit, cur.credit_limit || 0) : (cur.credit_limit || 0);
       const newCategory = p.category != null
         ? sanitizeEnum(p.category, CATEGORIES, cur.category || 'regular')
@@ -617,6 +628,7 @@ class ClientBackend {
           const address = sanitizeText(c.address, 200) || null;
           const notes = sanitizeNotes(c.notes) || null;
           const creditLimit = num(c.credit_limit, 0);
+          if (!isValidMoney(creditLimit)) throw new Error('الحد الائتماني غير صالح');
           const category = sanitizeEnum(c.category, CATEGORIES, 'regular');
           const openingBalance = num(c.opening_balance, 0);
           const existingId = c.existingId ? parseInt(c.existingId, 10) : null;
@@ -1182,6 +1194,9 @@ class ClientBackend {
       throw new ValidationError('clients', 'client_id', 'معرف العميل غير صحيح');
     }
     const points = Math.trunc(Number(p.points) || 0);
+    if (Math.abs(points) > 1000000) {
+      throw new ValidationError('clients', 'points', 'عدد النقاط أكبر من المسموح');
+    }
     const note = sanitizeText(p.note || '', 200);
     if (!points) throw new ValidationError('clients', 'points', 'عدد النقاط غير صحيح');
 
