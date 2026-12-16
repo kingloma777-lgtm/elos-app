@@ -67,15 +67,18 @@ contextBridge.exposeInMainWorld('authBridge', {
   },
 
   // نوافذ — لا نافذة في شريحتنا تُدار من هنا بعد
-  restartApp: stub('authBridge', 'restartApp', undefined),
-  quitApp: stub('authBridge', 'quitApp', undefined),
-  minimizeWindow: stub('authBridge', 'minimizeWindow', undefined),
-  maximizeToggleWindow: stub('authBridge', 'maximizeToggleWindow', undefined),
-  closeWindow: stub('authBridge', 'closeWindow', undefined),
-  navigateToLogin: stub('authBridge', 'navigateToLogin', undefined),
+  restartApp: () => { hit('authBridge', 'restartApp', 'implemented'); ipcRenderer.send('app:restart'); },
+  quitApp: () => { hit('authBridge', 'quitApp', 'implemented'); ipcRenderer.send('app:quit'); },
+  minimizeWindow: () => { hit('authBridge', 'minimizeWindow', 'implemented'); ipcRenderer.send('window:minimize'); },
+  maximizeToggleWindow: () => { hit('authBridge', 'maximizeToggleWindow', 'implemented'); ipcRenderer.send('window:maximize-toggle'); },
+  closeWindow: () => { hit('authBridge', 'closeWindow', 'implemented'); ipcRenderer.send('window:close'); },
+  navigateToLogin: () => { hit('authBridge', 'navigateToLogin', 'implemented'); ipcRenderer.send('app:navigate-login'); },
 
   // فتح رابط خارجي — يُلغى عندنا: لا شبكة
-  openExternal: stub('authBridge', 'openExternal', undefined),
+  openExternal: (url) => {
+    hit('authBridge', 'openExternal', 'implemented');
+    return ipcRenderer.invoke('app:open-external', { url: String(url || '') });
+  },
 
   // جلسة ودخول — المرحلة 13: منفّذة. شاشتهم تنادي `sendLoginAttempt`
   // وتنتظر `auth:login-success` أو `auth:login-error`؛ main يخدمهما من
