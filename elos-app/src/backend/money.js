@@ -107,7 +107,36 @@ function moneyEpsilon(dp) {
   return 0.5 / moneyScale(dp);
 }
 
+/**
+ * 🛡️ Audit-A (deep): سقف مبلغ واحد معقول لمحل — مليار وحدة عملة.
+ * فوقه الرقم خطأ إدخال/عبث لا بيعة: كان 1e15 يدخل دفتر الدرج والتقارير
+ * فيفسد كل مجموع بعده. يُفحص عند حدود الكتابة، لا عند القراءة.
+ */
+const MAX_MONEY = 1_000_000_000;
+
+/** رقم مالي صالح: منتهٍ، غير سالب (أو موجب صراحةً)، وداخل السقف. */
+function isValidMoney(value, { positive = false } = {}) {
+  if (value === null || value === undefined || value === '') return false;
+  if (typeof value === 'boolean' || Array.isArray(value) || typeof value === 'object') return false;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return false;
+  return (positive ? n > 0 : n >= 0) && n <= MAX_MONEY;
+}
+
+/** كمية أصناف منفصلة: عدد صحيح داخل سقف معقول (لا كسور مخزون). */
+const MAX_QTY = 1_000_000;
+function isValidQty(value, { positive = true } = {}) {
+  if (value === null || value === undefined || value === '') return false;
+  if (typeof value === 'boolean' || Array.isArray(value) || typeof value === 'object') return false;
+  const n = Number(value);
+  return Number.isInteger(n) && (positive ? n > 0 : n >= 0) && n <= MAX_QTY;
+}
+
 module.exports = {
+  MAX_MONEY,
+  MAX_QTY,
+  isValidMoney,
+  isValidQty,
   moneyDp,
   moneyDpFor,
   moneyScale,

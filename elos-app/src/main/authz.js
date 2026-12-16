@@ -40,13 +40,24 @@ function actionFor(method) {
 }
 
 /**
+ * 🛡️ Audit-A: مسارات الحذف بـPOST (`clients-delete` وأخواتها) كانت
+ * تُصنَّف write بقواعد البادئات، فدورٌ بلا صلاحية حذف (كاشير:
+ * clients.delete=false) كان يحذف فعليًا. اسم المسار نفسه فعل حذف —
+ * يُرقَّى الفعل إلى delete مهما كانت الطريقة.
+ */
+function isDeleteRoute(route) {
+  const key = String(route || '');
+  return /(^|[/-])delete($|[/-])/.test(key) || key.startsWith('delete-');
+}
+
+/**
  * المورد الذي يحكمه مسار.
  * يرجّع `{resource, action, source}` — و`resource: 'unknown'` يعني «غير مصنّف».
  */
 function resourceFor(route, method) {
   const gen = load();
-  const action = actionFor(method);
   const key = String(route || '');
+  const action = isDeleteRoute(key) ? 'delete' : actionFor(method);
 
   // ١. مدخل صريح بالطريقة ثم بالمسار وحده — كما يفعل `getRouteAuthz` عندهم.
   const withMethod = gen.routes[`${String(method || 'GET').toUpperCase()} ${key}`];
@@ -169,4 +180,4 @@ function check(permissions, route, method) {
 
 const LABEL = { read: 'القراءة', write: 'التعديل', delete: 'الحذف' };
 
-module.exports = { load, actionFor, resourceFor, hasPermission, hasAny, check, GEN };
+module.exports = { load, actionFor, isDeleteRoute, resourceFor, hasPermission, hasAny, check, GEN };

@@ -67,7 +67,7 @@ const { restampOwnedRows } = require('../sync/engine');
 const { BRANCH_OWNED_TABLES } = require('../sync/id-ranges');
 const { SEEDED_ROWS, provisionBranchCounters, provisionBranchWarehouses } = require('./branches');
 const { safeNegativeBlocked } = require('./safe-balance');
-const { moneyDp } = require('./money');
+const { moneyDp, isValidMoney } = require('./money');
 const country = require('./country');
 
 const APP_VERSION = (() => {
@@ -720,7 +720,8 @@ class MiscOpsBackend {
   cashLedgerPost(p, actor) {
     const src = p || {};
     const kind = sanitizeEnum(src.kind, ['in', 'out'], 'in');
-    const amount = Math.abs(Number(src.amount) || 0);
+    const amount = Number(src.amount) || 0;
+    if (!isValidMoney(amount, { positive: true })) throw this._fail('المبلغ يجب أن يكون أكبر من صفر', 400);
     const ref = sanitizeText(src.ref || '', 50);
     const walletId = src.wallet_id ? posInt(src.wallet_id, 'معرف المحفظة غير صحيح') : null;
     const walletType = sanitizeEnum(src.wallet_type, ['cash', 'mobile_wallet', 'bank'], 'cash');

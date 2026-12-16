@@ -51,7 +51,7 @@ const { deleteWithTombstones, queueTombstone } = require('./cloud-tombstones');
 const { normalizeLocation } = require('./item-location');
 const { heldReservedQty } = require('./held-guard');
 const { brokenImportError } = require('./import-text');
-const { roundMoney, moneyDp } = require('./money');
+const { roundMoney, moneyDp, isValidMoney, isValidQty } = require('./money');
 const { walletAvailable, safeNegativeBlocked, insufficientMessage, WALLET_NAMES } = require('./safe-balance');
 
 /** نطاق باركود قطع الصيانة — db.js:39617 */
@@ -156,6 +156,12 @@ class RepairPartBackend {
     // التسعير التلقائي يملأ الصفر — وإلا دخلت القطعة بسعر بيع صفر.
     const sellPrice = autoSellPrice(this.conn, 'repair_parts', unitCost, num(p.sell_price, 0));
     const qty = num(p.qty, 0);
+    // 🛡️ Audit-A: كمية/أسعار سالبة كانت تُخزَّن (مخزون سالب من الإنشاء).
+    if (!isValidMoney(unitCost) || !isValidMoney(sellPrice)
+        || !isValidMoney(num(p.wholesale_price, 0))
+        || !isValidQty(qty, { positive: false })) {
+      throw new ValidationError('repair-parts', 'qty', 'كمية أو سعر غير صالح');
+    }
     const isImport = p.is_import === true;
 
     return this._tx(() => {
@@ -223,6 +229,11 @@ class RepairPartBackend {
       if (p.sku !== undefined) push('sku', p.sku ? sanitizeText(p.sku, 50) : null);
       if (p.color !== undefined) push('color', p.color ? sanitizeText(p.color, 50) : null);
       if (p.brand !== undefined) push('brand', p.brand ? sanitizeText(p.brand, 50) : null);
+      for (const f of ['unit_cost', 'sell_price', 'wholesale_price']) {
+        if (p[f] !== undefined && !isValidMoney(p[f])) {
+          throw new ValidationError('repair-parts', f, 'السعر غير صالح');
+        }
+      }
       if (p.unit_cost !== undefined) push('unit_cost', num(p.unit_cost, 0));
       if (p.sell_price !== undefined) push('sell_price', num(p.sell_price, 0));
       if (p.wholesale_price !== undefined) push('wholesale_price', num(p.wholesale_price, 0));
@@ -752,6 +763,10 @@ class RepairPartBackend {
           // 🏷️ صف بلا سعر بيع والتسعير التلقائي شغّال → من التكلفة بالنسبة.
           const sellPrice = autoSellPrice(db, 'repair_parts', unitCost, num(item.sell_price, 0));
           const qty = num(item.qty, 0);
+          if (!isValidMoney(unitCost) || !isValidMoney(sellPrice)
+              || !isValidQty(qty, { positive: false })) {
+            errors.push({ index: i, name, error: 'كمية أو سعر غير صالح' }); continue;
+          }
           const manualBarcode = String(item.barcode || '').trim();
 
           let barcode;

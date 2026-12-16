@@ -23,7 +23,7 @@
 
 const { withTransaction } = require('./tx');
 const { readSetting } = require('./settings');
-const { roundMoney, moneyDp } = require('./money');
+const { roundMoney, moneyDp, isValidMoney, isValidQty, MAX_MONEY } = require('./money');
 const {
   sanitizeText, sanitizeName, sanitizePhone, sanitizeNotes, sanitizeEnum, num,
   posInt: _posInt, posNum: _posNum,
@@ -172,20 +172,66 @@ class PosCheckoutBackend {
       if (!it || typeof it !== 'object') throw new PosCheckoutError('سطر فاتورة غير صالح', 400);
       const nonNeg = (field, message) => {
         const n = checkedNum(it[field], 0, message);
-        if (n < 0) throw new PosCheckoutError(message, 400);
+        if (n < 0 || n > MAX_MONEY) throw new PosCheckoutError(message, 400);
+        return n;
       };
+      // 🛡️ Audit-A: تقريب المبالغ لمنازل العملة عند الحد — 8000.005 كانت
+      // تُخزَّن كما هي فتختلف التقارير عن الدفتر بكسور قرش متراكمة.
+      const roundField = (field) => {
+        if (it[field] !== undefined && it[field] !== null && it[field] !== '') {
+          it[field] = roundMoney(Number(it[field]), dp);
+        }
+      };
+      // دفع مقسوم: كل رجل غير سالبة وداخل السقف (السالب كان يحرّك
+      // التوزيع على المحافظ بلا أثر في الإجمالي).
+      if (Array.isArray(it.payment_methods)) {
+        for (const pm of it.payment_methods) {
+          if (!pm || typeof pm !== 'object' || !isValidMoney(pm.amount)) {
+            throw new PosCheckoutError('مبلغ طريقة دفع غير صالح', 400);
+          }
+        }
+      }
       if (it.kind === 'device') {
-        nonNeg('amount_paid', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
-        nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
-        nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+        const price = checkedNum(it.price, 0, 'سعر غير صالح');
+        if (price > MAX_MONEY) throw new PosCheckoutError('سعر غير صالح', 400);
+        const paid = nonNeg('amount_paid', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
+        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
+        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة');
+        // خصم أكبر من السعر+الرسوم أو مدفوع أكبر من المستحق = مال من العدم
+        if (discount > price + extraFees + 0.005) throw new PosCheckoutError('الخصم أكبر من سعر الجهاز', 400);
+        if (paid > Math.max(0, price - discount + extraFees) + 0.005) {
+          throw new PosCheckoutError('المبلغ المدفوع أكبر من المستحق', 400);
+        }
+        ['price', 'amount_paid', 'discount', 'extra_fees'].forEach(roundField);
       } else if (it.kind === 'accessory' || it.kind === 'repair_part') {
         const quantity = checkedNum(it.quantity, 1, 'كمية غير صالحة');
-        if (!(quantity > 0)) throw new PosCheckoutError('الكمية يجب أن تكون أكبر من صفر', 400);
-        nonNeg('unit_price', 'السعر لا يمكن أن يكون سالبًا');
-        nonNeg('total_price', 'إجمالي السطر لا يمكن أن يكون سالبًا');
-        nonNeg('paid_amount', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
-        nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
-        nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+        if (!isValidQty(quantity)) throw new PosCheckoutError('الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر', 400);
+        const unitPrice = nonNeg('unit_price', 'السعر لا يمكن أن يكون سالبًا');
+        const discount = nonNeg('discount', 'الخصم لا يمكن أن يكون سالبًا');
+        const extraFees = nonNeg('extra_fees', 'الرسوم الإضافية لا يمكن أن تكون سالبة');
+        nonNeg('vat_amount', 'الضريبة لا يمكن أن تكون سالبة');
+        const gross = unitPrice * quantity;
+        if (gross > MAX_MONEY) throw new PosCheckoutError('إجمالي السطر غير صالح', 400);
+        if (discount > gross + extraFees + 0.005) throw new PosCheckoutError('الخصم أكبر من إجمالي السطر', 400);
+        // total_price عند الشاشة إما الإجمالي قبل الخصم أو بعده — غير
+        // ذلك (250×1 بإجمالي 1) دفتر يكذب: مخزون يخرج وإيراد لا يطابقه.
+        let totalPrice;
+        if (it.total_price === undefined || it.total_price === null || it.total_price === '') {
+          totalPrice = Math.max(0, gross - discount);
+        } else {
+          totalPrice = nonNeg('total_price', 'إجمالي السطر لا يمكن أن يكون سالبًا');
+          const net = Math.max(0, gross - discount);
+          if (Math.abs(totalPrice - gross) > 0.01 && Math.abs(totalPrice - net) > 0.01) {
+            throw new PosCheckoutError('إجمالي السطر لا يطابق السعر × الكمية', 400);
+          }
+        }
+        const paid = it.paid_amount === undefined || it.paid_amount === null || it.paid_amount === ''
+          ? totalPrice
+          : nonNeg('paid_amount', 'المبلغ المدفوع لا يمكن أن يكون سالبًا');
+        const due = Math.max(totalPrice, Math.max(0, gross - discount)) + extraFees;
+        if (paid > due + 0.005) throw new PosCheckoutError('المبلغ المدفوع أكبر من المستحق', 400);
+        ['unit_price', 'total_price', 'paid_amount', 'discount', 'extra_fees'].forEach(roundField);
       }
     }
 
