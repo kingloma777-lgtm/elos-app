@@ -512,12 +512,13 @@ router.post(
     const ext = multipart.sniff(data);
     if (!ext) return fail('الملف مش صورة مقبولة. المسموح: WebP أو PNG أو JPG.');
 
-    const url = uploads.save(data, ext);
-
-    // تُحفظ في المسوّدة فقط. المنشور يبقى على صورته القديمة حتى النشر.
     const draft = await siteContent.getDraft();
     const content = draft.content;
     const target = String(req.query.key || '').trim();
+    const known = ['hero', 'brand-wordmark', 'brand-icon', 'brand-share'].includes(target)
+      || content.screens.some((sc) => sc.key === target);
+    if (!known) return fail('الشاشة المطلوبة مش موجودة.');
+    const url = uploads.save(data, ext);
 
     if (target === 'hero') {
       content.hero.image = url;
@@ -553,7 +554,7 @@ router.get(
       site,
       plans: plans.cards(site),
       addon: plans.addon(site),
-      supportWhatsapp: config.supportWhatsapp,
+      supportWhatsapp: domain.supportWhatsapp(),
       stats: [
         { value: domain.arabicDigits(facts.screens), label: 'شاشة في البرنامج' },
         { value: domain.arabicDigits(facts.liveModules(draft.content)), label: 'وحدات جاهزة الآن' },
@@ -658,7 +659,8 @@ async function finishLogin(req, res, operator, { ip, secondFactor, nextUrl }) {
     action: 'operator.login',
     detail: { ip, second_factor: secondFactor },
   });
-  res.redirect(/^\/op(\/|$|\?)/.test(String(nextUrl)) && !String(nextUrl).includes('\\') ? nextUrl : '/op');
+  const dest = String(nextUrl || '/op');
+  res.redirect(/^\/op(\/|$|\?)/.test(dest) && !/[\\\u0000-\u001f\u007f]/.test(dest) ? dest : '/op');
 }
 
 function lockedMessage(kind, seconds) {
@@ -1278,7 +1280,9 @@ router.post(
     if (plan === 'trial') {
       return res.redirect('/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('التجربة لفرع واحد عند إنشاء الحساب. للفرع الإضافي اختار سنوي أو مدى الحياة.'));
     }
-    const licence = await db.tx(async (conn) => {
+    let licence;
+    try {
+    licence = await db.tx(async (conn) => {
       const issued = await domain.issueLicence(conn, {
         branchId,
         plan,
@@ -1300,6 +1304,12 @@ router.post(
       });
       return issued;
     });
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return res.redirect('/op/accounts/' + branch.account_id + '?flash=' + encodeURIComponent('الفرع عنده ترخيص بالفعل — اعرض مفتاحه أو مدّده من نفس الصفحة.'));
+      }
+      throw err;
+    }
     const page = await loadAccountPage(branch.account_id, {
       issuedKeys: [keyCard({ account: branch, branchName: branch.name, licence })],
       issuedCode: null,
@@ -1384,7 +1394,9 @@ router.post(
       return renderError('طريقة إصدار غير معروفة.');
     }
 
-    const licence = await db.tx(async (conn) => {
+    let licence;
+    try {
+    licence = await db.tx(async (conn) => {
       if (mode === 'new_branch') {
         const [br] = await conn.query(
           'INSERT INTO branches (account_id, name, pairing_code, is_hq, created_at) VALUES (?,?,?,?,?)',
@@ -1409,6 +1421,12 @@ router.post(
       });
       return issued;
     });
+    } catch (err) {
+      if (err && (err.code === 'ER_DUP_ENTRY' || err.errno === 1062)) {
+        return renderError('الفرع ده عنده ترخيص بالفعل. افتح حسابه لعرض المفتاح أو تمديده.');
+      }
+      throw err;
+    }
     const page = await loadAccountPage(account.account_id, {
       issuedKeys: [keyCard({ account, branchName, licence })],
       issuedCode: null,

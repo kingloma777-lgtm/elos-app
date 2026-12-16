@@ -121,12 +121,21 @@ class ReportsOpsBackend {
   // ══════════════════════════════════════════════════════════════════
   // GET /reports-pricing-margin — db.js:7242
   // ══════════════════════════════════════════════════════════════════
+  _validDate(v) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return false;
+    const [y, m, d] = String(v).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }
+
   pricingMargin(url) {
     const db = this.conn;
     const dp = this._dp();
     const q = Object.fromEntries(url.searchParams.entries());
-    const from = (q.from && /^\d{4}-\d{2}-\d{2}$/.test(q.from)) ? q.from : '1970-01-01';
-    const to = (q.to && /^\d{4}-\d{2}-\d{2}$/.test(q.to)) ? q.to : '2999-12-31';
+    if ((q.from && !this._validDate(q.from)) || (q.to && !this._validDate(q.to))
+      || (q.from && q.to && q.from > q.to)) throw this._fail('نطاق التاريخ غير صحيح', 400);
+    const from = q.from || '1970-01-01';
+    const to = q.to || '2999-12-31';
     const params = { from, to };
 
     const empty = () => ({ revenue: 0, cost: 0, profit: 0, count: 0 });
@@ -148,14 +157,14 @@ class ReportsOpsBackend {
       fill(out.byType.devices, db.prepare(`
         SELECT COALESCE(s.is_wholesale,0) is_wholesale, ${statsSelect('devices')}
         FROM sales s LEFT JOIN devices d ON d.id = s.device_id
-        WHERE ${dateRangeSargable('s.created_at', '@from', '@to')}
+        WHERE ${this._scope('s', url)} AND ${dateRangeSargable('s.created_at', '@from', '@to')}
         GROUP BY COALESCE(s.is_wholesale,0)
       `).all(params));
 
       fill(out.byType.accessories, db.prepare(`
         SELECT COALESCE(am.is_wholesale,0) is_wholesale, ${statsSelect('accessories')}
         FROM accessory_movements am LEFT JOIN accessories a ON a.id = am.accessory_id
-        WHERE am.type='sale' AND ${dateRangeSargable('am.created_at', '@from', '@to')}
+        WHERE ${this._scope('am', url)} AND am.type='sale' AND ${dateRangeSargable('am.created_at', '@from', '@to')}
         GROUP BY COALESCE(am.is_wholesale,0)
       `).all(params));
 
@@ -166,6 +175,7 @@ class ReportsOpsBackend {
         GROUP BY COALESCE(rps.is_wholesale,0)
       `).all(params));
     } catch (e) {
+      if (e instanceof BackendError) throw e;
       throw new Error('تعذّر حساب تقرير الهامش: ' + e.message);
     }
 
@@ -192,10 +202,16 @@ class ReportsOpsBackend {
     const dp = this._dp();
     try {
       const q = Object.fromEntries(url.searchParams.entries());
+      if (q.type && !['accessories', 'repair_parts'].includes(q.type)) throw this._fail('نوع التقرير غير صحيح', 400);
+      if ((q.from && !this._validDate(q.from)) || (q.to && !this._validDate(q.to))
+        || (q.from && q.to && q.from > q.to)) throw this._fail('نطاق التاريخ غير صحيح', 400);
       const kind = q.type === 'repair_parts' ? 'repair_parts' : 'accessories';
       const from = isoDate(q.from, '1970-01-01');
       const to = isoDate(q.to, '2999-12-31');
       const supplierId = q.supplier_id ? Number(q.supplier_id) : null;
+      if (supplierId !== null && (!Number.isInteger(supplierId) || supplierId <= 0)) {
+        throw this._fail('معرّف المورد غير صحيح', 400);
+      }
       const monthPrefix = new Date().toISOString().slice(0, 7);
       // ⚠️ node:sqlite يرفض المعاملات المسمّاة الزائدة عن مكانات الاستعلام — لكل
       //    استعلام كائن معاملاته: `month` للاستعلامات التي تذكره فقط، و`sup` عند وجود مورد.
@@ -212,7 +228,7 @@ class ReportsOpsBackend {
                   COALESCE(SUM(CASE WHEN m.created_at LIKE @month
                                THEN COALESCE(m.total_price, m.unit_price * ABS(m.quantity), 0) ELSE 0 END), 0) month_cost
              FROM accessory_movements m
-            WHERE m.type = 'purchase' AND COALESCE(m.reference_type,'') != 'invoice'
+            WHERE ${this._scope('m', url)} AND m.type = 'purchase' AND COALESCE(m.reference_type,'') != 'invoice'
               AND ${dateRangeSargable('m.created_at', '@from', '@to')}${supFilter}`
         : `SELECT COUNT(*) cnt,
                   COALESCE(SUM(ABS(COALESCE(m.qty,0)) * COALESCE(m.unit_cost,0)), 0) cost,
@@ -236,7 +252,7 @@ class ReportsOpsBackend {
                COALESCE(SUM(CASE WHEN COALESCE(i.invoice_date, i.created_at) LIKE @month
                             THEN COALESCE(i.total_amount,0) ELSE 0 END), 0) month_cost
           FROM purchase_invoices i
-         WHERE COALESCE(i.status,'') NOT IN ('cancelled','returned')${invKindFilter}
+         WHERE ${this._scope('i', url)} AND COALESCE(i.status,'') NOT IN ('cancelled','returned')${invKindFilter}
            AND date(COALESCE(i.invoice_date, i.created_at)) BETWEEN @from AND @to${invSupFilter}
       `).get(pMonth);
 
@@ -244,7 +260,7 @@ class ReportsOpsBackend {
       const retSql = kind === 'accessories'
         ? `SELECT COUNT(*) cnt, COALESCE(SUM(ABS(COALESCE(m.total_price, m.unit_price * ABS(m.quantity), 0))), 0) val
              FROM accessory_movements m
-            WHERE m.type = 'return'
+            WHERE ${this._scope('m', url)} AND m.type = 'return'
               AND COALESCE(m.reference_type,'') IN ('purchase_return','invoice_return','quick_return')
               AND ${dateRangeSargable('m.created_at', '@from', '@to')}`
         : `SELECT COUNT(*) cnt, COALESCE(SUM(ABS(COALESCE(m.qty,0) * COALESCE(m.unit_cost,0))), 0) val
@@ -267,7 +283,7 @@ class ReportsOpsBackend {
       const quickBySupSql = kind === 'accessories'
         ? `SELECT s.name AS sup_name, COALESCE(m.total_price, m.unit_price * ABS(m.quantity), 0) AS c
              FROM accessory_movements m LEFT JOIN suppliers s ON s.id = m.supplier_id
-            WHERE m.type = 'purchase' AND COALESCE(m.reference_type,'') != 'invoice'
+            WHERE ${this._scope('m', url)} AND m.type = 'purchase' AND COALESCE(m.reference_type,'') != 'invoice'
               AND ${dateRangeSargable('m.created_at', '@from', '@to')}${supFilter}`
         : `SELECT s.name AS sup_name, ABS(COALESCE(m.qty,0)) * COALESCE(m.unit_cost,0) AS c
              FROM repair_parts_movements m LEFT JOIN suppliers s ON s.id = m.supplier_id
@@ -279,7 +295,7 @@ class ReportsOpsBackend {
       db.prepare(`
         SELECT s.name AS sup_name, COALESCE(i.total_amount,0) AS c
           FROM purchase_invoices i LEFT JOIN suppliers s ON s.id = i.supplier_id
-         WHERE COALESCE(i.status,'') NOT IN ('cancelled','returned')${invKindFilter}
+         WHERE ${this._scope('i', url)} AND COALESCE(i.status,'') NOT IN ('cancelled','returned')${invKindFilter}
            AND date(COALESCE(i.invoice_date, i.created_at)) BETWEEN @from AND @to${invSupFilter}
       `).all(pBase).forEach((r) => bump(r.sup_name, true, r.c));
 
@@ -299,6 +315,7 @@ class ReportsOpsBackend {
           .sort((a, b) => b.cost - a.cost),
       };
     } catch (e) {
+      if (e instanceof BackendError) throw e;
       console.error('[ITEM-PURCHASES-STATS]', e);
       throw new Error('تعذّر حساب تلخيص التوريدات: ' + e.message);
     }

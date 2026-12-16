@@ -10,9 +10,8 @@ asar: true
 # under asarUnpack and rebuild it for Electron before packaging.
 files:
   - src/**
-  # config runtime: licence.json + licence-keys.json + baseline.ref.json
-  # تُقرأ من القرص وقت التشغيل — بدونها الحزمة لا تُقلع (loadKeySet يرمي)
-  - config/**
+  - config/licence.json
+  - config/licence-keys.json
   - package.json
   - "!src/**/*.map"
   - "!tests/**"

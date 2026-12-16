@@ -34,7 +34,7 @@ function readConfig() {
     file = {};
   }
   return {
-    baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || '',
+    baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || 'https://inseka.net',
     timeoutMs: Number(file.timeoutMs) > 0 ? Number(file.timeoutMs) : 8000,
   };
 }

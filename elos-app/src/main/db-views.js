@@ -187,7 +187,7 @@ function createViews({ app }) {
 
   /** `paginate` عندهم (db/context.js:239): page>=1, pageSize in [10,200]. */
   function paginateRef(page, pageSize) {
-    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const pg = Math.min(100000, Math.max(1, parseInt(page, 10) || 1));
     const ps = Math.min(200, Math.max(10, parseInt(pageSize, 10) || 50));
     return { page: pg, pageSize: ps, offset: (pg - 1) * ps };
   }
@@ -1678,9 +1678,14 @@ function createViews({ app }) {
       return { count: Number((row && row.count) || 0), revenue, cost, profit: r2(revenue - cost) };
     };
     const todayLocal = conn.prepare(`SELECT date('now','localtime') d`).get().d;
-    const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))
-      && !Number.isNaN(new Date(String(v) + 'T00:00:00').getTime())
-      && new Date(String(v) + 'T00:00:00').toISOString().slice(0, 10) === String(v);
+    // UTC لا المحلي: منتصف الليل المحلي شرق UTC يرجع لليوم السابق في
+    // toISOString فكان كل تاريخ صالح يُرفض في مصر ويسقط لليوم.
+    const validDate = (v) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return false;
+      const [y, m, d] = String(v).split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    };
     const from = validDate(q.from) ? q.from : todayLocal;
     const to = validDate(q.to) ? q.to : from;
     const saleAgg = (kind, fromSql, cond) => finalize(conn.prepare(`
@@ -6019,7 +6024,7 @@ function createViews({ app }) {
     const page = url.searchParams.get('page');
     if (page) {
       const pageSizeRaw = parseInt(url.searchParams.get('pageSize'), 10) || 50;
-      const pg = Math.max(1, parseInt(page, 10) || 1);
+      const pg = Math.min(100000, Math.max(1, parseInt(page, 10) || 1));
       const pageSize = Math.min(200, Math.max(10, pageSizeRaw));
       const offset = (pg - 1) * pageSize;
       const total = conn.prepare(`SELECT COUNT(*) AS total FROM clients c WHERE ${scope('c', url)} AND 1=1${where}`).get(...args)?.total || 0;

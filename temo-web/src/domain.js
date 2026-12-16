@@ -497,6 +497,13 @@ function normalizeWhatsapp(input) {
   return d;
 }
 
+const PLACEHOLDER_WA = new Set(['201000000000', '201111111111', '201234567890']);
+/** رقم دعم صالح للعرض فقط — المؤقت/المختلق = غير مضبوط في كل اللوحات. */
+function supportWhatsapp() {
+  const n = config.supportWhatsapp || '';
+  return /^20\d{10}$/.test(n) && !PLACEHOLDER_WA.has(n) ? n : '';
+}
+
 function waLink(whatsapp, text) {
   // Only a real Egyptian mobile becomes a link. A trial account's synthetic
   // whatsapp value ('T' + hex digest) used to have its non-digits stripped
@@ -1100,6 +1107,7 @@ module.exports = {
   entitlementFor,
   normalizeWhatsapp,
   waLink,
+  supportWhatsapp,
   iso,
   dateOnly,
   dateTime,

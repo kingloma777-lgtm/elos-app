@@ -668,5 +668,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١ (Audit-C: سلامة POS المالية q07) = 862.
   // + ٣٥ (Audit-456 + Audit-D78 حتى PR #65) = 897.
   // + ١٤ (Violent audit 1-3: POS/مرتجعات/خزنة/مخزون/عملاء/أقساط/ولاء) = 911.
-  assert.strictEqual(count, 911, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٤ (Audit-D 9-11: تقارير/متجر/طباعة/مثبت) = 915.
+  assert.strictEqual(count, 915, `عدد الاختبارات تغيّر: ${count}`);
 });
