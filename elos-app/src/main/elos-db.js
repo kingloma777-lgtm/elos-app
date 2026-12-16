@@ -43,6 +43,7 @@ const { HeldPurchasesBackend } = require('../backend/held-purchases');
 const { StoreBackend } = require('../backend/store');
 const { StoreRequestsBackend } = require('../backend/store-requests');
 const mobileLink = require('../backend/mobile-link');
+const repairActions = require('../backend/repair-ticket-actions');
 
 const APP_VERSION = (() => {
   try { return require('../../package.json').version; } catch (_err) { return null; }
@@ -1075,6 +1076,15 @@ const ROUTES = {
     async run(ctx, request) {
       const p = await readBody(request);
       return json(ctx.devices.archiveDevice(p.id));
+    },
+  },
+
+  // POST /update-device — db.js:10977 · التعديل العام (مخزون/استعادة أرشيف)
+  'update-device': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.devices.updateDevice(p, actorOf(ctx)));
     },
   },
 
@@ -4246,6 +4256,15 @@ const ROUTES_METHOD = {
       return json(ctx.purchases.ordersDelete(p, actorOf(ctx)));
     },
   },
+  // POST /purchase-invoices — db.js:31338 · فاتورة توريد إكسسوارات/قطع
+  // (GET على نفس المسار في ROUTES؛ التعديل/الحذف بمعرّف في DYNAMIC)
+  'POST purchase-invoices': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.purchases.createInvoice(p, actorOf(ctx)));
+    },
+  },
 
   // ══════════════════════════════════════════════════════════════════
   // التحويلات والمحافظ — الكتابات (db.js:28294-28905 · 29648)
@@ -4566,6 +4585,9 @@ const DYNAMIC = [
   // والنوع يُصغَّر (`SALE` يعمل)؛ `lower` يفعل الثاني هنا.
   { re: /^invoice-number\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'invoice-number', raw: true, lower: true },
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
+  { re: /^purchase-invoices\/(\d+)$/, method: 'PUT', key: 'purchase-invoices/edit' },
+  { re: /^purchase-invoices\/(\d+)$/, method: 'DELETE', key: 'purchase-invoices/delete' },
+  { re: /^purchases\/(\d+)$/, method: 'DELETE', key: 'purchase-delete' },
   { re: /^accessory-history\/([^/]+)$/, method: 'GET', key: 'accessory-history', raw: true },
   { re: /^accessory-movements\/(\d+)$/, method: 'DELETE', key: 'accessory-movement-delete' },
   { re: /^device-history\/([^/]+)$/, method: 'GET', key: 'device-history', raw: true },
@@ -4580,6 +4602,7 @@ const DYNAMIC = [
   { re: /^accessories\/(\d+)$/, method: 'PATCH', key: 'accessory-update' }, // barcode-generator short_code
   { re: /^accessories\/(\d+)$/, method: 'DELETE', key: 'accessory-delete' },
   { re: /^accessories\/(\d+)\/add-quantity$/, method: 'POST', key: 'accessory-add-quantity' },
+  { re: /^accessories\/(\d+)\/damage$/, method: 'POST', key: 'accessory-damage' },
   // ── الأجهزة المسروقة وإعداد الباركود — db.js:23655 · 23792 · 23821 · 35223 ──
   // `check-imei` بلا معرّف مرفوض في المعالج نفسه (طول < 10)، فلا نمط بلا
   // معرّف — والأصل كذلك: شرطه `route.startsWith('check-imei/')`.
@@ -4680,6 +4703,16 @@ const DYNAMIC = [
   { re: /^repairs\/(\d+)\/parts$/, method: 'GET', key: 'repair-parts-list' },
   // POST /repairs/:id/parts/reserve — db.js:40840 (`raw`: posInt يردّ نصًّا خامًا)
   { re: /^repairs\/([^/]+)\/parts\/reserve$/, method: 'POST', key: 'repair-part-reserve', raw: true },
+  // ── أفعال التذكرة التسعة — backend/repair-ticket-actions.js ─────────
+  { re: /^repairs\/(\d+)\/create-adjustment$/, method: 'POST', key: 'repair-create-adjustment' },
+  { re: /^repairs\/(\d+)\/generate-invoice$/, method: 'POST', key: 'repair-generate-invoice' },
+  { re: /^repairs\/(\d+)\/parts\/cancel$/, method: 'POST', key: 'repair-part-cancel' },
+  { re: /^repairs\/(\d+)\/parts\/price$/, method: 'POST', key: 'repair-part-price' },
+  { re: /^repairs\/(\d+)\/parts\/damaged$/, method: 'POST', key: 'repair-part-damaged' },
+  { re: /^repairs\/(\d+)\/parts\/damage-charge$/, method: 'POST', key: 'repair-part-damage-charge' },
+  { re: /^repairs\/(\d+)\/redeem-loyalty$/, method: 'POST', key: 'repair-redeem-loyalty' },
+  { re: /^repairs\/(\d+)\/refund$/, method: 'POST', key: 'repair-refund' },
+  { re: /^repairs\/(\d+)\/payments\/(\d+)$/, method: 'PUT', key: 'repair-payment-edit', second: 'paymentId' },
   // shift-closings/:id/details — db.js:19786: أي فعل، المعرّف parseInt
   // (غير الرقمي 400 داخل المعالج)، والمقاطع الزائدة تُتجاهل.
   { re: /^shift-closings\/([^/]+)(?:\/.*)?$/, method: 'GET', key: 'shift-closing-details', raw: true },
@@ -4947,6 +4980,34 @@ const DYNAMIC_ROUTES = {
     },
   },
 
+  // PUT /purchase-invoices/:id — db.js:31357 · تعديل فاتورة توريد (مدير فقط)
+  'purchase-invoices/edit': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = await readBody(request);
+      return json(ctx.purchases.editInvoice(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  // DELETE /purchase-invoices/:id — db.js:31466 · حذف بعكس كامل (مدير فقط)
+  'purchase-invoices/delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.purchases.deleteInvoice(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  // DELETE /purchases/:id — db.js:11738 · حذف توريد جهاز بعكس كامل (مدير فقط)
+  'purchase-delete': {
+    method: 'DELETE',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      return json(ctx.purchases.deletePurchase(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
   // GET /accessory-history/:id — db.js:10828
   'accessory-history': {
     method: 'GET',
@@ -5187,6 +5248,18 @@ const DYNAMIC_ROUTES = {
         username: ctx.session ? ctx.session.username : null,
         branchId: ctx.session ? ctx.session.branchId : 1,
       }));
+    },
+  },
+
+  // POST /accessories/:id/damage — db.js:5501 · تعليم تالف/هالك: خصم مخزون
+  // وسجل هالك، بلا حركة خزينة. حارس الحجز المعلّق يرجع {status, body}.
+  'accessory-damage': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const r = ctx.accessories.damage(ctx.params.id, p, actorOf(ctx));
+      if (r && r.status && r.body) return json(r.body, r.status);
+      return json(r);
     },
   },
 
@@ -5547,6 +5620,73 @@ const DYNAMIC_ROUTES = {
         }
         throw e;
       }
+    },
+  },
+
+  // ── أفعال التذكرة التسعة — backend/repair-ticket-actions.js ─────────
+  // ledgerActor عشان فحص employees/write في خصم القطعة التالفة.
+  'repair-create-adjustment': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.createAdjustment(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-generate-invoice': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.generateInvoice(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-part-cancel': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.cancelPart(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-part-price': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.setPartPrice(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-part-damaged': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.markPartDamaged(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-part-damage-charge': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.setDamageCharge(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-redeem-loyalty': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.redeemLoyalty(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-refund': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.refundTicket(ctx.repairs, ctx.params.id, p, ledgerActor(ctx)));
+    },
+  },
+  'repair-payment-edit': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(repairActions.editPayment(
+        ctx.repairs, ctx.params.id, ctx.params.paymentId, p, ledgerActor(ctx)));
     },
   },
 

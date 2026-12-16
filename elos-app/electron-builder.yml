@@ -10,6 +10,7 @@ asar: true
 # under asarUnpack and rebuild it for Electron before packaging.
 files:
   - src/**
+  - config/**
   - config/licence.json
   - config/licence-keys.json
   - package.json

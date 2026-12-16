@@ -31,6 +31,7 @@ const purchaseAttachments = require('./purchase-attachments');
 const purchaseDedupe = require('./purchase-dedupe');
 const purchaseEdit = require('./purchase-edit');
 const purchaseOrders = require('./purchase-orders');
+const { PurchaseInvoicesBackend } = require('./purchase-invoices');
 
 const { PoError } = purchaseOrders;
 
@@ -1019,6 +1020,100 @@ class PurchasesBackend {
     const r = purchaseOrders.deleteOrder(this.conn, posInt(p.id, 'رقم الطلب غير صحيح', 'id'), this._viewBranch());
     this._audit('PURCHASE_ORDER_DELETE', { id: Number(p.id), ...r }, actor.userId);
     return Object.assign({ ok: true }, r);
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // فواتير توريد الإكسسوارات/القطع — purchase-invoices.js
+  // POST/PUT/DELETE /purchase-invoices[/:id] (db.js:31338/31357/31466)
+  // ══════════════════════════════════════════════════════════════════
+  _invoices() {
+    if (!this._inv) this._inv = new PurchaseInvoicesBackend({ db: this.app });
+    return this._inv;
+  }
+
+  createInvoice(p = {}, actor = {}) { return this._invoices().create(p, actor); }
+
+  editInvoice(id, p = {}, actor = {}) { return this._invoices().edit(id, p, actor); }
+
+  deleteInvoice(id, actor = {}) { return this._invoices().remove(id, actor); }
+
+  // ══════════════════════════════════════════════════════════════════
+  // DELETE /purchases/:id — db.js:11738 · حذف توريد جهاز مع العكس
+  // مدير فقط. فروق مقصودة عن الأصل: توريد فرع آخر 404، وعليه مرتجع
+  // مرفوض، وجهاز خرج من المخزون (مباع/محجوز/مرتجع/تالف/مؤرشف) يمنع
+  // الحذف — الأصل كان يعكس المال ويبقي الجهاز المباع فيفسد الحساب.
+  // ══════════════════════════════════════════════════════════════════
+  deletePurchase(rawId, actor = {}) {
+    if (!actor || actor.role !== 'admin') {
+      throw new BackendError(CODES.FORBIDDEN, 'هذه العملية مخصصة للمديرين فقط');
+    }
+    const conn = this.conn;
+    const dp = this._dp();
+    const id = posInt(rawId, 'رقم التوريد غير صحيح', 'id');
+    const branch = Number(currentBranchId(conn)) || 1;
+    if (Number(actor.branchId) > 0 && Number(actor.branchId) !== branch) {
+      throw new BackendError(CODES.NOT_FOUND, 'التوريد غير موجود');
+    }
+    const purchase = conn.prepare(
+      'SELECT * FROM purchases WHERE id = ? AND branch_id = ?'
+    ).get(id, branch);
+    if (!purchase) throw new BackendError(CODES.NOT_FOUND, 'التوريد غير موجود');
+
+    const ret = conn.prepare(
+      'SELECT id FROM purchase_returns WHERE purchase_id = ? AND branch_id = ?'
+    ).get(id, branch);
+    if (ret) {
+      throw new BackendError(CODES.CONFLICT,
+        'التوريد ده عليه مرتجع — مينفعش يتحذف، عدّل من المرتجع');
+    }
+
+    let device = null;
+    if (purchase.device_id) {
+      device = conn.prepare('SELECT * FROM devices WHERE id = ?').get(purchase.device_id) || null;
+      if (device && Number(device.branch_id) !== branch) {
+        throw new BackendError(CODES.CONFLICT, 'الجهاز المرتبط بالتوريد في فرع تاني — مينفعش يتحذف من هنا');
+      }
+      if (device && device.status !== 'in_stock') {
+        const held = deviceHeldResponse(conn, device);
+        if (held) throw new BackendError(CODES.CONFLICT, held.body.error, held.body);
+        throw new BackendError(CODES.CONFLICT,
+          `الجهاز المرتبط بالتوريد حالته «${device.status}» — حذف التوريد وعكس ماله وهو خارج المخزون يفسد الحساب. رجّعه للمخزون الأول لو ده مقصود.`);
+      }
+    }
+
+    let deviceDeleted = false;
+    withTransaction(conn, () => {
+      deleteWithTombstones(conn, 'safe_transactions',
+        "reference_type = 'purchase' AND reference_id = ?", id);
+      const reversed = purchaseEdit.reverseRefLedger(conn, 'purchase', id, dp);
+      if (!reversed && purchase.supplier_id) {
+        // توريد قديم بلا قيود دفتر: الدين المضاف = الباقي غير المدفوع.
+        const remaining = this._r((Number(purchase.total_cost) || 0) - (Number(purchase.paid_now) || 0));
+        if (remaining > 0) {
+          conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ? AND branch_id = ?')
+            .run(remaining, purchase.supplier_id, branch);
+        }
+        deleteWithTombstones(conn, 'supplier_transactions',
+          "reference_type = 'purchase' AND reference_id = ?", id);
+      }
+      deleteWithTombstones(conn, 'purchases', 'id = ?', id);
+      if (device) {
+        deleteWithTombstones(conn, 'devices', 'id = ?', device.id);
+        deviceDeleted = true;
+      }
+    });
+
+    this._audit('PURCHASE_DELETED_WITH_REVERSAL', {
+      purchase_id: id, device_id: purchase.device_id || null,
+      device_deleted: deviceDeleted, total: purchase.total_cost,
+      supplier_id: purchase.supplier_id || null,
+    }, actor.userId);
+
+    return {
+      success: true,
+      message: 'تم حذف التوريد وعكس جميع العمليات المحاسبية',
+      reversed: { device_deleted: deviceDeleted, total: purchase.total_cost },
+    };
   }
 }
 

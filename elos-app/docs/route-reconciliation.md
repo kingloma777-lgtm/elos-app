@@ -10,13 +10,13 @@
 | البند | العدد |
 |---|---|
 | مسارات تناديها الشجرة | **382** |
-| نسجّلها | **351** |
-| لا نسجّلها | **31** |
+| نسجّلها | **358** |
+| لا نسجّلها | **24** |
 | — لم تُنفَّذ بعد | 0 |
-| — محجوبة على خدمة خارجية | 22 |
+| — محجوبة على خدمة خارجية | 15 |
 | — ليست مسارًا أصلًا (طباعة/تصدير) | 9 |
-| مسارات الإقلاع على elos-db | 46 |
-| منها مسجَّل | 46 |
+| مسارات الإقلاع على elos-db | 0 |
+| منها مسجَّل | 0 |
 | منها بديل (غير مسجَّل) | 0 |
 
 > **مسارات الإقلاع كلها مسجَّلة.** البديل صفر — وهو شرط قبول S1.
@@ -26,52 +26,6 @@
 
 | # | المسار | الطريقة | نداءات | الحالة |
 |---|---|---|---|---|
-| 1 | `license/addons` | GET | 12 | محجوب (503) |
-| 2 | `settings` | GET | 8 | موصول |
-| 3 | `clients` | GET | 7 | موصول |
-| 4 | `sales` | GET | 7 | موصول |
-| 5 | `wa-status` | GET | 7 | محجوب (503) |
-| 6 | `accessory-movements` | GET | 5 | موصول |
-| 7 | `api/sync/check` | POST | 5 | محجوب (503) |
-| 8 | `held-invoices` | GET | 4 | موصول |
-| 9 | `repair-parts-pos-sales` | GET | 4 | موصول |
-| 10 | `shift-closings` | GET | 4 | موصول |
-| 11 | `accessories` | GET | 3 | موصول |
-| 12 | `branch-scopes` | GET | 3 | موصول |
-| 13 | `branches` | GET | 3 | موصول |
-| 14 | `branches/current` | GET | 3 | موصول |
-| 15 | `device-brands` | GET | 3 | موصول |
-| 16 | `inventory` | GET | 3 | موصول |
-| 17 | `repair-parts` | GET | 3 | موصول |
-| 18 | `warehouses` | GET | 3 | موصول |
-| 19 | `auth/verify` | POST | 3 | موصول |
-| 20 | `users/update-login` | PUT | 3 | موصول |
-| 21 | `dashboard-kpis` | GET | 2 | موصول |
-| 22 | `dashboard-timeseries` | GET | 2 | موصول |
-| 23 | `drawer-wallets-balance` | GET | 2 | موصول |
-| 24 | `held-settings` | GET | 2 | موصول |
-| 25 | `inventory-stats` | GET | 2 | موصول |
-| 26 | `my-sales-target` | GET | 2 | موصول |
-| 27 | `purchases` | GET | 2 | موصول |
-| 28 | `repairs` | GET | 2 | موصول |
-| 29 | `update-status` | GET | 2 | محجوب (503) |
-| 30 | `api/network/current-config` | GET | 1 | محجوب (503) |
-| 31 | `audit-log` | GET | 1 | موصول |
-| 32 | `branch-requests/incoming-count` | GET | 1 | محجوب (503) |
-| 33 | `clients/top` | GET | 1 | موصول |
-| 34 | `current-user-role` | GET | 1 | موصول |
-| 35 | `dashboard-alerts` | GET | 1 | موصول |
-| 36 | `health` | GET | 1 | موصول |
-| 37 | `loyalty-summary` | GET | 1 | موصول |
-| 38 | `main-safe-balance` | GET | 1 | موصول |
-| 39 | `money-transfers` | GET | 1 | موصول |
-| 40 | `reminders` | GET | 1 | موصول |
-| 41 | `repair-parts-purchases` | GET | 1 | موصول |
-| 42 | `repairs/kpis` | GET | 1 | موصول |
-| 43 | `safe-transactions` | GET | 1 | موصول |
-| 44 | `sessions` | GET | 1 | موصول |
-| 45 | `shortages/summary` | GET | 1 | موصول |
-| 46 | `users` | GET | 1 | موصول |
 
 ## ما لا نسجّله — والسبب
 
@@ -83,12 +37,6 @@
 | `api/network/pairing-pin` | settings.js | blocked on an external service — network |
 | `api/network/pairing-pin/regenerate` | settings.js | blocked on an external service — network |
 | `api/network/test-connection` | network-discovery.js | blocked on an external service — network |
-| `branch-sync/now` | pages/branches.html | blocked on an external service — cloud sync |
-| `branch-sync/status` | pages/branches.html | blocked on an external service — cloud sync |
-| `branches/join` | pages/branches.html | blocked on an external service — cloud sync (branch pairing) |
-| `branches/join-by-code` | pages/branches.html | blocked on an external service — cloud sync (branch pairing) |
-| `branches/join-code` | pages/branches.html | blocked on an external service — cloud sync (branch pairing) |
-| `branches/join-preview` | pages/branches.html | blocked on an external service — cloud sync (branch pairing) |
 | `cloud-backup/status` | settings-2.js | blocked on an external service — cloud backup |
 | `cloud-backup/upload-now` | settings-2.js | blocked on an external service — cloud backup |
 | `license/transfer` | transfer.html | blocked on an external service — licensing |
@@ -103,7 +51,6 @@
 | `restore/reset-confirm` | js/license-screen.js | not a route — file restore path |
 | `restore/reset-request` | js/license-screen.js | not a route — file restore path |
 | `sync/cloud-accuracy` | settings-2.js | blocked on an external service — cloud sync |
-| `update-device` | archive.html | blocked on an external service — updater |
 | `wa-campaign-action` | pages/debts.html | blocked on an external service — whatsapp |
 | `wa-campaign-add` | pages/marketing.html | blocked on an external service — whatsapp |
 | `wa-campaigns` | pages/marketing.html | blocked on an external service — whatsapp |
@@ -113,17 +60,23 @@
 
 | المسار | أول ملف يناديه |
 |---|---|
+| `accessories` | barcode-generator.js |
 | `accessories-bulk-import` | warehouse-accessories.js |
 | `accessories/average-prices` | warehouse-accessories.js |
 | `accessory-history` | reports-inventory.js |
+| `accessory-movements` | accessory-sales.js |
 | `accessory-purchases` | reports-purchases.js |
 | `accessory-sale` | pos.js |
 | `account-adjustment-add` | clients.html |
 | `account-adjustment-delete` | clients.html |
+| `api/network/current-config` | api.js |
 | `api/network/local-ips` | network-discovery.js |
+| `api/sync/check` | sync-client.js |
 | `archive-device` | inventory.js |
 | `assets-add` | warehouse-assets.html |
+| `audit-log` | users-manager.js |
 | `auth/logout` | spa/app.js |
+| `auth/verify` | user-controls.js |
 | `auth/verify-admin` | pos.js |
 | `backup-history` | settings.js |
 | `bank-accounts` | safe.js |
@@ -133,16 +86,26 @@
 | `branch-requests/:p/decline` | pages/branch-transfers.html |
 | `branch-requests/create` | js/branch-search.js |
 | `branch-requests/incoming` | pages/branch-transfers.html |
+| `branch-requests/incoming-count` | spa/branch-requests-badge.js |
 | `branch-requests/outgoing` | js/branch-search.js |
 | `branch-scope` | spa/app.js |
+| `branch-scopes` | pos.js |
 | `branch-search` | js/branch-search.js |
+| `branch-sync/now` | pages/branches.html |
+| `branch-sync/status` | pages/branches.html |
 | `branch-transfers/:p/receive` | pages/branch-transfers.html |
 | `branch-transfers/in-transit` | pages/branch-transfers.html |
 | `branch-transfers/incoming` | pages/branch-transfers.html |
 | `branch-transfers/send` | pages/branch-transfers.html |
 | `branch-transfers/send-sku` | pages/branch-transfers.html |
+| `branches` | js/branch-search.js |
 | `branches-delete` | pages/branches.html |
 | `branches-update` | pages/branches.html |
+| `branches/current` | js/branch-search.js |
+| `branches/join` | pages/branches.html |
+| `branches/join-by-code` | pages/branches.html |
+| `branches/join-code` | pages/branches.html |
+| `branches/join-preview` | pages/branches.html |
 | `branches/join-token` | pages/branches.html |
 | `branches/set-device` | pages/branches.html |
 | `branches/set-sync-token` | pages/branches.html |
@@ -155,23 +118,31 @@
 | `clear-all-data` | settings.js |
 | `client-recent` | pos.js |
 | `client-statement` | clients.html |
+| `clients` | clients.html |
 | `clients-add` | installments.js |
 | `clients-bulk-import` | clients.js |
 | `clients-delete` | clients.html |
 | `clients-payment` | clients.js |
 | `clients-payout` | clients.js |
+| `clients/top` | pages/home.html |
 | `create-backup` | settings.js |
+| `current-user-role` | pos.js |
 | `damaged-items` | damaged-items.js |
+| `dashboard-alerts` | pages/home.html |
 | `dashboard-extra-profits` | reports-finance.js |
+| `dashboard-kpis` | pages/home.html |
+| `dashboard-timeseries` | pages/home.html |
 | `debtors` | pages/debts.html |
 | `debtors/remind` | pages/debts.html |
 | `delete-device` | inventory.js |
 | `delete-sale` | sales.js |
 | `device` | archive.html |
+| `device-brands` | inventory.js |
 | `device-history` | inventory.html |
 | `devices` | barcode-generator.js |
 | `devices/average-prices` | inventory.js |
 | `drawer-employee-advance` | pos.js |
+| `drawer-wallets-balance` | pos.js |
 | `edit-invoice-item` | js/invoice-edit.js |
 | `employee-add` | employees.js |
 | `employee-advance-add` | employees.js |
@@ -222,6 +193,8 @@
 | `export-csv` | reports-sales.js |
 | `general-accounts-summary` | general-accounts.js |
 | `global-device-search` | inventory.html |
+| `health` | app.html |
+| `held-invoices` | pos-held.js |
 | `held-invoices/:p` | pos-held.js |
 | `held-invoices/:p/cancel` | pos-held.js |
 | `held-invoices/:p/claim` | pos-held.js |
@@ -237,6 +210,7 @@
 | `held-purchases/:p/cancel` | pos-held.js |
 | `held-purchases/:p/context` | pos-held.js |
 | `held-purchases/:p/pay` | pos-held.js |
+| `held-settings` | pos-held.js |
 | `installment-breakdown` | installments.js |
 | `installment-create` | installments.js |
 | `installment-delete` | installments.js |
@@ -246,6 +220,7 @@
 | `installment-settle` | installments.js |
 | `installment-stats` | installments.js |
 | `installment-update` | installments.js |
+| `inventory` | archive.html |
 | `inventory-add` | inventory.html |
 | `inventory-bulk-add` | inventory.js |
 | `inventory-cost-changes` | general-accounts.js |
@@ -254,6 +229,7 @@
 | `inventory-locations` | js/item-location.js |
 | `inventory-min-stock` | inventory.js |
 | `inventory-skus-of` | inventory.js |
+| `inventory-stats` | inventory.js |
 | `invoice` | accessory-sales.js |
 | `invoice-by-code` | pos.js |
 | `invoice-counters` | settings.js |
@@ -264,6 +240,7 @@
 | `item-ledger` | js/item-ledger.js |
 | `item-purchases-stats` | item-purchases.js |
 | `license/activate` | js/license-screen.js |
+| `license/addons` | js/industry.js |
 | `license/machine-id` | js/license-screen.js |
 | `license/start-trial` | js/license-screen.js |
 | `license/status` | js/license-screen.js |
@@ -271,9 +248,13 @@
 | `loans-outstanding` | safe.js |
 | `loyalty-adjust` | clients.html |
 | `loyalty-redeem` | pos.js |
+| `loyalty-summary` | clients.html |
 | `loyalty-transactions` | clients.html |
+| `main-safe-balance` | pages/home.html |
 | `marketing-audience` | pages/marketing.html |
+| `money-transfers` | pages/home.html |
 | `money-transfers-summary` | reports-daily.js |
+| `my-sales-target` | pos.js |
 | `partner-calculate-profits` | pages/partners.html |
 | `partner-confirm-distribution` | pages/partners.html |
 | `partner-distribution-cancel` | pages/partners.html |
@@ -303,10 +284,12 @@
 | `purchase-orders-save` | pages/shortages.html |
 | `purchase-return` | purchases.js |
 | `purchase-returns` | purchases.js |
+| `purchases` | pages/home.html |
 | `purchases-feed` | purchases-general.js |
 | `purchases-feed-details` | purchases-general.js |
 | `qr` | repairs.js |
 | `quick-add` | inventory.js |
+| `reminders` | app.html |
 | `reminders-add` | pages/reminders.html |
 | `reminders-complete` | pages/reminders.html |
 | `reminders-delete` | pages/reminders.html |
@@ -314,14 +297,18 @@
 | `repair-day-closings` | safe.js |
 | `repair-part-history` | repair-parts.js |
 | `repair-part-sale` | pos.js |
+| `repair-parts` | pages/branch-transfers.html |
 | `repair-parts-bulk-import` | repair-parts.html |
 | `repair-parts-movements` | repairs.js |
+| `repair-parts-pos-sales` | pages/home.html |
 | `repair-parts-purchase-return` | repairs.js |
 | `repair-parts-purchase-returns` | reports-purchases.js |
+| `repair-parts-purchases` | pages/home.html |
 | `repair-parts-sales` | repair-parts-sales.js |
 | `repair-parts-sales-feed` | repair-parts-sales.js |
 | `repair-parts/average-prices` | repair-parts.js |
 | `repair-track/enable` | settings.js |
+| `repairs` | pages/home.html |
 | `repairs-batch` | repairs.js |
 | `repairs-customer-suggest` | repairs.js |
 | `repairs-warranty-check` | repairs.js |
@@ -332,6 +319,7 @@
 | `repairs/damaged-parts` | reports-daily.js |
 | `repairs/day-report` | repairs.js |
 | `repairs/invoices` | repairs.js |
+| `repairs/kpis` | pages/home.html |
 | `repairs/open-day` | repairs.js |
 | `repairs/pay-tech-commission` | repairs.js |
 | `repairs/pending-commissions` | repairs.js |
@@ -357,8 +345,10 @@
 | `safe-transaction-delete` | expenses.js |
 | `safe-transaction-edit` | expenses.js |
 | `safe-transaction-templates` | expenses.js |
+| `safe-transactions` | pages/home.html |
 | `safe-transactions-bulk-delete` | safe.js |
 | `safe-transfer-add` | safe.js |
+| `sales` | clients.html |
 | `sales-commissions` | employees.js |
 | `sales-general-feed` | sales-general.js |
 | `sales-general-stats` | reports-daily.js |
@@ -366,11 +356,15 @@
 | `sell` | inventory.js |
 | `session-terminate` | users-manager.js |
 | `session/keepalive` | api.js |
+| `sessions` | users-manager.js |
+| `settings` | app.html |
 | `settings/first-setup` | js/first-setup-screen.js |
 | `shift-close` | pos.js |
+| `shift-closings` | pos.js |
 | `shop-email/snooze` | pages/home.html |
 | `shortages` | pages/shortages.html |
 | `shortages/catalog-search` | pages/shortages.html |
+| `shortages/summary` | pages/home.html |
 | `stocktakes` | stocktake.js |
 | `stocktakes/:p` | stocktake.js |
 | `stocktakes/:p/commit-counted` | stocktake.js |
@@ -409,12 +403,18 @@
 | `transfers-deferred-repay` | transfers.js |
 | `transfers-deferred-repay-void` | transfers.js |
 | `transfers-list` | transfers.js |
+| `update-device` | archive.html |
+| `update-status` | pages/home.html |
+| `users` | employees.js |
 | `users/active` | js/login-screen.js |
 | `users/setup-admin` | js/first-setup-screen.js |
+| `users/update-login` | user-controls.js |
 | `vat-report` | vat-report.js |
+| `wa-status` | pages/marketing.html |
 | `wallet-sms-list` | transfers.js |
 | `wallet-sms-resolve` | transfers.js |
 | `wallet-transactions` | safe.js |
 | `warehouse-items` | reports-inventory.js |
 | `warehouse-transfers/bulk` | inventory.js |
+| `warehouses` | inventory.html |
 | `zakat-business-snapshot` | tax-estimator.js |
