@@ -489,3 +489,46 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   CONSTRAINT fk_pwreset_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
   CONSTRAINT fk_pwreset_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Branch join codes (src/join-code.js, POST /api/hub/join-code*).
+--
+-- A new branch device joins a shop with a short human-typed code issued by
+-- the HQ desktop. The code itself is never stored: code_hash is
+-- HMAC-SHA256(APP_SECRET, normalised code), so a database leak does not
+-- make the short code space searchable offline. payload_ciphertext is
+-- opaque ciphertext encrypted on the HQ desktop under a code-derived key;
+-- the server holds no key and clears the ciphertext when the code is
+-- consumed or invalidated. code_hash is UNIQUE across all accounts so a
+-- code can only ever point at one shop. One live code per
+-- (account_id, local_branch_id): issuing a new code invalidates prior
+-- unused ones. local_branch_id is the branch number inside the shop's
+-- local database (what the desktop screens call فرع رقم), not a branches.id;
+-- hq_branch_id/licence_id record which HQ licence issued the code.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS branch_join_codes (
+  id                 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id         INT UNSIGNED NOT NULL,
+  hq_branch_id       INT UNSIGNED NOT NULL,
+  licence_id         INT UNSIGNED NOT NULL,
+  local_branch_id    INT UNSIGNED NOT NULL,
+  branch_name        VARCHAR(160) NOT NULL,
+  shop_name          VARCHAR(160) NOT NULL,
+  code_hash          CHAR(64)     NOT NULL,
+  payload_ciphertext MEDIUMTEXT   NULL,
+  created_at         DATETIME     NOT NULL,
+  expires_at         DATETIME     NOT NULL,
+  used_at            DATETIME     NULL,
+  invalidated_at     DATETIME     NULL,
+  created_ip         VARCHAR(64)  NULL,
+  redeemed_ip        VARCHAR(64)  NULL,
+  store_id           VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_branch_join_codes_hash (code_hash),
+  KEY ix_branch_join_codes_account_branch (account_id, local_branch_id, used_at, invalidated_at),
+  KEY ix_branch_join_codes_expiry (expires_at),
+  KEY ix_branch_join_codes_store (store_id),
+  CONSTRAINT fk_branch_join_codes_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_branch_join_codes_branch FOREIGN KEY (hq_branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_branch_join_codes_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

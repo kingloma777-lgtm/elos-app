@@ -785,6 +785,97 @@ const ROUTES = {
     },
   },
 
+  // ── ربط فرع بكود: توليد على الإدارة، معاينة واستهلاك على جهاز الفرع ──
+  'branches/join-code': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.hub || !ctx.hub.createJoinCode) return fail('خدمة الربط غير مهيأة على هذا الجهاز', 503);
+      const body = (await readBody(request)) || {};
+      const branchId = Number(body.branch_id);
+      if (!Number.isInteger(branchId) || branchId < 2) return fail('معرف الفرع غير صحيح', 400);
+      const db = ctx.app.db;
+      const me = db.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+      if (!me || Number(me.branch_id) !== 1) return fail('كود الربط يتولّد من جهاز الإدارة الرئيسي بس', 403);
+      const branch = db.prepare('SELECT * FROM branches WHERE id = ?').get(branchId);
+      if (!branch) return fail('الفرع غير موجود', 404);
+      if (!branch.is_active) return fail('لا يمكن ربط جهاز بفرع موقوف', 400);
+      const shop = db.prepare("SELECT value FROM settings WHERE key IN ('companyName','company_name','shopName') AND TRIM(COALESCE(value,'')) <> '' LIMIT 1").get();
+      try {
+        const out = await ctx.hub.createJoinCode({ branchId, branchName: branch.name, shopName: shop ? String(shop.value).trim() : null });
+        return json({ success: true, code: out.code, expiresAt: out.expiresAt, branchId, branchName: branch.name });
+      } catch (e) { return fail(e.message || 'فشل توليد كود الربط', 502); }
+    },
+  },
+  'branches/join-preview': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.hub || !ctx.hub.previewJoinCode) return fail('خدمة الربط غير مهيأة على هذا الجهاز', 503);
+      const body = (await readBody(request)) || {};
+      if (!String(body.code || '').trim()) return fail('اكتب كود الربط', 400);
+      try {
+        const out = await ctx.hub.previewJoinCode(body.code);
+        return json({
+          success: true,
+          branchId: out.branch_id ?? out.branchId,
+          branchName: out.branch_name ?? out.branchName,
+          shopName: out.shop_name ?? out.shopName,
+          expiresAt: out.expires_at ?? out.expiresAt,
+          localData: ctx.miscOps._deviceDataSummary(),
+        });
+      } catch (e) { return fail(e.message || 'الكود غير صالح أو منتهي', 400); }
+    },
+  },
+  'branches/join-by-code': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.hub || !ctx.hub.redeemJoinCode) return fail('خدمة الربط غير مهيأة على هذا الجهاز', 503);
+      const body = (await readBody(request)) || {};
+      if (!String(body.code || '').trim()) return fail('اكتب كود الربط', 400);
+      const db = ctx.app.db;
+      try {
+        const preview = await ctx.hub.previewJoinCode(body.code);
+        const branchId = Number(preview.branch_id ?? preview.branchId);
+        const me = db.prepare('SELECT branch_id FROM sync_control WHERE id = 1').get();
+        if (me && Number(me.branch_id) === branchId) {
+          return json({ success: true, changed: false, branchId, message: 'الجهاز مربوط بالفرع ده أصلاً' });
+        }
+        const out = await ctx.hub.redeemJoinCode(body.code);
+        const payload = out.payload || {};
+        if (Number(payload.branchId) !== branchId || !payload.syncSecret) {
+          return fail('الكود اتستهلك لكن بياناته غير مكتملة — اطلب كود جديد من جهاز الإدارة', 502);
+        }
+        if (!db.prepare('SELECT id FROM branches WHERE id = ?').get(branchId)) {
+          db.prepare('INSERT INTO branches (id, code, name, is_hq, is_active) VALUES (?, ?, ?, 0, 1)')
+            .run(branchId, 'B' + branchId, payload.branchName || preview.branch_name || ('فرع ' + branchId));
+        }
+        ctx.hub.importRecoverySecret(payload.syncSecret);
+        const applied = ctx.miscOps.setDeviceBranch({ branch_id: branchId }, actorOf(ctx));
+        return json({ ...applied, success: true, branchId });
+      } catch (e) { return fail(e.message || 'فشل ربط الجهاز بالفرع', e.status || 400); }
+    },
+  },
+  // انضمام يدوي (دعم فني): رقم فرع + اسم اختياري، بلا كود.
+  'branches/join': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const body = (await readBody(request)) || {};
+      const branchId = Number(body.branch_id);
+      if (!Number.isInteger(branchId) || branchId < 2) return fail('معرف الفرع غير صحيح', 400);
+      const db = ctx.app.db;
+      try {
+        if (!db.prepare('SELECT id FROM branches WHERE id = ?').get(branchId)) {
+          db.prepare('INSERT INTO branches (id, code, name, is_hq, is_active) VALUES (?, ?, ?, 0, 1)')
+            .run(branchId, 'B' + branchId, String(body.name || '').trim() || ('فرع ' + branchId));
+        }
+        return json(ctx.miscOps.setDeviceBranch({ branch_id: branchId }, actorOf(ctx)));
+      } catch (e) { return fail(e.message || 'فشل ربط الجهاز بالفرع', e.status || 400); }
+    },
+  },
+
   // ⚠️ `users/setup-admin` ليس هنا: مسجَّل في `ROUTES_METHOD` بفعله
   //    (`POST users/setup-admin`). نسخةٌ هنا بنفس الفعل تبقى ميتة —
   //    الموجّه يقرأ `ROUTES_METHOD` أولًا فتفوز بصمت، والقياس يعدّ
@@ -4486,6 +4577,7 @@ const DYNAMIC = [
   // `(\d+)$` فلا يطابق `/movements` أصلًا — نفس النتيجة بلا شرط نصّي.
   { re: /^accessories\/(\d+)$/, method: 'GET', key: 'accessory-detail' },
   { re: /^accessories\/(\d+)$/, method: 'PUT', key: 'accessory-update' },
+  { re: /^accessories\/(\d+)$/, method: 'PATCH', key: 'accessory-update' }, // barcode-generator short_code
   { re: /^accessories\/(\d+)$/, method: 'DELETE', key: 'accessory-delete' },
   { re: /^accessories\/(\d+)\/add-quantity$/, method: 'POST', key: 'accessory-add-quantity' },
   // ── الأجهزة المسروقة وإعداد الباركود — db.js:23655 · 23792 · 23821 · 35223 ──
@@ -4520,7 +4612,9 @@ const DYNAMIC = [
   // (`companyName` ≠ `companyname`)، والتطبيع كان يكتب مفتاحًا لا يقرأه أحد
   // ويرجّع 200 كأنه نجح (db.js:24062).
   { re: /^settings\/([^/]+)(?:\/.*)?$/, method: 'PUT', key: 'settings-update', raw: true },
+  { re: /^invoice-counters\/([a-z_]+)$/, method: 'PUT', key: 'invoice-counter-update', raw: true },
   // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ──────────────
+  { re: /^repair-parts\/(\d+)$/, method: 'GET', key: 'repair-part-detail' },
   { re: /^repair-parts\/(\d+)\/restore$/, method: 'POST', key: 'repair-part-restore' },
   { re: /^repair-parts\/([^/]+)$/, method: 'PUT', key: 'repair-part-update', raw: true },
   { re: /^repair-parts\/([^/]+)$/, method: 'DELETE', key: 'repair-part-delete', raw: true },
@@ -4570,6 +4664,7 @@ const DYNAMIC = [
   //  ✍️ الأفعال على التذكرة: PUT/DELETE + الأجزاء الخاصة (status, payments,
   //     events, total_cost). كلها في `DYNAMIC_ROUTES` أسفل الملف.
   { re: /^repairs\/(\d+)\/status$/, method: 'PUT', key: 'repair-status' },
+  { re: /^repairs\/(\d+)\/warranty$/, method: 'PUT', key: 'repair-warranty' },
   { re: /^repairs\/(\d+)\/payments$/, method: 'POST', key: 'repair-payment-add' },
   { re: /^repairs\/(\d+)\/events$/, method: 'POST', key: 'repair-event-add' },
   { re: /^repairs\/(\d+)\/total_cost$/, method: 'PUT', key: 'repair-total-cost' },
@@ -4881,6 +4976,27 @@ const DYNAMIC_ROUTES = {
   // ── قطع الصيانة بمعرّف — db.js:40300 · 40382 · 40440 ─────────────
 
   // PUT /repair-parts/:id — db.js:40300 · جزئي
+  'repair-part-detail': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.repairParts.detail(ctx.params.id, actorOf(ctx))); },
+  },
+
+  'invoice-counter-update': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.miscOps.invoiceCounterUpdate(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  'repair-warranty': {
+    method: 'PUT',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.repairs.setWarranty(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
   'repair-part-update': {
     method: 'PUT',
     async run(ctx, request) {

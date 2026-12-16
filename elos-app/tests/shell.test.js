@@ -670,5 +670,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١٤ (Violent audit 1-3: POS/مرتجعات/خزنة/مخزون/عملاء/أقساط/ولاء) = 911.
   // + ٤ (Audit-D 9-11: تقارير/متجر/طباعة/مثبت) = 915.
   // + ١ (smoke-baseline: طبقة auth لا تكسر عقد المرجع) = 916.
-  assert.strictEqual(count, 916, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٤ (ربط فرع بكود branches/join*) = 920.
+  assert.strictEqual(count, 920, `عدد الاختبارات تغيّر: ${count}`);
 });

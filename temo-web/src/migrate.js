@@ -37,8 +37,11 @@ const INDEXES = [
   ['accounts', 'uq_accounts_owner_email', 'UNIQUE KEY `uq_accounts_owner_email` (`owner_email`)'],
 ];
 
-// Tables in reverse dependency order, for test resets only.
+// Tables in reverse dependency order, for test resets only. New tables
+// (e.g. branch_join_codes) need no COLUMNS/INDEXES entry: schema.sql's
+// CREATE TABLE IF NOT EXISTS creates them on live databases too.
 const TABLES = [
+  'branch_join_codes',
   'password_reset_requests',
   'hub_branch_health',
   'hub_sync_envelopes',

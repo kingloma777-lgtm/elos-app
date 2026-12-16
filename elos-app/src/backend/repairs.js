@@ -2060,6 +2060,29 @@ class RepairBackend {
     return { ok: true };
   }
 
+  // PUT /repairs/:id/warranty — repairs.js warranty-days edit. Dedicated
+  // route so delivered tickets (terminal for generic update) can be edited.
+  setWarranty(id, p, actor) {
+    const a = this._actor(actor);
+    const ticket = this._ticket(id);
+    if (Number(ticket.branch_id || 1) !== Number(a.branchId || this._branch())
+        && Number(a.branchId || 0) !== 0) {
+      throw new NotFoundError('repairs', 'التذكرة غير موجودة');
+    }
+    if (!p || p.warranty_days === undefined) {
+      throw new ValidationError('repairs', 'warranty_days', 'أيام الضمان غير صحيحة');
+    }
+    const days = warrantyDaysOf(p.warranty_days, 'أيام الضمان غير صحيحة');
+    this._tx(() => {
+      this.conn.prepare("UPDATE repair_tickets SET warranty_days = ?, updated_at = datetime('now','localtime'), updated_by = ? WHERE id = ?")
+        .run(days, a.username, ticket.id);
+      this.conn.prepare("INSERT INTO repair_events (ticket_id, event_type, note, created_by, branch_id) VALUES (?, 'warranty_updated', ?, ?, ?)")
+        .run(ticket.id, days ? `الضمان بقى ${days} يوم` : 'اتلغى ضمان التذكرة', a.username, ticket.branch_id || this._branch());
+    });
+    this._audit('REPAIR_WARRANTY_UPDATED', { ticket_id: Number(ticket.id), warranty_days: days }, a.userId);
+    return { ok: true, warranty_days: days };
+  }
+
   // ═══════════════════════════════════════════════════════════════════
   // DELETE /repairs/:id — db.js:36650 (أدمن فقط)
   // ═══════════════════════════════════════════════════════════════════
