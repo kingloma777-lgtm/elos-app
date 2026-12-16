@@ -966,6 +966,57 @@ function createAuth({ app, gen, clock }) {
     };
   }
 
+  /**
+   * استعادة بكود بريدي (تيمو) — الحسابات القابلة لإعادة التعيين:
+   * مديرون نشطون فقط، بنفس شكل قائمة البائع (`admins`). تُعرض بعد
+   * تحقق بريدي ناجح في main فقط، لا قبل الدخول بلا تحقق.
+   */
+  function resetAdmins() {
+    provision();
+    return conn.prepare(`
+      SELECT u.id, u.username, u.full_name
+      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE COALESCE(u.base_role, r.name) = 'admin' AND u.is_active = 1
+      ORDER BY u.id ASC
+    `).all().map((r) => ({
+      id: Number(r.id),
+      username: r.username,
+      displayName: r.full_name || r.username,
+    }));
+  }
+
+  /**
+   * تطبيق الاستعادة البريدية محليًا: كلمة جديدة لحساب مدير نشط،
+   * فكّ قفل المحاولات، وإلغاء كل جلسات الحساب (من دخل بالكلمة
+   * القديمة يخرج). التحقق من الكود/التوكن مسؤولية main/password-reset
+   * قبل النداء؛ هنا لا يُقبل هدف غير مدير ولا حساب معطّل، والسياسة
+   * (٨+ وحرف ورقم) تُفرض ثانية دفاعًا في العمق. التدقيق بلا بريد/كود.
+   */
+  function resetPasswordByEmail(userId, newPassword) {
+    provision();
+    const pass = String(newPassword == null ? '' : newPassword);
+    if (pass.length < 8 || pass.length > 128 || !/[a-zA-Z]/.test(pass) || !/[0-9]/.test(pass)) {
+      return { ok: false, status: 400, error: 'كلمة المرور: 8 أحرف على الأقل (بحد أقصى 128) وفيها حرف ورقم' };
+    }
+    const target = conn.prepare(`
+      SELECT u.id, u.username, u.is_active, COALESCE(u.base_role, r.name) AS role
+      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE u.id = ?
+    `).get(Number(userId));
+    if (!target || !target.is_active || target.role !== 'admin') {
+      return { ok: false, status: 404, error: 'الحساب ده غير متاح للاستعادة على الجهاز ده.' };
+    }
+    const { hash, salt } = hashPassword(pass);
+    conn.prepare(`
+      UPDATE auth_users
+      SET password_hash = ?, password_salt = ?, failed_attempts = 0, locked_until = NULL
+      WHERE id = ?
+    `).run(hash, salt, Number(target.id));
+    const sessionsKilled = destroyUserSessions(Number(target.id));
+    logAudit('PASSWORD_RESET_EMAIL', { username: target.username, sessionsKilled }, target.id);
+    return { ok: true, username: target.username, sessionsKilled };
+  }
+
   return {
     provision,
     roles, roleByName,
@@ -974,6 +1025,7 @@ function createAuth({ app, gen, clock }) {
     login, createFirstOwner, setupAdmin, deviceBranchId,
     listUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, touchLastLogin,
     listSessions, terminateSessions, auditLog, logAudit, peekReject,
+    resetAdmins, resetPasswordByEmail,
     // للاختبارات
     _hashPassword: hashPassword,
     _verifyPassword: verifyPassword,

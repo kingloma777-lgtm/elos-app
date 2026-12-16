@@ -17,7 +17,9 @@ test('brand-scrub: بلا ضبط دعم تيمو تختفي بيانات الش�
   const out = scrubBrand(SAMPLE, supportConfig({}));
   for (const re of PARENT_PATTERNS) assert.ok(!re.test(out), `بقي نمط أم: ${re}`);
   assert.ok(!/(?<![\w-])ELOS(?![\w-])/.test(out));
-  assert.ok(out.includes('غير متاحة بعد في تيمو'));
+  // الاستعادة البريدية صارت عبر خادم تيمو: النص الأصلي صادق ويبقى.
+  assert.ok(out.includes('هنبعت كود على <b>بريد المحل</b>'));
+  assert.ok(!out.includes('غير متاحة بعد'));
   assert.ok(!out.includes('wa.me/2'));
 });
 test('brand-scrub: بضبط دعم تيمو تظهر بيانات تيمو لا الأم', () => {
