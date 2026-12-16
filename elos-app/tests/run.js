@@ -255,6 +255,7 @@ require('./brand-scrub.test'); // تطهير هوية الشركة الأم
 require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
 require('./mobile-link.test'); // ربط الموبايل وبريد المحل /mobile-link/*
 require('./branch-sync.test'); // مزامنة الفروع branch-sync/* عبر الهب
+require('./branch-join.test'); // ربط فرع بكود branches/join*
 require('./audit-a-deep.test'); // Audit-A deep: مال/مخزون/نماذج
 
 require('./audit-b.test'); // Audit-B: تحقق نظام/نماذج سطح المكتب

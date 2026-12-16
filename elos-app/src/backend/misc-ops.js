@@ -976,6 +976,38 @@ class MiscOpsBackend {
     }
   }
 
+  // PUT /invoice-counters/:type — settings.js save/reset (prefix/padding or
+  // last_number). Branch-scoped like the GET; admin only (settings write).
+  invoiceCounterUpdate(type, payload, actor) {
+    if (!this._isAdmin(actor)) throw this._fail('هذه العملية مخصصة للمديرين فقط', 403);
+    const t = String(type || '').trim().toLowerCase();
+    if (!/^[a-z][a-z0-9_]*$/.test(t)) throw this._fail('نوع العداد غير صحيح', 400);
+    const p = payload || {};
+    const sets = []; const vals = [];
+    if (p.prefix !== undefined) {
+      const prefix = String(p.prefix || '').trim();
+      if (!prefix || prefix.length > 20) throw this._fail('البادئة غير صحيحة', 400);
+      sets.push('prefix = ?'); vals.push(prefix);
+    }
+    if (p.padding !== undefined) {
+      const padding = Number(p.padding);
+      if (!Number.isInteger(padding) || padding < 3 || padding > 10) throw this._fail('عدد الأرقام يجب أن يكون بين 3 و 10', 400);
+      sets.push('padding = ?'); vals.push(padding);
+    }
+    if (p.last_number !== undefined) {
+      const last = Number(p.last_number);
+      if (!Number.isInteger(last) || last < 0) throw this._fail('آخر رقم غير صحيح', 400);
+      sets.push('last_number = ?'); vals.push(last);
+    }
+    if (!sets.length) throw this._fail('لا توجد قيم لحفظها', 400);
+    const branch = this._branch();
+    const row = this.conn.prepare('SELECT * FROM invoice_counters WHERE branch_id = ? AND type = ?').get(branch, t);
+    if (!row) throw this._fail('العداد غير موجود', 404);
+    this.conn.prepare(`UPDATE invoice_counters SET ${sets.join(', ')}, updated_at = datetime('now','localtime') WHERE branch_id = ? AND type = ?`)
+      .run(...vals, branch, t);
+    return { success: true, counter: this.conn.prepare('SELECT * FROM invoice_counters WHERE branch_id = ? AND type = ?').get(branch, t) };
+  }
+
   // ══════════════════════════════════════════════════════════════════
   // POST /repair-track/enable — db.js:23921
   // ══════════════════════════════════════════════════════════════════

@@ -13,6 +13,12 @@
 // x-device-fingerprint, x-install-id, x-hardware, x-app-version) are
 // accepted as aliases everywhere the prefixed ones are.
 //
+// The one unauthenticated exception is branch join codes
+// (POST /join-code/preview and /join-code/redeem, src/join-code.js): the
+// new branch device has no licence yet, so the short human-typed code is
+// the credential — tightly rate-limited per IP, uniform errors, one-time
+// redeem. Issuing a code (POST /join-code) is HQ licence+device auth.
+//
 // Answers are plain JSON, not signed envelopes: a hub answer decides nothing
 // about selling (the signed licence payload does that), and the data itself
 // is client-encrypted ciphertext whose integrity the client checks with the
@@ -20,6 +26,7 @@
 const fs = require('node:fs');
 const express = require('express');
 const hub = require('../hub');
+const joinCode = require('../join-code');
 const ratelimit = require('../ratelimit');
 const { clientIp } = require('./api');
 
@@ -32,8 +39,17 @@ const LIMITS = {
   write: { ip: 30, key: 20 },
   read: { ip: 120, key: 60 },
   heartbeat: { ip: 60, key: 30 },
+  // Issuing a join code invalidates the previous one for that branch, so
+  // it is tighter than a generic write.
+  joinCreate: { ip: 20, key: 10 },
   window: 60,
 };
+
+// Preview/redeem are unauthenticated (the new branch device has no licence
+// yet) and the code is short enough to type, so guessing must be slow:
+// 10 attempts per IP per 10 minutes on each endpoint, counted for unknown
+// and malformed codes too. A legitimate join needs one of each.
+const JOIN_UNAUTH_LIMIT = { limit: 10, windowSeconds: 600 };
 
 function failure(res, err) {
   const status = err.status || 500;
@@ -327,6 +343,80 @@ router.post('/heartbeat', async (req, res) => {
         || header(req, 'x-app-version'),
     }, clientIp(req));
     answer(res, 200, { kind: 'hub.heartbeat', health });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+// Per-IP guard for the unauthenticated join-code endpoints. Same 429 shape
+// as guard() above; bucket names are hashed at rest by ratelimit.js.
+async function joinUnauthGuard(req, res, action) {
+  const hit = await ratelimit.hit(
+    'hub-join-' + action + '-ip:' + clientIp(req),
+    JOIN_UNAUTH_LIMIT.limit,
+    JOIN_UNAUTH_LIMIT.windowSeconds
+  );
+  if (hit.allowed) return true;
+  res.set('Retry-After', String(hit.resetIn));
+  res.status(429).set('Cache-Control', 'no-store').json({
+    kind: 'error',
+    code: 'RATE_LIMITED',
+    message_ar: 'محاولات كتير في وقت قصير. جرّب تاني بعد شوية.',
+    retryable: true,
+    blocked_by: 'ip',
+    retry_after_s: hit.resetIn,
+    server_time: new Date().toISOString(),
+  });
+  return false;
+}
+
+// POST /api/hub/join-code — HQ desktop issues a branch join code.
+// Licence + bound device auth as everywhere on the hub, and the licence's
+// branch must be the HQ branch (is_hq=1) or 403 HQ_ONLY.
+// Body: { code, local_branch_id, branch_name, shop_name,
+// payload_ciphertext } (+ auth fields/headers). Only HMAC-SHA256(code) is
+// stored, never the code; the payload is opaque desktop-encrypted
+// ciphertext. Issuing invalidates prior unused codes for the same
+// account + local_branch_id. 24h expiry.
+router.post('/join-code', async (req, res) => {
+  try {
+    if (!(await guard(req, res, 'joinCreate'))) return;
+    const auth = await authenticate(req);
+    const body = req.body && !Buffer.isBuffer(req.body) ? req.body : {};
+    const result = await joinCode.createJoinCode(auth, body, clientIp(req));
+    answer(res, 201, { kind: 'hub.join_code', ...result });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+// POST /api/hub/join-code/preview — unauthenticated, tight rate limit.
+// Body: { code }. Returns branchId/branchName/shopName/expiresAt (plus
+// snake_case aliases) for a live code WITHOUT consuming it, so the new
+// device can show "you are about to join X" before committing. Unknown,
+// malformed, expired, used and invalidated codes all answer the identical
+// 404 JOIN_CODE_INVALID.
+router.post('/join-code/preview', async (req, res) => {
+  try {
+    if (!(await joinUnauthGuard(req, res, 'preview'))) return;
+    const body = req.body && !Buffer.isBuffer(req.body) ? req.body : {};
+    const result = await joinCode.previewJoinCode(body.code, clientIp(req));
+    answer(res, 200, { kind: 'hub.join_code.preview', ...result });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+// POST /api/hub/join-code/redeem — unauthenticated, tight rate limit.
+// Body: { code }. Atomically consumes the code exactly once and returns
+// payload_ciphertext + the preview metadata. A second redeem, an expired
+// code and an unknown code are the identical 404 JOIN_CODE_INVALID.
+router.post('/join-code/redeem', async (req, res) => {
+  try {
+    if (!(await joinUnauthGuard(req, res, 'redeem'))) return;
+    const body = req.body && !Buffer.isBuffer(req.body) ? req.body : {};
+    const result = await joinCode.redeemJoinCode(body.code, clientIp(req));
+    answer(res, 200, { kind: 'hub.join_code.redeemed', ...result });
   } catch (err) {
     failure(res, err);
   }

@@ -342,6 +342,35 @@ Full contract: `HUB-API.md` (kept with the hub work). Summary:
   envelopes: they decide nothing about selling, and **a hub error is never a
   lock signal** — the offline rule at the top of this file stands.
 
+### Branch join codes (`POST /api/hub/join-code*`)
+
+How a new branch device joins a shop. The HQ desktop generates a short
+human-typed code, encrypts the join payload on the desktop under a
+code-derived key, and registers it; the new device previews, then redeems
+exactly once. The server stores only `HMAC-SHA256(APP_SECRET, code)` —
+never the code — plus the opaque `payload_ciphertext`, which it clears on
+consume/invalidate. Codes expire after 24 hours; issuing a new code
+invalidates prior unused codes for the same account + `local_branch_id`.
+
+- `POST /api/hub/join-code` — licence + bound-device auth, **HQ branch
+  only** (`is_hq=1`, else `403 HQ_ONLY`). Body:
+  `{code, local_branch_id, branch_name, shop_name, payload_ciphertext}`
+  (+ auth headers/fields). `201 {kind:"hub.join_code", branchId,
+  branchName, shopName, expiresAt, expires_in_s:86400, invalidated_count}`
+  (snake_case aliases included). A code already issued by anyone is
+  `409 JOIN_CODE_CONFLICT` — generate a fresh one.
+- `POST /api/hub/join-code/preview` — unauthenticated, 10/IP/10min.
+  Body `{code}` (case/hyphens normalised). `200 {kind:"hub.join_code.preview",
+  branchId, branchName, shopName, expiresAt}` without consuming the code.
+- `POST /api/hub/join-code/redeem` — unauthenticated, 10/IP/10min.
+  Body `{code}`. Atomically consumes the code once:
+  `200 {kind:"hub.join_code.redeemed", payload_ciphertext, branchId,
+  branchName, shopName, expiresAt}`.
+- Preview/redeem failures are uniform: unknown, malformed, expired, used
+  and invalidated codes all answer `404 JOIN_CODE_INVALID` with the same
+  message. Create/preview/redeem (and their failures) are audit-logged
+  without the code or payload.
+
 
 ## Desktop password reset (`/api/password-reset/*`)
 

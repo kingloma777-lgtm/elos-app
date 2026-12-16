@@ -211,6 +211,17 @@ class RepairPartBackend {
     });
   }
 
+  /** GET /repair-parts/:id — single row (item-purchases itemById fallback). */
+  detail(id, actor = {}) {
+    const partId = posInt(id, 'معرف القطعة غير صحيح', 'id');
+    const row = this.conn.prepare('SELECT * FROM repair_parts WHERE id = ?').get(partId);
+    const branch = Number(actor.branchId) || 1;
+    if (!row || (!this._isHq(branch) && Number(row.branch_id || 1) !== branch)) {
+      throw new NotFoundError('repair-parts', `القطعة #${partId}`, 'القطعة غير موجودة');
+    }
+    return row;
+  }
+
   /** PUT /repair-parts/:id — db.js:40300 · جزئي، والاسم إن أُرسل لا يكون فارغًا. */
   update(id, payload = {}, actor = {}) {
     const partId = posInt(id, 'معرف القطعة غير صحيح', 'id');

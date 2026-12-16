@@ -19,6 +19,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { HubClient, HubError } = require('./hub-client');
+const branchJoin = require('./branch-join');
 const syncEngine = require('../sync/engine');
 
 const SECRET_FILE = 'hub-secret.json';
@@ -185,6 +186,56 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
     }
   }
 
+  async function joinFetch(pathName, body, authed) {
+    const ctx = backend();
+    const base = String(ctx.licence.baseUrl || '').replace(/\/+$/, '');
+    if (!base) throw new HubError('validation', 'خدمة الربط غير مهيأة على هذا الجهاز');
+    const headers = { 'Content-Type': 'application/json' };
+    if (authed) {
+      const gate = ctx.licence.client.status();
+      if (!gate.licenceKey) throw new HubError('validation', 'فعّل الترخيص أو ابدأ التجربة قبل توليد كود ربط فرع');
+      headers['x-licence-key'] = gate.licenceKey;
+      headers['x-device-fingerprint'] = ctx.licence.identity().fingerprint;
+    }
+    const doFetch = fetchImpl || fetch;
+    let res;
+    try {
+      res = await doFetch(base + pathName, { method: 'POST', headers, body: JSON.stringify(body) });
+    } catch (e) {
+      throw new HubError('network', 'مش قادر يوصل لخدمة الربط — اتأكد إن النت شغّال وجرّب تاني');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new HubError(data.code || 'hub', data.message_ar || data.error || 'فشلت عملية ربط الفرع');
+    return data;
+  }
+
+  /** توليد كود ربط فرع (جهاز الإدارة): الحمولة مشفرة بالكود نفسه. */
+  async function createJoinCode({ branchId, branchName, shopName }) {
+    const { secret } = loadOrCreateSecret({ dataDir, safeStorage });
+    const code = branchJoin.generateCode();
+    const payload = branchJoin.encryptPayload(code, {
+      v: 1, syncSecret: secret, branchId, branchName, shopName,
+    });
+    const out = await joinFetch('/api/hub/join-code', {
+      code, local_branch_id: branchId, branch_name: branchName,
+      shop_name: shopName, payload_ciphertext: payload,
+    }, true);
+    return { code, expiresAt: out.expires_at || out.expiresAt || null };
+  }
+
+  async function previewJoinCode(code) {
+    return joinFetch('/api/hub/join-code/preview', { code: branchJoin.normalizeCode(code) }, false);
+  }
+
+  /** استهلاك الكود مرة واحدة وفك الحمولة محليًا. */
+  async function redeemJoinCode(code) {
+    const out = await joinFetch('/api/hub/join-code/redeem', { code: branchJoin.normalizeCode(code) }, false);
+    let payload;
+    try { payload = branchJoin.decryptPayload(code, out.payload_ciphertext); }
+    catch (_e) { throw new HubError('validation', 'الكود اتستهلك لكن حمولته ما اتفكتش — اطلب كود جديد من جهاز الإدارة'); }
+    return { ...out, payload };
+  }
+
   async function heartbeat() {
     const ctx = backend();
     try {
@@ -232,6 +283,7 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
   return {
     uploadBackupFile, listBackups, deleteBackup, downloadBackup,
     syncOnce, heartbeat, getStatus, exportRecoverySecret, startTimers,
+    createJoinCode, previewJoinCode, redeemJoinCode,
     importRecoverySecret: (secret) => importSecret({ dataDir, safeStorage, secret }),
   };
 }
