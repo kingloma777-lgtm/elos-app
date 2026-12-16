@@ -13,6 +13,8 @@ const throttle = require('../login-throttle');
 const totp = require('../totp');
 const licences = require('../licence');
 const content = require('../content');
+const passwordReset = require('../password-reset');
+const mailer = require('../mailer');
 
 const router = express.Router();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -1010,6 +1012,8 @@ router.post(
     const shopName = String(req.body.shop_name || '').trim().slice(0, 160);
     const ownerName = String(req.body.owner_name || '').trim().slice(0, 160);
     const whatsapp = domain.normalizeWhatsapp(req.body.whatsapp);
+    const ownerEmailRaw = String(req.body.owner_email || '').trim();
+    const ownerEmail = ownerEmailRaw ? passwordReset.normalizeEmail(ownerEmailRaw) : null;
     const governorate = String(req.body.governorate || '').trim().slice(0, 64) || null;
     const plan = String(req.body.plan || 'trial');
     const branchName = String(req.body.branch_name || 'الفرع الرئيسي').trim().slice(0, 160);
@@ -1020,6 +1024,15 @@ router.post(
         governorates: content.governorates,
         prices: config.prices,
         error: 'اسم المحل، اسم المالك، ورقم واتساب صحيح — كلهم مطلوبين.',
+        form: req.body,
+      });
+    }
+    if (ownerEmailRaw && !ownerEmail) {
+      return res.status(422).render('op/new-account', {
+        page: 'op',
+        governorates: content.governorates,
+        prices: config.prices,
+        error: 'بريد صاحب المحل مش صحيح. سيبه فاضي لو مش معروف.',
         form: req.body,
       });
     }
@@ -1043,11 +1056,23 @@ router.post(
         form: req.body,
       });
     }
+    if (ownerEmail) {
+      const emailOwner = await db.one('SELECT id FROM accounts WHERE owner_email = ?', [ownerEmail]);
+      if (emailOwner) {
+        return res.status(409).render('op/new-account', {
+          page: 'op',
+          governorates: content.governorates,
+          prices: config.prices,
+          error: `البريد ده مسجل بالفعل على حساب #${emailOwner.id}.`,
+          form: req.body,
+        });
+      }
+    }
 
     const created = await db.tx(async (conn) => {
       const [acc] = await conn.query(
-        'INSERT INTO accounts (shop_name, owner_name, whatsapp, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?)',
-        [shopName, ownerName, whatsapp, governorate, plan, 'active', new Date()]
+        'INSERT INTO accounts (shop_name, owner_name, whatsapp, owner_email, governorate, plan, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
+        [shopName, ownerName, whatsapp, ownerEmail, governorate, plan, 'active', new Date()]
       );
       const accountId = acc.insertId;
       const [br] = await conn.query(
@@ -1068,7 +1093,7 @@ router.post(
         actor_id: req.operator.id,
         account_id: accountId,
         action: 'account.created',
-        detail: { shop_name: shopName, whatsapp, plan, branch_id: br.insertId },
+        detail: { shop_name: shopName, whatsapp, owner_email_set: Boolean(ownerEmail), plan, branch_id: br.insertId },
       });
       await audit.record(conn, {
         actor_type: 'operator',
@@ -1703,6 +1728,107 @@ router.post(
       flash: null,
     });
     res.render('op/account', { page: 'op', ...page });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Password-reset requests (src/password-reset.js). The list shows email,
+// time and status only — no code exists in the database to show. Resend and
+// mark-handled are owner actions; support may look.
+// ---------------------------------------------------------------------------
+router.get(
+  '/password-resets',
+  requireOperator,
+  ah(async (req, res) => {
+    const requests = await passwordReset.listRequests(100);
+    res.render('op/password-resets', {
+      page: 'op',
+      requests,
+      pendingCount: await passwordReset.pendingCount(),
+      emailConfigured: mailer.isConfigured(),
+      flash: req.query.flash || null,
+    });
+  })
+);
+
+router.post(
+  '/password-resets/:id(\\d+)/resend',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    const result = await passwordReset.resendRequest(Number(req.params.id), req.operator.id);
+    const flash =
+      result.outcome === 'sent'
+        ? 'اتبعت كود جديد لبريد صاحب المحل.'
+        : result.outcome === 'email_not_configured'
+          ? 'البريد مش مفعّل على السيرفر (SMTP)، فمفيش كود اتبعت. الطلب لسه منتظر.'
+          : result.outcome === 'send_failed'
+            ? 'الإرسال فشل. راجع إعدادات SMTP وجرّب تاني.'
+            : 'الطلب ده مقفول ومش هيتبعت له كود.';
+    res.redirect('/op/password-resets?flash=' + encodeURIComponent(flash));
+  })
+);
+
+router.post(
+  '/password-resets/:id(\\d+)/handled',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res) => {
+    const result = await passwordReset.markHandled(Number(req.params.id), req.operator.id);
+    const flash = result.outcome === 'handled' ? 'اتقفل الطلب واتلغى أي كود مفتوح عليه.' : 'الطلب ده مقفول أصلًا.';
+    res.redirect('/op/password-resets?flash=' + encodeURIComponent(flash));
+  })
+);
+
+// The registered owner email is what a reset code is sent to, so changing it
+// is an owner action with an audit row. Empty clears it (reset then no-ops).
+router.post(
+  '/accounts/:id(\\d+)/owner-email',
+  requireOwner,
+  requireCsrf,
+  ah(async (req, res, next) => {
+    const accountId = Number(req.params.id);
+    const account = await db.one('SELECT id, owner_email FROM accounts WHERE id = ?', [accountId]);
+    if (!account) return next();
+    const raw = String(req.body.owner_email || '').trim();
+    const email = raw ? passwordReset.normalizeEmail(raw) : null;
+    if (raw && !email) {
+      return res.redirect(
+        '/op/accounts/' + accountId + '?flash=' + encodeURIComponent('البريد مش صحيح، فمتحفظش.')
+      );
+    }
+    if (email) {
+      const other = await db.one(
+        'SELECT id FROM accounts WHERE owner_email = ? AND id <> ?',
+        [email, accountId]
+      );
+      if (other) {
+        return res.redirect(
+          '/op/accounts/' + accountId + '?flash=' +
+            encodeURIComponent('البريد ده مسجل على حساب #' + other.id + '، فمتحفظش.')
+        );
+      }
+    }
+    await db.tx(async (conn) => {
+      await conn.query('UPDATE accounts SET owner_email = ? WHERE id = ?', [email, accountId]);
+      // A code sent to the old address must not survive an email change.
+      await conn.query(
+        `UPDATE password_reset_requests SET status = 'superseded', code_hash = NULL
+          WHERE account_id = ? AND status IN ('pending','sent','send_failed')`,
+        [accountId]
+      );
+      await audit.record(conn, {
+        actor_type: 'operator',
+        actor_id: req.operator.id,
+        account_id: accountId,
+        action: 'account.owner_email_changed',
+        detail: { owner_email_set: Boolean(email) },
+      });
+    });
+    res.redirect(
+      '/op/accounts/' + accountId + '?flash=' +
+        encodeURIComponent(email ? 'اتحفظ بريد صاحب المحل.' : 'اتمسح بريد صاحب المحل.')
+    );
   })
 );
 

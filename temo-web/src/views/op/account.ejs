@@ -258,6 +258,7 @@
         <dt>المحل</dt><dd><%= account.shop_name %></dd>
         <dt>المالك</dt><dd><%= account.owner_name %></dd>
         <dt>الواتساب</dt><dd class="mono"><%= account.whatsapp %></dd>
+        <dt>بريد المالك</dt><dd class="mono"><%= account.owner_email || 'مش مسجل' %></dd>
         <dt>الخطة</dt><dd><%= prices.plans[account.plan] ? prices.plans[account.plan].label_ar : account.plan %></dd>
         <dt>الحالة المشتقة</dt><dd><%= helpers.stateLabelAr(account.derived_status) %></dd>
         <dt>أقرب انتهاء</dt><dd><%= account.next_expiry ? helpers.dateOnly(account.next_expiry) : '—' %></dd>
@@ -322,6 +323,18 @@
       <% } %>
 
       <% if (operator.role === 'owner') { %>
+      <hr />
+
+      <form method="post" action="/op/accounts/<%= account.id %>/owner-email">
+        <input type="hidden" name="_csrf" value="<%= csrf %>" />
+        <div class="field">
+          <label for="owner_email">بريد صاحب المحل (لاسترجاع كلمة سر البرنامج)</label>
+          <input id="owner_email" name="owner_email" type="email" maxlength="254" value="<%= account.owner_email || '' %>" placeholder="owner@example.com" />
+          <span class="hint">كود الاسترجاع بيتبعت للبريد ده بس. فاضي = مفيش استرجاع بالبريد للحساب ده.</span>
+        </div>
+        <button class="btn btn-sm mt-1 btn-ghost" type="submit">حفظ البريد</button>
+      </form>
+
       <hr />
 
       <form method="post" action="/op/accounts/<%= account.id %>/convert">

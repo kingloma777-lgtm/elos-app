@@ -128,6 +128,31 @@ const config = {
     bank: env.BANK_DETAILS || '',
   },
   prices,
+  // Outgoing mail (src/mailer.js) — only the password-reset code uses it.
+  // Unset is a supported state, not a boot failure: the reset endpoint then
+  // answers 503 EMAIL_NOT_CONFIGURED honestly and the request waits in the
+  // operator panel instead of pretending a code was sent. `configured` is
+  // derived in src/mailer.js so the rule lives next to the protocol code.
+  smtp: {
+    host: env.SMTP_HOST || '',
+    port: intIn(env.SMTP_PORT, 587, 1, 65535),
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    // "Temo <no-reply@example.com>" or a bare address; defaults to the user.
+    from: env.SMTP_FROM || env.SMTP_USER || '',
+    // Implicit TLS (port 465 style). Default: on for 465, STARTTLS otherwise.
+    secure:
+      env.SMTP_SECURE === '1' || env.SMTP_SECURE === 'true'
+        ? true
+        : env.SMTP_SECURE === '0' || env.SMTP_SECURE === 'false'
+          ? false
+          : intIn(env.SMTP_PORT, 587, 1, 65535) === 465,
+    // Escape hatch for a loopback/plain relay the owner controls. Without it
+    // the mailer refuses to send credentials or a reset code unencrypted to
+    // a non-loopback host. Never set this for a public SMTP provider.
+    allowInsecure: env.SMTP_ALLOW_INSECURE === '1' || env.SMTP_ALLOW_INSECURE === 'true',
+    timeoutMs: intIn(env.SMTP_TIMEOUT_MS, 10000, 1000, 60000),
+  },
   refundWindowDays: prices.refund_window_days,
   graceDays: prices.grace_days,
   // Sync hub + encrypted backups (src/hub.js). The server stores opaque

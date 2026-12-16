@@ -3,6 +3,7 @@
 // all answering inside one request.
 const express = require('express');
 const licences = require('../licence');
+const passwordReset = require('../password-reset');
 const ratelimit = require('../ratelimit');
 const sign = require('../sign');
 const db = require('../db');
@@ -197,6 +198,115 @@ router.get('/releases/latest', async (req, res, next) => {
     res.json(release);
   } catch (err) {
     next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Desktop password reset (src/password-reset.js).
+//
+// Anti-enumeration is the contract: /request answers the identical 202 body
+// for a registered email, an unknown email and a mismatched licence/device,
+// and the identical 503 when mail is not configured / sending failed (a
+// server property, reported honestly, never a faked "sent"). /verify answers
+// the identical 401 for every failure. Rate limits are per IP and per email
+// hash, counted for registered and unregistered addresses alike.
+// ---------------------------------------------------------------------------
+async function resetGuard(req, res, email, { action, ipLimit, emailLimit }) {
+  const ipHit = await ratelimit.hit(
+    'pwreset-' + action + '-ip:' + clientIp(req), ipLimit, 3600
+  );
+  const emailHit = email
+    ? await ratelimit.hit('pwreset-' + action + '-email:' + passwordReset.emailHash(email), emailLimit, 3600)
+    : { allowed: true, resetIn: 0 };
+  if (ipHit.allowed && emailHit.allowed) return true;
+  const retryAfter = Math.max(ipHit.allowed ? 0 : ipHit.resetIn, emailHit.allowed ? 0 : emailHit.resetIn);
+  res.set('Retry-After', String(retryAfter));
+  res.status(429).set('Cache-Control', 'no-store').json({
+    kind: 'error',
+    code: 'RATE_LIMITED',
+    message_ar: 'محاولات كتير في وقت قصير. جرّب تاني بعد شوية.',
+    retryable: true,
+    retry_after: retryAfter,
+    retry_after_s: retryAfter,
+    server_time: new Date().toISOString(),
+  });
+  return false;
+}
+
+router.post('/password-reset/request', async (req, res) => {
+  const body = req.body || {};
+  try {
+    const email = passwordReset.normalizeEmail(body.email);
+    if (!(await resetGuard(req, res, email, { action: 'request', ipLimit: 10, emailLimit: 5 }))) return;
+    if (!email) {
+      return res.status(400).set('Cache-Control', 'no-store').json({
+        kind: 'error',
+        code: 'INVALID_EMAIL',
+        message_ar: 'اكتب بريد إلكتروني صحيح.',
+        retryable: false,
+        server_time: new Date().toISOString(),
+      });
+    }
+    const result = await passwordReset.requestReset({
+      email,
+      licenceKey: body.licence_key || body.key,
+      deviceFingerprint: body.device_fingerprint || body.fingerprint,
+      ip: clientIp(req),
+    });
+    if (result.outcome === 'email_not_configured' || result.outcome === 'send_failed') {
+      const notConfigured = result.outcome === 'email_not_configured';
+      return res.status(503).set('Cache-Control', 'no-store').json({
+        kind: 'error',
+        code: notConfigured ? 'EMAIL_NOT_CONFIGURED' : 'EMAIL_SEND_FAILED',
+        message_ar: 'خدمة البريد مش مفعّلة دلوقتي، فمش هنقدر نبعت كود. طلبك وصلنا وهيظهر للدعم، أو كلّمنا واتساب.',
+        retryable: true,
+        server_time: new Date().toISOString(),
+      });
+    }
+    // Identical for sent / unknown email / mismatched licence or device.
+    return res.status(202).set('Cache-Control', 'no-store').json({
+      kind: 'password_reset_requested',
+      message_ar: 'لو البريد ده مسجل عندنا، هيوصلك كود من ٦ أرقام خلال دقائق. الكود صالح ١٠ دقائق.',
+      expires_in: passwordReset.CODE_TTL_SECONDS,
+      expires_in_s: passwordReset.CODE_TTL_SECONDS,
+      server_time: new Date().toISOString(),
+    });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+router.post('/password-reset/verify', async (req, res) => {
+  const body = req.body || {};
+  try {
+    const email = passwordReset.normalizeEmail(body.email);
+    if (!(await resetGuard(req, res, email, { action: 'verify', ipLimit: 30, emailLimit: 15 }))) return;
+    const result = await passwordReset.verifyReset({
+      email: body.email,
+      code: body.code,
+      ip: clientIp(req),
+    });
+    if (result.outcome !== 'verified') {
+      return res.status(401).set('Cache-Control', 'no-store').json({
+        kind: 'error',
+        code: 'INVALID_CODE',
+        message_ar: 'الكود غلط أو انتهت صلاحيته. اطلب كود جديد وجرّب تاني.',
+        retryable: false,
+        server_time: new Date().toISOString(),
+      });
+    }
+    return res.status(200).set('Cache-Control', 'no-store').json({
+      kind: 'password_reset_verified',
+      message_ar: 'الكود صح. حدّد كلمة سر جديدة دلوقتي.',
+      reset_token: result.resetToken,
+      envelope: result.envelope,
+      expires_at: result.expiresAt.toISOString(),
+      expires_in: passwordReset.TOKEN_TTL_SECONDS,
+      expires_in_s: passwordReset.TOKEN_TTL_SECONDS,
+      server_time: new Date().toISOString(),
+    });
+  } catch (err) {
+    failure(res, err);
   }
 });
 

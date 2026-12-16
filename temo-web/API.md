@@ -337,3 +337,55 @@ Full contract: `HUB-API.md` (kept with the hub work). Summary:
 - Hub answers are plain JSON with the same error shape as above, not signed
   envelopes: they decide nothing about selling, and **a hub error is never a
   lock signal** — the offline rule at the top of this file stands.
+
+
+## Desktop password reset (`/api/password-reset/*`)
+
+The desktop's local owner password never leaves the shop PC. These two
+endpoints prove the person at the till controls the shop owner's registered
+email (`accounts.owner_email`, recorded by the operator in the panel — there
+is no self-service email registration) and return a short-lived signed token
+the desktop verifies offline before allowing a new local password to be set.
+
+### `POST /api/password-reset/request`
+
+Body: `{ "email": "...", "licence_key": "TMO-...", "device_fingerprint": "..." }`
+(`licence_key` / `device_fingerprint` optional; when present they must belong
+to the same account as the email. The shipped desktop sends `{email}` only.)
+
+- `202 {kind:"password_reset_requested", expires_in:600, ...}` — identical
+  whether the email is registered, unknown, or paired with a mismatched
+  licence/device (anti-enumeration). If registered, a 6-digit code is emailed;
+  it is stored only as HMAC-SHA256(APP_SECRET, email+code), valid 10 minutes,
+  and a new request supersedes the previous code.
+- `503 {code:"EMAIL_NOT_CONFIGURED"}` when SMTP env is unset, or
+  `503 {code:"EMAIL_SEND_FAILED"}` when sending failed — identical for
+  registered and unregistered emails, because it describes the server, not
+  the account. No usable code is created; a registered request is parked as
+  `pending`/`send_failed` in the operator panel (`/op/password-resets`),
+  where the operator can resend once mail works or mark it handled. The
+  client must show this honestly and must not claim a code was sent.
+- `400 {code:"INVALID_EMAIL"}` for a malformed address; `429 RATE_LIMITED`
+  with `retry_after` seconds + `Retry-After` header (per IP 10/hour, per
+  email 5/hour, counted for unknown addresses too).
+
+### `POST /api/password-reset/verify`
+
+Body: `{ "email": "...", "code": "123456" }`
+
+- `200 {kind:"password_reset_verified", reset_token, envelope, expires_at,
+  expires_in:600}` — `envelope` is the usual Ed25519 signed envelope whose
+  payload is `{kind:"password_reset", v:1, account_id, licence_id,
+  email_hash, request_id, jti, issued_at, expires_at, server_time}`;
+  `reset_token` is that envelope JSON, base64url. The desktop keeps the token
+  in its main process only, single-use, capped at 10 minutes locally; a
+  future build can also verify the signature offline. The code is burned
+  server-side on success.
+- `401 {code:"INVALID_CODE"}` — identical for unknown email, no live code,
+  expired code, exhausted attempts (5 wrong tries burn the code) and wrong
+  code. `429 RATE_LIMITED` at per-IP 30/hour, per-email 15/hour.
+
+Mail is sent over SMTP from `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` /
+`SMTP_PASS` / `SMTP_FROM` (optional `SMTP_SECURE`, `SMTP_TIMEOUT_MS`,
+`SMTP_ALLOW_INSECURE` for an owner-controlled plain relay only). With those
+unset the feature is honestly unavailable, per the 503 above.
