@@ -22,10 +22,24 @@ const COLUMNS = [
   ['licences', 'device_install_id', 'VARCHAR(64) NULL AFTER device_fingerprint'],
   ['licences', 'device_parts', 'VARCHAR(512) NULL AFTER device_install_id'],
   ['payments', 'plan', 'VARCHAR(32) NULL AFTER branch_id'],
+  // Shop owner's email for the desktop password-reset code. Nullable: most
+  // accounts have none until the operator records it.
+  ['accounts', 'owner_email', 'VARCHAR(254) NULL AFTER whatsapp'],
+];
+
+// Indexes added after their table first shipped, same reasoning as COLUMNS:
+// CREATE TABLE IF NOT EXISTS never adds an index to an existing table.
+// [table, index name, definition]. The owner_email UNIQUE is what makes
+// "the email registered to the account" unambiguous for password reset;
+// both engines allow any number of NULLs under a UNIQUE key, so accounts
+// without an email never collide.
+const INDEXES = [
+  ['accounts', 'uq_accounts_owner_email', 'UNIQUE KEY `uq_accounts_owner_email` (`owner_email`)'],
 ];
 
 // Tables in reverse dependency order, for test resets only.
 const TABLES = [
+  'password_reset_requests',
   'hub_branch_health',
   'hub_sync_envelopes',
   'hub_backups',
@@ -81,6 +95,17 @@ async function ensureColumn(table, column, definition) {
 // sessions.token widened CHAR(43) -> CHAR(64) when token hashing landed.
 // CREATE TABLE IF NOT EXISTS cannot widen an existing column, so check the
 // live length and ALTER only when needed (idempotent, both engines).
+async function ensureIndex(table, index, definition) {
+  const rows = await db.q(
+    `SELECT INDEX_NAME FROM information_schema.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+    [table, index]
+  );
+  if (rows.length > 0) return false;
+  await db.q(`ALTER TABLE \`${table}\` ADD ${definition}`);
+  return true;
+}
+
 async function widenSessionToken() {
   const rows = await db.q(
     `SELECT CHARACTER_MAXIMUM_LENGTH AS len FROM information_schema.COLUMNS
@@ -106,6 +131,9 @@ async function migrate({ quiet = false } = {}) {
   const added = [];
   for (const [table, column, definition] of COLUMNS) {
     if (await ensureColumn(table, column, definition)) added.push(`${table}.${column}`);
+  }
+  for (const [table, index, definition] of INDEXES) {
+    if (await ensureIndex(table, index, definition)) added.push(`${table}.${index}`);
   }
 
   if (!quiet) {

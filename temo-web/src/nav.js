@@ -23,6 +23,7 @@ const op = [
 
   { href: '/op/accounts', label: 'حسابات المحلات', group: 'العملاء', icon: 'users', hint: 'كل المحلات وفروعها وحالة تراخيصها' },
   { href: '/op/leads', label: 'طلبات التجربة', group: 'العملاء', icon: 'phone', hint: 'طلبات التجربة الجديدة من صفحة الموقع' },
+  { href: '/op/password-resets', label: 'استرجاع كلمة السر', group: 'العملاء', icon: 'shield', hint: 'طلبات أكواد استرجاع كلمة سر البرنامج وحالة إرسالها بالبريد' },
 
   { href: '/op/payments', label: 'الدفعات', group: 'المال والتراخيص', icon: 'register', hint: 'مراجعة وتأكيد دفعات التجديد والاشتراك' },
   { href: '/op/licences', label: 'التراخيص', group: 'المال والتراخيص', icon: 'shield', hint: 'التراخيص السارية والتجارب واللي قربت تنتهي' },

@@ -47,6 +47,13 @@ CREATE TABLE IF NOT EXISTS accounts (
   shop_name     VARCHAR(160) NOT NULL,
   owner_name    VARCHAR(160) NOT NULL,
   whatsapp      VARCHAR(24)  NOT NULL,
+  -- Shop owner's email, registered by the operator (or at account creation).
+  -- WhatsApp stays the primary identity; this exists for exactly one thing:
+  -- the desktop password-reset code (src/password-reset.js). NULL until the
+  -- operator records it — a reset for an unregistered email is a no-op that
+  -- looks identical to a real one. Stored normalised (trimmed, lower-case).
+  -- Live DBs get it from migrate.js COLUMNS + INDEXES, not from here.
+  owner_email   VARCHAR(254) NULL,
   governorate   VARCHAR(64)  NULL,
   plan          ENUM('trial','annual','lifetime') NOT NULL DEFAULT 'trial',
   status        ENUM('active','suspended','closed') NOT NULL DEFAULT 'active',
@@ -55,6 +62,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   store_id      VARCHAR(64)  NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_accounts_whatsapp (whatsapp),
+  UNIQUE KEY uq_accounts_owner_email (owner_email),
   KEY ix_accounts_status (status),
   KEY ix_accounts_store (store_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -442,4 +450,42 @@ CREATE TABLE IF NOT EXISTS hub_branch_health (
   CONSTRAINT fk_hub_health_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
   CONSTRAINT fk_hub_health_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
   CONSTRAINT fk_hub_health_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- Desktop password-reset codes (src/password-reset.js).
+--
+-- One row per request. The 6-digit code itself is never stored: code_hash is
+-- HMAC-SHA256(APP_SECRET, email + code), so a database leak yields no usable
+-- code and the hash cannot be replayed against a different account's email.
+-- code_hash is NULL while no code has been issued — that is the honest
+-- "SMTP not configured / send failed" state: the request is parked as
+-- 'pending'/'send_failed' for the operator panel, and verify can never
+-- succeed against it. Issuing (or re-issuing) a code sets the hash, a
+-- 10-minute expiry and resets attempts; a successful verify burns the hash.
+-- The operator panel lists these rows (email, time, status) and may resend
+-- or mark handled — it never sees a code, because none exists to see.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id    INT UNSIGNED NOT NULL,
+  email         VARCHAR(254) NOT NULL,
+  licence_id    INT UNSIGNED NULL,
+  code_hash     CHAR(64)     NULL,
+  status        ENUM('pending','sent','send_failed','verified','exhausted','superseded','cancelled','handled')
+                NOT NULL DEFAULT 'pending',
+  attempts      INT UNSIGNED NOT NULL DEFAULT 0,
+  ip            VARCHAR(64)  NULL,
+  created_at    DATETIME     NOT NULL,
+  sent_at       DATETIME     NULL,
+  expires_at    DATETIME     NULL,
+  verified_at   DATETIME     NULL,
+  handled_by    INT UNSIGNED NULL,
+  handled_at    DATETIME     NULL,
+  PRIMARY KEY (id),
+  KEY ix_pwreset_account (account_id, id),
+  KEY ix_pwreset_status (status, id),
+  KEY ix_pwreset_email (email, id),
+  CONSTRAINT fk_pwreset_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pwreset_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
