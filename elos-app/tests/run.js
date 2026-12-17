@@ -289,3 +289,4 @@ require('./remaining-pages-redesign.test'); // إعادة تصميم صفحات 
 require('./anti-fouc.test'); // منع وميض التصميم القديم FOUC (4)
 require('./demo-seed.test'); // بيانات تجريبية نوفمبر: زرع/ثوابت/رفض حقيقي/تصفير (6)
 require('./demo-seed-ui.test'); // واجهة البيانات التجريبية المملوكة (7)
+require('./rails.test'); // توصيل القضبان: تنقّل محكوم + صفحات كيانات (9)
