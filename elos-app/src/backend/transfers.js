@@ -6,17 +6,23 @@
  *
  * المسارات:
  *   GET  transfer-wallets · transfer-breakdown · transfers-list ·
- *        transfers-daily-report · transfers-closing-preview · transfers-closings ·
+ *        transfers-report · transfers-daily-report ·
+ *        transfers-closing-preview · transfers-closings ·
  *        transfers-closing · transfers-deferred-debtors · wallet-sms-list ·
  *        wallet-transactions
- *   POST transfer-wallet · transfer-wallet-adjust · transfer-create ·
- *        transfer-delete · transfer-wallet-delete · transfers-close-shift ·
- *        transfers-deferred-repay · transfers-deferred-repay-void ·
- *        wallet-sms-resolve
+ *   POST money-transfer · transfer-wallet · transfer-wallet-adjust ·
+ *        transfer-create · transfer-delete · transfer-wallet-delete ·
+ *        transfers-close-shift · transfers-deferred-repay ·
+ *        transfers-deferred-repay-void · wallet-sms-resolve
+ *
+ * `money-transfer` (db.js:27995) ليس alias لـ`transfer-create`:
+ * محافظه محافظ الخزنة (`payment_wallets`) وحركاته في `cash_ledger`
+ * وصفّه `independent = 0`، بينما قسم التحويلات المستقل محافظه
+ * `transfer_wallets` ولا يلمس الدرج.
  */
 
 const { BackendError, CODES } = require('./errors');
-const { moneyDp, roundMoney } = require('./money');
+const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { withTransaction } = require('./tx');
 const { currentBranchId, readSetting } = require('./settings');
 const { posInt, sanitizeNotes } = require('./text');
@@ -418,6 +424,137 @@ class TransfersBackend {
   }
 
   // ══════════════════════════════════════════════════════════════════
+  // POST /money-transfer — db.js:27995 · تحويل أموال على محافظ الخزنة
+  // صف `money_transfers` (`independent = 0`) + خروج/دخول/عمولة في
+  // `cash_ledger`. الآجل لعميل: خروج فقط والعمولة على دين العميل.
+  // فروق مقصودة: مال ضخم مرفوض، وعميل فرع آخر «غير موجود».
+  // ══════════════════════════════════════════════════════════════════
+  moneyTransfer(p = {}) {
+    const db = this.conn;
+    const dp = this._dp();
+    try {
+      const {
+        transfer_type, direction = 'deposit', transfer_amount,
+        commission: commissionOverride, from_wallet_id, to_wallet_id,
+        customer_name, customer_phone, notes, user_id, username,
+        client_id: clientIdParam,
+      } = p || {};
+      const isTransferToClient = !!clientIdParam && clientIdParam !== '';
+      const clientId = isTransferToClient
+        ? posInt(clientIdParam, 'معرف العميل غير صحيح', 'client_id') : null;
+      if (isTransferToClient) {
+        const client = db.prepare(
+          `SELECT id FROM clients WHERE id = ? AND is_active = 1 AND ${this._own('')}`
+        ).get(clientId);
+        if (!client) throw this._fail('العميل غير موجود أو غير نشط', 404);
+      }
+      if (!transfer_type) throw this._fail('نوع التحويل مطلوب');
+      if (!isValidMoney(transfer_amount, { positive: true })) {
+        throw this._fail('مبلغ التحويل يجب أن يكون أكبر من صفر');
+      }
+      const amount = Number(transfer_amount);
+      if (!['deposit', 'withdraw'].includes(direction)) {
+        throw this._fail('اتجاه التحويل غير صحيح');
+      }
+      if (!from_wallet_id) throw this._fail('يجب تحديد المحفظة المصدر');
+      if (!isTransferToClient && (!to_wallet_id
+        || Number(from_wallet_id) === Number(to_wallet_id))) {
+        if (!to_wallet_id) throw this._fail('يجب تحديد المحفظة الوجهة');
+        throw this._fail('لا يمكن التحويل لنفس المحفظة');
+      }
+
+      let commission = commissionOverride;
+      let commissionRate = null;
+      if (commission === undefined || commission === null) {
+        const rate = Number(readSetting(`transferCommissionRate_${transfer_type}`, db) || 10);
+        const calcType = readSetting('transferCommissionType', db) || 'per_1000';
+        commissionRate = rate;
+        if (calcType === 'per_1000') commission = Math.ceil(amount / 1000) * rate;
+        else if (calcType === 'percentage') commission = roundMoney(amount * rate / 100, dp);
+        else commission = rate;
+      } else {
+        commission = Number(commission);
+      }
+      if (!isValidMoney(commission)) {
+        throw this._fail(commission < 0
+          ? 'العمولة لا يمكن أن تكون سالبة' : 'قيمة العمولة غير صحيحة');
+      }
+
+      const fromWallet = db.prepare(
+        `SELECT * FROM payment_wallets WHERE ${this._own('')} AND id = ?`
+      ).get(from_wallet_id);
+      if (!fromWallet) throw this._fail('المحفظة المصدر غير موجودة');
+      let toWallet = null;
+      if (!isTransferToClient && to_wallet_id) {
+        toWallet = db.prepare(
+          `SELECT * FROM payment_wallets WHERE ${this._own('')} AND id = ?`
+        ).get(to_wallet_id);
+        if (!toWallet) throw this._fail('المحفظة الوجهة غير موجودة');
+      }
+
+      const transferId = withTransaction(db, () => {
+        const result = db.prepare(`
+          INSERT INTO money_transfers (
+            transfer_type, direction, transfer_amount, commission, commission_rate,
+            customer_name, customer_phone, from_wallet_id, to_wallet_id,
+            notes, user_id, username, client_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          transfer_type, direction, amount, commission, commissionRate,
+          customer_name || null, customer_phone || null,
+          from_wallet_id, isTransferToClient ? null : to_wallet_id,
+          notes || null, user_id || null, username || null, clientId
+        );
+        const tid = Number(result.lastInsertRowid);
+        const transferLabel = isTransferToClient
+          ? 'تحويل آجل لعميل' : (direction === 'deposit' ? 'إيداع' : 'سحب');
+
+        db.prepare(`
+          INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+          VALUES ('out', ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          amount, `money_transfer_out_${tid}`,
+          isTransferToClient
+            ? `تحويل آجل - ${transfer_type} - ${amount} ج.م`
+            : `تحويل ${transferLabel} - ${transfer_type} - ${amount} ج.م`,
+          fromWallet.type, from_wallet_id, user_id || null, username || null
+        );
+        if (!isTransferToClient && toWallet) {
+          db.prepare(`
+            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+            VALUES ('in', ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            amount, `money_transfer_in_${tid}`,
+            `تحويل ${transferLabel} - ${transfer_type} - ${amount} ج.م`,
+            toWallet.type, to_wallet_id, user_id || null, username || null
+          );
+        }
+        if (commission > 0 && !isTransferToClient) {
+          const cashWallet = db.prepare(
+            `SELECT * FROM payment_wallets WHERE ${this._own('')} AND type = 'cash' AND is_default = 1`
+          ).get();
+          db.prepare(`
+            INSERT INTO cash_ledger (kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+            VALUES ('in', ?, ?, ?, 'cash', ?, ?, ?)
+          `).run(
+            commission, `money_transfer_commission_${tid}`,
+            `عمولة تحويل ${transfer_type} - ${amount} ج.م`,
+            cashWallet ? cashWallet.id : null, user_id || null, username || null
+          );
+        }
+        return tid;
+      });
+
+      return {
+        ok: true, transfer_id: transferId, transfer_amount: amount,
+        commission, direction, transfer_type,
+      };
+    } catch (error) {
+      throw this._wrap(error, 'فشل تسجيل التحويل');
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
   // POST /transfer-delete — db.js:28526 · إلغاء/عكس تحويل مستقل
   // ══════════════════════════════════════════════════════════════════
   remove(p = {}, actor = {}) {
@@ -618,6 +755,29 @@ class TransfersBackend {
       };
     } catch (error) {
       throw this._wrap(error, 'فشل جلب تفاصيل الرقم');
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // GET /transfers-report — db.js:28806 · ملخص يومي/فترة (المستقل فقط)
+  // ══════════════════════════════════════════════════════════════════
+  report(url) {
+    const db = this.conn;
+    try {
+      const from = url.searchParams.get('from');
+      const to = url.searchParams.get('to');
+      let q = `SELECT COUNT(*) count, COALESCE(SUM(transfer_amount),0) total_amount,
+               COALESCE(SUM(commission),0) total_commission,
+               COALESCE(SUM(CASE WHEN direction='deposit' THEN transfer_amount ELSE 0 END),0) deposits,
+               COALESCE(SUM(CASE WHEN direction='withdraw' THEN transfer_amount ELSE 0 END),0) withdraws
+               FROM money_transfers
+               WHERE ${this._scope('', url)} AND independent = 1 AND voided_at IS NULL`;
+      const args = [];
+      if (from) { q += ' AND created_at >= ?'; args.push(from.length <= 10 ? from + ' 00:00:00' : from); }
+      if (to) { q += ' AND created_at <= ?'; args.push(to.length <= 10 ? to + ' 23:59:59' : to); }
+      return { ok: true, ...db.prepare(q).get(...args) };
+    } catch (error) {
+      throw this._wrap(error, 'فشل جلب تقرير التحويلات');
     }
   }
 

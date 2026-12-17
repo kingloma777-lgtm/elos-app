@@ -31,8 +31,9 @@
     <select id="published">
       <option value="">الكل</option><option value="yes">منشور</option><option value="no">غير منشور</option>
     </select>
-    <button id="bulkPublish">نشر المحدد</button>
-    <button id="bulkHide">إخفاء المحدد</button>
+    <label><input type="checkbox" id="selectAll"> تحديد الكل</label>
+    <button id="bulkPublish">اعرض المحدد</button>
+    <button id="bulkHide">اخفي المحدد</button>
   </div>
   <div id="items"></div>
   <div class="row pager">
@@ -49,6 +50,9 @@
     <button data-status="all" class="chip">الكل</button>
   </div>
   <div id="requests"></div>
+  <div class="row pager">
+    <button id="reqPrev">السابق</button><span id="reqPageInfo"></span><button id="reqNext">التالي</button>
+  </div>
 </section>
 
 <section id="tab-settings" hidden>
@@ -56,6 +60,8 @@
     <label>تشغيل المتجر <input type="checkbox" name="enabled"></label>
     <label>اسم اللينك <input name="slug" dir="ltr" placeholder="my-shop"></label>
     <div class="hint" id="slugPreview"></div>
+    <button type="button" id="copySlug">انسخ اللينك</button>
+    <div class="hint" id="logoHint"></div>
     <label>اسم المحل <input name="name"></label>
     <label>اللون <input name="color" type="color"></label>
     <label>واتساب <input name="whatsapp" dir="ltr"></label>
@@ -63,6 +69,12 @@
     <label>فيسبوك <input name="facebook" dir="ltr"></label>
     <label>إنستجرام <input name="instagram" dir="ltr"></label>
     <label>إخفاء الأسعار <input type="checkbox" name="hide_prices"></label>
+    <fieldset><legend>اللي يظهر للزباين</legend>
+      <label>أجهزة جديدة <input type="checkbox" id="show_new" name="show_new"></label>
+      <label>أجهزة مستعملة <input type="checkbox" id="show_used" name="show_used"></label>
+      <label>إكسسوارات <input type="checkbox" id="show_accessories" name="show_accessories"></label>
+      <label>قطع غيار (عرض وتواصل بس، من غير طلب حجز) <input type="checkbox" id="show_parts" name="show_parts"></label>
+    </fieldset>
     <fieldset><legend>الفرع الحالي</legend>
       <label>ظاهر في المتجر <input type="checkbox" name="branch_visible"></label>
       <label>العنوان <input name="branch_address"></label>
@@ -70,7 +82,8 @@
       <label>واتساب الفرع <input name="branch_whatsapp" dir="ltr"></label>
       <label>لينك الخريطة <input name="branch_map_url" dir="ltr"></label>
     </fieldset>
-    <button type="submit" class="primary">حفظ</button>
+    <div class="hint" id="settingsDirty" hidden>فيه تعديلات لسه ما اتحفظتش</div>
+    <button type="submit" class="primary">احفظ بيانات المتجر</button>
     <div id="settingsMsg" class="hint"></div>
   </form>
 </section>

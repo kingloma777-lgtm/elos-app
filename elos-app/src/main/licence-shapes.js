@@ -194,6 +194,55 @@ function addonsOf(gate) {
 }
 
 /**
+ * شكل `GET license/transfer-info` عندهم (db.js:2466): هل الحمولة
+ * الموقَّعة المحفوظة مربوطة بجهاز آخر؟ الحكم من سبب البوابة نفسه
+ * (`device-mismatch` مقاس على بصمة الجهاز الحالي)، والحقول من
+ * الحمولة المتحقَّقة وحدها. بلا حمولة/بلا اختلاف: `hasMismatch:false`
+ * وبقية الحقول null عدا معرّف هذا الجهاز — لا اختراع عميل ولا تاريخ.
+ */
+function transferInfoOf(gate, machineId) {
+  const payload = gate && gate.payload ? gate.payload : null;
+  const mismatch = Boolean(payload && gate.reason === 'device-mismatch');
+  return {
+    hasMismatch: mismatch,
+    machineId: machineId || null,
+    savedMachineId: mismatch ? (payload.device_fingerprint || null) : null,
+    customerName: mismatch
+      ? (payload.customer_name || payload.business_name || null) : null,
+    expiryDate: mismatch
+      ? dateOnly(payload.trial_ends_at || payload.expires_at) : null,
+  };
+}
+
+/**
+ * شكل `GET license/check-user-limit` عندهم (db.js:2948 +
+ * license.js:808): حكم الحدّ من الحمولة الصالحة وحدها، و`currentUsers`
+ * يضيفه الجسر. بلا ترخيص صالح: رفض برسالة `statusOf` نفسها. حمولة
+ * صالحة بلا `max_users` لا يُختلق لها حدّ: مسموح و`remaining:null`
+ * (التجربة حدّها الثابت عندهم 999 كما في `statusOf`).
+ */
+function checkUserLimitOf(gate, currentUsers) {
+  const status = statusOf(gate);
+  if (!status.valid) {
+    return { allowed: false, error: status.error || 'لا يوجد ترخيص مفعل' };
+  }
+  const maxUsers = Number(status.maxUsers);
+  if (!Number.isFinite(maxUsers) || maxUsers <= 0) {
+    return { allowed: true, remaining: null };
+  }
+  const current = Number(currentUsers) || 0;
+  if (current >= maxUsers) {
+    return {
+      allowed: false,
+      error: `وصلت للحد الأقصى من المستخدمين (${maxUsers}) لنوع الترخيص ${status.typeName || ''}`.trim(),
+      maxUsers,
+      currentUsers: current,
+    };
+  }
+  return { allowed: true, remaining: maxUsers - current };
+}
+
+/**
  * فحص رقم واتساب بدء التجربة — نفس قواعد `main/trial-contact.js` +
  * `renderer/js/country.js:validatePhone` (مصر افتراضيًا) ورسائلها حرفًا.
  * الرقم لا يُحفظ ولا يُرسل من هنا؛ الفحص محلي قبل أي نداء خادم.
@@ -251,5 +300,5 @@ function parseTrialPhone(raw) {
 
 module.exports = {
   DAY_MS, daysLeft, PLAN_NAMES, detailOf, messageFor,
-  dateOnly, statusOf, trialStatusOf, addonsOf, parseTrialPhone,
+  dateOnly, statusOf, trialStatusOf, addonsOf, transferInfoOf, checkUserLimitOf, parseTrialPhone,
 };

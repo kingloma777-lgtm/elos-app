@@ -74,7 +74,10 @@ async function fresh(fn) {
       text: async () => (body === null ? '' : JSON.stringify(body)),
       headers: new Map([['x-session-id', sid]]),
     });
-    return { status: res.status, body: await res.json() };
+    const text = await res.text();
+    let parsed = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = { __raw: text }; }
+    return { status: res.status, body: parsed };
   };
 
   try {
@@ -652,7 +655,7 @@ test('t-TRF-7: transfers-daily-report وtransfers-close-shift — اللقطة �
     assert.equal(missing.body.error, 'التقفيلة غير موجودة');
     const badId = await call('transfers-closing?id=abc');
     assert.strictEqual(badId.status, 400);
-    assert.equal(badId.body.error, 'رقم التقفيلة غير صحيح');
+    assert.deepEqual(badId.body, { __raw: 'رقم التقفيلة غير صحيح' }); // posInt نص خام كما الأصل
     const repByClosing = await call('transfers-daily-report?closing_id=1');
     assert.strictEqual(repByClosing.status, 200);
     assert.strictEqual(repByClosing.body.mode, 'closing');
@@ -696,7 +699,7 @@ test('t-TRF-8: transfers-deferred-debtors وrepay وvoid — الدين ينقص
     assert.equal(missClient.body.error, 'العميل غير موجود');
     const badClient = await call('transfers-deferred-debtors?client_id=abc');
     assert.strictEqual(badClient.status, 400);
-    assert.equal(badClient.body.error, 'معرف العميل غير صحيح');
+    assert.deepEqual(badClient.body, { __raw: 'معرف العميل غير صحيح' });
 
     const zero = await call('transfers-deferred-repay', 'POST', { client_id: 1, amount: 0, wallet_id: 3 });
     assert.strictEqual(zero.status, 400);

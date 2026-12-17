@@ -198,9 +198,11 @@ class SafeBackend {
    * نفسها: `409` للتكرار، `400` للرصيد، `400/404` للتحقق — لا استثناءات
    * تُقرأ نجاحًا.
    *
-   * كشف التكرار: نفس النوع ونفس المبلغ في نفس المحفظة خلال ٥ دقائق، **على فرع
-   * الجهاز فقط** — حركة مطابقة في فرع آخر (واردة جدًا) لا تمنع هذا الفرع من
-   * تسجيل حركته الحقيقية.
+   * كشف التكرار: نفس النوع ونفس المبلغ ونفس **نوع** المحفظة خلال ٥ دقائق،
+   * **على فرع الجهاز فقط** — حركة مطابقة في فرع آخر (واردة جدًا) لا تمنع
+   * هذا الفرع من تسجيل حركته الحقيقية. النوع لا المعرّف: رجل تقفيل
+   * يومية الصيانة تحمل wallet_id مختلفًا عن محفظة الإيداع اليدوي،
+   * فحارس بالمعرّف كان يفوّت التكرار الذي يمسكه الأصل.
    */
   transactionAdd(payload = {}, actor = {}) {
     const p = payload || {};
@@ -238,10 +240,10 @@ class SafeBackend {
         const duplicate = this.conn.prepare(`
           SELECT id, created_at FROM safe_transactions
           WHERE type = ? AND amount = ? AND deleted_at IS NULL AND ${this._own('')}
-            AND (wallet_id = ? OR (wallet_id IS NULL AND wallet_type = ?))
+            AND wallet_type = ?
             AND created_at >= datetime('now', 'localtime', '-5 minutes')
           LIMIT 1
-        `).get(type, amount, wallet.id, wallet.type);
+        `).get(type, amount, wallet.type);
         if (duplicate) {
           throw new ConflictError(
             'safe',
@@ -402,10 +404,10 @@ class SafeBackend {
           SELECT id, created_at FROM safe_transactions
           WHERE type = 'withdrawal' AND sub_type = 'internal_transfer' AND amount = ? AND deleted_at IS NULL
             AND ${this._own('')}
-            AND (wallet_id = ? OR (wallet_id IS NULL AND wallet_type = ?))
+            AND wallet_type = ?
             AND created_at >= datetime('now','localtime','-5 minutes')
           LIMIT 1
-        `).get(amount, fromW.id, fromW.type);
+        `).get(amount, fromW.type);
         if (dup) {
           throw new ConflictError(
             'safe',

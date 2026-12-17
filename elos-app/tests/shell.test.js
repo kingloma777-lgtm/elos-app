@@ -240,7 +240,7 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
   const STORE_HTTPS = new Set([
     "src/backend/store.js — if (s.length > 300 || !/^https:\\/\\/[^\\s<>\x22']+$/i.test(s)) throw new StoreError(`${label} لازم يبدأ بـ https://`);",
     'src/backend/store-requests.js — return slug && /^[a-z0-9-]{3,32}$/.test(slug) ? `https://${slug}.${STORE_DOMAIN}/r/` : null;',
-    'src/main/main.js — await shell.openExternal(`https://wa.me/${phone}`);',
+    'src/main/main.js — await shell.openExternal(`https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : \'\'}`);',
     // Audit-C: ثلاثة أسطر لاحقة بنفس القاعدة الضيقة — xmlns أيقونة SVG
     // (معرّف لا طلب شبكة، كالمكتبة المورّدة أعلاه)، وبناء رابط واتساب
     // الدعم في brand-scrub (يُفتح بفعل المستخدم، والرقم من إعداد البيئة
@@ -696,5 +696,8 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ١١ (exec-lan: مضيف+عميلان/جسر IPC ٧ + مصفوفة dynamic ٤) = 1067.
   // + ١٣ (بيانات تجريبية نوفمبر: باك إند ٦ + واجهة ٧) = 1080.
   // طبقات إعادة التصميم والقضبان أُرجعت بطلب المستخدم إلى ما قبل PR #79.
-  assert.strictEqual(count, 1080, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٨ (Track A) + ١٢ (مخزون/مشتريات) + ١٠ (pos-parity)
+  // + ٢٥ (يتامى وُصلت: repairs-write ٩ + section01-drawer ٣ + sync-inbox ١٣)
+  // + ١٧ (مطابقة صيانة/مالية parity-repairs-finance) = 1152.
+  assert.strictEqual(count, 1152, `عدد الاختبارات تغيّر: ${count}`);
 });

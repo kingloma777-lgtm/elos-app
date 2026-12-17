@@ -68,7 +68,10 @@ async function fresh(fn) {
       text: async () => (body === null ? '' : JSON.stringify(body)),
       headers: new Map(as ? [['x-session-id', as]] : []),
     });
-    return { status: res.status, body: await res.json() };
+    const text = await res.text();
+    let parsed = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = { __raw: text }; }
+    return { status: res.status, body: parsed };
   };
 
   try {

@@ -1300,6 +1300,84 @@ class ShiftCloseBackend {
     }
 
   }
+
+  // ══════════════════════════════════════════════════════════════════
+  // شفت المستخدم — db.js:19670-19760 (4.3.1)
+  // لا تناديها شاشة الريندرر (عميل موبايل/LAN)، وغيابها كان 501.
+  // العزل: فرع الجهاز وحده — الأصل يقرأ الشفت المفتوح بلا فحص فرع
+  // في current/ledger، وذاك تسريب لا يُنسخ (PARTIAL-security مقصود).
+  // ══════════════════════════════════════════════════════════════════
+
+  _userShiftSession(session) {
+    const userId = Number(session && session.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      throw new ShiftCloseError('غير مصرح', 401);
+    }
+    return { userId, username: String((session && session.username) || 'system') };
+  }
+
+  _openUserShift(userId) {
+    return this.conn.prepare(
+      `SELECT * FROM user_shifts WHERE branch_id = ? AND user_id = ? AND status = 'open'`,
+    ).get(currentBranchId(this.conn), userId) || null;
+  }
+
+  /** POST /user-shift/open — db.js:19670 · شفت مفتوح واحد لكل فرع. */
+  openUserShift(p = {}, session = null) {
+    const { userId, username } = this._userShiftSession(session);
+    const raw = p && p.opening_balance !== undefined && p.opening_balance !== null
+      ? Number(p.opening_balance) : 0;
+    if (!Number.isFinite(raw) || raw < 0 || raw > 1000000000) {
+      throw new ShiftCloseError('رصيد افتتاحي غير صحيح', 400);
+    }
+    if (this._openUserShift(userId)) {
+      throw new ShiftCloseError('لديك شفت مفتوح بالفعل. يجب إغلاقه أولاً', 400);
+    }
+    const info = this.conn.prepare(`
+      INSERT INTO user_shifts (user_id, username, opening_balance, status, branch_id)
+      VALUES (?, ?, ?, 'open', ?)
+    `).run(userId, username, raw, currentBranchId(this.conn));
+    return {
+      ok: true,
+      shift_id: Number(info.lastInsertRowid),
+      message: `تم فتح الشفت بنجاح برصيد افتتاحي ${raw} ج.م`,
+    };
+  }
+
+  /** GET /user-shift/current — db.js:19706 · الشفت + ملخص دفتر الدرج. */
+  currentUserShift(session = null) {
+    const { userId } = this._userShiftSession(session);
+    const shift = this._openUserShift(userId);
+    if (!shift) return { shift: null, has_open_shift: false };
+    const summary = this.conn.prepare(`
+      SELECT
+        COUNT(CASE WHEN kind = 'in' AND ref = 'sale' THEN 1 END) AS sales_count,
+        COALESCE(SUM(CASE WHEN kind = 'in' AND ref = 'sale' AND wallet_type = 'cash' THEN amount ELSE 0 END), 0) AS sales_cash,
+        COALESCE(SUM(CASE WHEN kind = 'in' AND ref = 'sale' AND wallet_type = 'mobile_wallet' THEN amount ELSE 0 END), 0) AS sales_mobile,
+        COALESCE(SUM(CASE WHEN kind = 'in' AND ref = 'sale' AND wallet_type = 'bank' THEN amount ELSE 0 END), 0) AS sales_bank,
+        COALESCE(SUM(CASE WHEN kind = 'in' AND ref = 'sale' THEN amount ELSE 0 END), 0) AS sales_total,
+        COUNT(CASE WHEN kind = 'in' AND ref = 'deposit' THEN 1 END) AS deposits_count,
+        COALESCE(SUM(CASE WHEN kind = 'in' AND ref = 'deposit' THEN amount ELSE 0 END), 0) AS deposits_total,
+        COUNT(CASE WHEN kind = 'out' AND ref = 'withdraw' THEN 1 END) AS withdraws_count,
+        COALESCE(SUM(CASE WHEN kind = 'out' AND ref = 'withdraw' THEN amount ELSE 0 END), 0) AS withdraws_total
+      FROM cash_ledger
+      WHERE branch_id = ? AND user_id = ? AND shift_id = ?
+    `).get(currentBranchId(this.conn), userId, shift.id);
+    return { shift, has_open_shift: true, summary };
+  }
+
+  /** GET /user-shift/ledger — db.js:19742 · حركات درج الشفت المفتوح. */
+  userShiftLedger(session = null) {
+    const { userId } = this._userShiftSession(session);
+    const shift = this._openUserShift(userId);
+    if (!shift) return { ledger: [], shift_id: null };
+    const ledger = this.conn.prepare(`
+      SELECT * FROM cash_ledger
+      WHERE branch_id = ? AND user_id = ? AND shift_id = ?
+      ORDER BY created_at DESC
+    `).all(currentBranchId(this.conn), userId, shift.id);
+    return { ledger, shift_id: shift.id };
+  }
 }
 
 module.exports = { ShiftCloseBackend, ShiftCloseError, beginBatch, endBatch, settleBatch, BATCH_KEY, BLOCK_MESSAGE };

@@ -2,19 +2,19 @@
 
 مُولَّد بـ`node tools/route-reconcile.js --write` — لا يُحرَّر باليد.
 المصدر: كنس `src/renderer` بنفس كواشف t74 الثلاثة (نصّ `elos-db://`،
-دالة مساعدة `api(...)`، وعنوان الحلقة المحلية `${base}/route`)،
+دالة مساعدة `api(...)`/`ownerPost(...)`، وعنوان الحلقة المحلية `${base}/route`)،
 مع `artifacts/phase14/stub-report.json` لعدد نداءات الإقلاع.
 
 ## المحصلة
 
 | البند | العدد |
 |---|---|
-| مسارات تناديها الشجرة | **392** |
-| نسجّلها | **373** |
+| مسارات تناديها الشجرة | **396** |
+| نسجّلها | **377** |
 | لا نسجّلها | **19** |
 | — لم تُنفَّذ بعد | 0 |
-| — محجوبة على خدمة خارجية | 10 |
-| — ليست مسارًا أصلًا (طباعة/تصدير) | 9 |
+| — محجوبة على خدمة خارجية | 7 |
+| — ليست مسارًا أصلًا (طباعة/تصدير) | 12 |
 | مسارات الإقلاع على elos-db | 49 |
 | منها مسجَّل | 49 |
 | منها بديل (غير مسجَّل) | 0 |
@@ -80,11 +80,11 @@
 
 | المسار | أول ملف يناديه | السبب |
 |---|---|---|
-| `api/network/configure` | network-discovery.js | blocked on an external service — network |
+| `auth/owner-reset/apply` | js/login-screen.js | not a route — not a route — implemented via owned-ui IPC override (resetBridge), not elos-db |
+| `auth/owner-reset/request` | js/login-screen.js | not a route — not a route — implemented via owned-ui IPC override (resetBridge), not elos-db |
+| `auth/owner-reset/verify` | js/login-screen.js | not a route — not a route — implemented via owned-ui IPC override (resetBridge), not elos-db |
 | `cloud-backup/status` | settings-2.js | blocked on an external service — cloud backup |
 | `cloud-backup/upload-now` | settings-2.js | blocked on an external service — cloud backup |
-| `license/transfer` | transfer.html | blocked on an external service — licensing |
-| `license/transfer-info` | transfer.html | blocked on an external service — licensing |
 | `maintenance` | reports-people.js | not a route — not a route — probe for an endpoint their own server does not implement |
 | `repair` | reports-people.js | not a route — not a route — fragment of `repair_tickets` (their probe list, no handler) |
 | `repairTickets` | reports-people.js | not a route — not a route — probe for an endpoint their own server does not implement |
@@ -111,6 +111,7 @@
 | `accessory-sale` | pos.js |
 | `account-adjustment-add` | clients.html |
 | `account-adjustment-delete` | clients.html |
+| `api/network/configure` | network-discovery.js |
 | `api/network/connected-clients` | settings.js |
 | `api/network/discover` | js/license-screen.js |
 | `api/network/local-ips` | network-discovery.js |
@@ -120,6 +121,7 @@
 | `archive-device` | inventory.js |
 | `assets-add` | warehouse-assets.html |
 | `auth/logout` | spa/app.js |
+| `auth/owner-login` | js/login-screen.js |
 | `auth/verify-admin` | pos.js |
 | `backup-history` | settings.js |
 | `bank-accounts` | safe.js |
@@ -269,6 +271,8 @@
 | `license/machine-id` | js/license-screen.js |
 | `license/start-trial` | js/license-screen.js |
 | `license/status` | js/license-screen.js |
+| `license/transfer` | transfer.html |
+| `license/transfer-info` | transfer.html |
 | `license/trial-status` | js/license-screen.js |
 | `loans-outstanding` | safe.js |
 | `loyalty-adjust` | clients.html |

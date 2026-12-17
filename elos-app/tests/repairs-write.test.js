@@ -11,7 +11,7 @@
  *   · التسليم يستهلك القطع المحجوزة (خصم ذرّي) ويكتب فاتورة `REP-` وعمولة الفني.
  *   · الإلغاء يفك الحجز ويعكس النقاط، والاسترداد لا يتجاوز المحصّل.
  *   · تقفيل اليومية يرحّل تحصيلات كل محفظة إلى `safe_transactions`.
- *   · التمويل والمصروف والعمولة والسداد تُقيَّد بمرجع `repair_shift`.
+ *   · المصروف والعمولة بمرجع `repair_shift`، وسداد المورد بمرجع `supplier_payment` (كما الأصل).
  */
 
 const test = require('node:test');
@@ -257,7 +257,7 @@ test('تقفيل اليومية: ترحيل كل محفظة + استرداد ا�
     // إعادة الفتح تعكس الحركات وتعلّم التقفيلة.
     const open = await call('repairs/open-day', 'POST', { date: r.body.date, closing_id: r.body.closing_id });
     assert.equal(open.status, 200);
-    const rev = d.prepare("SELECT type, amount FROM safe_transactions WHERE reference_type = 'repair_day_reopen' AND reference_id = ? ORDER BY id")
+    const rev = d.prepare("SELECT type, amount FROM safe_transactions WHERE category = 'repair_day_reopen' AND reference_type = 'repair_day_closing' AND reference_id = ? ORDER BY id")
       .all(r.body.closing_id);
     assert.deepEqual(rev, [
       { type: 'withdrawal', amount: 100 },
@@ -292,7 +292,7 @@ test('يومية الصيانة: مصروف وسداد مورد وعمولة ت�
     const after = await call('repairs/shift-cash');
     assert.equal(after.body.drawer_cash, 300);
 
-    const rows = d.prepare("SELECT sub_type, amount FROM safe_transactions WHERE reference_type = 'repair_shift' ORDER BY id").all();
+    const rows = d.prepare("SELECT sub_type, amount FROM safe_transactions WHERE reference_type IN ('repair_shift', 'supplier_payment') ORDER BY id").all();
     assert.deepEqual(rows.map((x) => x.sub_type), ['repair_shift_expense', 'repair_shift_supplier_payment', 'repair_tech_commission']);
     assert.equal(d.prepare('SELECT balance FROM suppliers WHERE id = 1').get().balance, 400);
     assert.equal(d.prepare("SELECT status FROM technician_commissions WHERE entry_type = 'commission' LIMIT 1").get().status, 'paid');

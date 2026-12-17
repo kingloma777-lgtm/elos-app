@@ -307,7 +307,7 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
       // ③ المسار في دالة مساعدة: `api('branches/current')`، `apiFn('held-settings')`،
       //    `req('branches/current')`. هذه الدوال تفتح `elos-db://` + المسار،
       //    فالمستهلك موجود والنداء غير مكتوب بـ`fetch` مباشرةً.
-      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|post|_clientAction)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
+      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|post|_clientAction|ownerPost)\(\s*['"`]\/?([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
         dbPaths.add(m[1]);
       }
 
@@ -388,12 +388,18 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
     ['employee-deductions-apply', 'db.js:22469 · لا نداء في elos-full/renderer (تحقّق بـgrep على الشجرة كلها: لا يظهر إلا في db.js) — الحجز يقع داخل `employee-salary-add` نفسها؛ بقي المسار في العقد فبقاؤه منفَّذًا شرط تكافؤ'],
     ['cash-drawer-balance', 'db.js:31621 · لا نداء في elos-full/renderer (تحقّق بـgrep: لا يظهر إلا في db.js:31622 وdb/middleware.js:345) — رصيد الدرج يقرأه عميل خارجي؛ نُفِّذ لوفاء العقد ولأنه شقيق التحويل للدرج (`safe-to-drawer-transfer`) الذي يكتب فيه'],
     ['partner-draws', 'db.js:16447 · لا نداء في elos-full/renderer (تحقّق بـgrep: الوحيد المستدعى هو `partner-draws-due` في partners.html:1427؛ المسار نفسه لا يظهر في الشجرة) — قائمة كل المسحوبات؛ الشاشة تقرأ المستحقّة فقط، والقائمة للموبايل/عميل خارجي؛ نُفِّذت لوفاء العقد'],
+    ['attendance-sessions', 'db.js:21991 · لا نداء في أي ريندرر (4.3.1 ولا عندنا) — فترات حضور لعميل موبايل/LAN؛ نُفِّذت لوفاء العقد بعد أن كانت 501'],
+    ['attendance-session-add', 'db.js:22006 · لا نداء في أي ريندرر — إضافة فترة حضور لعميل موبايل/LAN؛ نُفِّذت لوفاء العقد'],
+    ['user-shift/open', 'db.js:19670 · لا نداء في أي ريندرر — فتح شفت مستخدم لعميل موبايل/LAN؛ نُفِّذ لوفاء العقد بعد أن كان 501'],
+    ['user-shift/current', 'db.js:19706 · لا نداء في أي ريندرر — الشفت المفتوح وملخصه لعميل موبايل/LAN؛ نُفِّذ لوفاء العقد'],
+    ['user-shift/ledger', 'db.js:19742 · لا نداء في أي ريندرر — دفتر درج الشفت لعميل موبايل/LAN؛ نُفِّذ لوفاء العقد'],
     ['repairs/summary', 'db.js:34134 · لا نداء في elos-full/renderer (تحقّق بـgrep على الشجرة كلها) — ملخّص لوحة الصيانة لعميل خارجي؛ نُفِّذ لوفاء العقد'],
     ['repairs/invoice-number', 'db.js:37494 · لا نداء في elos-full/renderer (تحقّق بـgrep على الشجرة كلها) — رقم الفاتورة التالي يطلبه عميل/شاشة طباعة خارجية؛ نُفِّذ لوفاء العقد'],
     ['repairs/shift/preview', 'db.js:37788 · لا نداء في elos-full/renderer (تحقّق بـgrep: الشجرة تنادي `shift-cash` و`shift-details` فقط) — معاينة الشفت قبل التقفيل لعميل خارجي؛ نُفِّذ لوفاء العقد'],
     ['repairs/shift/closings', 'db.js:37921 · لا نداء في elos-full/renderer (تحقّق بـgrep على الشجرة كلها) — أرشيف تقفيلات الشفت لعميل خارجي؛ نُفِّذ لوفاء العقد'],
     ['held-purchases', 'db/held-purchases.js:598 · لا نداء في elos-full/renderer (grep: ثلاثة نداءات قوالب فقط لـ/context و/pay و/cancel) — إنشاء طلب الشراء من الموبايل (createPurchase mobile) والقائمة لعميل خارجي؛ شاشة المعلّقات تقرأ `held-invoices?kind=purchase`'],
     ['held-purchases/detail', 'db/held-purchases.js:604 · لا نداء في elos-full/renderer — تفاصيل طلب الشراء لعميل الموبايل/الخارجي؛ الشاشة تفتحه عبر `held-invoices/:id`؛ المسار في ROUTES مفتاحه held-purchases/detail لأن DYNAMIC يطابقه بـregex'],
+    ['transfers-report', 'db.js:28806 · لا نداء في elos-full/renderer (grep: الشاشة تقرأ `transfers-daily-report` حتى في تبويب المدة) — ملخص التحويلات المستقلة لعميل تقارير خارجي؛ نُفِّذ لوفاء عقد 4.3.1'],
     // مسارات مملوكة (exec-*) بلا شاشة مورّد تناديها — مستهلكها واجهة
     // مملوكة/عميل خارجي/فعل مدير صريح، وكلها مختبرة ومحروسة صلاحيةً:
     ['storefront/item', 'exec-store-devices · تفاصيل صنف لواجهة متجر العميل العامة؛ معاينة S5 تقرأ catalog ولا تفتح item بعد'],
@@ -402,6 +408,15 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
     ['update/install', 'exec-licence-updater · فعل مدير صريح (HOST_ONLY) — لا تثبيت صامتًا أبدًا'],
     ['wa-queue/enqueue', 'exec-store-devices · إدراج واتساب بصلاحية مبيعات؛ في قائمة store:api المملوكة ولا شاشة مورّد تناديه'],
     ['wa-queue/status', 'exec-store-devices · حالة طابور واتساب بصلاحية مبيعات؛ في قائمة store:api المملوكة ولا شاشة مورّد تناديه'],
+    // Track A: مسارات أصل بلا مستهلك في الشجرة عندهم أيضًا — عميل
+    // خارجي/جهاز LAN/أداة إعداد، وكلها مختبرة في parity-auth-settings-branches:
+    ['setup/status', 'db.js:23080 · لا نداء في renderer — حالة إعداد لعميل خارجي'],
+    ['setup/create-admin', 'db.js:23089 · لا نداء في renderer — أول مدير لعميل خارجي، حارسه عدد المستخدمين'],
+    ['license/check-user-limit', 'db.js:2948 · لا نداء في renderer — حدّ مستخدمين لعميل خارجي'],
+    ['api/lock/acquire', 'db.js:3611 · لا نداء في renderer — تنسيق أقفال بين أجهزة LAN'],
+    ['api/lock/release', 'db.js:3639 · لا نداء في renderer — تنسيق أقفال بين أجهزة LAN'],
+    ['api/lock/check', 'db.js:3663 · لا نداء في renderer — تنسيق أقفال بين أجهزة LAN'],
+    ['api/lock/list', 'db.js:3681 · لا نداء في renderer — قائمة أقفال للمدير/عميل خارجي'],
   ]);
   // مسارات 4.3.1 بلا مستهلك في الشجرة الحالية — الشاشة نفسها إضافة 4.3.1.
   //
@@ -412,7 +427,7 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   // يعني تكافؤًا ناقصًا، وإبقاؤها بلا تصريح كان يعني كودًا لا يمرّ من
   // هذه البوابة — فتُعلَن هنا بأسمائها، وأي مسار جديد بلا مستهلك يفشل.
   const VIA_431_UI = new Map([
-    ['client-returnable-items', '4.3.1 POS bulk-return غير موجود في شجرة 4.2.0 — مستهلك S5'],
+    ['client-returnable-items', '4.3.1 POS bulk-return — مستهلكه overlay مملوك src/owned-ui/pos-parity عبر storeBridge/IPC لا fetch حرفي'],
   ]);
   const uncalled = [...known].filter((r) => {
     if (dbFetches.has(r) || dbPaths.has(r)) return false;

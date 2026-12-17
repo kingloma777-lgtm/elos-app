@@ -17,7 +17,7 @@ node tools/scan-surface.js
 | البند | العدد |
 |---|---|
 | دوال مختلفة (global.method) | **36** |
-| نداءات كلية | **74** |
+| نداءات كلية | **75** |
 | ملفات تنادي | **18** |
 | أسطح كائنات مُعرَّضة | 5 من 8 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge`, `resetBridge` — الأخيران لواجهتنا المملوكة (S5 واستعادة بريدية)) |
 
@@ -59,7 +59,7 @@ node tools/scan-surface.js
 | printBridge | exportPdf | `{ html: string, fileName: string }` | `Promise<{canceled?, success?, path?}>` | src/renderer/repairs.js:14094 | 1 |
 | printBridge | onPrintError | `cb({error})` | void — اشتراك على `print:error` | src/renderer/pos.js:9887 | 1 |
 | storeBridge | api | `(path, opts)` | `Promise<object>` (`invoke('store:api', …)`) | src/owned-ui/store/badge.js:25 | 2 |
-| storeBridge | openWhatsApp | `phone: string` | `Promise<object>` (`invoke('store:open-whatsapp', phone)`) | src/owned-ui/store/store.js:170 | 1 |
+| storeBridge | openWhatsApp | `(phone, text?)` | `Promise<object>` (`invoke('store:open-whatsapp', …)`) | src/owned-ui/pos-parity/pos-parity.js:378 | 2 |
 | storeBridge | onRequestsChanged | `cb({reason,count,pending,id})` | void — اشتراك على `store-requests:changed` | src/owned-ui/store/badge.js:113 | 1 |
 | resetBridge | request | `email: string` | `Promise<object>` (`invoke('password-reset:request', …)`) | src/owned-ui/reset/reset.js:46 | 1 |
 | resetBridge | verify | `(email, code)` | `Promise<object>` (`invoke('password-reset:verify', …)`) | src/owned-ui/reset/reset.js:67 | 1 |

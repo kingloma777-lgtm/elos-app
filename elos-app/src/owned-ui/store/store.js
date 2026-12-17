@@ -49,6 +49,7 @@ const LINK_REASONS = {
   failed: 'الربط الخارجي فشل — الإعدادات اتحفظت محليًا، جرّب تاني بعدين.',
 };
 function showLink(link) {
+  lastLink = link || lastLink;
   const b = $('#linkBanner');
   if (!link || link.linked) { b.hidden = true; return; }
   b.textContent = LINK_REASONS[link.reason] || 'المتجر العام لسه مش مربوط — الإعدادات محفوظة محليًا.';
@@ -57,6 +58,7 @@ function showLink(link) {
 
 // ── المنتجات ──
 let page = 1; let total = 0; const PAGE_SIZE = 50;
+let itemsByKey = {};
 async function loadSummary() {
   const s = await api('store/summary');
   const t = s.total || {};
@@ -71,6 +73,9 @@ async function loadItems() {
   });
   const data = await api('store/items?' + q);
   total = data.total || 0;
+  itemsByKey = {};
+  for (const it of data.items || []) itemsByKey[it.kind + '|' + it.key] = it;
+  const all = $('#selectAll'); if (all) all.checked = false;
   $('#pageInfo').textContent = `صفحة ${page} — ${total} منتج`;
   $('#items').innerHTML = (data.items || []).map((it) => `
     <div class="item">
@@ -78,12 +83,12 @@ async function loadItems() {
       <div class="grow"><b>${esc(it.title)}</b>
         <div class="muted">${esc([it.storage, it.ram, it.condition, (it.colors || []).join('، ')].filter(Boolean).join(' · '))}
         · الكمية ${esc(it.quantity)} · صور ${esc(it.photo_count)}</div></div>
-      <span class="price">${money(it.price)}</span>
+      <span class="price" title="سعر البيع">${money(it.base_price != null ? it.base_price : it.price)}</span>
       <input type="number" min="0" class="store-price" placeholder="سعر المتجر" value="${it.store_price == null ? '' : esc(it.store_price)}"
         data-kind="${esc(it.kind)}" data-key="${esc(it.key)}">
       <label><input type="checkbox" class="pub" ${it.published ? 'checked' : ''}
         data-kind="${esc(it.kind)}" data-key="${esc(it.key)}"> منشور</label>
-      <button class="photos" data-kind="${esc(it.kind)}" data-key="${esc(it.key)}">الصور</button>
+      <button class="photos" data-kind="${esc(it.kind)}" data-key="${esc(it.key)}">الصور والوصف</button>
     </div>`).join('') || '<p class="muted">مفيش منتجات هنا.</p>';
   document.querySelectorAll('.pub').forEach((c) => { c.onchange = async () => {
     try { await post('store/listing', { kind: c.dataset.kind, key: c.dataset.key, published: c.checked }); loadSummary(); }
@@ -102,6 +107,9 @@ async function bulk(published) {
     toast(`تم ${published ? 'نشر' : 'إخفاء'} ${r.count} منتج`); loadItems(); loadSummary();
   } catch (e) { toast(e.message); }
 }
+$('#selectAll').onchange = (e) => {
+  document.querySelectorAll('.pick').forEach((c) => { c.checked = e.target.checked; });
+};
 $('#bulkPublish').onclick = () => bulk(true);
 $('#bulkHide').onclick = () => bulk(false);
 $('#section').onchange = $('#published').onchange = () => { page = 1; loadItems(); };
@@ -113,20 +121,31 @@ $('#nextPage').onclick = () => { if (page * PAGE_SIZE < total) { page += 1; load
 async function openPhotos(kind, key) {
   const data = await api('store/photos?kind=' + encodeURIComponent(kind) + '&key=' + encodeURIComponent(key));
   let photos = data.photos || [];
-  const render = () => modal(`<h3>صور المنتج (${photos.length}/5)</h3>
+  const item = itemsByKey[kind + '|' + key] || {};
+  let description = item.description || '';
+  const render = () => modal(`<h3>صور المنتج ووصفه (${photos.length}/5)</h3>
     <div class="thumbs">${photos.map((p, i) => `<span><img src="${esc(p)}"><button data-del="${i}">حذف</button></span>`).join('')}</div>
     <p><input type="file" id="photoFiles" accept="image/jpeg,image/png,image/webp" multiple></p>
-    <button id="photoSave" class="primary">حفظ الصور</button>`);
+    <label>وصف المنتج <textarea id="photoDesc" maxlength="500" rows="3">${esc(description)}</textarea></label>
+    <button id="photoSave" class="primary">حفظ الصور والوصف</button>`);
   render();
   $('#modalBody').onclick = async (e) => {
+    const descEl = $('#photoDesc');
+    if (descEl) description = descEl.value;
     if (e.target.dataset.del != null) { photos.splice(Number(e.target.dataset.del), 1); render(); }
     if (e.target.id === 'photoSave') {
-      try { await post('store/photos', { kind, key, photos }); toast('اتحفظت الصور'); $('#modal').hidden = true; loadItems(); }
-      catch (err) { toast(err.message); }
+      try {
+        await post('store/photos', { kind, key, photos });
+        if (description.trim() !== (item.description || '')) {
+          await post('store/listing', { kind, key, description: description.trim() });
+        }
+        toast('اتحفظت الصور والوصف'); $('#modal').hidden = true; loadItems();
+      } catch (err) { toast(err.message); }
     }
   };
   $('#modalBody').onchange = async (e) => {
     if (e.target.id !== 'photoFiles') return;
+    const descEl = $('#photoDesc'); if (descEl) description = descEl.value;
     for (const file of [...e.target.files].slice(0, 5 - photos.length)) photos.push(await compress(file));
     render();
   };
@@ -148,18 +167,31 @@ function compress(file) {
 
 // ── طلبات الحجز ──
 let reqStatus = 'pending';
+let reqPage = 1; let reqTotal = 0; const REQ_PAGE_SIZE = 50;
+const REQ_STATUS_LABEL = { pending: 'قيد الانتظار', accepted: 'مقبولة', rejected: 'مرفوضة', expired: 'منتهية', all: 'الكل' };
 document.querySelectorAll('#statusTabs .chip').forEach((c) => { c.onclick = () => {
   document.querySelectorAll('#statusTabs .chip').forEach((x) => x.classList.toggle('active', x === c));
-  reqStatus = c.dataset.status; loadRequests(); }; });
+  reqStatus = c.dataset.status; reqPage = 1; loadRequests(); }; });
+$('#reqPrev').onclick = () => { if (reqPage > 1) { reqPage -= 1; loadRequests(); } };
+$('#reqNext').onclick = () => { if (reqPage * REQ_PAGE_SIZE < reqTotal) { reqPage += 1; loadRequests(); } };
 async function loadRequests() {
-  const data = await api('store-requests?status=' + reqStatus + '&page=1&page_size=50');
-  const pending = (data.counts && data.counts.pending) || 0;
+  const data = await api('store-requests?status=' + reqStatus + '&page=' + reqPage + '&page_size=' + REQ_PAGE_SIZE);
+  reqTotal = data.total || 0;
+  $('#reqPageInfo').textContent = `صفحة ${reqPage} — ${reqTotal} طلب`;
+  const counts = data.counts || {};
+  document.querySelectorAll('#statusTabs .chip').forEach((c) => {
+    const n = c.dataset.status === 'all'
+      ? ['pending', 'accepted', 'rejected', 'expired'].reduce((sum, k) => sum + (Number(counts[k]) || 0), 0)
+      : (Number(counts[c.dataset.status]) || 0);
+    c.textContent = `${REQ_STATUS_LABEL[c.dataset.status]} (${n})`;
+  });
+  const pending = counts.pending || 0;
   const badge = $('#reqBadge'); badge.textContent = pending; badge.hidden = !pending;
   $('#requests').innerHTML = (data.items || []).map((r) => `
     <div class="req"><div class="grow">
       <b>${esc(r.item_title || r.kind)}</b> — ${money(r.item_price)}
       <div class="muted">${esc(r.customer_name)} · <span dir="ltr">${esc(r.customer_phone)}</span>
-      · ${esc(r.created_at || '')} · الحالة: ${esc(r.status)}${r.available != null ? ` · المتاح: ${esc(r.available)}` : ''}
+      · ${esc(r.created_at || '')} · الحالة: ${esc(REQ_STATUS_LABEL[r.status] || r.status)}${r.available != null ? ` · المتاح: ${esc(r.available)}` : ''}
       ${r.hold_number ? ` · حجز ${esc(r.hold_number)} حتى ${esc(r.hold_expires_at || '')}` : ''}</div>
       ${r.note ? `<div>${esc(r.note)}</div>` : ''}</div>
       ${r.status === 'pending' ? `<button class="accept primary" data-id="${esc(r.id)}">قبول وحجز 24 ساعة</button>
@@ -208,6 +240,7 @@ function openReject(id) {
 
 // ── الإعدادات ──
 let settingsDomain = 'inseka.net';
+let lastLink = null;
 async function loadSettings() {
   const s = await api('store/settings');
   settingsDomain = s.domain || settingsDomain;
@@ -215,6 +248,21 @@ async function loadSettings() {
   for (const k of ['slug', 'name', 'color', 'whatsapp', 'about', 'facebook', 'instagram']) f.elements[k].value = c[k] || '';
   f.elements.enabled.checked = !!c.enabled;
   f.elements.hide_prices.checked = !!c.hide_prices;
+  f.elements.show_new.checked = c.show_new !== false;
+  f.elements.show_used.checked = c.show_used !== false;
+  f.elements.show_accessories.checked = c.show_accessories !== false;
+  f.elements.show_parts.checked = c.show_parts !== false;
+  const d = s.defaults || {};
+  f.elements.name.placeholder = d.name || '';
+  f.elements.whatsapp.placeholder = d.whatsapp || '';
+  f.elements.branch_address.placeholder = d.address || '';
+  $('#logoHint').textContent = d.logo_ok
+    ? 'لوجو المتجر هو شعار المحل اللي في الإعدادات.'
+    : (d.has_logo
+      ? 'شعار المحل اللي في الإعدادات ماينفعش للمتجر — لازم صورة JPEG أو PNG أو WebP أصغر من 1.5 ميجا.'
+      : 'المتجر من غير لوجو — ضيف شعار المحل من الإعدادات وهيظهر في المتجر لوحده.');
+  lastLink = s.link || null;
+  $('#settingsDirty').hidden = true;
   f.elements.branch_visible.checked = b.visible !== false;
   f.elements.branch_address.value = b.address || '';
   f.elements.branch_hours.value = b.hours || '';
@@ -229,6 +277,18 @@ function slugPreview() {
     : 'اكتب اسم اللينك عشان تشوف العنوان.';
 }
 $('#settingsForm').elements.slug.oninput = slugPreview;
+$('#settingsForm').addEventListener('input', () => { $('#settingsDirty').hidden = false; });
+$('#settingsForm').addEventListener('change', () => { $('#settingsDirty').hidden = false; });
+$('#copySlug').onclick = async () => {
+  const slug = $('#settingsForm').elements.slug.value.trim();
+  if (!slug) return toast('اكتب اسم اللينك الأول');
+  try {
+    await navigator.clipboard.writeText(`${slug}.${settingsDomain}`);
+    toast(lastLink && lastLink.linked
+      ? 'اتنسخ لينك المتجر'
+      : 'اتنسخ العنوان المتوقع — المتجر لسه مش منشور للزباين');
+  } catch (_e) { toast('تعذر نسخ اللينك'); }
+};
 $('#settingsForm').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target;
@@ -239,6 +299,10 @@ $('#settingsForm').onsubmit = async (e) => {
       whatsapp: f.elements.whatsapp.value, about: f.elements.about.value,
       facebook: f.elements.facebook.value, instagram: f.elements.instagram.value,
       hide_prices: f.elements.hide_prices.checked,
+      show_new: f.elements.show_new.checked,
+      show_used: f.elements.show_used.checked,
+      show_accessories: f.elements.show_accessories.checked,
+      show_parts: f.elements.show_parts.checked,
     },
     branch: {
       visible: f.elements.branch_visible.checked, address: f.elements.branch_address.value,
@@ -249,6 +313,8 @@ $('#settingsForm').onsubmit = async (e) => {
   try {
     const s = await post('store/settings', body);
     $('#settingsMsg').textContent = 'اتحفظت الإعدادات محليًا.';
+    lastLink = s.link || null;
+    $('#settingsDirty').hidden = true;
     showLink(s.link); toast('اتحفظت إعدادات المتجر');
   } catch (err) { $('#settingsMsg').textContent = err.message; }
 };
