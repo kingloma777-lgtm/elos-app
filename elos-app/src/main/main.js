@@ -267,6 +267,7 @@ function serveRenderer() {
         'remaining-redesign.js': 'remaining',
         'remaining-pages-redesign.js': 'remaining-pages',
         'demo-seed.js': 'demo',
+        'rails.js': 'rails',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -347,7 +348,10 @@ function serveRenderer() {
           + '<script src="app://elos/__owned/admin-redesign.js"></script>'
           // demo-seed في الشِل: بانر الوضع التجريبي وتصفيره للأدمن،
           // ولا يظهر إلا لو demo/status قال demoMode.
-          + '<script src="app://elos/__owned/demo-seed.js"></script></body>'
+          + '<script src="app://elos/__owned/demo-seed.js"></script>'
+          // rails: التنقل المحكوم (اليوم + 8 مجالات) وصفحات الكيانات —
+          // آخر طبقة حتى تقرأ حالة الشِل بعد بقية الطبقات.
+          + '<script src="app://elos/__owned/rails.js"></script></body>'
         );
         return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
@@ -1277,12 +1281,23 @@ app.whenReady().then(() => {
     // بيانات نوفمبر التجريبية (واجهة مملوكة): حالة وزرع وتصفير
     // على نفس معالج elos-db، والتصفير بجلسة أدمن في x-session-id.
     'demo/status', 'demo/seed', 'demo/reset',
+    // توصيل القضبان (واجهة مملوكة): قراءات صفحات الكيانات والبحث والمهام
+    // على نفس معالج elos-db — لا مسار جديد في الباك إند.
+    'clients', 'sales', 'installment-plans', 'installment-due', 'repairs',
+    'suppliers', 'purchases', 'inventory', 'dashboard-alerts',
+    'safe-balance', 'reminders', 'branches', 'blacklist',
   ]);
+  // مسارات القضبان ذات المعاملات: قراءة فقط، ما عدا تحصيل القسط الحالي
+  // (installment-pay) الذي ينعكس في الخزنة من الباك إند نفسه.
+  const RAILS_GET_PREFIXES = ['device-history/', 'check-imei/', 'invoice/'];
+  const railsRouteAllowed = (route, method) =>
+    (method === 'GET' && RAILS_GET_PREFIXES.some((pre) => route.startsWith(pre)))
+    || (method === 'POST' && /^installment-pay\/\d+$/.test(route));
   ipcMain.handle('store:api', async (_e, payload) => {
     const raw = String((payload && payload.path) || '');
     const route = raw.split('?')[0];
-    if (!STORE_API_ROUTES.has(route)) return { ok: false, status: 404, data: { ok: false, error: 'route not allowed' } };
     const method = payload.method === 'POST' ? 'POST' : 'GET';
+    if (!STORE_API_ROUTES.has(route) && !railsRouteAllowed(route, method)) return { ok: false, status: 404, data: { ok: false, error: 'route not allowed' } };
     const headers = { 'content-type': 'application/json' };
     if (payload.sessionId) headers['x-session-id'] = String(payload.sessionId);
     const request = new Request(`elos-db://${raw}`, {
