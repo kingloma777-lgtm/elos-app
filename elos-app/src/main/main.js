@@ -228,6 +228,7 @@ function serveRenderer() {
         'admin-redesign.js': 'admin',
         'settings-store-redesign.js': 'settings-store',
         'remaining-redesign.js': 'remaining',
+        'remaining-pages-redesign.js': 'remaining-pages',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -291,6 +292,9 @@ function serveRenderer() {
           // الشِل المشترك + الشاشات المتبقية (قبل POS حتى يغلب شكل POS
           // المشروط أثناء مساره) — عرضي فقط، محتوى بقية المسارات لا يُمس.
           + '<script src="app://elos/__owned/remaining-redesign.js"></script>'
+          // remaining-pages: مسارات الفجوة بعد دفعات 2–13 (مخازن/مبيعات/
+          // تحويلات/جرد/هالك/أرشيف/دليل) عرضي مشروط بمساراته فقط.
+          + '<script src="app://elos/__owned/remaining-pages-redesign.js"></script>'
           // settings-store في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
           // الإعدادات أو المتجر نشط، ويزول فور مغادرتهما (قبل POS حتى
           // يغلب شكل POS المشروط أثناء مساره).
@@ -413,6 +417,24 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
         );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم صفحات الفجوة: طبقة عرض مملوكة في صفحاتها العشر وحدها
+      // وقت التقديم (نفس نمط pos-redesign) مع بقاء تطهير الهوية وإصلاحات
+      // التشغيل كما هي — ملفات البائع على القرص لا تُلمس. archive/help
+      // صفحتاهما منسّقتان بـ remaining أعلاه؛ شِلّهما يغطيه حقن app.html.
+      if (['/warehouse-accessories.html', '/warehouse-assets.html',
+        '/warehouses.html', '/damaged-items.html', '/sales.html',
+        '/sales-general.html', '/accessory-sales.html', '/transfers.html',
+        '/transfer.html', '/stocktake.html'].includes(rel)) {
+        // آخر </body> لا أوله: قوالب طباعة داخل سكربتات مضمّنة تحملها.
+        const served = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
+        const cut = served.lastIndexOf('</body>');
+        const html = cut < 0 ? served : served.slice(0, cut)
+          + '<script src="app://elos/__owned/remaining-pages-redesign.js"></script>'
+          + served.slice(cut);
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });

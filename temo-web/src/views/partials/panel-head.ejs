@@ -1,9 +1,12 @@
 <%- include('head', { title: locals.title || '' }) %>
 <%
-  // Grouped sidebar: nav items arrive flat from src/nav.js with a `group`
-  // each; print a heading whenever the group changes. The active item also
-  // matches sub-pages (e.g. /op/accounts/12 lights up حسابات المحلات), but
-  // the panel home (/op, /m) only matches itself so it is not always lit.
+  // RTL right sidebar (document dir=rtl puts it first): nav items arrive flat
+  // from src/nav.js with a `group` each, in order. Multi-item groups render
+  // as <details> dropdowns (the group holding the current page starts open);
+  // single-item groups stay direct links. Same hrefs/labels/hints/order as
+  // before — presentation only. The active item also matches sub-pages
+  // (e.g. /op/accounts/12 lights up حسابات المحلات), but the panel home
+  // (/op, /m) only matches itself so it is not always lit.
   const navItems = locals.nav || navOp;
   const here = typeof currentPath === 'string' ? currentPath : '';
   const isActive = function (item) {
@@ -12,6 +15,12 @@
     return !isHome && here.indexOf(item.href + '/') === 0;
   };
   const panelLabel = locals.homeHref === '/m' ? 'حساب التاجر' : 'لوحة المشغّل';
+  const groups = [];
+  navItems.forEach(function (item) {
+    const last = groups[groups.length - 1];
+    if (last && last.name === item.group) last.items.push(item);
+    else groups.push({ name: item.group || '', items: [item] });
+  });
 %>
 <a class="skip-link" href="#panel-main">تخطَّي إلى المحتوى</a>
 <div class="panel">
@@ -21,14 +30,21 @@
       <span class="panel-tag"><%= panelLabel %></span>
     </a>
     <nav class="panel-nav" aria-label="التنقّل الرئيسي">
-      <% let lastGroup = null; %>
-      <% navItems.forEach(function (item) { %>
-      <% if (item.group && item.group !== lastGroup) { lastGroup = item.group; %>
-      <div class="nav-group" aria-hidden="true"><%= item.group %></div>
+      <% groups.forEach(function (group) { %>
+      <% if (group.items.length > 1) { %>
+      <details class="nav-section"<% if (group.items.some(isActive)) { %> open<% } %>>
+        <summary><%= group.name %></summary>
+      <% } else if (group.name) { %>
+      <div class="nav-group" aria-hidden="true"><%= group.name %></div>
       <% } %>
+      <% group.items.forEach(function (item) { %>
       <a href="<%= item.href %>" class="<%= isActive(item) ? 'is-active' : '' %>"<% if (isActive(item)) { %> aria-current="page"<% } %><% if (item.hint) { %> title="<%= item.hint %>"<% } %>>
         <% if (item.icon) { %><span class="nav-icon"><%- include('icon', { name: item.icon }) %></span><% } %><span class="nav-label"><%= item.label %></span>
       </a>
+      <% }); %>
+      <% if (group.items.length > 1) { %>
+      </details>
+      <% } %>
       <% }); %>
     </nav>
     <div class="who">
@@ -41,3 +57,7 @@
     </div>
   </aside>
   <main class="panel-main" id="panel-main" tabindex="-1">
+    <header class="panel-topbar">
+      <span class="panel-topbar-title"><%= locals.title || panelLabel %></span>
+      <span class="panel-topbar-who"><%= locals.who %></span>
+    </header>

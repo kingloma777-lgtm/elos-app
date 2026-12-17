@@ -4,7 +4,7 @@
    يُحمَّل فقط من views/demo-store.ejs بعد app.css، بنفس منطق landing.css:
    اللوحة وباقي الصفحات ما تدفعش تمن بايت واحد من هنا.
 
-   الهوية: حبر مائل للأخضر المزرقّ #0a1215، ورق كريمي #f6f2ea، ذهبي #d7a13c.
+   الهوية: أخضر داكن #0a2e2a، ورق كريمي #f6f2ea، ذهبي #d7a13c.
 
    التفاعل كله CSS: سياسة الأمان script-src 'self' ومفيش ملف JS للصفحة،
    فالفلترة والفرز وتأكيد الحجز بـ :has() وcheckboxes. المتصفح القديم اللي
@@ -15,10 +15,11 @@
    =========================================================================== */
 
 :root {
-  --ds-ink: #0a1215;
-  --ds-ink-2: #0e1a1f;
-  --ds-ink-3: #12252b;
+  --ds-ink: #0a2e2a;
+  --ds-ink-2: #0d3833;
+  --ds-ink-3: #11403a;
   --ds-paper: #f6f2ea;
+  --ds-card: #ffffff;
   --ds-tint: #efe8db;
   --ds-line: #e2d9c8;
   --ds-gold: #d7a13c;
@@ -210,7 +211,7 @@ body {
   padding: 0.65rem 1rem;
   border: 1px solid var(--ds-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--ds-card);
   color: var(--ds-ink);
 }
 .ds-search-row input[type='search']:focus {
@@ -250,7 +251,7 @@ body {
 }
 .ds-pill {
   border: 1px solid var(--ds-line);
-  background: #fff;
+  background: var(--ds-card);
   color: var(--ds-ink);
   border-radius: 999px;
   padding: 0.4rem 1rem;
@@ -317,7 +318,7 @@ body {
   margin-block-start: 1.2rem;
 }
 .ds-card {
-  background: #fff;
+  background: var(--ds-card);
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-radius);
   overflow: hidden;
@@ -366,7 +367,7 @@ body {
 .ds-hue-1 { background: linear-gradient(150deg, #14532d, var(--ds-ink)); }
 .ds-hue-2 { background: linear-gradient(150deg, #3b3f6b, var(--ds-ink)); }
 .ds-hue-3 { background: linear-gradient(150deg, #7a5310, var(--ds-ink)); }
-.ds-hue-4 { background: linear-gradient(150deg, #0e5a55, var(--ds-ink)); }
+.ds-hue-4 { background: linear-gradient(150deg, #14524a, var(--ds-ink)); }
 .ds-hue-5 { background: linear-gradient(150deg, #6b2d3b, var(--ds-ink)); }
 .ds-hue-6 { background: linear-gradient(150deg, #24506b, var(--ds-ink)); }
 
@@ -457,7 +458,7 @@ body {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--ds-line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--ds-card);
   color: var(--ds-ink);
   width: 100%;
   box-sizing: border-box;
@@ -512,7 +513,7 @@ body {
   border-radius: var(--ds-radius);
   padding: 2.6rem 1.4rem;
   margin-block-start: 1.4rem;
-  background: #fff;
+  background: var(--ds-card);
 }
 .ds-empty h2 { margin-block-start: 0; }
 
@@ -529,7 +530,7 @@ body {
 }
 .ds-steps li {
   counter-increment: ds-step;
-  background: #fff;
+  background: var(--ds-card);
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-radius);
   padding: 1.3rem;
@@ -595,5 +596,28 @@ body {
   .ds-card:hover,
   .ds-card:hover .ds-visual svg {
     transform: none;
+  }
+}
+
+/* Identity: Kufi headings/buttons, dark theme follows the system. */
+h1, h2, h3, .btn, .brand { font-family: var(--font-head); }
+.ds-hero h1 { color: var(--ds-cream); }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ds-paper: #0b1b17;
+    --ds-card: #122a23;
+    --ds-tint: #163129;
+    --ds-line: #2a463b;
+    --ds-line-soft: #203a30;
+    --ds-gold-tint: #2c2a18;
+    --ds-muted: #a9bfae;
+  }
+  body { color: #f0ead9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
