@@ -137,7 +137,7 @@ test('screenshot slots use designed SVG mockups; uploaded image wins', async () 
     assert.ok(html.includes('/assets/' + f), 'missing mockup ' + f);
     const svg = fs.readFileSync(path.join(ROOT, 'src', 'public', f), 'utf8');
     assert.match(svg, /^<svg /);
-    assert.ok(svg.includes('#0a2e2a') && svg.includes('#d7a13c'), f + ' uses Temo identity');
+    assert.ok(svg.includes('#0a1215') && svg.includes('#d7a13c'), f + ' uses Temo identity');
     assert.ok(svg.includes('رسم توضيحي'), f + ' is labelled illustrative, not a fake screenshot');
   }
   assert.ok(!html.includes('مكان الصورة'), 'no empty placeholder slots');

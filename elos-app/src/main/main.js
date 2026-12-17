@@ -175,43 +175,6 @@ function fontsCss() {
   return faces.join('\n');
 }
 
-
-/** منع وميض التصميم القديم (FOUC): طبقات إعادة التصميم تُحقن آخر
- *  الصفحة وتطبّق عند DOMContentLoaded، فكان المتصفح يرسم شكل البائع
- *  لحظة قبلها. الحل عرضي فقط وقت التقديم: خلفية هوية تيمو وإخفاء
- *  الجسم من أول بايت في <head>، وإظهاره مرة واحدة بعد اكتمال
- *  DOMContentLoaded (كل طبقات التصميم طبّقت) وإطارَي رسم، مع مهلة
- *  أمان تُظهر الصفحة مهما حدث حتى لا تبقى مخفية أبدًا. خطوط Tajawal
- *  الأساسية تُحمَّل مسبقًا من نفس الأصل حتى لا يومض خط بديل. */
-const ANTI_FOUC_HEAD =
-  '<style id="temo-anti-fouc">'
-  + 'html{background:#f6f2ea}'
-  + 'html[data-theme="dark"]{background:#0a2e2a}'
-  + 'body{opacity:0!important;animation:temo-fouc-fallback 0s 1.6s forwards}'
-  + '@keyframes temo-fouc-fallback{to{opacity:1}}'
-  + 'html.temo-ready body{opacity:1!important;transition:opacity .12s ease}'
-  + '</style>'
-  + '<link rel="preload" as="font" type="font/woff2" crossorigin '
-  + 'href="app://elos/assets/fonts/tajawal-arabic-400.woff2">'
-  + '<link rel="preload" as="font" type="font/woff2" crossorigin '
-  + 'href="app://elos/assets/fonts/tajawal-arabic-700.woff2">'
-  + '<script>(function(){var done=false;'
-  + 'function reveal(){if(done)return;done=true;'
-  + 'document.documentElement.classList.add("temo-ready");}'
-  + 'document.addEventListener("DOMContentLoaded",function(){'
-  + 'requestAnimationFrame(function(){requestAnimationFrame(reveal);});});'
-  + 'setTimeout(reveal,1600);})();</script>';
-
-function injectAntiFouc(html) {
-  if (html.includes('temo-anti-fouc')) return html;
-  const head = html.match(/<head[^>]*>/i);
-  if (head) {
-    const at = head.index + head[0].length;
-    return html.slice(0, at) + ANTI_FOUC_HEAD + html.slice(at);
-  }
-  return ANTI_FOUC_HEAD + html;
-}
-
 function serveRenderer() {
   protocol.handle('app', async (request) => {
     let url;
@@ -258,33 +221,13 @@ function serveRenderer() {
       const ownedSubdir = {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
         'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
-        'login-redesign.js': 'login', 'pos-redesign.js': 'pos',
-        'dashboard-inventory-redesign.js': 'dashboard-inventory',
-        'parties-redesign.js': 'parties',
-        'maintenance-finance-redesign.js': 'maintenance-finance',
-        'admin-redesign.js': 'admin',
-        'settings-store-redesign.js': 'settings-store',
-        'remaining-redesign.js': 'remaining',
-        'remaining-pages-redesign.js': 'remaining-pages',
         'demo-seed.js': 'demo',
-        'rails.js': 'rails',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
       }
       try {
         const body = await fs.promises.readFile(path.join(OWNED_UI_DIR, ownedSubdir, name));
-        // إعادة تصميم المتجر: طبقة عرض مملوكة تُحقن في store.html وحدها
-        // وقت التقديم — ملفا المتجر على القرص لا يُلمسان، ومنطقه كما هو.
-        if (name === 'store.html') {
-          const html = body.toString('utf8').replace(
-            '</body>',
-            '<script src="app://elos/__owned/settings-store-redesign.js"></script></body>'
-          );
-          return new Response(injectAntiFouc(html), {
-            headers: { 'content-type': MIME['.html'], ...NO_STORE },
-          });
-        }
         return new Response(body, {
           headers: { 'content-type': MIME[path.extname(name)] || 'text/plain; charset=utf-8', ...NO_STORE },
         });
@@ -318,189 +261,42 @@ function serveRenderer() {
       // حقن شارة/تنقّل المتجر في الشل وقت التقديم فقط — ملف البائع
       // على القرص لا يُلمس (نفس نمط allowLocalScheme).
       if (rel === '/app.html') {
-        // pos-redesign في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
-        // نقطة البيع نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
-        // dashboard-inventory-redesign مثله مشروط بمسارات الرئيسية/
-        // المخزون وحدها (الرئيسية fragment داخل الشِل فتُنسَّق منه).
-        // admin-redesign (دفعات 8–10) مشروط بمسارات التقارير/الموظفين/
-        // المستخدمين/الفروع/تحويلاتها وحدها، ويزول فور مغادرتها.
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/ui-guard.js"></script>'
           + '<script src="app://elos/__owned/badge.js"></script>'
-          // الشِل المشترك + الشاشات المتبقية (قبل POS حتى يغلب شكل POS
-          // المشروط أثناء مساره) — عرضي فقط، محتوى بقية المسارات لا يُمس.
-          + '<script src="app://elos/__owned/remaining-redesign.js"></script>'
-          // remaining-pages: مسارات الفجوة بعد دفعات 2–13 (مخازن/مبيعات/
-          // تحويلات/جرد/هالك/أرشيف/دليل) عرضي مشروط بمساراته فقط.
-          + '<script src="app://elos/__owned/remaining-pages-redesign.js"></script>'
-          // settings-store في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
-          // الإعدادات أو المتجر نشط، ويزول فور مغادرتهما (قبل POS حتى
-          // يغلب شكل POS المشروط أثناء مساره).
-          + '<script src="app://elos/__owned/settings-store-redesign.js"></script>'
-          + '<script src="app://elos/__owned/pos-redesign.js"></script>'
-          + '<script src="app://elos/__owned/dashboard-inventory-redesign.js"></script>'
-          // parties-redesign في الشِل عرضي مشروط كذلك: لا يفعّل شكله إلا
-          // ومسار من batches 4-5 (عملاء/أقساط/مديونيات/موردين/مشتريات)
-          // نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
-          + '<script src="app://elos/__owned/parties-redesign.js"></script>'
-          + '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script>'
-          + '<script src="app://elos/__owned/admin-redesign.js"></script>'
-          // demo-seed في الشِل: بانر الوضع التجريبي وتصفيره للأدمن،
+          // بيانات تجريبية: بانر الوضع التجريبي وتصفيره للأدمن،
           // ولا يظهر إلا لو demo/status قال demoMode.
-          + '<script src="app://elos/__owned/demo-seed.js"></script>'
-          // rails: التنقل المحكوم (اليوم + 8 مجالات) وصفحات الكيانات —
-          // آخر طبقة حتى تقرأ حالة الشِل بعد بقية الطبقات.
-          + '<script src="app://elos/__owned/rails.js"></script></body>'
+          + '<script src="app://elos/__owned/demo-seed.js"></script></body>'
         );
-        return new Response(injectAntiFouc(html), {
+        return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
-      // إعادة تصميم نقطة البيع: حقن طبقة عرض مملوكة في pos.html وحدها
-      // وقت التقديم (نفس نمط login-redesign) مع بقاء تطهير الهوية
-      // وإصلاحات التشغيل كما هي — ملف البائع على القرص لا يُلمس.
-      if (rel === '/pos.html') {
+      // بيانات تجريبية في الإعداد الأول وحده: زر تجربة بيانات نوفمبر،
+      // ولا يظهر إلا لو demo/status سمح بالزرع أو كان مزروعًا.
+      if (rel === '/first-setup.html') {
         const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
           '</body>',
-          '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
+          '<script src="app://elos/__owned/demo-seed.js"></script></body>'
         );
-        return new Response(injectAntiFouc(html), {
+        return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
-      // إعادة تصميم المخزون/المنتجات: حقن طبقة عرض مملوكة في
-      // inventory.html وحدها وقت التقديم (نفس نمط pos-redesign) مع
-      // بقاء تطهير الهوية وإصلاحات التشغيل كما هي — ملف البائع لا يُلمس.
-      if (rel === '/inventory.html') {
-        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
-          '</body>',
-          '<script src="app://elos/__owned/dashboard-inventory-redesign.js"></script></body>'
-        );
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // إعادة تصميم الإعدادات والسكانر: حقن طبقة عرض مملوكة فيهما وحدهما
-      // وقت التقديم (نفس نمط pos-redesign) مع بقاء تطهير الهوية
-      // وإصلاحات التشغيل كما هي — ملفا البائع على القرص لا يُلمسان.
-      if (rel === '/settings.html' || rel === '/scanner-settings.html') {
-        // آخر </body> لا أوله: قالب طباعة الباركود التجريبي في
-        // scanner-settings.html يحمل </body> داخل نصّه.
-        const src = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
-        const at = src.lastIndexOf('</body>');
-        const html = at >= 0
-          ? src.slice(0, at)
-            + '<script src="app://elos/__owned/settings-store-redesign.js"></script>'
-            + src.slice(at)
-          : src;
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // استعادة بريدية + إعادة تصميم عرضية: حقن واجهتينا في شاشة
-      // الدخول وحدها وقت التقديم فقط — reset يستبدل دوال البائع بنفس
-      // الأسماء والتنفيذ IPC إلى main، وlogin-redesign يعيد ترتيب
-      // العرض ويلبس نفس العناصر هوية تيمو بلا أي مساس بالمنطق.
+      // استعادة بريدية: حقن واجهتنا في شاشة الدخول وقت التقديم فقط —
+      // يستبدل دوال البائع بنفس الأسماء، والتنفيذ IPC إلى main.
       if (rel === '/login.html') {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
-          '<script src="app://elos/__owned/reset.js"></script>'
-          + '<script src="app://elos/__owned/login-redesign.js"></script></body>'
+          '<script src="app://elos/__owned/reset.js"></script></body>'
         );
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // إعادة تصميم batches 4-5: حقن طبقة عرض مملوكة في شاشات
-      // العملاء/الأقساط/الموردين/المشتريات وحدها وقت التقديم (نفس نمط
-      // pos-redesign) مع بقاء تطهير الهوية وإصلاحات التشغيل كما هي —
-      // ملفات البائع على القرص لا تُلمس.
-      if ([
-        '/clients.html', '/installments.html', '/suppliers.html',
-        '/purchases.html', '/purchases-general.html', '/item-purchases.html',
-      ].includes(rel)) {
-        // آخر </body> لا أوله: clients.html فيه </body> داخل قالب طباعة
-        // في سكربت مضمّن، والاستبدال الأول يكسر ذلك السكربت.
-        const served = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
-        const cut = served.lastIndexOf('</body>');
-        const html = cut < 0 ? served : served.slice(0, cut)
-          + '<script src="app://elos/__owned/parties-redesign.js"></script>'
-          + served.slice(cut);
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // إعادة تصميم الصيانة والخزنة/الحسابات: طبقة عرض مملوكة في
-      // صفحاتها الست وحدها وقت التقديم (نفس نمط login/pos-redesign)
-      // مع بقاء تطهير الهوية وإصلاحات التشغيل — البائع لا يُلمس.
-      if (['/repairs.html', '/repair-parts.html', '/repair-parts-sales.html',
-        '/safe.html', '/expenses.html', '/general-accounts.html'].includes(rel)) {
-        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
-          '</body>',
-          '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script></body>'
-        );
-        return new Response(injectAntiFouc(html), {
+        return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
       if (rel === '/license.html') {
-        // سياسة الصفحة كما هي (+ elos-db:) وحقن طبقة العرض المتبقية فقط.
-        const html = scrubBrand(allowLocalScheme(body.toString('utf8'))).replace(
-          '</body>',
-          '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
-        );
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // الشاشات المتبقية المستقلة: طبقة عرض مملوكة وقت التقديم فقط —
-      // ملفات البائع على القرص لا تُلمس، والتطهير/الإصلاح كما هما.
-      if (['/first-setup.html', '/network-setup.html', '/help.html',
-        '/archive.html', '/already-running.html', '/blacklist.html'].includes(rel)) {
-        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
-          '</body>',
-          '<script src="app://elos/__owned/remaining-redesign.js"></script>'
-          // demo-seed في الإعداد الأول وحده: زر تجربة بيانات نوفمبر،
-          // ولا يظهر إلا لو demo/status سمح بالزرع أو كان مزروعًا.
-          + (rel === '/first-setup.html'
-            ? '<script src="app://elos/__owned/demo-seed.js"></script>' : '')
-          + '</body>'
-        );
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // إعادة تصميم صفحات الفجوة: طبقة عرض مملوكة في صفحاتها العشر وحدها
-      // وقت التقديم (نفس نمط pos-redesign) مع بقاء تطهير الهوية وإصلاحات
-      // التشغيل كما هي — ملفات البائع على القرص لا تُلمس. archive/help
-      // صفحتاهما منسّقتان بـ remaining أعلاه؛ شِلّهما يغطيه حقن app.html.
-      if (['/warehouse-accessories.html', '/warehouse-assets.html',
-        '/warehouses.html', '/damaged-items.html', '/sales.html',
-        '/sales-general.html', '/accessory-sales.html', '/transfers.html',
-        '/transfer.html', '/stocktake.html'].includes(rel)) {
-        // آخر </body> لا أوله: قوالب طباعة داخل سكربتات مضمّنة تحملها.
-        const served = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
-        const cut = served.lastIndexOf('</body>');
-        const html = cut < 0 ? served : served.slice(0, cut)
-          + '<script src="app://elos/__owned/remaining-pages-redesign.js"></script>'
-          + served.slice(cut);
-        return new Response(injectAntiFouc(html), {
-          headers: { 'content-type': type, ...NO_STORE },
-        });
-      }
-      // إعادة تصميم دفعات 8–10: حقن طبقة عرض مملوكة في صفحات التقارير
-      // والموظفين والمستخدمين وتقرير الهامش وحدها وقت التقديم (نفس نمط
-      // pos-redesign) مع بقاء تطهير الهوية وإصلاحات التشغيل كما هي —
-      // ملفات البائع على القرص لا تُلمس. الفروع/التحويلات أجزاء SPA
-      // داخل الشِل، يغطيها حقن app.html المشروط أعلاه.
-      if (rel === '/reports.html' || rel === '/employees.html'
-        || rel === '/users.html' || rel === '/pricing-margin-report.html') {
-        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
-          '</body>',
-          '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
-        );
-        return new Response(injectAntiFouc(html), {
+        return new Response(scrubBrand(allowLocalScheme(body.toString('utf8'))), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -515,10 +311,8 @@ function serveRenderer() {
       if (url.hostname === 'assets') headers['access-control-allow-origin'] = '*';
       // تطهير الهوية: لا بيانات شركة أم في أي نص يصل للمستخدم.
       if (/\.(html|js|css|json|svg|txt)$/i.test(rel)) {
-        const servedText = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
         return new Response(
-          rel.endsWith('.html') ? injectAntiFouc(servedText) : servedText,
-          { headers });
+          fixVendorRuntime(scrubBrand(body.toString('utf8')), rel), { headers });
       }
       return new Response(body, { headers });
     } catch (_err) {
@@ -1281,23 +1075,12 @@ app.whenReady().then(() => {
     // بيانات نوفمبر التجريبية (واجهة مملوكة): حالة وزرع وتصفير
     // على نفس معالج elos-db، والتصفير بجلسة أدمن في x-session-id.
     'demo/status', 'demo/seed', 'demo/reset',
-    // توصيل القضبان (واجهة مملوكة): قراءات صفحات الكيانات والبحث والمهام
-    // على نفس معالج elos-db — لا مسار جديد في الباك إند.
-    'clients', 'sales', 'installment-plans', 'installment-due', 'repairs',
-    'suppliers', 'purchases', 'inventory', 'dashboard-alerts',
-    'safe-balance', 'reminders', 'branches', 'blacklist',
   ]);
-  // مسارات القضبان ذات المعاملات: قراءة فقط، ما عدا تحصيل القسط الحالي
-  // (installment-pay) الذي ينعكس في الخزنة من الباك إند نفسه.
-  const RAILS_GET_PREFIXES = ['device-history/', 'check-imei/', 'invoice/'];
-  const railsRouteAllowed = (route, method) =>
-    (method === 'GET' && RAILS_GET_PREFIXES.some((pre) => route.startsWith(pre)))
-    || (method === 'POST' && /^installment-pay\/\d+$/.test(route));
   ipcMain.handle('store:api', async (_e, payload) => {
     const raw = String((payload && payload.path) || '');
     const route = raw.split('?')[0];
+    if (!STORE_API_ROUTES.has(route)) return { ok: false, status: 404, data: { ok: false, error: 'route not allowed' } };
     const method = payload.method === 'POST' ? 'POST' : 'GET';
-    if (!STORE_API_ROUTES.has(route) && !railsRouteAllowed(route, method)) return { ok: false, status: 404, data: { ok: false, error: 'route not allowed' } };
     const headers = { 'content-type': 'application/json' };
     if (payload.sessionId) headers['x-session-id'] = String(payload.sessionId);
     const request = new Request(`elos-db://${raw}`, {

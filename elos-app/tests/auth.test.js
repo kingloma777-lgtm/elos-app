@@ -427,6 +427,10 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
       ['api/network/ping', 'GET'],
       ['api/network/register-client', 'POST'],
       ['api/sync/check', 'POST'],
+      // بيانات تجريبية: حالة وزرع قبل الدخول؛ الزرع يرفض أي قاعدة
+      // غير فارغة، وبعد وجود مستخدمين يشترط المدير داخل المعالج.
+      ['demo/seed', 'POST'],
+      ['demo/status', 'GET'],
       ['license/activate', 'POST'],
       ['license/addons', 'GET'],
       ['license/machine-id', 'GET'],

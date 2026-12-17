@@ -118,7 +118,7 @@ test('public route: static sample catalogue, noindex, capped query, no DB write'
 
 test('demo CSS: Temo identity, CSS-only filtering, reduced motion, focus', () => {
   const css = read('src/public/demo-store.css');
-  for (const color of ['#0a2e2a', '#f6f2ea', '#d7a13c']) {
+  for (const color of ['#0a1215', '#f6f2ea', '#d7a13c']) {
     assert.ok(css.includes(color), 'identity color ' + color);
   }
   assert.ok(css.includes(":has(#ds-cat-phones:checked)"), 'category filter is CSS-only');

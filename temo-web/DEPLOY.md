@@ -76,14 +76,7 @@ From **Setup Node.js App** → your app → **Run NPM Install**, or in Terminal:
 source /home/cpuser/nodevenv/temo-web/24/bin/activate
 cd /home/cpuser/temo-web
 npm ci --omit=dev
-npm run fonts
 ```
-
-`npm run fonts` copies the Tajawal woff2 files into `src/public/fonts/`
-from their single tracked source, `elos-app/src/assets/fonts/`. The copies
-are git-ignored build output, never a second committed binary. On a zip
-deploy of `temo-web` alone, run it before zipping so the copies ship inside
-the zip; `npm run preflight` fails if any copy is missing.
 
 `npm ci` uses `package-lock.json` exactly. Every dependency is pure JavaScript —
 `express`, `mysql2`, `ejs` — so nothing compiles. If a future dependency needs a

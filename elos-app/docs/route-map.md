@@ -46,6 +46,7 @@
 | 24 | `dashboard-timeseries` | GET | 2 | :17934 | accessories, accessory_movements, devices, money_transfers, repair_parts, repair_parts_pos_sales, repair_payments, repair_ticket_parts, safe_transactions, sales | الكل | موصول |
 | 25 | `drawer-wallets-balance` | GET | 2 | :31924 | accessory_movements, cash_ledger, payment_wallets | الكل | موصول |
 | 26 | `health` | GET | 2 | — | — | — | موصول |
+| 49 | `demo/status` | GET | 1 | — | — | — | موصول (بيانات تجريبية مملوكة) |
 | 27 | `held-settings` | GET | 2 | :4209 | — | — | موصول |
 | 28 | `inventory-stats` | GET | 2 | :5052 | devices, sales | الكل | موصول |
 | 29 | `my-sales-target` | GET | 2 | :22982 | employees, users | الكل | موصول |

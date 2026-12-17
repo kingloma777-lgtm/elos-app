@@ -16,9 +16,9 @@ node tools/scan-surface.js
 
 | البند | العدد |
 |---|---|
-| دوال مختلفة (global.method) | **35** |
-| نداءات كلية | **73** |
-| ملفات تنادي | **17** |
+| دوال مختلفة (global.method) | **36** |
+| نداءات كلية | **74** |
+| ملفات تنادي | **18** |
 | أسطح كائنات مُعرَّضة | 5 من 8 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge`, `resetBridge` — الأخيران لواجهتنا المملوكة (S5 واستعادة بريدية)) |
 
 ## الجدول
@@ -36,6 +36,7 @@ node tools/scan-surface.js
 | authBridge | quitApp | — | void (`send('app-quit')`) | src/renderer/js/license-screen.js:459 | 4 |
 | authBridge | openExternal | `url: string` | void (`send('app:open-external', url)`) | src/renderer/employees.js:4952 | 4 |
 | authBridge | navigateToLogin | — | void (`send('navigate:login')`) | src/renderer/js/license-screen.js:65 | 1 |
+| authBridge | navigateToFirstSetup | — | void (`send('app:navigate-first-setup')`) | src/owned-ui/demo/demo-seed.js:459 | 1 |
 | authBridge | sendLoginAttempt | `{ username, password }` | void (`send('auth:login-attempt', …)`) | src/renderer/js/login-screen.js:554 | 2 |
 | authBridge | onLoginSuccess | `cb(data)` | void — اشتراك على `auth:login-success` | src/renderer/js/login-screen.js:827 | 1 |
 | authBridge | onLoginError | `cb(data)` | void — اشتراك على `auth:login-error` | src/renderer/js/login-screen.js:828 | 1 |
