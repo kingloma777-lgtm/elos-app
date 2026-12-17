@@ -266,6 +266,7 @@ function serveRenderer() {
         'settings-store-redesign.js': 'settings-store',
         'remaining-redesign.js': 'remaining',
         'remaining-pages-redesign.js': 'remaining-pages',
+        'demo-seed.js': 'demo',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -343,7 +344,10 @@ function serveRenderer() {
           // نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
           + '<script src="app://elos/__owned/parties-redesign.js"></script>'
           + '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script>'
-          + '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
+          + '<script src="app://elos/__owned/admin-redesign.js"></script>'
+          // demo-seed في الشِل: بانر الوضع التجريبي وتصفيره للأدمن،
+          // ولا يظهر إلا لو demo/status قال demoMode.
+          + '<script src="app://elos/__owned/demo-seed.js"></script></body>'
         );
         return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
@@ -452,7 +456,12 @@ function serveRenderer() {
         '/archive.html', '/already-running.html', '/blacklist.html'].includes(rel)) {
         const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
           '</body>',
-          '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
+          '<script src="app://elos/__owned/remaining-redesign.js"></script>'
+          // demo-seed في الإعداد الأول وحده: زر تجربة بيانات نوفمبر،
+          // ولا يظهر إلا لو demo/status سمح بالزرع أو كان مزروعًا.
+          + (rel === '/first-setup.html'
+            ? '<script src="app://elos/__owned/demo-seed.js"></script>' : '')
+          + '</body>'
         );
         return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
@@ -1056,6 +1065,10 @@ function registerBridgeIpc() {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (win && !win.isDestroyed()) win.loadURL(`${APP_ORIGIN}/login.html`);
   });
+  ipcMain.on('app:navigate-first-setup', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (win && !win.isDestroyed()) win.loadURL(`${APP_ORIGIN}/first-setup.html`);
+  });
   // فتح خارجي مقيد: واتساب وموقع تيمو فقط — لا أي رابط من الريندرر.
   ipcMain.handle('app:open-external', async (_e, payload) => {
     let url;
@@ -1261,6 +1274,9 @@ app.whenReady().then(() => {
     'storefront/checkout', 'storefront/order', 'storefront/orders',
     'storefront/orders/accept', 'storefront/orders/reject',
     'scanner/lookup', 'wa-queue/enqueue', 'wa-queue/status',
+    // بيانات نوفمبر التجريبية (واجهة مملوكة): حالة وزرع وتصفير
+    // على نفس معالج elos-db، والتصفير بجلسة أدمن في x-session-id.
+    'demo/status', 'demo/seed', 'demo/reset',
   ]);
   ipcMain.handle('store:api', async (_e, payload) => {
     const raw = String((payload && payload.path) || '');

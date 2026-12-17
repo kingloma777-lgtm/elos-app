@@ -47,6 +47,7 @@ const scanner = require('../backend/scanner');
 const { WhatsAppQueue } = require('../backend/whatsapp-queue');
 const mobileLink = require('../backend/mobile-link');
 const repairActions = require('../backend/repair-ticket-actions');
+const { DemoSeedBackend } = require('../backend/demo-seed');
 
 const APP_VERSION = (() => {
   try { return require('../../package.json').version; } catch (_err) { return null; }
@@ -137,6 +138,8 @@ const storeRequestsOf = (ctx) => ctx.storeRequests
 const storefrontOf = (ctx) => ctx.storefront
   || (ctx.storefront = new StorefrontBackend({ db: ctx.app, held: heldOf(ctx) }));
 const waQueueOf = (ctx) => ctx.waQueue || (ctx.waQueue = new WhatsAppQueue({ db: ctx.app }));
+const demoOf = (ctx) => ctx.demoSeed || (ctx.demoSeed = new DemoSeedBackend({ db: ctx.app, auth: ctx.auth, settings: ctx.settings }));
+const demoJson = (fn) => { try { return json(fn()); } catch (e) { if (e instanceof BackendError) return fail(e.message, /CONFLICT/.test(e.code) ? 409 : /FORBIDDEN/.test(e.code) ? 403 : /UNAUTHORIZED/.test(e.code) ? 401 : 400); throw e; } };
 const ownedJson = (fn) => {
   try { return json(fn()); } catch (e) {
     if (e && ['StorefrontError', 'ScannerError', 'WhatsAppQueueError'].includes(e.name)) {
@@ -4221,6 +4224,27 @@ const ROUTES_METHOD = {
     },
   },
 
+  // بيانات تجريبية نوفمبر: حالة عامة، زرع على قاعدة فارغة فقط،
+  // وإعادة ضبط للمدير وحده داخل المعالج (AUTHZ_SKIP).
+  'GET demo/status': {
+    method: 'GET',
+    async run(ctx) { return demoJson(() => demoOf(ctx).status()); },
+  },
+  'POST demo/seed': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return demoJson(() => demoOf(ctx).seed(p || {}, ctx.session || {}));
+    },
+  },
+  'POST demo/reset': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return demoJson(() => demoOf(ctx).reset(p || {}, ctx.session || {}));
+    },
+  },
+
   // POST /settings/first-setup — db.js:4034 · إعدادات التنصيب + علامة الإكمال.
   // عامة حتى رفع العلامة (PUBLIC_UNTIL_SETUP)، وبعدها تصير للمدير وحده.
   'POST settings/first-setup': {
@@ -6126,6 +6150,10 @@ const PUBLIC_METHOD = new Map([
   ['storefront/cart', 'POST'],
   ['storefront/checkout', 'POST'],
   ['storefront/order', 'GET'],
+  // حالة/زرع البيانات التجريبية قبل الدخول؛ الزرع نفسه يرفض أي قاعدة
+  // غير فارغة، وبعد وجود مستخدمين يقرأ الجلسة ويشترط المدير.
+  ['demo/status', 'GET'],
+  ['demo/seed', 'POST'],
 ]);
 
 /**
@@ -6153,6 +6181,8 @@ const AUTHZ_SKIP = new Set([
   'mobile-link/link-by-code',
   // المحدّث: حارسه مدير داخل المعالج، لا صلاحية مركزية.
   'update/check', 'update/download', 'update/install',
+  // البيانات التجريبية: حراسها داخل المعالجات (فارغة/مدير/علم demo).
+  'demo/status', 'demo/seed', 'demo/reset',
 ]);
 // إعفاءات بفعل واحد: عندهم `users/update-login` معفاة بفعلها PUT وحده
 // (db.js:4192) و`users/setup-admin` قبل البوابة بـPOST وحده (db.js:4093) —
@@ -6375,7 +6405,7 @@ function createElosDb(deps) {
     // `users/setup-admin` يقرأ الجلسة إن وُجدت حتى وهو «عام» قبل رفع
     // العلامة: معالجُه يفرّق بين لا جلسة (401) وغير مدير (403) ومدير
     // يعيد الضبط — وبلا هذا كان المدير يُرفض في منتصف التنصيب.
-    if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup'
+    if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup' || route === 'demo/seed'
         || route === 'mobile-link/set-login') {
       // requireAuth عندهم (middleware.js:749): جلسة حيّة لمستخدم معطّل/
       // محذوف ← تُحذف الجلسة والرد 403 لا 401. الفحص قبل session() لأنها

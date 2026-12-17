@@ -287,3 +287,5 @@ require('./settings-store-redesign.test'); // إعادة تصميم الإعدا
 require('./remaining-redesign.test'); // إعادة تصميم المتبقي + الشِل المشترك (5)
 require('./remaining-pages-redesign.test'); // إعادة تصميم صفحات الفجوة الـ12 (6)
 require('./anti-fouc.test'); // منع وميض التصميم القديم FOUC (4)
+require('./demo-seed.test'); // بيانات تجريبية نوفمبر: زرع/ثوابت/رفض حقيقي/تصفير (6)
+require('./demo-seed-ui.test'); // واجهة البيانات التجريبية المملوكة (7)
