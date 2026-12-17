@@ -699,5 +699,8 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٨ (Track A) + ١٢ (مخزون/مشتريات) + ١٠ (pos-parity)
   // + ٢٥ (يتامى وُصلت: repairs-write ٩ + section01-drawer ٣ + sync-inbox ١٣)
   // + ١٧ (مطابقة صيانة/مالية parity-repairs-finance) = 1152.
-  assert.strictEqual(count, 1152, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٣ (worker-e: إرسال مزدوج/عكس معرّفات مكررة/حقن حارس في كل صفحة) = 1155.
+  // + ٢ (worker-d: تجربة محوّلة لا توقف الدائم/عبث حالة التحديث)
+  // + ٨ (mass-readiness: قبض/صرف/API/حملات/إلغاء بيعة) = 1165.
+  assert.strictEqual(count, 1165, `عدد الاختبارات تغيّر: ${count}`);
 });

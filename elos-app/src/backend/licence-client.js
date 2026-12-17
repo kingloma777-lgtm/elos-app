@@ -123,7 +123,15 @@ function verifyBinding(payload, { fingerprint = null, licenceKey = null, lastGoo
  */
 function endOf(payload) {
   if (!payload || typeof payload !== 'object') return null;
-  if (payload.trial_ends_at) return { at: payload.trial_ends_at, reason: 'trial_expired' };
+  // Perpetual means perpetual: a lifetime payload never ends, even if a
+  // stale expires_at/trial_ends_at rides along (trial conversion keeps the
+  // trial_claims row, and older servers echoed its end date forever —
+  // a converted lifetime licence then read trial_expired and stopped).
+  if (payload.plan === 'lifetime') return null;
+  // trial_ends_at governs only an actual trial. A converted annual licence
+  // ends at expires_at, not at the trial it already outgrew.
+  const isTrial = payload.status === 'trial' || payload.plan === 'trial';
+  if (isTrial && payload.trial_ends_at) return { at: payload.trial_ends_at, reason: 'trial_expired' };
   if (payload.expires_at) return { at: payload.expires_at, reason: 'expired' };
   return null;
 }
@@ -241,7 +249,11 @@ function decide({ envelope, trust, lastGood, effectiveNow, fingerprint = null, l
     const at = Date.parse(end.at);
     if (!Number.isFinite(at)) return { sell: false, reason: 'invalid-expiry', payload };
     if (at <= effectiveNow) return { sell: false, reason: end.reason, payload };
-  } else if (String(payload.status) === 'trial') {
+  } else if (payload.plan === 'annual' || payload.plan === 'trial'
+    || String(payload.status) === 'trial') {
+    // Fail closed for explicitly dated plans with no end (verifyBinding
+    // already refuses to save these). Plan-less no-date payloads are the
+    // legacy lifetime shape and keep selling.
     return { sell: false, reason: 'invalid-expiry', payload };
   }
 

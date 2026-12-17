@@ -63,6 +63,15 @@ const OWNED_ROUTES = {
   'scanner/lookup': { resource: 'sales', action: 'read' },
   'wa-queue/enqueue': { resource: 'sales', action: 'write' },
   'wa-queue/status': { resource: 'sales', action: 'read' },
+  // أسماء API/حملات بلا مدخل في authz.gen — تصنيف صريح بدل unknown
+  // (unknown كان يحصرها في المدير وحده فيكسر الكاشير).
+  'check-cash-balance': { resource: 'cash_ledger', action: 'read' },
+  'drawer-guard-balance': { resource: 'cash_ledger', action: 'read' },
+  'wallet-balance': { resource: 'cash_ledger', action: 'read' },
+  'wa-campaigns': { resource: 'clients', action: 'read' },
+  'wa-campaign-add': { resource: 'clients', action: 'write' },
+  'wa-campaign-action': { resource: 'clients', action: 'write' },
+  'wa-enqueue': { resource: 'clients', action: 'write' },
 };
 
 function resourceFor(route, method) {

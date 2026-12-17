@@ -2835,6 +2835,12 @@ const ROUTES = {
   // الأوفلاين عندهم بلا ادّعاء تحديث. `api/network/current-config`:
   // قراءة إعداد الشبكة من البيئة كما `config.js:182` عندهم.
   // ══════════════════════════════════════════════════════════════════
+  // GET /wa-campaigns — حملات واتساب المحلية (الإرسال خارجي محجوب)
+  'wa-campaigns': {
+    method: 'GET',
+    async run(ctx) { return json(ctx.debtors.campaignsList()); },
+  },
+
   'wa-status': {
     method: 'GET',
     async run(ctx) {
@@ -3633,6 +3639,48 @@ const ROUTES = {
     async run(ctx, _request, url) { return json(ctx.salesOps.checkWalletBalance(url)); },
   },
 
+  // GET /check-cash-balance — db.js:5164 · كفاية درج محفظة لمبلغ
+  'check-cash-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.checkCashBalance(url)); },
+  },
+
+  // GET /drawer-guard-balance — db.js:32204 · درج + خزنة نفس المحفظة
+  'drawer-guard-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.drawerGuardBalance(url)); },
+  },
+
+  // GET /wallet-balance — db.js:32224 · صافي دفتر اليوم لمحفظة
+  'wallet-balance': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.salesOps.walletBalanceToday(url)); },
+  },
+
+  // GET /summary — db.js:4543 · مخزون/خزنة/إكسسوارات (dashboard/read)
+  'summary': {
+    method: '*',
+    async run(ctx) { return json(ctx.salesOps.summary()); },
+  },
+
+  // GET /session — db.js:4421 · جلسة الطالب نفسه (لا قائمة الجلسات)
+  'session': {
+    method: 'GET',
+    async run(ctx) {
+      if (!ctx.session) return fail('غير مصرح', 401);
+      return json({
+        user: {
+          id: ctx.session.userId,
+          username: ctx.session.username,
+          displayName: ctx.session.displayName,
+          role: ctx.session.role,
+        },
+        loginTime: ctx.session.createdAt,
+        lastActivity: ctx.session.lastSeenAt,
+      });
+    },
+  },
+
   /** GET /client-returnable-items — 4.3.1 db.js:8154 · مرتجع مجمّع، قراءة بس (sales/read). */
   'client-returnable-items': {
     method: 'GET',
@@ -4171,6 +4219,29 @@ const ROUTES_METHOD = {
     },
   },
 
+  // POST /account-receipt · /account-disbursement — db.js:13607 · قبض/صرف حساب
+  // كانا زرّين ميّتين (مسار بمتغيّر لا يراه الكاشف الحرفي)؛ authz يفرض
+  // clients|suppliers write + cash_ledger write، وهنا صلاحية الطرف نفسه.
+  'POST account-receipt': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const denied = accountTypeDenied(ctx, p, 'write');
+      if (denied) return denied;
+      return json(ctx.clients.accountCashEntry('receipt', p, actorOf(ctx)));
+    },
+  },
+
+  'POST account-disbursement': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const denied = accountTypeDenied(ctx, p, 'write');
+      if (denied) return denied;
+      return json(ctx.clients.accountCashEntry('disbursement', p, actorOf(ctx)));
+    },
+  },
+
   // POST /account-adjustment-delete — db.js:13812 · حذف ناعم للعميل وعكس للمورد
   'POST account-adjustment-delete': {
     method: 'POST',
@@ -4189,6 +4260,34 @@ const ROUTES_METHOD = {
     async run(ctx, request) {
       const p = await readBody(request);
       return json(ctx.suppliers.payment(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /wa-campaign-add · /wa-campaign-action — CRUD محلي صادق
+  'POST wa-campaign-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.debtors.campaignAdd(p, actorOf(ctx)));
+    },
+  },
+
+  'POST wa-campaign-action': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return json(ctx.debtors.campaignAction(p, actorOf(ctx)));
+    },
+  },
+
+  // POST /wa-enqueue — بلا ناقل متصل: رفض صريح 503، لا صف طابور وهمي
+  'POST wa-enqueue': {
+    method: 'POST',
+    async run() {
+      return json({
+        ok: false, code: 'wa_not_connected',
+        error: 'واتساب غير متصل — لم تُضف الرسالة للطابور ولن تُرسل',
+      }, 503);
     },
   },
 
@@ -4998,6 +5097,15 @@ const ROUTES_METHOD = {
       return json(ctx.salesOps.changeInvoiceSeller(p, actorOf(ctx)));
     },
   },
+  // POST /cancel-sale — db.js:9881 · إلغاء بيعة (sales/delete في authz)
+  'POST cancel-sale': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.salesOps.cancelSale(p, actorOf(ctx)));
+    },
+  },
+
   // POST /delete-sale — db.js:9921 · حذف بيعة نهائيًا + شواهد سحابة
   'POST delete-sale': {
     method: 'POST',
@@ -6956,7 +7064,7 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
-      if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|payment-wallets)(\/|$)/.test(route)) {
+      if (/^(client-statement|clients-payment|clients-payout|account-adjustment-add|account-adjustment-delete|account-receipt|account-disbursement|payment-wallets)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }

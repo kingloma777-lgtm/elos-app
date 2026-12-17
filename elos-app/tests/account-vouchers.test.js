@@ -46,6 +46,8 @@ const VOUCHER_ROUTES = [
   ['GET', 'account-adjustments'],
   ['POST', 'account-adjustment-add'],
   ['POST', 'account-adjustment-delete'],
+  ['POST', 'account-receipt'],
+  ['POST', 'account-disbursement'],
   // سندات قبض/صرف العملاء والموردين وسجلّها
   ['POST', 'clients-payment'],
   ['POST', 'clients-payout'],
@@ -104,7 +106,7 @@ test('سندات الحسابات: كل مسار في العائلة مسجَّ�
 // ── كنس الريندرر: كل نداء فعلي على العائلة يجب أن يحسم ──────────────
 // بادئات العائلة مثبّتة في أول المسار: `repairs/:id/payments` و
 // `repairs/:id/create-adjustment` عائلة تذاكر الصيانة لا سندات الحسابات.
-const FAMILY = /^(account-adjustment|clients-payment|clients-payout|suppliers-payment|supplier-payments|supplier-transactions|client-statement|general-accounts|profit-statement|bank-accounts|payment-wallets|safe-transaction|safe-balance|cash-ledger|wallet-transactions|money-transfers|transfer-wallet)/;
+const FAMILY = /^(account-adjustment|account-receipt|account-disbursement|clients-payment|clients-payout|suppliers-payment|supplier-payments|supplier-transactions|client-statement|general-accounts|profit-statement|bank-accounts|payment-wallets|safe-transaction|safe-balance|cash-ledger|wallet-transactions|money-transfers|transfer-wallet)/;
 const ROOT = path.join(__dirname, '..');
 
 function rendererFiles() {

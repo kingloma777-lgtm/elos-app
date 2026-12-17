@@ -1390,6 +1390,14 @@ class ClientBackend {
     if (accountType === 'client') {
       const row = this.conn.prepare('SELECT * FROM client_adjustments WHERE id = ? AND deleted_at IS NULL').get(entryId);
       if (!row) throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
+      // 🔐 عزل فروع: قيد عميل فرع آخر غير موجود لمستخدم مربوط بفرع.
+      const boundDel = Number(actor && actor.branchId) || 0;
+      if (boundDel) {
+        const owner = this.conn.prepare('SELECT branch_id FROM clients WHERE id = ?').get(row.client_id);
+        if (!owner || Number(owner.branch_id) !== boundDel) {
+          throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
+        }
+      }
       // 💸 سداد تحويل آجل: مسحه من هنا كان سيرجّع الدين ويسيب الفلوس في محفظة التحويلات
       if (this._isTransferRepayAdjustment(entryId)) {
         throw new ValidationError(
@@ -1411,6 +1419,10 @@ class ClientBackend {
       if (!row) throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
       const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(row.supplier_id);
       if (!supplier) throw new NotFoundError('clients', `المورد #${row.supplier_id}`, 'المورد غير موجود');
+      const boundSupDel = Number(actor && actor.branchId) || 0;
+      if (boundSupDel && Number(supplier.branch_id) !== boundSupDel) {
+        throw new NotFoundError('clients', `القيد #${entryId}`, 'القيد غير موجود');
+      }
       const balanceAfter = (Number(supplier.balance) || 0) - (Number(row.amount) || 0); // db.js:13850 خام
       this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(balanceAfter, row.supplier_id);
       deleteWithTombstones(this.conn, 'supplier_transactions', 'id = ?', entryId);
@@ -1421,6 +1433,146 @@ class ClientBackend {
       id: entryId, supplier_id: res.supplier_id, amount: res.amount,
     }, actor.userId);
     return { ok: true, balance_after: res.balanceAfter };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // POST /account-receipt · /account-disbursement — db.js:13607
+  // قبض/صرف نقدي على حساب عميل أو مورد من كشف الحساب.
+  // ══════════════════════════════════════════════════════════════════
+  /**
+   * كان الزرّان ميّتين: الشاشة تبني المسار بمتغيّر
+   * (`'elos-db://' + route`) فلم يره كاشف المطابقة الحرفي، ولا معالج
+   * مسجَّلًا أصلًا ⇒ 501 ولا مال يتحرك.
+   *
+   * دلالة الأصل: قبض العميل إيداع خزنة `client_receipt` بمرجع
+   * `client_payment` (فيراه رصيد العميل المشتق) + توزيع تذاكر الصيانة
+   * FIFO + نقاط ولاء؛ صرف العميل سحب `client_disbursement` بمرجع
+   * `client_payout`. المورد: إيداع/سحب خزنة + `suppliers.balance`
+   * (+قبض/−صرف) + صف دفتر (`receipt`/`payment`) ذرّيًا.
+   *
+   * 🔐 عزل الفروع (انحراف أمني مقصود عن الأصل غير المنضبط): الحساب
+   * يجب أن يكون على فرع الجلسة/الجهاز وإلا 404 — لا تأكيد لوجود
+   * حساب فرع آخر. الصرف محروس بكفاية المحفظة عند منع السالب.
+   */
+  accountCashEntry(kind, payload = {}, actor = {}) {
+    this._denyViewer(actor);
+    if (kind !== 'receipt' && kind !== 'disbursement') {
+      throw new ValidationError('clients', 'kind', 'نوع العملية غير صحيح');
+    }
+    const p = payload || {};
+    const accountType = sanitizeEnum(p.account_type, ['client', 'supplier'], null);
+    if (!accountType) throw new ValidationError('clients', 'account_type', 'نوع الحساب غير صحيح');
+    const accountId = posInt(p.account_id, 'معرف الحساب غير صحيح', 'account_id');
+    if (!isValidMoney(p.amount, { positive: true })) {
+      throw new ValidationError('clients', 'amount', 'المبلغ غير صحيح');
+    }
+    const amount = strictNum(p.amount);
+    const notes = p.notes ? sanitizeNotes(p.notes, 500) : '';
+    if (p.wallet_type && !['cash', 'mobile_wallet', 'bank'].includes(p.wallet_type)) {
+      throw new ValidationError('clients', 'wallet_type', 'نوع المحفظة غير صحيح');
+    }
+    const walletType = p.wallet_type || 'cash';
+    const walletId = this._wallet(walletType, p.wallet_id);
+    const dp = this._moneyDp();
+    const username = this._actorName(actor);
+    const branch = Number(actor && actor.branchId) || this._branch();
+    const receipt = kind === 'receipt';
+    const paymentMethod = { cash: 'cash', mobile_wallet: 'card', bank: 'transfer' }[walletType];
+
+    // فحص وجود/فرع قبل حارس المحفظة: حساب فرع آخر يجب أن يردّ 404
+    // دائمًا، لا 400 كفاية محفظة يكشف ترتيب الفحوص.
+    if (accountType === 'client') {
+      const c = this.conn.prepare('SELECT branch_id FROM clients WHERE id = ? AND is_active = 1').get(accountId);
+      if (!c || Number(c.branch_id) !== branch) {
+        throw new NotFoundError('clients', `العميل #${accountId}`, 'العميل غير موجود');
+      }
+    } else {
+      const sup = this.conn.prepare('SELECT branch_id FROM suppliers WHERE id = ?').get(accountId);
+      if (!sup || Number(sup.branch_id) !== branch) {
+        throw new NotFoundError('clients', `المورد #${accountId}`, 'المورد غير موجود');
+      }
+    }
+
+    const out = this._tx(() => {
+      if (!receipt && safeNegativeBlocked(this.conn)) {
+        const available = walletAvailable(this.conn, walletType, walletId, this._branch(), dp);
+        if (amount > available) {
+          throw new ValidationError(
+            'clients', 'amount',
+            `رصيد المحفظة غير كافٍ. الرصيد الحالي: ${available.toFixed(dp)} ج.م، المطلوب: ${amount.toFixed(dp)} ج.م`
+          );
+        }
+      }
+
+      if (accountType === 'client') {
+        const client = this.conn.prepare('SELECT * FROM clients WHERE id = ? AND is_active = 1').get(accountId);
+        if (!client || Number(client.branch_id) !== branch) {
+          throw new NotFoundError('clients', `العميل #${accountId}`, 'العميل غير موجود');
+        }
+        const previousPayments = receipt ? (Number(this.conn.prepare(
+          "SELECT COALESCE(SUM(amount), 0) t FROM safe_transactions WHERE reference_type = 'client_payment' AND reference_id = ? AND deleted_at IS NULL"
+        ).get(accountId).t) || 0) + (Number(this.conn.prepare(
+          "SELECT COALESCE(SUM(amount), 0) t FROM cash_ledger WHERE kind = 'in' AND ref = ?"
+        ).get(`client_payment_${accountId}`).t) || 0) : 0;
+        const info = this.conn.prepare(`
+          INSERT INTO safe_transactions(type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, reference_id, affects_capital, affects_profit, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+        `).run(
+          receipt ? 'deposit' : 'withdrawal',
+          receipt ? 'client_receipt' : 'client_disbursement',
+          amount,
+          receipt ? 'قبض من عميل' : 'صرف لعميل',
+          notes || (receipt ? `قبض من العميل: ${client.name}` : `صرف للعميل: ${client.name}`),
+          paymentMethod, walletType, walletId,
+          receipt ? 'client_payment' : 'client_payout', accountId, username
+        );
+        if (receipt) {
+          repairAllocations.allocateClientPayment(this.conn, {
+            clientId: accountId, amount, source: 'safe',
+            sourceId: Number(info.lastInsertRowid), createdBy: username,
+          });
+          loyalty.accrueOnClientPayment(this.conn, {
+            clientId: accountId, amount, priorPayments: previousPayments,
+            paymentRef: null, userId: actor.userId || null, username: actor.username || null,
+          });
+        }
+        return { name: client.name };
+      }
+
+      const supplier = this.conn.prepare('SELECT * FROM suppliers WHERE id = ?').get(accountId);
+      if (!supplier || Number(supplier.branch_id) !== branch) {
+        throw new NotFoundError('clients', `المورد #${accountId}`, 'المورد غير موجود');
+      }
+      const balanceBefore = Number(supplier.balance) || 0;
+      const balanceAfter = receipt ? balanceBefore + amount : balanceBefore - amount;
+      this.conn.prepare(`
+        INSERT INTO safe_transactions(type, sub_type, amount, category, description, payment_method, wallet_type, wallet_id, reference_type, reference_id, affects_capital, affects_profit, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
+      `).run(
+        receipt ? 'deposit' : 'withdrawal',
+        receipt ? 'supplier_receipt' : 'supplier_disbursement',
+        amount,
+        receipt ? 'قبض من مورد' : 'صرف لمورد',
+        notes || (receipt ? `قبض من المورد: ${supplier.name}` : `صرف للمورد: ${supplier.name}`),
+        paymentMethod, walletType, walletId,
+        receipt ? 'supplier_receipt' : 'supplier_disbursement', accountId, username
+      );
+      this.conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(balanceAfter, accountId);
+      this.conn.prepare(`
+        INSERT INTO supplier_transactions(supplier_id, type, amount, balance_before, balance_after, payment_method, notes, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        accountId, receipt ? 'receipt' : 'payment', amount,
+        balanceBefore, balanceAfter, paymentMethod, notes, username
+      );
+      return { name: supplier.name, balance_after: balanceAfter };
+    });
+
+    this._audit(receipt ? 'ACCOUNT_RECEIPT' : 'ACCOUNT_DISBURSEMENT', {
+      account_type: accountType, account_id: accountId, amount,
+      wallet_id: walletId, wallet_type: walletType,
+    }, actor.userId);
+    return { ok: true, success: true, ...out };
   }
 
   /**

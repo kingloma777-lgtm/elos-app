@@ -35,6 +35,9 @@ const { posInt } = require('./text');
 const { deleteWithTombstones } = require('./cloud-tombstones');
 const { reverseSalesCommission } = require('./sale-reversals');
 const loyalty = require('./loyalty');
+const { drawerBalance } = require('./wallets');
+const { walletAvailable } = require('./safe-balance');
+const { supplierSaleLedger } = require('./supplier-ledger');
 const PayWeek = require('../renderer/js/pay-week.js');
 
 // ══════════════════════════════════════════════════════════════════
@@ -547,6 +550,197 @@ class SalesOpsBackend {
   }
 
   // ══════════════════════════════════════════════════════════════════
+  // GET /check-cash-balance · /drawer-guard-balance · /wallet-balance
+  // db.js:5164 · 32204 · 32224 — أسماء API بلا نداء شاشة، كانت 501 صامتة.
+  // كلها بفرع الجهاز وحده (عزل فروع).
+  // ══════════════════════════════════════════════════════════════════
+  _walletTypeParam(raw) {
+    return ['cash', 'mobile_wallet', 'bank'].includes(raw) ? raw : 'cash';
+  }
+
+  checkCashBalance(url) {
+    const amount = Number(url.searchParams.get('amount') || 0) || 0;
+    const walletType = this._walletTypeParam(url.searchParams.get('wallet_type'));
+    const walletId = url.searchParams.get('wallet_id') || null;
+    const cashDrawerBalance = drawerBalance(this.conn, walletType, walletId, this._branch(), this._dp());
+    const needsWithdraw = cashDrawerBalance < amount;
+    return {
+      cashDrawerBalance,
+      requestedAmount: amount,
+      needsWithdraw,
+      withdrawAmount: needsWithdraw ? amount - cashDrawerBalance : 0,
+      sufficient: !needsWithdraw,
+    };
+  }
+
+  drawerGuardBalance(url) {
+    const type = this._walletTypeParam(url.searchParams.get('type'));
+    const widRaw = parseInt(url.searchParams.get('wallet_id') || '', 10);
+    const walletId = Number.isFinite(widRaw) && widRaw > 0 ? widRaw : null;
+    const dp = this._dp();
+    return {
+      balance: roundMoney(drawerBalance(this.conn, type, walletId, this._branch(), dp), dp),
+      safe_balance: roundMoney(walletAvailable(this.conn, type, walletId, this._branch(), dp), dp),
+    };
+  }
+
+  walletBalanceToday(url) {
+    const walletType = this._walletTypeParam(url.searchParams.get('type'));
+    const today = new Date().toISOString().split('T')[0];
+    const walletIds = this.conn.prepare(
+      `SELECT id FROM payment_wallets WHERE ${this._own('')} AND type = ? AND is_active = 1`
+    ).all(walletType).map((w) => w.id);
+    const sumKind = (kind) => {
+      const placeholders = walletIds.length ? walletIds.map(() => '?').join(',') : 'NULL';
+      const row = this.conn.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total FROM cash_ledger
+        WHERE ${this._own('')} AND date(created_at) = ? AND kind = ?
+          AND (wallet_id IN (${placeholders})
+            OR (wallet_id IS NULL AND (wallet_type = ? OR (wallet_type IS NULL AND ? = 'cash'))))
+      `).get(today, kind, ...walletIds, walletType, walletType);
+      return Number(row.total) || 0;
+    };
+    return { balance: sumKind('in') - sumKind('out'), wallet_type: walletType };
+  }
+
+  // GET /summary — db.js:4543 · إحصائيات مخزون/خزنة/إكسسوارات بفرع الجهاز
+  summary() {
+    const db = this.conn;
+    const inv = db.prepare(
+      `SELECT COUNT(*) c FROM devices WHERE status = 'in_stock' AND ${this._own('')}`
+    ).get().c || 0;
+    const avgM = db.prepare(
+      `SELECT AVG((expected_price - purchase_cost) * 100.0 / NULLIF(purchase_cost, 0)) m
+       FROM devices WHERE purchase_cost > 0 AND ${this._own('')}`
+    ).get().m || 0;
+    const deposits = db.prepare(
+      `SELECT COALESCE(SUM(amount), 0) total FROM safe_transactions
+       WHERE deleted_at IS NULL AND ${this._own('')} AND type IN ('deposit','sale')`
+    ).get().total || 0;
+    const withdrawals = db.prepare(
+      `SELECT COALESCE(SUM(amount), 0) total FROM safe_transactions
+       WHERE deleted_at IS NULL AND ${this._own('')} AND type IN ('withdrawal','purchase','expense')`
+    ).get().total || 0;
+    const acc = db.prepare(`
+      SELECT COUNT(*) AS items_count,
+             COALESCE(SUM(quantity), 0) AS total_quantity,
+             COALESCE(SUM(quantity * COALESCE(sale_price, sell_price, 0)), 0) AS total_value,
+             COUNT(CASE WHEN quantity <= min_stock THEN 1 END) AS low_stock_count
+      FROM accessories WHERE is_active = 1 AND ${this._own('')}
+    `).get();
+    return {
+      inventoryCount: inv,
+      avgMarginPct: avgM,
+      cashBalance: deposits - withdrawals,
+      accessoriesCount: (acc && acc.items_count) || 0,
+      accessoriesQuantity: (acc && acc.total_quantity) || 0,
+      accessoriesValue: (acc && acc.total_value) || 0,
+      accessoriesLowStock: (acc && acc.low_stock_count) || 0,
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // POST /cancel-sale — db.js:9881 · إلغاء بيعة جهاز (لا حذفها)
+  // ══════════════════════════════════════════════════════════════════
+  /**
+   * الحالة تصير `cancelled` (الصف يبقى للتدقيق)، الجهاز يرجع للمخزون،
+   * المدفوع يخرج من الدرج بصف `cancel`، والعمولة/الولاء/دفتر مورد
+   * المشتري تُعكس — ذرّيًا، وبعد حارس رصيد درج محفظة التحصيل نفسها.
+   * 🔐 عزل فروع: بيعة فرع آخر = 404 (الأصل بلا قيد).
+   */
+  cancelSale(p, actor) {
+    const db = this.conn;
+    const saleId = posInt(p && p.sale_id, 'invalid_sale_id');
+    const branch = Number(actor && actor.branchId) || this._branch();
+    const sale = db.prepare('SELECT * FROM sales WHERE id = ?').get(saleId);
+    if (!sale || Number(sale.branch_id) !== branch) throw this._fail('sale_not_found', 404);
+    if (sale.status === 'cancelled') throw this._fail('already_cancelled', 409);
+    const paidNow = Number(sale.paid_now) || 0;
+    const walletType = sale.payment_method === 'card' ? 'mobile_wallet'
+      : sale.payment_method === 'transfer' ? 'bank' : 'cash';
+    if (paidNow > 0) {
+      const currentBalance = drawerBalance(db, walletType, sale.wallet_id, branch, this._dp());
+      if (paidNow > currentBalance) {
+        throw this._fail(
+          `رصيد الخزنة غير كافٍ للإلغاء. الرصيد الحالي: ${currentBalance.toFixed(this._dp())} ج.م، المطلوب رده: ${paidNow.toFixed(this._dp())} ج.م`,
+          400
+        );
+      }
+    }
+    withTransaction(db, () => {
+      // إعادة فحص داخل القفل: إلغاءان متزامنان لا يردّان المال مرتين.
+      const fresh = db.prepare('SELECT status FROM sales WHERE id = ?').get(saleId);
+      if (!fresh || fresh.status === 'cancelled') throw this._fail('already_cancelled', 409);
+      db.prepare(
+        "UPDATE sales SET status = 'cancelled' WHERE id = ?"
+      ).run(saleId);
+      if (sale.buyer_supplier_id) {
+        const due = Math.max(0, roundMoney(
+          (Number(sale.sell_price) || 0) - (Number(sale.discount) || 0)
+            + (Number(sale.extra_fees) || 0) - Math.max(0, paidNow),
+          this._dp()
+        ));
+        if (due > 0) {
+          supplierSaleLedger(db, {
+            supplierId: sale.buyer_supplier_id, amount: due,
+            refType: 'pos_sale_return', refId: saleId,
+            user: (actor && actor.username) || 'system', reverse: true,
+            note: `إلغاء بيعة للمورد - بيعة#${saleId}`,
+          });
+        }
+      }
+      reverseSalesCommission(db, {
+        saleType: 'device', saleId, fraction: 1,
+        note: `عكس عمولة - إلغاء بيعة#${saleId}`, branchId: branch,
+      });
+      loyalty.reverseForSaleRef(db, {
+        refType: 'sale', refId: saleId, fraction: 1, note: `عكس نقاط - إلغاء بيعة#${saleId}`,
+      });
+      if (sale.device_id) {
+        db.prepare(
+          "UPDATE devices SET status = 'in_stock', updated_at = datetime('now', 'localtime') WHERE id = ?"
+        ).run(sale.device_id);
+      }
+      if (paidNow > 0) {
+        const dev = sale.device_id
+          ? db.prepare('SELECT type, model, storage, color FROM devices WHERE id = ?').get(sale.device_id)
+          : null;
+        const label = dev
+          ? [dev.type, dev.model, dev.storage, dev.color].filter(Boolean).join(' - ') : 'جهاز';
+        let cancelWalletId = null;
+        let cancelWalletType = sale.payment_method || 'cash';
+        const orig = db.prepare(
+          `SELECT wallet_id, wallet_type FROM cash_ledger
+           WHERE branch_id = ? AND ref = 'sale' AND note LIKE ? AND kind = 'in'
+           ORDER BY created_at DESC LIMIT 1`
+        ).get(branch, `%فاتورة#${saleId}%`);
+        if (orig && orig.wallet_id) {
+          cancelWalletId = orig.wallet_id;
+          cancelWalletType = orig.wallet_type || cancelWalletType;
+        } else {
+          const defW = db.prepare(
+            `SELECT id FROM payment_wallets WHERE ${this._own('')} AND type = ?
+             AND is_default = 1 AND is_active = 1 LIMIT 1`
+          ).get(cancelWalletType === 'card' ? 'mobile_wallet' : cancelWalletType);
+          if (defW) cancelWalletId = defW.id;
+        }
+        db.prepare(
+          `INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+           VALUES ('out', ?, 'cancel', ?, ?, ?, ?, ?)`
+        ).run(
+          paidNow, `إلغاء بيع ${label} - فاتورة#${saleId}`,
+          cancelWalletType, cancelWalletId,
+          (actor && actor.userId) || null, (actor && actor.username) || 'unknown'
+        );
+      }
+      this._audit('SALE_CANCELLED', {
+        sale_id: saleId, device_id: sale.device_id, refund_amount: paidNow,
+      }, null);
+    });
+    return { ok: true };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
   // POST /delete-sale — db.js:9921
   // ══════════════════════════════════════════════════════════════════
   deleteSale(p, actor) {
@@ -554,7 +748,11 @@ class SalesOpsBackend {
     const saleId = posInt(p && p.sale_id, 'invalid_sale_id');
 
     const sale = db.prepare('SELECT * FROM sales WHERE id=?').get(saleId);
-    if (!sale) throw this._fail('sale_not_found', 404);
+    // 🔐 عزل فروع: مستخدم مربوط بفرع لا يحذف بيعة فرع آخر (404 لا تأكيد وجود).
+    const boundBranch = Number(actor && actor.branchId) || 0;
+    if (!sale || (boundBranch && Number(sale.branch_id) !== boundBranch)) {
+      throw this._fail('sale_not_found', 404);
+    }
 
     let tradeInReversed = 0;
     withTransaction(db, () => {

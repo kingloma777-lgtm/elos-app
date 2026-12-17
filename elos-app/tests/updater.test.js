@@ -205,3 +205,43 @@ test('updater: تثبيت يشغّل المتحقق منه، والإقلاع ي
     assert.strictEqual(confirmed.updateAvailable, false);
   } finally { srv.close(); cleanup(dir); }
 });
+
+test('updater: tampered update-state cannot swap the installer', async () => {
+  const dir = tempDir('elos-updater-');
+  const { srv, state, base } = await server();
+  try {
+    state.manifest = sign(manifestFor(base));
+    const spawned = [];
+    const spawnImpl = (file, args) => { spawned.push({ file, args }); return { unref() {} }; };
+    const up = updater(dir, base, { spawnImpl, platform: 'win32' });
+    await up.check();
+
+    // Attacker with write access to userData rewrites the plain manifest
+    // copy to point at their own installer. Download must ignore it and
+    // use the signed envelope, so the staged bytes are the signed ones.
+    const statePath = path.join(dir, 'updates', 'update-state.json');
+    const tampered = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    tampered.manifest = {
+      ...tampered.manifest,
+      url: base + '/evil.exe',
+      sha512: crypto.createHash('sha512').update('evil').digest('hex'),
+      size: 4,
+      fileName: 'evil.exe',
+    };
+    fs.writeFileSync(statePath, JSON.stringify(tampered));
+    const staged = await up.download();
+    assert.strictEqual(staged.ok, true, JSON.stringify(staged));
+    assert.strictEqual(path.basename(staged.path), 'Temo-Setup-1.1.0.exe');
+    assert.strictEqual(
+      crypto.createHash('sha512').update(fs.readFileSync(staged.path)).digest('hex'), SHA512);
+
+    // Rewriting stagedPath to nominate another file is refused outright.
+    const tampered2 = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    tampered2.stagedPath = path.join(dir, 'evil.exe');
+    fs.writeFileSync(statePath, JSON.stringify(tampered2));
+    const refused = await up.install();
+    assert.strictEqual(refused.ok, false);
+    assert.strictEqual(refused.reason, 'staged-path-untrusted');
+    assert.strictEqual(spawned.length, 0);
+  } finally { srv.close(); cleanup(dir); }
+});

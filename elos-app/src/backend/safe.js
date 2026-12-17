@@ -57,6 +57,7 @@ const WALLET_NAMES = Object.freeze({
 const REVERSIBLE = Object.freeze({
   supplier_payment: { sign: +1, label: 'إلغاء سداد — اتمسح من الخزنة' },
   supplier_receipt: { sign: -1, label: 'إلغاء قبض — اتمسح من الخزنة' },
+  supplier_disbursement: { sign: +1, label: 'إلغاء صرف — اتمسح من الخزنة' },
 });
 
 function reverseSupplierSafeTx(db, row, deletedBy) {

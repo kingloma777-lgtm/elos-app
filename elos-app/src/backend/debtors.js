@@ -426,6 +426,109 @@ class DebtorBackend {
       }, estOf(out.n)),
     };
   }
+  // ══════════════════════════════════════════════════════════════════
+  // حملات واتساب المحلية — wa-campaigns/add/action (كانت 501: شاشة
+  // التسويق تعرض قائمة ميتة). الجداول موجودة أصلًا؛ الإرسال الحي يبقى
+  // EXTERNAL_BLOCKED (لا ناقل متصل) فالحملة تُنشأ `paused` بصدق ولا
+  // تُدّعى نشطة، والاستئناف بلا اتصال يبقيها موقوفة مع السبب.
+  // ══════════════════════════════════════════════════════════════════
+  campaignsList() {
+    const campaigns = this.conn.prepare(
+      `${WA_CAMPAIGN_LIST_SQL} GROUP BY c.id ORDER BY c.id DESC LIMIT 200`
+    ).all();
+    return { ok: true, campaigns, connected: false };
+  }
+
+  campaignAdd(payload = {}, actor = {}) {
+    if (actor && String(actor.role) === 'viewer') {
+      throw new ForbiddenError('debtors', 'ليس لديك صلاحية لإنشاء حملة');
+    }
+    const p = payload || {};
+    const name = String(p.name || '').trim().slice(0, 200);
+    const template = String(p.message_template || '').trim().slice(0, 4000);
+    if (!name) throw new ValidationError('debtors', 'name', 'اكتب اسم الحملة');
+    if (!template) throw new ValidationError('debtors', 'message_template', 'اكتب نص الرسالة');
+    const dailyLimit = Math.max(1, Math.min(1000, parseInt(p.daily_limit, 10) || 20));
+    const raw = Array.isArray(p.recipients) ? p.recipients : [];
+    if (!raw.length) throw new ValidationError('debtors', 'recipients', 'اختار مستلمين للحملة');
+    if (raw.length > 5000) throw new ValidationError('debtors', 'recipients', 'الحد الأقصى 5000 مستلم في الحملة');
+    const seen = new Set();
+    const recipients = [];
+    for (const r of raw) {
+      const phone = String((r && r.phone_e164) || '').replace(/[^0-9+]/g, '');
+      if (!/^\+?[0-9]{8,15}$/.test(phone) || seen.has(phone)) continue;
+      seen.add(phone);
+      recipients.push({
+        phone,
+        name: r && r.name ? String(r.name).slice(0, 200) : null,
+        sources: r && r.sources ? String(r.sources).slice(0, 200) : null,
+        lastSale: (r && r.last_sale_at) || null,
+        lastRepair: (r && r.last_repair_at) || null,
+      });
+    }
+    if (!recipients.length) {
+      throw new ValidationError('debtors', 'recipients', 'لا مستلمين بأرقام صالحة');
+    }
+    const out = this._tx(() => {
+      const cid = this.conn.prepare(
+        `INSERT INTO whatsapp_campaigns (name, message_template, daily_limit, status, total_recipients, created_by, kind)
+         VALUES (?, ?, ?, 'paused', ?, ?, 'marketing')`
+      ).run(name, template, dailyLimit, recipients.length, (actor && actor.username) || null).lastInsertRowid;
+      const ins = this.conn.prepare(
+        `INSERT OR IGNORE INTO whatsapp_campaign_recipients
+           (campaign_id, phone_e164, display_name, sources, last_sale_at, last_repair_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      );
+      for (const r of recipients) ins.run(cid, r.phone, r.name, r.sources, r.lastSale, r.lastRepair);
+      return Number(cid);
+    });
+    this._audit('WA_CAMPAIGN_CREATE', { campaign_id: out, recipients: recipients.length }, actor.userId);
+    return {
+      ok: true, id: out, total_recipients: recipients.length,
+      status: 'paused', connected: false,
+      reason: 'واتساب غير متصل — الحملة محفوظة موقوفة ولن تُرسل حتى يتصل الرقم',
+    };
+  }
+
+  campaignAction(payload = {}, actor = {}) {
+    if (actor && String(actor.role) === 'viewer') {
+      throw new ForbiddenError('debtors', 'ليس لديك صلاحية لإدارة الحملات');
+    }
+    const p = payload || {};
+    const id = parseInt(p.id, 10);
+    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('debtors', 'id', 'معرف الحملة غير صحيح');
+    const action = String(p.action || '');
+    if (!['pause', 'resume', 'cancel'].includes(action)) {
+      throw new ValidationError('debtors', 'action', 'إجراء غير صحيح');
+    }
+    const camp = this.conn.prepare('SELECT * FROM whatsapp_campaigns WHERE id = ?').get(id);
+    if (!camp) throw new NotFoundError('debtors', `الحملة #${id}`, 'الحملة غير موجودة');
+    if (camp.status === 'completed' || camp.status === 'cancelled') {
+      throw new ValidationError('debtors', 'action', 'الحملة منتهية ولا تقبل إجراءات');
+    }
+    let status = camp.status;
+    let reason = null;
+    if (action === 'pause') {
+      this.conn.prepare("UPDATE whatsapp_campaigns SET status = 'paused' WHERE id = ?").run(id);
+      status = 'paused';
+    } else if (action === 'cancel') {
+      this._tx(() => {
+        this.conn.prepare("UPDATE whatsapp_campaigns SET status = 'cancelled' WHERE id = ?").run(id);
+        this.conn.prepare(
+          "UPDATE whatsapp_campaign_recipients SET status = 'cancelled' WHERE campaign_id = ? AND status IN ('pending','queued')"
+        ).run(id);
+      });
+      status = 'cancelled';
+    } else {
+      // resume بلا ناقل متصل: تبقى موقوفة بصدق، لا نشطة وهمية.
+      status = 'paused';
+      reason = 'واتساب غير متصل — الحملة موقوفة ولن تُرسل حتى يتصل الرقم';
+      this.conn.prepare("UPDATE whatsapp_campaigns SET status = 'paused' WHERE id = ?").run(id);
+    }
+    this._audit('WA_CAMPAIGN_ACTION', { campaign_id: id, action, status }, actor.userId);
+    return { ok: true, id, status, connected: false, reason };
+  }
+
 }
 
 module.exports = { DebtorBackend, arNorm, arNormSQL, AR_FOLD };

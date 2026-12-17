@@ -12,7 +12,11 @@ const pool = mysql.createPool({
   database: config.db.database,
   connectionLimit: config.db.connectionLimit,
   waitForConnections: true,
-  queueLimit: 0,
+  // Bounded queue + connect timeout: fail fast with a retryable error
+  // instead of unbounded in-memory queueing collapse under sync bursts
+  // (hundreds of branches aligning on the 5-minute timer).
+  queueLimit: 200,
+  connectTimeout: 10000,
   timezone: 'Z',
   charset: 'utf8mb4_unicode_ci',
   supportBigNumbers: true,

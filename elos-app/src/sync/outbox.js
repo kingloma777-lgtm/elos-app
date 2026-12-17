@@ -66,6 +66,11 @@ function existingTriggers(db) {
  * @returns {{created:number, skipped:number, missingPk:string[]}}
  */
 function ensureOutbox(db) {
+  // فهرس sent_at: pruneSent وcollectPending يمسحان صندوقًا ينمو أبدًا
+  // بدونه. runtime ensure يشفي القواعد القائمة (الاسكيما وحدها لا).
+  try {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_sync_outbox_sent ON sync_outbox(sent_at) WHERE sent_at IS NOT NULL');
+  } catch (_e) { /* جدول غائب في قاعدة ناقصة — الحارس لا يمنع الإقلاع */ }
   const map = registry.forDb(db);
   const have = existingTriggers(db);
 

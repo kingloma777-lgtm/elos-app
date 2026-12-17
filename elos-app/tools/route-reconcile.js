@@ -59,6 +59,22 @@ function scanTree() {
     const rel = file.startsWith(RENDERER)
       ? path.relative(RENDERER, file).replace(/\\/g, '/')
       : 'owned-ui/' + path.relative(path.join(ROOT, 'src', 'owned-ui'), file).replace(/\\/g, '/');
+    // ⑤ مسار بمتغيّر: `'elos-db://' + route` حيث route ثلاثي/تعيين نصّي
+    // في نفس الملف — العمى الذي أخفى account-receipt/disbursement الميّتين
+    // عن كل جولات المطابقة. نحلّ المتغيّر المستعمل في الربط نفسه فقط،
+    // لا كل ثلاثي في الشجرة (وإلا غرق التقرير بقيم عرض لا مسارات).
+    for (const m of src.matchAll(/['"`]elos-db:\/\/['"`]\s*\+\s*([A-Za-z_$][\w$]*)/g)) {
+      const varName = m[1].replace(/[$]/g, '\\$');
+      const assign = new RegExp(
+        '\\b' + varName + '\\s*=\\s*[^;\\n]*?\\?\\s*\'([a-z0-9-]+(?:\\/[a-z0-9-]+)*)\'\\s*:\\s*\'([a-z0-9-]+(?:\\/[a-z0-9-]+)*)\'',
+        'i'
+      ).exec(src);
+      if (assign) {
+        for (const route of [assign[1], assign[2]]) {
+          if (!found.has(route)) found.set(route, rel);
+        }
+      }
+    }
     src.split('\n').forEach((line) => {
       for (const m of line.matchAll(/\bfetch\s*\(\s*([`'"])([^`'"]*)\1/g)) {
         const target = m[2];
