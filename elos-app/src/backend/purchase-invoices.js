@@ -3,9 +3,10 @@
 /**
  * 🧾 فواتير توريد الإكسسوارات وقطع الصيانة — إنشاء/تعديل/حذف.
  *
- *   POST   /purchase-invoices       db.js:31338 (منطق الإنشاء 30556)
- *   PUT    /purchase-invoices/:id   db.js:31357 (منطق التعديل 31156)
- *   DELETE /purchase-invoices/:id   db.js:31466
+ *   POST   /purchase-invoices            db.js:31338 (منطق الإنشاء 30556)
+ *   PUT    /purchase-invoices/:id        db.js:31357 (منطق التعديل 31156)
+ *   PUT    /purchase-invoices/:id/cancel db.js:31380
+ *   DELETE /purchase-invoices/:id        db.js:31466
  *
  * الشاشة: `item-purchases.js` — بنود إكسسوار (`accessory_id`) أو قطعة
  * (`part_id`)، رسوم إضافية (تتوزع على التكلفة أو لا)، دفع جزئي/آجل،
@@ -22,9 +23,14 @@
  *   · التعديل/الحذف للمدير، وممنوعان على فاتورة عليها مرتجع مورد أو
  *     غير مكتملة، وخفض الكمية لا ينزل تحت المتصرف ولا تحت المحجوز
  *     لفاتورة معلّقة.
- *   · تعديل فاتورة فيها تسوية: المدفوع القديم يُقرأ من صافي الخزنة
- *     الحي (شامل التسوية) لا من `paid_amount` المقصوص عند الإجمالي —
- *     الأصل كان يمنع تعديلها أصلًا لاختلاف الرقمين.
+ *   · تعديل فاتورة مدفوعها المسجّل لا يطابق صافي حركات الخزنة
+ *     الحي مرفوض 409 كما الأصل (db.js:31183) — ومنه فاتورة فيها
+ *     تسوية: `paid_amount` مقصوص عند الإجمالي والخزنة تحمل النقد
+ *     كله، فإعادة إرسال نموذج التعديل كانت تفكّ التسوية بصمت
+ *     وترجعها لرصيد المورد (فرق 120 مقيس مقارنًا بـ4.3.1).
+ *   · الإلغاء يعكس المخزون والحالة فقط كما الأصل، بلا عكس خزنة/
+ *     مورد (الحذف هو العكس الكامل) — وبنود قطع الصيانة تُلغى
+ *     فعلًا هنا؛ الأصل كان ينهار عليها بـ500 (NOT NULL accessory_id).
  */
 
 const { BackendError, ValidationError, NotFoundError, CODES } = require('./errors');
@@ -624,6 +630,20 @@ class PurchaseInvoicesBackend {
     const branch = this._branch(actor, true);
     const inv = this._invoiceOr404(rawId, branch);
     this._assertEditable(inv);
+    // حارس الأصل (db.js:31183) قبل أي كتابة: المدفوع المسجّل لازم
+    // يطابق صافي حركات الخزنة الحيّة. فاتورة التسوية تختلف فيه
+    // بالبناء (`paid_amount` مقصوص، والخزنة بالنقد كله) فتُرفض —
+    // وإلا فكّ التعديلُ التسويةَ ورجّعها لرصيد المورد بصمت.
+    if (p && Array.isArray(p.items) && p.items.length > 0) {
+      const liveSafePaid = this._r(purchaseEdit
+        .safeNetByWallet(db, 'purchase_invoice', inv.id, dp)
+        .reduce((s, w) => s + w.net, 0));
+      const recordedPaid = this._r(inv.paid_amount);
+      if (Math.abs(liveSafePaid - recordedPaid) >= 10 ** -dp) {
+        throw new BackendError(CODES.CONFLICT,
+          `المدفوع المسجّل على الفاتورة (${recordedPaid}) مش مطابق لحركات الخزنة (${liveSafePaid}) — غالبًا حركة اتمسحت من الخزنة. راجعها قبل التعديل.`);
+      }
+    }
     const norm = this._validate(p, branch);
 
     if (!norm.supplier && norm.total - norm.paid > eps) {
@@ -658,14 +678,10 @@ class PurchaseInvoicesBackend {
     const heldBlock = decrementBlockResponse(db, reductions);
     if (heldBlock) throw new BackendError(CODES.CONFLICT, heldBlock.body.error, heldBlock.body);
 
-    // المدفوع القديم من صافي الخزنة الحي (شامل أي تسوية) — لا من
-    // `paid_amount` المقصوص. نقصه عنه يعني حركة خزنة اتحذفت يدويًا.
+    // بعد الحارس فوق: صافي الخزنة الحي = المدفوع المسجّل، وهو
+    // أساس قيود الفرق للمورد والخزنة.
     const oldWallets = purchaseEdit.safeNetByWallet(db, 'purchase_invoice', inv.id, dp);
     const oldSafePaid = this._r(oldWallets.reduce((s, w) => s + w.net, 0));
-    if (oldSafePaid < this._r(inv.paid_amount) - eps) {
-      throw new BackendError(CODES.CONFLICT,
-        'حركة خزنة الفاتورة دي ناقصة عن المدفوع المسجل — راجع الخزنة الأول قبل التعديل');
-    }
 
     const supplierEntries = purchaseEdit.planSupplierEntries(
       { supplierId: inv.supplier_id, total: inv.total_amount, paid: oldSafePaid },
@@ -761,6 +777,75 @@ class PurchaseInvoicesBackend {
       adjustments: { supplier: supplierEntries.length, safe: safeEntries.length },
       edited: true,
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // PUT /purchase-invoices/:id/cancel — db.js:31380 · إلغاء فاتورة
+  // عكس مخزون + حالة `cancelled` فقط كما الأصل: الخزنة ودفتر
+  // المورد لا يُلمسان (الحذف هو العكس المحاسبي الكامل). صلاحية
+  // accessories/write تُفحص في الموجّه كما المعالج الأصلي.
+  // بنود قطع الصيانة: الأصل ينهار عليها (حركة إكسسوار بمعرّف
+  // فارغ) — هنا تُلغى بحركة `out` على جدول حركاتها.
+  // ══════════════════════════════════════════════════════════════════
+  cancel(rawId, actor = {}) {
+    const db = this.conn;
+    const branch = this._branch(actor, true);
+    const inv = this._invoiceOr404(rawId, branch);
+    if (inv.status === 'cancelled') {
+      throw new BackendError(CODES.INVALID_INPUT, 'الفاتورة ملغية بالفعل');
+    }
+    const items = db.prepare(
+      'SELECT * FROM purchase_invoice_items WHERE invoice_id = ? AND branch_id = ?'
+    ).all(inv.id, branch);
+    const heldBlock = decrementBlockResponse(db, items.map((it) => (it.accessory_id
+      ? { kind: 'accessory', itemId: it.accessory_id, qty: it.quantity }
+      : { kind: 'repair_part', itemId: it.part_id, qty: it.part_id ? it.quantity : 0 })));
+    if (heldBlock) throw new BackendError(CODES.CONFLICT, heldBlock.body.error, heldBlock.body);
+
+    withTransaction(db, () => {
+      for (const item of items) {
+        if (item.accessory_id) {
+          const acc = db.prepare('SELECT quantity FROM accessories WHERE id = ? AND branch_id = ?')
+            .get(item.accessory_id, branch);
+          const quantityBefore = acc ? acc.quantity : 0;
+          db.prepare(`UPDATE accessories
+                         SET quantity = quantity - ?, updated_at = datetime('now', 'localtime')
+                       WHERE id = ? AND branch_id = ?`)
+            .run(item.quantity, item.accessory_id, branch);
+          db.prepare(`
+            INSERT INTO accessory_movements (
+              accessory_id, type, quantity, quantity_before, quantity_after,
+              unit_price, total_price, reference_type, reference_id,
+              notes, reason, user_id
+            ) VALUES (?, 'cancel', ?, ?, ?, ?, ?, 'invoice_cancel', ?, ?, 'إلغاء فاتورة توريد', ?)
+          `).run(item.accessory_id, -item.quantity, quantityBefore,
+            quantityBefore - item.quantity, item.unit_price, item.total_price,
+            inv.id, `إلغاء فاتورة ${inv.invoice_number}`,
+            this._userIdOrNull(actor && actor.userId));
+        } else if (item.part_id) {
+          db.prepare(`UPDATE repair_parts
+                         SET qty = qty - ?, updated_at = datetime('now', 'localtime')
+                       WHERE id = ? AND branch_id = ?`)
+            .run(item.quantity, item.part_id, branch);
+          db.prepare(`
+            INSERT INTO repair_parts_movements
+              (part_id, type, qty, unit_cost, note, reference_type, reference_id,
+               supplier_id, status, branch_id)
+            VALUES (?, 'out', ?, ?, ?, 'invoice_cancel', ?, ?, 'completed', ?)
+          `).run(item.part_id, -item.quantity, item.unit_price,
+            `إلغاء فاتورة ${inv.invoice_number}`, inv.id,
+            inv.supplier_id || null, branch);
+        }
+      }
+      db.prepare(`UPDATE purchase_invoices
+                     SET status = 'cancelled', updated_at = datetime('now', 'localtime')
+                   WHERE id = ? AND branch_id = ?`).run(inv.id, branch);
+    });
+
+    this._audit('PURCHASE_INVOICE_CANCELLED', {
+      id: inv.id, invoice_number: inv.invoice_number,
+    }, actor && actor.userId);
+    return { success: true, message: 'تم إلغاء الفاتورة بنجاح' };
   }
 
   // ══════════════════════════════════════════════════════════════════

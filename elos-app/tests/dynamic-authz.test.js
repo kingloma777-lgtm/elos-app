@@ -1,6 +1,6 @@
 'use strict';
 /**
- * مصفوفة المسارات الديناميكية — كل نمط من 136 مصنّف، والأدوار تحسم.
+ * مصفوفة المسارات الديناميكية — كل نمط من 139 مصنّف، والأدوار تحسم.
  *
  * قبل exec-lan: 23 نمطًا (bank-accounts/purchase-invoices/stocktakes/
  * repair-day-closings/installment-*) تسقط إلى `unknown` فيُرفض صاحب
@@ -46,8 +46,8 @@ const MANAGER = {
     gen.resources.map((r) => [r, { read: true, write: false, delete: false }])),
 };
 
-test('dynamic: 136 نمطًا وكلها مصنّفة — صفر unknown', () => {
-  assert.strictEqual(DYNAMIC.length, 136);
+test('dynamic: 139 نمطًا وكلها مصنّفة — صفر unknown', () => {
+  assert.strictEqual(DYNAMIC.length, 139);
   const unknown = [];
   for (const d of DYNAMIC) {
     const route = concrete(d.re);

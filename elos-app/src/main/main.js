@@ -221,7 +221,8 @@ function serveRenderer() {
       const ownedSubdir = {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
         'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
-        'demo-seed.js': 'demo',
+        'demo-seed.js': 'demo', 'pos-parity.js': 'pos-parity',
+        'repair-quick.js': 'repairs', 'repair-archive.js': 'repair-parts',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -290,6 +291,37 @@ function serveRenderer() {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/reset.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // مطابقة POS/عملاء/خزنة: مرتجع مجمّع + إشعار واتساب الدفعة —
+      // حقن واجهتنا المملوكة وقت التقديم فقط (قبل آخر </body> لأن
+      // clients.html تحمل الوسم داخل قوالب نصية أيضًا).
+      if (rel === '/pos.html' || rel === '/clients.html' || rel === '/safe.html') {
+        const served = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
+        const at = served.lastIndexOf('</body>');
+        const html = at >= 0
+          ? served.slice(0, at)
+            + '<script src="app://elos/__owned/pos-parity.js"></script>'
+            + served.slice(at)
+          : served;
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // واجهات قسم الصيانة المملوكة (صيانة فورية + أرشيف قطع): حقن
+      // وقت التقديم فقط — ملفات البائع على القرص لا تُلمس. واتساب
+      // الدفعة في pos-parity أعلاه، ومدة التحويلات في brand-scrub.
+      const ownedPageScript = {
+        '/repairs.html': 'repair-quick.js',
+        '/repair-parts.html': 'repair-archive.js',
+      }[rel];
+      if (ownedPageScript) {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/' + ownedPageScript + '"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -643,7 +675,7 @@ function frameBridgeSource() {
     try { if (typeof window.ELOS_LOCAL_TOKEN === 'undefined') window.ELOS_LOCAL_TOKEN = ${JSON.stringify(values.token)}; } catch (e) {}
     var top = null;
     try { top = window.top; } catch (e) {}
-    ['authBridge', 'printBridge', 'elosHeld'].forEach(function (name) {
+    ['authBridge', 'printBridge', 'elosHeld', 'storeBridge'].forEach(function (name) {
       try {
         if (typeof window[name] === 'undefined' && top && top[name]) window[name] = top[name];
       } catch (e) {}
@@ -745,7 +777,9 @@ function createWindow(showWindow = true) {
   );
   const entry = boot.entry === 'license'
     ? 'license.html'
-    : entryPage(null, () => backend().auth.userCount());
+    : boot.entry === 'transfer'
+      ? 'transfer.html'
+      : entryPage(null, () => backend().auth.userCount());
   win.loadURL(`${APP_ORIGIN}/${entry}`);
 
   // ── خروجهم: `spa/app.js:734` يكتب `logout-request` في الكونسول ──
@@ -1075,6 +1109,10 @@ app.whenReady().then(() => {
     // بيانات نوفمبر التجريبية (واجهة مملوكة): حالة وزرع وتصفير
     // على نفس معالج elos-db، والتصفير بجلسة أدمن في x-session-id.
     'demo/status', 'demo/seed', 'demo/reset',
+    // مرتجع مجمّع (واجهة مملوكة في POS): قراءة القابل للإرجاع وتنفيذ
+    // return-invoice وقائمة العملاء عند غيابها من الشاشة — نفس معالج
+    // elos-db بالجلسة والصلاحيات وعزل الفرع كما نداء الشاشة الأصلي.
+    'client-returnable-items', 'return-invoice', 'clients',
   ]);
   ipcMain.handle('store:api', async (_e, payload) => {
     const raw = String((payload && payload.path) || '');
@@ -1099,7 +1137,10 @@ app.whenReady().then(() => {
   ipcMain.handle('store:open-whatsapp', async (_e, payload) => {
     const phone = String((payload && payload.phone) || '').replace(/\D/g, '');
     if (!/^\d{8,15}$/.test(phone)) return { ok: false };
-    await shell.openExternal(`https://wa.me/${phone}`);
+    // نص اختياري مُجهَّز (إشعار دفعة/مرتجع عند غياب الخدمة المتصلة):
+    // فتح يدوي بفعل المستخدم، لا إرسال من كودنا.
+    const text = String((payload && payload.text) || '').slice(0, 4000);
+    await shell.openExternal(`https://wa.me/${phone}${text ? `?text=${encodeURIComponent(text)}` : ''}`);
     return { ok: true };
   });
 

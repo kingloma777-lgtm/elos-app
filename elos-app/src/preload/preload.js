@@ -202,9 +202,9 @@ contextBridge.exposeInMainWorld('storeBridge', {
     hit('storeBridge', 'api', 'implemented');
     return ipcRenderer.invoke('store:api', { path, ...(opts || {}) });
   },
-  openWhatsApp: (phone) => {
+  openWhatsApp: (phone, text) => {
     hit('storeBridge', 'openWhatsApp', 'implemented');
-    return ipcRenderer.invoke('store:open-whatsapp', { phone });
+    return ipcRenderer.invoke('store:open-whatsapp', { phone, text });
   },
   onRequestsChanged: (callback) => {
     hit('storeBridge', 'onRequestsChanged', 'implemented');

@@ -2,7 +2,7 @@
 
 /**
  * 🛒 بيع قطعة غيار من نقطة البيع — `POST repair-part-sale` (db.js:27525-27813):
- *   · البوابة: صلاحية repairs كتابة (كما يحلّها الأصل لـ«repair-parts») + 501 لغير POST
+ *   · البوابة: صلاحية repairs كتابة (كما يحلّها الأصل لـ«repair-parts») + 404 لغير POST كما الأصل (Route not found)
  *   · التحقق: البائع (resolvePosSeller) · العميل/المورد · المورد الخام 404 ·
  *     القطعة والكمية · المحجوز للتذاكر · المحجوز للفواتير المعلّقة (مغلّف) ·
  *     سياسة البيع بالخسارة · سلوك `quantity || 1` الحرفي
@@ -137,11 +137,10 @@ test('r01 البوابة + التحقق + الأخطاء الخام والمغل
     assert.strictEqual(r403.status, 403);
     assert.ok(r403.body.error);
     assert.strictEqual(r403.body.error_code, undefined);
-    // GET غير مسجَّل
-    const r501 = await f.call('repair-part-sale', 'GET', null);
-    assert.strictEqual(r501.status, 501);
-    assert.strictEqual(r501.body.code, 'NOT_IMPLEMENTED');
-    assert.strictEqual(r501.body.route, 'repair-part-sale');
+    // GET فعل خاطئ على مسار معروف: الأصل يسقط لآخر db.js فيردّ 404
+    const r404 = await f.call('repair-part-sale', 'GET', null);
+    assert.strictEqual(r404.status, 404);
+    assert.deepStrictEqual(r404.body, { error: 'Route not found: repair-part-sale' });
 
     const expect = async (body, status, msg, opts = {}) => {
       const r = await f.call('repair-part-sale', 'POST', body, opts.as);

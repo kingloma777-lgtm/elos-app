@@ -450,7 +450,7 @@ test('t-PINV-15: تعديل ممنوع: متصرف/مرتجع مورد/غير م
   });
 });
 
-test('t-PINV-16: تعديل فاتورة فيها تسوية يمشي بصافي الخزنة الحي', async () => {
+test('t-PINV-16: تعديل فاتورة فيها تسوية ⇒ 409 كما الأصل، بلا فكّ تسوية', async () => {
   await fresh(async ({ d, call }) => {
     const created = await call('purchase-invoices', 'POST', {
       supplier_id: 2, paid_amount: 5200, payment_method: 'cash',
@@ -458,16 +458,19 @@ test('t-PINV-16: تعديل فاتورة فيها تسوية يمشي بصافي
     });
     assert.strictEqual(created.status, 200, JSON.stringify(created.body));
     const id = created.body.invoice_id;
+    assert.strictEqual(supBal(d, 2), 5000);
     const res = await call(`purchase-invoices/${id}`, 'PUT', {
       supplier_id: 2, paid_amount: 5300, payment_method: 'cash',
       items: [{ accessory_id: 2, quantity: 2, unit_price: 150 }],
     });
-    assert.strictEqual(res.status, 200, JSON.stringify(res.body));
-    assert.strictEqual(res.body.settlementAmount, 5000);
+    // db.js:31183 — paid_amount مقصوص عند 200 والخزنة تحمل 5200
+    assert.strictEqual(res.status, 409, JSON.stringify(res.body));
+    assert.match(res.body.error, /\(200\) مش مطابق لحركات الخزنة \(5200\)/);
     assert.strictEqual(supBal(d, 2), 5000);
     const safeNet = d.prepare(`SELECT COALESCE(SUM(CASE WHEN type='purchase' THEN amount ELSE -amount END),0) n
       FROM safe_transactions WHERE reference_type = 'purchase_invoice' AND reference_id = ?`).get(id).n;
-    assert.strictEqual(safeNet, 5300);
+    assert.strictEqual(safeNet, 5200);
+    assert.strictEqual(accQty(d, 2), 7);
   });
 });
 

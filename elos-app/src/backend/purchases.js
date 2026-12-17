@@ -18,9 +18,13 @@ const { BackendError, CODES } = require('./errors');
 const { moneyDp, roundMoney, isValidMoney } = require('./money');
 const { withTransaction } = require('./tx');
 const { currentBranchId } = require('./settings');
-const { posInt, num } = require('./text');
+const { posInt, reqStr, num } = require('./text');
 const { dateRangeSargable } = require('./date-range');
 const { normalizeBrand } = require('./brands');
+const { autoSellPrice } = require('./auto-price');
+const { ownWarehouseId } = require('./own-warehouse');
+const { ensureWalletId } = require('./wallet-guard');
+const { drawerBalance } = require('./wallets');
 const { normalizeBatteryCycles, parseBatteryCycles } = require('./battery-cycles');
 const { machineFields } = require('./device-fields');
 const { safeNegativeBlocked } = require('./safe-balance');
@@ -1036,6 +1040,210 @@ class PurchasesBackend {
   editInvoice(id, p = {}, actor = {}) { return this._invoices().edit(id, p, actor); }
 
   deleteInvoice(id, actor = {}) { return this._invoices().remove(id, actor); }
+
+  cancelInvoice(id, actor = {}) { return this._invoices().cancel(id, actor); }
+
+  // ══════════════════════════════════════════════════════════════════
+  // POST /pos-purchase — db.js:5275 · شراء جهاز من نقطة البيع
+  // جهاز + توريد مدفوع بالكامل + خصم من درج الكاش، وسحب الفرق من
+  // الخزنة لدرج الكاش إن قصّر الدرج. فروق مقصودة: مال سالب/ضخم
+  // مرفوض، ومورد فرع آخر لا يُربط بالتوريد (عزل فروع).
+  // ══════════════════════════════════════════════════════════════════
+  posPurchase(p = {}, actor = {}) {
+    const conn = this.conn;
+    const dp = this._dp();
+    const src = p || {};
+    if (!src.model || !String(src.model).trim()) {
+      throw new BackendError(CODES.INVALID_INPUT, 'model_required');
+    }
+    for (const f of ['purchase_cost', 'expected_price', 'wholesale_price', 'ntra_tax']) {
+      if (src[f] !== undefined && src[f] !== null && src[f] !== '' && !isValidMoney(src[f])) {
+        throw new BackendError(CODES.INVALID_INPUT, 'مبلغ الشراء غير صالح');
+      }
+    }
+    const purchaseCost = num(src.purchase_cost, 0);
+    const paymentMethod = src.payment_method || 'cash';
+    const sourceType = src.source_type || 'vendor';
+    const branch = Number(currentBranchId(conn)) || 1;
+    const supplierId = src.supplier_id ? Number(src.supplier_id) : null;
+    if (supplierId !== null) {
+      const sup = Number.isInteger(supplierId) && supplierId > 0
+        ? conn.prepare('SELECT id FROM suppliers WHERE id = ? AND branch_id = ?').get(supplierId, branch)
+        : null;
+      if (!sup) throw new BackendError(CODES.NOT_FOUND, 'المورد غير موجود');
+    }
+
+    let result;
+    try {
+      result = withTransaction(conn, () => {
+        const lastCode = conn.prepare(`
+          SELECT MAX(CAST(short_code AS INTEGER)) as lastCode
+          FROM devices
+          WHERE short_code IS NOT NULL AND short_code != ''
+            AND CAST(short_code AS INTEGER) >= 1000
+            AND CAST(short_code AS INTEGER) < 5000
+        `).get();
+        let nextShortCode = ((lastCode && lastCode.lastCode) || 999) + 1;
+        if (nextShortCode < 1000) nextShortCode = 1000;
+        if (nextShortCode >= 5000) nextShortCode = 4999;
+        const shortCode = String(nextShortCode).padStart(4, '0');
+        const type = normalizeBrand(src.type) || 'Android';
+        const condition = src.condition || 'used';
+        const mf = machineFields(src);
+
+        const deviceInfo = conn.prepare(`
+          INSERT INTO devices(type,model,storage,ram,color,condition,imei1,imei2,purchase_cost,expected_price,wholesale_price,ntra_tax,source,notes,battery_health,battery_cycles,has_box,warehouse_id,short_code,machine_category,thread_count,power_type,needle_type,motor_condition)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        `).run(
+          type,
+          reqStr(src.model, 'model_required'),
+          src.storage || '',
+          src.ram || '',
+          src.color || '',
+          condition,
+          src.imei1 || null,
+          src.imei2 || null,
+          purchaseCost,
+          autoSellPrice(conn, 'devices', purchaseCost, num(src.expected_price, 0)),
+          num(src.wholesale_price, 0),
+          num(src.ntra_tax, 0),
+          src.source || null,
+          src.notes ? `[POS] ${src.notes}` : '[POS] شراء من نقطة البيع',
+          src.battery_health != null ? num(src.battery_health, null) : null,
+          normalizeBatteryCycles(src.battery_cycles, type, condition),
+          src.has_box ? 1 : 0,
+          ownWarehouseId(conn, src.warehouse_id, 'devices'),
+          shortCode,
+          mf.machine_category, mf.thread_count, mf.power_type, mf.needle_type, mf.motor_condition
+        );
+        const deviceId = Number(deviceInfo.lastInsertRowid);
+
+        conn.prepare(`
+          INSERT INTO purchases(device_id, source_type, party_name, party_phone, supplier_id, total_cost, paid_now, payment_method, notes)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          deviceId, sourceType, src.source || null, src.party_phone || null,
+          supplierId, purchaseCost, purchaseCost, paymentMethod,
+          `[POS] شراء من نقطة البيع - ${src.type || ''} ${src.model}`
+        );
+
+        let cashDrawerBalance = 0;
+        let withdrawFromSafe = 0;
+        if (purchaseCost > 0) {
+          cashDrawerBalance = drawerBalance(conn, 'cash', null, branch, dp);
+          const userId = (actor && actor.userId) || null;
+          const username = (actor && actor.username) || 'unknown';
+          if (cashDrawerBalance < purchaseCost) {
+            withdrawFromSafe = this._r(purchaseCost - cashDrawerBalance);
+            conn.prepare(`
+              INSERT INTO safe_transactions(type, amount, category, description, payment_method, reference_type, reference_id, created_by)
+              VALUES ('withdrawal', ?, 'سحب لدرج الكاش', ?, 'cash', 'pos_purchase', ?, 'pos')
+            `).run(withdrawFromSafe, `[POS] سحب لشراء جهاز: ${src.type || ''} ${src.model}`, deviceId);
+            conn.prepare(`
+              INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+              VALUES ('in', ?, 'safe_withdraw', ?, 'cash', ?, ?, ?)
+            `).run(withdrawFromSafe, '[POS] سحب من الخزنة لشراء جهاز',
+              ensureWalletId(conn, 'cash', null), userId, username);
+          }
+          conn.prepare(`
+            INSERT INTO cash_ledger(kind, amount, ref, note, wallet_type, wallet_id, user_id, username)
+            VALUES ('out', ?, 'pos_purchase', ?, 'cash', ?, ?, ?)
+          `).run(purchaseCost, `[POS] شراء جهاز: ${src.type || ''} ${src.model}`,
+            ensureWalletId(conn, 'cash', null), userId, username);
+        }
+        return { deviceId, cashDrawerBalance, withdrawFromSafe };
+      });
+    } catch (error) {
+      if (error instanceof BackendError) throw error;
+      throw new Error('فشل تسجيل الشراء: ' + (error && error.message));
+    }
+
+    this._audit('POS_DEVICE_PURCHASE', {
+      device_id: result.deviceId, model: src.model,
+      cost: purchaseCost, withdraw_from_safe: result.withdrawFromSafe,
+    }, actor && actor.userId);
+    return {
+      success: true,
+      id: result.deviceId,
+      message: `تم شراء ${src.type || ''} ${src.model} بنجاح`,
+      cost: purchaseCost,
+      withdrawFromSafe: result.withdrawFromSafe,
+      safeWithdrawInfo: result.withdrawFromSafe > 0
+        ? `تم سحب ${result.withdrawFromSafe.toFixed(dp)} ج.م من الخزنة (رصيد الدرج كان غير كافٍ)`
+        : null,
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
+  // POST /bulk-purchase-reverse — db.js:11835 · عكس فاتورة جملة كاملة
+  // ذرّيًا (مدير فقط): أي جهاز غير in_stock أو عليه مرتجع يرفض الكل.
+  // فروق مقصودة: تكرار المعرّف يُعكس مرة واحدة، وتوريد فرع آخر
+  // يُقرأ «غير موجود» (عزل فروع) — والرسائل والحالة 400 كما الأصل.
+  // ══════════════════════════════════════════════════════════════════
+  bulkReverse(p = {}, actor = {}) {
+    if (!actor || actor.role !== 'admin') {
+      throw new BackendError(CODES.FORBIDDEN, 'هذه العملية مخصصة للمديرين فقط');
+    }
+    const conn = this.conn;
+    const dp = this._dp();
+    const branch = Number(currentBranchId(conn)) || 1;
+    const ids = [...new Set((Array.isArray(p && p.purchase_ids) ? p.purchase_ids : [])
+      .map((x) => parseInt(x, 10)).filter(Number.isFinite))];
+    if (!ids.length) {
+      throw new BackendError(CODES.INVALID_INPUT, 'لا توجد توريدات للعكس');
+    }
+    const boundOther = Number(actor.branchId) > 0 && Number(actor.branchId) !== branch;
+    try {
+      withTransaction(conn, () => {
+        const purchases = [];
+        for (const id of ids) {
+          const purchase = boundOther ? null : conn.prepare(
+            'SELECT * FROM purchases WHERE id = ? AND branch_id = ?'
+          ).get(id, branch);
+          if (!purchase) throw new Error(`التوريد #${id} غير موجود`);
+          if (purchase.device_id) {
+            const device = conn.prepare('SELECT id, status, branch_id FROM devices WHERE id = ?')
+              .get(purchase.device_id);
+            if (!device || Number(device.branch_id) !== branch) {
+              throw new Error(`جهاز التوريد #${id} غير موجود`);
+            }
+            if (device.status !== 'in_stock') {
+              throw new Error('لا يمكن تعديل الفاتورة: تحتوي على جهاز مباع أو محجوز أو مرتجع');
+            }
+          }
+          const ret = conn.prepare(
+            'SELECT id FROM purchase_returns WHERE purchase_id = ? AND branch_id = ?'
+          ).get(id, branch);
+          if (ret) throw new Error('لا يمكن تعديل الفاتورة: تحتوي على جهاز مرتجع');
+          purchases.push(purchase);
+        }
+        for (const purchase of purchases) {
+          const id = purchase.id;
+          deleteWithTombstones(conn, 'safe_transactions',
+            "reference_type = 'purchase' AND reference_id = ?", id);
+          if (!purchaseEdit.reverseRefLedger(conn, 'purchase', id, dp) && purchase.supplier_id) {
+            const remaining = this._r((Number(purchase.total_cost) || 0)
+              - (Number(purchase.paid_now) || 0));
+            if (remaining !== 0) {
+              conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ? AND branch_id = ?')
+                .run(remaining, purchase.supplier_id, branch);
+            }
+            deleteWithTombstones(conn, 'supplier_transactions',
+              "reference_type = 'purchase' AND reference_id = ?", id);
+          }
+          deleteWithTombstones(conn, 'purchases', 'id = ?', id);
+          if (purchase.device_id) {
+            deleteWithTombstones(conn, 'devices', 'id = ?', purchase.device_id);
+          }
+        }
+      });
+    } catch (error) {
+      if (error instanceof BackendError) throw error;
+      throw new BackendError(CODES.INVALID_INPUT, (error && error.message) || 'فشل عكس الفاتورة');
+    }
+    this._audit('BULK_PURCHASE_REVERSED', { purchase_ids: ids }, actor.userId);
+    return { success: true, reversed: ids.length };
+  }
 
   // ══════════════════════════════════════════════════════════════════
   // DELETE /purchases/:id — db.js:11738 · حذف توريد جهاز مع العكس

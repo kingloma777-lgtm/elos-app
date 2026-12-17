@@ -151,9 +151,12 @@ test('t-SAFE-3: التكرار في ٥ دقائق — 409، ويُفتح بـski
 
     const dup = await call('safe-transaction-add', 'POST', { type: 'deposit', amount: 500 });
     assert.strictEqual(dup.status, 409, JSON.stringify(dup.body));
-    assert.strictEqual(dup.body.details.duplicate, true);
-    assert.strictEqual(dup.body.details.existing_id, first.body.id);
-    assert.ok(dup.body.details.existing_time, 'وقت الحركة القائمة معلن');
+    // عقد الأصل حقول علوية بلا code/details
+    assert.strictEqual(dup.body.duplicate, true);
+    assert.strictEqual(dup.body.existing_id, first.body.id);
+    assert.ok(dup.body.existing_time, 'وقت الحركة القائمة معلن');
+    assert.strictEqual(dup.body.code, undefined);
+    assert.strictEqual(dup.body.details, undefined);
 
     const forced = await call('safe-transaction-add', 'POST', {
       type: 'deposit', amount: 500, skip_duplicate_check: true,

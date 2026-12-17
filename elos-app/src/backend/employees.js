@@ -2018,6 +2018,75 @@ class EmployeeBackend {
   }
 
   // ══════════════════════════════════════════════════════════════════
+  // فترات الحضور المتعددة — db.js:21991-22060 (4.3.1)
+  // لا تناديها شاشة الريندرر في أيٍّ من النظامين (عميل موبايل/LAN)،
+  // لكن غيابها كان 501 على عقد قائم. العزل: فرع الجهاز وحده في
+  // القراءة والكتابة — الأصل يعدّل/يحذف بالمعرّف بلا فحص فرع،
+  // وذاك تسريب لا يُنسخ (PARTIAL-security مقصود).
+  // ══════════════════════════════════════════════════════════════════
+
+  /** GET /attendance-sessions[?attendance_id=] — db.js:21991. */
+  attendanceSessions(url) {
+    const raw = url && url.searchParams ? url.searchParams.get('attendance_id') : null;
+    let sql = `SELECT * FROM attendance_sessions WHERE ${this._own('')} AND 1=1`;
+    const args = [];
+    if (raw) {
+      sql += ' AND attendance_id = ?';
+      args.push(posInt(raw, 'invalid_attendance_id'));
+    }
+    sql += ' ORDER BY session_number ASC';
+    return this.conn.prepare(sql).all(...args);
+  }
+
+  /** POST /attendance-session-add — db.js:22006 · الرقم التالي تلقائيًا. */
+  attendanceSessionAdd(p = {}) {
+    const attId = posInt(p.attendance_id, 'invalid_attendance_id');
+    const checkIn = reqStr(p.check_in, 'check_in_required');
+    const checkOut = (typeof p.check_out === 'string' ? p.check_out.trim() : '') || null;
+    const notes = (typeof p.notes === 'string' ? p.notes.trim() : '') || null;
+    const att = this.conn.prepare(
+      `SELECT id FROM employee_attendance WHERE ${this._own('')} AND id = ?`,
+    ).get(attId);
+    if (!att) throw new NotFoundError('attendance-session-add', attId, 'سجل الحضور غير موجود');
+    const last = this.conn.prepare(
+      `SELECT MAX(session_number) AS max_num FROM attendance_sessions WHERE ${this._own('')} AND attendance_id = ?`,
+    ).get(attId);
+    const info = this.conn.prepare(`
+      INSERT INTO attendance_sessions(attendance_id, check_in, check_out, session_number, notes, branch_id)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(attId, checkIn, checkOut, (Number(last && last.max_num) || 0) + 1, notes, this._branch());
+    return { ok: true, id: Number(info.lastInsertRowid) };
+  }
+
+  /** POST /attendance-session-update/:id — db.js:22030. */
+  attendanceSessionUpdate(id, p = {}) {
+    const sessionId = posInt(id, 'invalid_id');
+    const checkIn = reqStr(p.check_in, 'check_in_required');
+    const checkOut = (typeof p.check_out === 'string' ? p.check_out.trim() : '') || null;
+    const notes = (typeof p.notes === 'string' ? p.notes.trim() : '') || null;
+    const info = this.conn.prepare(`
+      UPDATE attendance_sessions SET check_in = ?, check_out = ?, notes = ?
+      WHERE ${this._own('')} AND id = ?
+    `).run(checkIn, checkOut, notes, sessionId);
+    if (!info.changes) {
+      throw new NotFoundError('attendance-session-update', sessionId, 'فترة الحضور غير موجودة');
+    }
+    return { ok: true };
+  }
+
+  /** POST /attendance-session-delete/:id — db.js:22047. */
+  attendanceSessionDelete(id) {
+    const sessionId = posInt(id, 'invalid_id');
+    const info = this.conn.prepare(
+      `DELETE FROM attendance_sessions WHERE ${this._own('')} AND id = ?`,
+    ).run(sessionId);
+    if (!info.changes) {
+      throw new NotFoundError('attendance-session-delete', sessionId, 'فترة الحضور غير موجودة');
+    }
+    return { ok: true };
+  }
+
+  // ══════════════════════════════════════════════════════════════════
   // السلف
   // ══════════════════════════════════════════════════════════════════
 

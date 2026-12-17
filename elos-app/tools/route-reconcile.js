@@ -70,7 +70,7 @@ function scanTree() {
       for (const m of line.matchAll(/['"`]elos-db:\/\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/gi)) {
         if (!found.has(m[1])) found.set(m[1], rel);
       }
-      for (const m of line.matchAll(/\b(?:api|apiFn|req|request)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
+      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|ownerPost)\(\s*['"`]\/?([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
         if (!found.has(m[1])) found.set(m[1], rel);
       }
       // ④ نداء بقالب نصّي: api(`held-invoices/${id}/claim`) — الكاشف الحرفي
@@ -78,7 +78,7 @@ function scanTree() {
       //    نستخرج عائلة المسار كاملة: كل `${…}` صار `:p`، والقالب الشرطي
       //    `a ? 'x' : 'y'` يُفكّ إلى مسارين. (المسار `:p` يُطابق في
       //    `isRegistered` بعد إبدال المعامل بـ0.)
-      for (const m of line.matchAll(/\b(?:api|apiFn|req|request)\(\s*`([^`]+)`/g)) {
+      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|ownerPost)\(\s*`([^`]+)`/g)) {
         const tpl = m[1];
         if (!tpl.includes('${')) continue;
         const pathOnly = stripTemplateQuery(tpl);
@@ -133,6 +133,11 @@ const EXTERNAL = [
 ];
 
 const NOT_A_ROUTE = [
+  // استعادة كلمة المرور بالبريد منفَّذة بواجهتنا المملوكة عبر IPC
+  // (`src/owned-ui/reset/reset.js` يستبدل ownerReset* فوق resetBridge)
+  // لا عبر elos-db — كاشف ownerPost يراها في شجرة البائع، وحكمها هنا
+  // كي لا تُقرأ «غير منفَّذة» وهي تعمل بمسار آخر مقصود.
+  [/^auth\/owner-reset\//, 'not a route — implemented via owned-ui IPC override (resetBridge), not elos-db'],
   [/^print/, 'print path (preload printBridge, not data)'],
   [/^receipt\//, 'print path (receipt renderer)'],
   [/^export/, 'export path (file writer, not a data route)'],
@@ -202,7 +207,7 @@ function render({ rows, report }) {
   L.push('');
   L.push('مُولَّد بـ`node tools/route-reconcile.js --write` — لا يُحرَّر باليد.');
   L.push('المصدر: كنس `src/renderer` بنفس كواشف t74 الثلاثة (نصّ `elos-db://`،');
-  L.push('دالة مساعدة `api(...)`، وعنوان الحلقة المحلية `${base}/route`)،');
+  L.push('دالة مساعدة `api(...)`/`ownerPost(...)`، وعنوان الحلقة المحلية `${base}/route`)،');
   L.push('مع `artifacts/phase14/stub-report.json` لعدد نداءات الإقلاع.');
   L.push('');
   L.push('## المحصلة');

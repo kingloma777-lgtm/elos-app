@@ -120,17 +120,37 @@ class SliceBackend {
     // المحافظ تعتمد على وجودها من أول تشغيل.
     const twCount = db.prepare('SELECT COUNT(*) c FROM transfer_wallets').get().c;
     if (twCount === 0) {
+      // الحدود الشهرية من ترحيل 85 عند الأصل (db/schema.js:5661):
+      // المحفظة الإلكترونية 200,000 وانستاباي 400,000 والكاش بلا حد.
+      // بلا زرعها كانت المحافظ الافتراضية بلا حد ولا «متبقٍ شهري».
       const seedTw = db.prepare(
-        `INSERT INTO transfer_wallets (name, type, is_default, icon, sort_order)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO transfer_wallets (name, type, is_default, icon, sort_order, limit_monthly)
+         VALUES (?, ?, ?, ?, ?, ?)`
       );
-      for (const [name, type, isDefault, icon, sort] of [
-        ['كاش التحويلات', 'cash', 1, 'banknote', 0],
-        ['فودافون كاش', 'mobile_wallet', 0, 'smartphone', 1],
-        ['انستاباي', 'mobile_wallet', 0, 'smartphone', 2],
-        ['اتصالات كاش', 'mobile_wallet', 0, 'smartphone', 3],
-        ['أورنج كاش', 'mobile_wallet', 0, 'smartphone', 4],
-      ]) seedTw.run(name, type, isDefault, icon, sort);
+      for (const [name, type, isDefault, icon, sort, limit] of [
+        ['كاش التحويلات', 'cash', 1, 'banknote', 0, 0],
+        ['فودافون كاش', 'mobile_wallet', 0, 'smartphone', 1, 200000],
+        ['انستاباي', 'mobile_wallet', 0, 'smartphone', 2, 400000],
+        ['اتصالات كاش', 'mobile_wallet', 0, 'smartphone', 3, 200000],
+        ['أورنج كاش', 'mobile_wallet', 0, 'smartphone', 4, 200000],
+      ]) seedTw.run(name, type, isDefault, icon, sort, limit);
+    }
+    // قواعد وُلدت قبل زرع الحدود: الافتراضية الخمس بحدّ صفر تُصلَح مرة
+    // واحدة بعلامة — بعدها الصفر اختيار مستخدم («بلا حد») لا يُدهس.
+    const twLimitMark = db.prepare(
+      "SELECT value FROM settings WHERE branch_id = 0 AND key = 'transferWalletLimitsSeededV1'",
+    ).get();
+    if (!twLimitMark) {
+      db.prepare(
+        `UPDATE transfer_wallets
+         SET limit_monthly = CASE WHEN name = 'انستاباي' THEN 400000 ELSE 200000 END
+         WHERE type = 'mobile_wallet' AND COALESCE(limit_monthly, 0) = 0
+           AND name IN ('فودافون كاش', 'انستاباي', 'اتصالات كاش', 'أورنج كاش')`,
+      ).run();
+      db.prepare(
+        `INSERT OR IGNORE INTO settings (branch_id, key, value, category)
+         VALUES (0, 'transferWalletLimitsSeededV1', '1', 'transfers')`,
+      ).run();
     }
 
     // إعدادات عمولة التحويلات الافتراضية — الأصل يزرعها في الترحيل 56

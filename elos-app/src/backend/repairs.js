@@ -577,7 +577,8 @@ class RepairBackend {
     let raw = String(rawInput || '');
     try { raw = decodeURIComponent(raw); } catch (_e) { /* keep as-is */ }
     raw = raw.trim();
-    if (!rawInput) throw new ValidationError('repairs/by-barcode', 'code', 'معرف التذكرة غير صحيح');
+    // بلا كود يسقط عند الأصل على repairs/:id فيرمي posInt نصًا خامًا.
+    if (!rawInput) throw new ValidationError('input', 'code', 'معرف التذكرة غير صحيح');
     if (!raw) throw new ValidationError('repairs/by-barcode', 'code', 'الباركود مطلوب');
     const upper = raw.toUpperCase();
     const clean = upper.replace(/[-\s_]/g, '');

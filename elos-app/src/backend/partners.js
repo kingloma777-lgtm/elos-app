@@ -84,7 +84,20 @@ class PartnerBackend {
 
   get conn() { return this.app.db; }
 
-  _tx(fn) { return withTransaction(this.conn, fn); }
+  _tx(fn) {
+    try {
+      return withTransaction(this.conn, fn);
+    } catch (e) {
+      // سحب/صرف فوق رصيد الخزنة: زناد الرصيد السالب يرفض الإدخال
+      // والمعاملة تتراجع كاملة (لا كتابة جزئية) — لكنه كان يخرج 500
+      // خامًا. هو رفض تحقق كغيره من حراس المال: 400 بنفس الرسالة.
+      // (الأصل يقبل ويُسلب رصيد الشريك — لا يُنسخ.)
+      if (e && /رصيد الخزنة غير كافٍ/.test(String(e.message || ''))) {
+        throw new ValidationError('partners', 'amount', String(e.message));
+      }
+      throw e;
+    }
+  }
 
   _dp() { return moneyDp(this.conn); }
 

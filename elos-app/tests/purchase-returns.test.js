@@ -348,7 +348,7 @@ test('t-PR-11: قطعة محجوزة لفاتورة معلّقة ⇒ 409', async
       items: [{ part_id: partId, quantity: 4, unit_cost: 500, refund_amount: 2000 }],
     });
     assert.strictEqual(res.status, 409, JSON.stringify(res.body));
-    assert.strictEqual(res.body.details.error_code, 'qty_reserved_by_hold');
+    assert.strictEqual(res.body.error_code, 'qty_reserved_by_hold'); // {error,error_code,details} كما الأصل
     assert.strictEqual(partQty(), 10);
   });
 });

@@ -205,9 +205,10 @@ test('t134 — المخطط: ثلاثة جداول جديدة، ولا كائن 
     const cols = (t) => app.db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
     // windows-fix: base_role أُضيف في batch16 (دور أساسي منفصل عن قالب
     // الدور المخصّص) بـALTER في provision — عمود معلن لا انحراف صامت.
+    // Track A: owner_email بريد دخول المالك المحلي، بـALTER كذلك.
     assert.deepStrictEqual(cols('auth_users').sort(), [
       'base_role', 'branch_id', 'created_at', 'employee_id', 'failed_attempts', 'full_name', 'id',
-      'is_active', 'last_login_at', 'locked_until', 'password_hash', 'password_salt',
+      'is_active', 'last_login_at', 'locked_until', 'owner_email', 'password_hash', 'password_salt',
       'role_id', 'username',
     ].sort(), 'أعمدة auth_users');
     assert.deepStrictEqual(cols('auth_roles').sort(), ['created_at', 'id', 'is_system', 'name', 'permissions'].sort(), 'أعمدة auth_roles');
@@ -364,7 +365,10 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
     const expected = [
       ...[...PUBLIC_ALWAYS].filter((r) => r in ROUTES),
       ...[...PUBLIC_METHOD].filter(([r, m]) => ROUTES[r] && ROUTES[r].method === m).map(([r]) => r),
-    ].sort();
+    // Track A: قفلا acquire/release عامّان بفعلهما كي يحسمهما المعالج
+    // برسالة الأصل، وبلا جلسة يردّان 401 منه — فهما في «المرفوض» هنا
+    // رغم علنيّة الفعل، لا ثغرة ولا استثناء مخفي.
+    ].filter((r) => r !== 'api/lock/acquire' && r !== 'api/lock/release').sort();
     assert.deepStrictEqual(servedRoutes, expected,
       `مسارات خدمت بلا جلسة: ${servedRoutes.join(', ')} — المسموح: ${expected.join(', ')}`);
 
@@ -421,24 +425,38 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
     assert.deepStrictEqual([...PUBLIC_METHOD].sort(), [
       // exec-lan: اكتشاف/اقتران قبل الدخول — ping/client-info مقتضبان،
       // وregister محمي بـPIN المضيف وحدّ معدّل الاقتران.
+      // Track A: أقفال سجلات بحراس جلسة/مدير داخل المعالج (check بلا
+      // جلسة كما الأصل)، ودخول مالك مخنوق، وإعداد أول بحارس عدد
+      // المستخدمين، وconfigure مهجور بلا كتابة.
+      ['api/lock/acquire', 'POST'],
+      ['api/lock/check', 'GET'],
+      ['api/lock/list', 'GET'],
+      ['api/lock/release', 'POST'],
       ['api/network/client-info', 'GET'],
+      ['api/network/configure', 'POST'],
       ['api/network/current-config', 'GET'],
       ['api/network/local-ips', 'GET'],
       ['api/network/ping', 'GET'],
       ['api/network/register-client', 'POST'],
       ['api/sync/check', 'POST'],
+      ['auth/owner-login', 'POST'],
       // بيانات تجريبية: حالة وزرع قبل الدخول؛ الزرع يرفض أي قاعدة
       // غير فارغة، وبعد وجود مستخدمين يشترط المدير داخل المعالج.
       ['demo/seed', 'POST'],
       ['demo/status', 'GET'],
       ['license/activate', 'POST'],
       ['license/addons', 'GET'],
+      ['license/check-user-limit', 'GET'],
       ['license/machine-id', 'GET'],
       ['license/start-trial', 'POST'],
       ['license/status', 'GET'],
+      ['license/transfer', 'POST'],
+      ['license/transfer-info', 'GET'],
       ['license/trial-status', 'GET'],
       // Audit-B: ربط الموبايل الأول أثناء التنصيب بلا جلسة؛ الدهس/بعد الإعداد للمدير.
       ['mobile-link/set-login', 'POST'],
+      ['setup/create-admin', 'POST'],
+      ['setup/status', 'GET'],
       // D: واجهة متجر العميل — زائر بلا حساب، ببوابة متجر مفتوح وسقوف
       // طلبات وidempotency؛ طلبات التاجر ليست هنا (صلاحية مبيعات).
       ['storefront/cart', 'POST'],

@@ -82,6 +82,19 @@ function scrubBrand(text, cfg = supportConfig()) {
  *    بعدها (ReferenceError حين يغيب مورد transfers) — تُرفع لنطاق الدالة.
  * 3) users-manager.js: إنهاء جلسة منتهية أصلًا (نقر مزدوج/قائمة قديمة)
  *    يرجع 404 من الخادم؛ الحالة المطلوبة متحققة، فلا خطأ ولا توست فشل.
+ * 4) تكافؤ 4.3.1 (مخزون/مشتريات): تبويب تقرير التحويلات «مدة (من
+ *    يوم ليوم)» ومدخلا التاريخ و`twRepLoadRange` (transfers.html/js) —
+ *    التنفيذ الوحيد للمدة (لا overlay منفصل)، وحالة الاستيراد
+ *    `like_new`/`كالجديد` (inventory.html)، وكتالوج قطع تعديل
+ *    الفاتورة شاملًا المؤرشف `with_archived=1`
+ *    (js/item-purchases-adapter.js).
+ * 5) repairs.js: تكلفة غير محددة مع عربون كانت تُقرأ «مدفوعة» —
+ *    الحالة على التكلفة وحدها والعربون يُعرض بجانبها (جدول/مجموعة/
+ *    طفل مجموعة/كانبان)، وواجهة الصيانة الفورية المملوكة تُحقن في الصفحة.
+ * 6) repair-parts.js: خطأ حفظ القطعة يمر بخطاف الأرشيف المملوك
+ *    (باركود مؤرشف يظهر تنبيه الاسترجاع) مع رجوع للتوست الأصلي.
+ * 7) transfers.js: عنوان تقرير المدة «من X إلى Y» لتبويبة المدة.
+ *    إشعار واتساب دفعة العميل تنفيذه الوحيد pos-parity (لا خطافات safe.js هنا).
  */
 function fixVendorRuntime(text, rel) {
   let out = String(text);
@@ -119,6 +132,136 @@ function fixVendorRuntime(text, rel) {
         + "  } catch (error) {\n"
         + "    Logger.error('terminateSession:', error);"
       );
+  }
+  if (rel === '/transfers.html') {
+    out = out.replace(
+      '            <button data-m="closings" onclick="twRepSetMode(\'closings\')">التقفيلات السابقة</button>\n'
+      + '            <input type="date" id="twRepDate" style="display:none;" onchange="twRepLoadDay()">',
+      '            <button data-m="closings" onclick="twRepSetMode(\'closings\')">التقفيلات السابقة</button>\n'
+      + '            <button data-m="range" onclick="twRepSetMode(\'range\')">مدة (من يوم ليوم)</button>\n'
+      + '            <input type="date" id="twRepDate" style="display:none;" onchange="twRepLoadDay()">\n'
+      + '            <span id="twRepRangeBox" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;">\n'
+      + '              <label for="twRepFrom" style="font-size:13px;font-weight:700;">من</label>\n'
+      + '              <input type="date" id="twRepFrom" onchange="twRepLoadRange()">\n'
+      + '              <label for="twRepTo" style="font-size:13px;font-weight:700;">إلى</label>\n'
+      + '              <input type="date" id="twRepTo" onchange="twRepLoadRange()">\n'
+      + '            </span>'
+    );
+  }
+  if (rel === '/transfers.js') {
+    out = out
+      .replace(
+        "  dt.style.display = m === 'day' ? '' : 'none';\n"
+        + "  document.getElementById('twRepClosingsBox').style.display = m === 'closings' ? '' : 'none';\n"
+        + "  if (m === 'shift') twRepLoad('elos-db://transfers-daily-report');\n"
+        + "  else if (m === 'day') { if (!dt.value) dt.value = isoLocal(); twRepLoadDay(); }\n"
+        + '  else {',
+        "  dt.style.display = m === 'day' ? '' : 'none';\n"
+        + "  document.getElementById('twRepRangeBox').style.display = m === 'range' ? 'inline-flex' : 'none';\n"
+        + "  document.getElementById('twRepClosingsBox').style.display = m === 'closings' ? '' : 'none';\n"
+        + "  if (m === 'shift') twRepLoad('elos-db://transfers-daily-report');\n"
+        + "  else if (m === 'day') { if (!dt.value) dt.value = isoLocal(); twRepLoadDay(); }\n"
+        + "  else if (m === 'range') {\n"
+        + "    const f = document.getElementById('twRepFrom'), t = document.getElementById('twRepTo');\n"
+        + '    if (!t.value) t.value = isoLocal();\n'
+        + "    if (!f.value) f.value = t.value.slice(0, 8) + '01';\n"
+        + '    twRepLoadRange();\n'
+        + '  }\n'
+        + '  else {'
+      )
+      .replace(
+        "  twRepLoad('elos-db://transfers-daily-report?date=' + encodeURIComponent(v));\n}\n"
+        + 'async function twRepLoad(url) {',
+        "  twRepLoad('elos-db://transfers-daily-report?date=' + encodeURIComponent(v));\n}\n"
+        + 'function twRepLoadRange() {\n'
+        + "  const f = document.getElementById('twRepFrom').value, t = document.getElementById('twRepTo').value;\n"
+        + '  if (!f || !t) return;\n'
+        + '  if (f > t) {\n'
+        + '    TWR.reqSeq++; TWR.data = null;\n'
+        + "    document.getElementById('twRepBody').innerHTML = '<div class=\"rp-err\">تاريخ البداية لازم يكون قبل تاريخ النهاية</div>';\n"
+        + '    return;\n'
+        + '  }\n'
+        + "  twRepLoad('elos-db://transfers-daily-report?from=' + encodeURIComponent(f) + '&to=' + encodeURIComponent(t));\n"
+        + '}\n'
+        + 'async function twRepLoad(url) {'
+      );
+  }
+  if (rel === '/inventory.html') {
+    out = out.replace(
+      "        if (s === 'used' || s === 'مستعمل') return 'used';\n        return '';",
+      "        if (s === 'used' || s === 'مستعمل') return 'used';\n"
+      + "        if (s === 'like_new' || s === 'like new' || s === 'كالجديد') return 'like_new';\n"
+      + "        return '';"
+    );
+  }
+  if (rel === '/js/item-purchases-adapter.js') {
+    out = out.replace(
+      "itemsList: 'repair-parts?all=true',",
+      "itemsList: 'repair-parts?all=true&with_archived=1',"
+    );
+  }
+  if (rel === '/repairs.js') {
+    out = out
+      // صف الجدول
+      .replace(
+        'if (costAfterDiscount <= 0.005 && paidSoFar <= 0.005) {',
+        'if (costAfterDiscount <= 0.005) {'
+      )
+      .replace(
+        'remainingHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة</span>`;\n    } else if (remaining > 0.005) {',
+        'remainingHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة'
+        + '${paidSoFar > 0.005 ? ` (عربون ${window.fmt(paidSoFar, 2)})` : \'\'}</span>`;'
+        + '\n    } else if (remaining > 0.005) {'
+      )
+      // صف المجموعة
+      .replace(
+        'let sumRemaining = 0, anyPriced = false;',
+        'let sumRemaining = 0, anyPriced = false, sumDeposit = 0;'
+      )
+      .replace(
+        'if (cost > 0.005 || paid > 0.005) anyPriced = true;\n    sumRemaining += Math.max(0, cost - paid);',
+        'if (cost > 0.005) anyPriced = true;\n'
+        + '    if (cost <= 0.005 && paid > 0.005) sumDeposit += paid;\n'
+        + '    sumRemaining += Math.max(0, cost - paid);'
+      )
+      .replace(
+        'if (!anyPriced) remainingHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة</span>`;',
+        'if (!anyPriced) remainingHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة'
+        + '${sumDeposit > 0.005 ? ` (عربون ${window.fmt(sumDeposit, 2)})` : \'\'}</span>`;'
+      )
+      // طفل المجموعة
+      .replace(
+        'const remTxt = (cost <= 0.005 && paid <= 0.005)\n      ? `<span style="color:var(--text-secondary);">لم تُحدَّد</span>`',
+        'const remTxt = (cost <= 0.005)\n'
+        + '      ? `<span style="color:var(--text-secondary);">لم تُحدَّد'
+        + '${paid > 0.005 ? ` (عربون ${window.fmt(paid, 2)})` : \'\'}</span>`'
+      )
+      // كانبان
+      .replace(
+        'if (cost <= 0.005 && paid <= 0.005) {\n    moneyHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة</span>`;',
+        'if (cost <= 0.005) {\n'
+        + '    moneyHtml = `<span style="color:var(--text-secondary);">لم تُحدَّد التكلفة'
+        + '${paid > 0.005 ? ` (عربون ${window.fmt(paid, 2)})` : \'\'}</span>`;'
+      );
+  }
+  if (rel === '/repair-parts.js') {
+    out = out.replace(
+      "    Logger.error('Failed to save part:', error);\n"
+      + "    if (typeof showToast === 'function') {\n"
+      + "      showToast(error.message || 'فشل في حفظ القطعة', 'error');\n    }",
+      "    Logger.error('Failed to save part:', error);\n"
+      + "    if (window.__temoPartSaveError) { window.__temoPartSaveError(error); }\n"
+      + "    else if (typeof showToast === 'function') {\n"
+      + "      showToast(error.message || 'فشل في حفظ القطعة', 'error');\n    }"
+    );
+  }
+  if (rel === '/transfers.js') {
+    out = out.replace(
+      "  if (n.mode === 'date' || n.mode === 'day') return 'يوم ' + String(n.from || '').slice(0, 10);",
+      "  if (n.mode === 'range') return 'من ' + String(n.date_from || n.from || '').slice(0, 10)"
+      + " + ' إلى ' + String(n.date_to || n.to || '').slice(0, 10);\n"
+      + "  if (n.mode === 'date' || n.mode === 'day') return 'يوم ' + String(n.from || '').slice(0, 10);"
+    );
   }
   return out;
 }

@@ -442,7 +442,8 @@ const int = (v) => (v === undefined || v === null || v === '' ? null : Number(v)
 // التحويل من حمولتنا إلى حقول شاشتهم يعيش في `licence-shapes.js` لا هنا:
 // هذا الملف جسرٌ ينقل ولا يحسب (t54)، والحساب فيه مرفوض ولو كان على تواريخ.
 const {
-  detailOf, daysLeft, messageFor, dateOnly, statusOf, trialStatusOf, addonsOf, parseTrialPhone,
+  detailOf, daysLeft, messageFor, dateOnly, statusOf, trialStatusOf, addonsOf,
+  transferInfoOf, checkUserLimitOf, parseTrialPhone,
 } = require('./licence-shapes');
 const licenceOf = (ctx) => (ctx && ctx.licence ? ctx.licence : null);
 // غياب مدير الترخيص عندهم 500 بنصّه (db.js:2436) — لا 503 مخترعة.
@@ -456,6 +457,15 @@ const { waStatus } = require('../backend/wa-status');
 const syncCheckOf = (ctx) => (ctx && ctx.app
   ? (ctx.app.__syncCheck || (ctx.app.__syncCheck = createSyncCheck()))
   : createSyncCheck());
+
+// أقفال السجلات (`api/lock/*`): منطقها في `backend/local.js` (عقد A)
+// وسجلّها حالة عملية واحدة كما عندهم (`db/locking.js` Map في الذاكرة)
+// — تُعلَّق على كائن التطبيق كي يراها كل طلب، محليًا وعبر LAN (نفس
+// المعالج)، لا نسخة لكل طلب تضيع بين acquire وcheck.
+const { LocalBackend } = require('../backend/local');
+const localBackendOf = (ctx) => (ctx && ctx.app
+  ? (ctx.app.__localBackend || (ctx.app.__localBackend = new LocalBackend({ db: ctx.app })))
+  : new LocalBackend({}));
 
 // حالة التحديث من المحدّث الحقيقي (backend/updater.js): بيان موقّع
 // Ed25519، لا ادّعاء تحديث بلا تحقق. بلا محدّث في السياق (اختبارات
@@ -571,8 +581,15 @@ function readDevices(ctx, ids) {
   return ids.map((id) => deviceRow(ctx.devices.getDevice(id)));
 }
 
+/**
+ * عائلات قسم الصيانة/المالية/الموظفين/التقارير: أخطاء الأصل فيها
+ * `{error}` وحده (err()) أو نص خام من posInt/reqStr — لا code/details.
+ * خارج القسم يبقى المغلف كما هو (عقود أخرى تقرأه).
+ */
+const SECTION_ERROR_ROUTE = /^(repairs?([/-]|$)|repair-parts?([/-]|$)|repair-day-closings([/-]|$)|safe([/-]|$)|transfer|wallet-sms|bank-account|check-wallet-balance$|expenses?([/-]|$)|partners?([/-]|$)|employees?([/-]|$)|attendance-session|user-shift\/|shift-close$|dashboard-|reports?([/-]|$)|general-accounts|archive-device$)/;
+
 /** يترجم خطأ شريحتنا إلى استجابة HTTP بشكلهم — لا رسالة عامة. */
-function asResponse(err) {
+function asResponse(err, route) {
   if (err instanceof BackendError) {
     // الحالة من الكود لا من الرسالة. و`FORBIDDEN` كانت تسقط إلى 400 فتُقرأ
     // «إدخال خاطئ» وهي رفض صلاحية — والشاشة تتعامل مع 403 وحدها (تعرض
@@ -582,7 +599,15 @@ function asResponse(err) {
         : /FORBIDDEN/.test(err.code) ? 403
           : /UNAUTHORIZED/.test(err.code) ? 401
             : 400;
-    const body = { error: err.message, code: err.code, details: err.details };
+    const section = typeof route === 'string' && SECTION_ERROR_ROUTE.test(route);
+    // posInt/reqStr/posNum عند الأصل يرمون Response نصيًا خامًا 400.
+    if (section && ((err.details && err.details.route === 'input')
+      || err.message === 'invalid_amount' || err.message === 'type_required')) {
+      return new Response(err.message, { status: 400 });
+    }
+    const body = section
+      ? { error: err.message }
+      : { error: err.message, code: err.code, details: err.details };
     // عقد التكرار عندهم حقول علوية ({ok:false,duplicate,existing_id,
     // existing_time,error}) تقرأها الشاشة مباشرة — لا تُدفن في details.
     if (err.details && err.details.archived_part_id !== undefined) {
@@ -595,6 +620,13 @@ function asResponse(err) {
       body.duplicate = true;
       body.existing_id = err.details.existing_id;
       body.existing_time = err.details.existing_time;
+    }
+    // أخطاء الحجز عندهم {error,error_code,details} — الكود علوي
+    // والتفاصيل بلا error_code داخلها.
+    if (section && err.details && err.details.error_code) {
+      const { error_code, ...rest } = err.details;
+      body.error_code = error_code;
+      if (Object.keys(rest).length) body.details = rest;
     }
     return json(body, status);
   }
@@ -640,6 +672,32 @@ const ROUTES = {
   'login': {
     method: 'POST',
     async run(ctx, request) { return loginResponse(ctx, request); },
+  },
+
+  // POST /auth/owner-login — db.js:2727 · دخول بالبريد من شاشة الدخول
+  // (`ownerPost('/auth/owner-login')` يمرّ بتحويل 127.0.0.1:48572 إلى
+  // هنا). عام بـPOST وحده (PUBLIC_METHOD) كما PRE_GATE عندهم، والخنق
+  // والتحقق في auth.ownerLogin: بريد حساب المدير المحلي + كلمته، لا
+  // بريد المحل ولا نجاح خارجي مخترع. الشكل عندهم `{success, …}` حتى
+  // في الفشل (200)، لا غلاف خطأ.
+  'auth/owner-login': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      const forwarded = request.headers.get('x-forwarded-for');
+      const source = request.headers.get('x-elos-device')
+        || (forwarded ? String(forwarded).split(',')[0].trim() : '')
+        || 'local';
+      const r = ctx.auth.ownerLogin({
+        email: p.email, password: p.password, userId: p.userId, source,
+      });
+      if (r.ok) return json({ success: true, sessionId: r.sessionId, user: r.user });
+      const out = { success: false, error: r.error };
+      if (r.needsPick) { out.needsPick = true; out.admins = r.admins; delete out.error; }
+      if (r.rateLimited) out.rateLimited = true;
+      if (r.code) out.code = r.code;
+      return json(out);
+    },
   },
 
   // POST /auth/login — **اسم بديل** لا مسار ثانٍ. الأصل نفسه يقرأ
@@ -713,6 +771,58 @@ const ROUTES = {
     },
   },
 
+
+  // GET /setup/status — db.js:23080 · حالة الإعداد الأول. عام بـGET
+  // وحده كما إعفاؤهم (middleware.js:750)، ويكشف وجود مستخدمين فقط.
+  'setup/status': {
+    method: 'GET',
+    async run(ctx) {
+      const hasUsers = ctx.auth.userCount() > 0;
+      return json({ needsSetup: !hasUsers, hasUsers });
+    },
+  },
+
+  // POST /setup/create-admin — db.js:23089 · أول مدير. عام بـPOST وحده
+  // لكن الحارس داخل المعالج كما عندهم: مستخدم واحد قائم ← 403، فلا
+  // يصير باب استيلاء بعد التنصيب ولو ضاعت علامة الإعداد. حدودهم
+  // (اسم ≥3، كلمة ≥6) فوق قواعد الهوية/الكلمة عندنا الأشدّ في الرموز.
+  // الإنشاء نفسه `createFirstOwner` — نفس كاتب أول مالك، بلا نسخة.
+  'setup/create-admin': {
+    method: 'POST',
+    async run(ctx, request) {
+      if (ctx.auth.userCount() > 0) return fail('النظام تم إعداده مسبقاً', 403);
+      const p = await readBody(request);
+      const username = typeof p.username === 'string' ? p.username.trim() : '';
+      const password = typeof p.password === 'string' ? p.password.trim() : '';
+      const displayName = typeof p.display_name === 'string' ? p.display_name.trim() : '';
+      if (!username || username.length < 3) {
+        return fail('اسم المستخدم يجب أن يكون 3 أحرف على الأقل', 400);
+      }
+      if (!password || password.length < 6) {
+        return fail('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 400);
+      }
+      let r;
+      try {
+        r = ctx.auth.createFirstOwner({
+          username, password, fullName: displayName || username, email: p.email,
+        });
+      } catch (e) {
+        return fail(e && e.message ? e.message : String(e), 400);
+      }
+      if (!r.ok) return fail('النظام تم إعداده مسبقاً', 403);
+      try {
+        ctx.auth.logAudit('INITIAL_ADMIN_CREATED',
+          { user_id: r.user.id, username }, r.user.id);
+      } catch (_e) { /* السجل لا يغيّر النتيجة */ }
+      return json({
+        success: true,
+        message: 'تم إنشاء مستخدم الإدارة بنجاح',
+        user: {
+          id: r.user.id, username, display_name: displayName || username, role: 'admin',
+        },
+      });
+    },
+  },
 
   // ── ربط الموبايل وبريد المحل: /mobile-link/* (بديل تيمو المحلي) ──
   // الأصل خدمة خارجية للشركة الأم؛ هنا محلي بنطاق الفرع، كلمة المرور
@@ -2207,6 +2317,11 @@ const ROUTES = {
     method: 'GET',
     async run(ctx, _request, url) { return json(ctx.transfers.breakdown(url)); },
   },
+  // GET /transfers-report — db.js:28806 · ملخص (يومي/فترة)
+  'transfers-report': {
+    method: 'GET',
+    async run(ctx, _request, url) { return json(ctx.transfers.report(url)); },
+  },
   // GET /transfers-daily-report — db.js:28795
   'transfers-daily-report': {
     method: 'GET',
@@ -2671,6 +2786,46 @@ const ROUTES = {
     },
   },
 
+  // GET license/transfer-info — db.js:2466 · شاشة نقل التفعيل تسأله
+  // عند الفتح. من الحمولة الموقَّعة المحفوظة وبصمة هذا الجهاز وحدهما.
+  'license/transfer-info': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return licenceMissing();
+      return json(transferInfoOf(l.gate(), l.identity().fingerprint));
+    },
+  },
+
+  // GET license/check-user-limit — db.js:2948 · حدّ الحمولة الصالحة
+  // مقابل المستخدمين النشطين، و`currentUsers` دائمًا في الرد.
+  'license/check-user-limit': {
+    method: 'GET',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return licenceMissing();
+      const currentUsers = ctx.auth.activeUserCount();
+      return json({ ...checkUserLimitOf(l.gate(), currentUsers), currentUsers });
+    },
+  },
+
+  // POST license/transfer — db.js:2485 عندهم ينقل عبر خادم الشركة
+  // الأم. تيمو لا يملك نقل مقعد من جهة المُصدِر بعد: الرد فشل صريح
+  // بشكلهم `{success:false,error}` تعرضه شاشة النقل، لا نجاح مخترع
+  // ولا 501 يقرأه الزرّ عطل شبكة. إعادة الربط عبر دعم تيمو.
+  'license/transfer': {
+    method: 'POST',
+    async run(ctx) {
+      const l = licenceOf(ctx);
+      if (!l) return licenceMissing();
+      return json({
+        success: false,
+        code: 'TRANSFER_NOT_AVAILABLE',
+        error: 'نقل التفعيل من داخل التطبيق غير متاح بعد. كلّم دعم تيمو لإعادة ربط الترخيص بهذا الجهاز.',
+      });
+    },
+  },
+
   // ══════════════════════════════════════════════════════════════════
   // حالة الخدمات المحلية — الجزء المحلي من مسارات تبدو خارجية.
   //
@@ -2915,6 +3070,89 @@ const ROUTES = {
     async run(ctx) {
       const lan = lanOf(ctx); if (!lan) return lanMissing();
       return json({ success: true, timestamp: new Date().toISOString() });
+    },
+  },
+
+  // POST api/network/configure — db.js:3362: مهجور عندهم أنفسهم، يردّ
+  // بلا أي كتابة لأن الإعداد يمرّ عبر IPC/main. نفس الرد حرفًا هنا:
+  // لا حفظ مخترع ولا 501، و`NetworkDiscovery.saveConfig` في شجرتهم
+  // يقرأ فشلًا صريحًا بدل وهم نجاح.
+  'api/network/configure': {
+    method: 'POST',
+    async run() {
+      return json({
+        success: false,
+        deprecated: true,
+        error: 'هذا المسار لم يعد مستخدماً. يتم حفظ إعدادات الشبكة عبر التطبيق مباشرة.',
+      });
+    },
+  },
+
+  // ── أقفال السجلات api/lock/* — db.js:3611-3695 ──────────────────
+  // المنطق في backend/local.js (عقد A)؛ هنا الحراس والشكل فقط، بنفس
+  // تقسيمهم: acquire/release بجلسة، check بلا جلسة، list للمدير.
+  // عامة بأفعالها في PUBLIC_METHOD كما PRE_GATE عندهم، والجلسة تُقرأ
+  // رغم ذلك (انظر بوابة الجلسة) فيحسمها المعالج برسائلهم.
+  'api/lock/acquire': {
+    method: 'POST',
+    async run(ctx, request) {
+      if (!ctx.session) return fail('غير مصرح', 401);
+      const p = await readBody(request);
+      const resourceType = p.resourceType || p.type;
+      const resourceId = p.resourceId || p.id;
+      if (!resourceType || !resourceId) return fail('نوع المورد ومعرفه مطلوبان', 400);
+      return json(localBackendOf(ctx).locks.acquire({
+        resourceType, resourceId,
+        session: {
+          sessionId: request.headers.get('x-session-id'),
+          userId: ctx.session.userId,
+          username: ctx.session.username,
+          role: ctx.session.role,
+        },
+      }));
+    },
+  },
+  'api/lock/release': {
+    method: 'POST',
+    async run(ctx, request) {
+      if (!ctx.session) return fail('غير مصرح', 401);
+      const p = await readBody(request);
+      const resourceType = p.resourceType || p.type;
+      const resourceId = p.resourceId || p.id;
+      if (!resourceType || !resourceId) return fail('نوع المورد ومعرفه مطلوبان', 400);
+      return json(localBackendOf(ctx).locks.release({
+        resourceType, resourceId,
+        session: {
+          sessionId: request.headers.get('x-session-id'),
+          userId: ctx.session.userId,
+          username: ctx.session.username,
+          role: ctx.session.role,
+        },
+      }));
+    },
+  },
+  'api/lock/check': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const resourceType = url.searchParams.get('type');
+      const resourceId = url.searchParams.get('id');
+      if (!resourceType || !resourceId) return fail('نوع المورد ومعرفه مطلوبان', 400);
+      return json(localBackendOf(ctx).locks.check({ resourceType, resourceId }));
+    },
+  },
+  'api/lock/list': {
+    method: 'GET',
+    async run(ctx) {
+      if (!ctx.session || String(ctx.session.role) !== 'admin') {
+        return fail('غير مصرح - للمسؤولين فقط', 403);
+      }
+      return json(localBackendOf(ctx).locks.list({
+        session: {
+          userId: ctx.session.userId,
+          username: ctx.session.username,
+          role: ctx.session.role,
+        },
+      }));
     },
   },
 
@@ -3166,6 +3404,61 @@ const ROUTES = {
     async run(ctx, request) {
       const p = await readBody(request);
       return employeeJson(() => ctx.employees.attendanceAdd(p, actorOf(ctx)));
+    },
+  },
+
+  /** GET /attendance-sessions — db.js:21991 · فترات الحضور (عميل خارجي). */
+  'attendance-sessions': {
+    method: 'GET',
+    async run(ctx, request, url) { return employeeJson(() => ctx.employees.attendanceSessions(url)); },
+  },
+
+  /** POST /attendance-session-add — db.js:22006. */
+  'attendance-session-add': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return employeeJson(() => ctx.employees.attendanceSessionAdd(p));
+    },
+  },
+
+  /** POST /user-shift/open — db.js:19670 · شفت مستخدم (عميل خارجي). */
+  'user-shift/open': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      try {
+        return json(ctx.shiftClose.openUserShift(p, ctx.session));
+      } catch (e) {
+        if (e && e.name === 'ShiftCloseError') return json({ error: e.message }, e.status);
+        throw e;
+      }
+    },
+  },
+
+  /** GET /user-shift/current — db.js:19706. */
+  'user-shift/current': {
+    method: 'GET',
+    async run(ctx) {
+      try {
+        return json(ctx.shiftClose.currentUserShift(ctx.session));
+      } catch (e) {
+        if (e && e.name === 'ShiftCloseError') return json({ error: e.message }, e.status);
+        throw e;
+      }
+    },
+  },
+
+  /** GET /user-shift/ledger — db.js:19742. */
+  'user-shift/ledger': {
+    method: 'GET',
+    async run(ctx) {
+      try {
+        return json(ctx.shiftClose.userShiftLedger(ctx.session));
+      } catch (e) {
+        if (e && e.name === 'ShiftCloseError') return json({ error: e.message }, e.status);
+        throw e;
+      }
     },
   },
 
@@ -4310,7 +4603,7 @@ const ROUTES_METHOD = {
         let r;
         try {
           r = ctx.auth.createFirstOwner({
-            username: String(p.username).trim(),
+            username: String(p.username).trim(), email: p.email,
             password: p.password,
             fullName,
           });
@@ -4321,7 +4614,7 @@ const ROUTES_METHOD = {
         return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
       }
       const r = ctx.auth.setupAdmin({
-        username: p.username, password: p.password, fullName, actor: actorOf(ctx),
+        username: p.username, password: p.password, fullName, actor: actorOf(ctx), email: p.email,
       });
       if (!r.ok) return fail(r.error, r.status || 400);
       return json({ success: true, message: 'تم إنشاء حساب المدير بنجاح' });
@@ -4339,7 +4632,7 @@ const ROUTES_METHOD = {
         role: p.role,
         employeeId: p.employee_id,
         workBranchId: p.work_branch_id,
-        actor: actorOf(ctx),
+        actor: actorOf(ctx), email: p.email,
       });
       if (!r.ok) return fail(r.error, r.status);
       return json({ success: true, id: r.id });
@@ -4545,6 +4838,23 @@ const ROUTES_METHOD = {
       return json(ctx.purchases.edit(p, actorOf(ctx)));
     },
   },
+  // POST /pos-purchase — db.js:5275 · شراء جهاز من نقطة البيع (درج/خزنة)
+  'POST pos-purchase': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.purchases.posPurchase(p, actorOf(ctx)));
+    },
+  },
+  // POST /bulk-purchase-reverse — db.js:11835 · عكس فاتورة جملة (مدير فقط)
+  'POST bulk-purchase-reverse': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const p = (await readBody(request)) || {};
+      return json(ctx.purchases.bulkReverse(p, actorOf(ctx)));
+    },
+  },
   // POST /purchase-return — db.js:11873 · مرتجع مشتريات الأجهزة (تسوية ذكية)
   'POST purchase-return': {
     method: 'POST',
@@ -4600,6 +4910,14 @@ const ROUTES_METHOD = {
   // ══════════════════════════════════════════════════════════════════
   // التحويلات والمحافظ — الكتابات (db.js:28294-28905 · 29648)
   // ══════════════════════════════════════════════════════════════════
+  // POST /money-transfer — db.js:27995 · تحويل على محافظ الخزنة/الدرج
+  'POST money-transfer': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = (await readBody(request)) || {};
+      return json(ctx.transfers.moneyTransfer(p));
+    },
+  },
   // POST /transfer-wallet — db.js:28294
   'POST transfer-wallet': {
     method: 'POST',
@@ -4919,6 +5237,7 @@ const DYNAMIC = [
   { re: /^purchase-invoices\/(\d+)$/, method: 'GET', key: 'purchase-invoices/detail' },
   { re: /^purchase-invoices\/(\d+)$/, method: 'PUT', key: 'purchase-invoices/edit' },
   { re: /^purchase-invoices\/(\d+)$/, method: 'DELETE', key: 'purchase-invoices/delete' },
+  { re: /^purchase-invoices\/(\d+)\/cancel$/, method: 'PUT', key: 'purchase-invoices/cancel' },
   { re: /^purchases\/(\d+)$/, method: 'DELETE', key: 'purchase-delete' },
   { re: /^accessory-history\/([^/]+)$/, method: 'GET', key: 'accessory-history', raw: true },
   { re: /^accessory-movements\/(\d+)$/, method: 'DELETE', key: 'accessory-movement-delete' },
@@ -4992,6 +5311,8 @@ const DYNAMIC = [
   { re: /^employee-salary-deduction-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-salary-deduction-delete', raw: true },
   { re: /^employee-salary-pay\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-salary-pay', raw: true },
   { re: /^employee-attendance-delete\/(.+)$/, method: 'POST', key: 'employee-attendance-delete', raw: true },
+  { re: /^attendance-session-update\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'attendance-session-update', raw: true },
+  { re: /^attendance-session-delete\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'attendance-session-delete', raw: true },
   { re: /^employee-advance-approve\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-approve', raw: true }, // Batch15: prefix+posInt
   { re: /^employee-advance-reject\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-reject', raw: true }, // Batch15: prefix+posInt
   { re: /^employee-advance-pay\/([^/]+)(?:\/.*)?$/, method: 'POST', key: 'employee-advance-pay', raw: true }, // Batch15: prefix+posInt
@@ -5329,6 +5650,16 @@ const DYNAMIC_ROUTES = {
       const no = adminOnly(ctx); if (no) return no;
       const p = await readBody(request);
       return json(ctx.purchases.editInvoice(ctx.params.id, p, actorOf(ctx)));
+    },
+  },
+
+  // PUT /purchase-invoices/:id/cancel — db.js:31380 · إلغاء (accessories/write)
+  'purchase-invoices/cancel': {
+    method: 'PUT',
+    async run(ctx) {
+      const denial = authz.check(ctx.session ? ctx.session.permissions : null, 'accessories', 'PUT');
+      if (denial) return fail(denial.error, denial.status);
+      return json(ctx.purchases.cancelInvoice(ctx.params.id, actorOf(ctx)));
     },
   },
 
@@ -5717,6 +6048,21 @@ const DYNAMIC_ROUTES = {
     method: 'POST',
     async run(ctx) {
       return employeeJson(() => ctx.employees.attendanceDelete(ctx.params.id, actorOf(ctx)));
+    },
+  },
+
+  'attendance-session-update': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return employeeJson(() => ctx.employees.attendanceSessionUpdate(ctx.params.id, p));
+    },
+  },
+
+  'attendance-session-delete': {
+    method: 'POST',
+    async run(ctx) {
+      return employeeJson(() => ctx.employees.attendanceSessionDelete(ctx.params.id));
     },
   },
 
@@ -6130,6 +6476,23 @@ const PUBLIC_METHOD = new Map([
   ['license/start-trial', 'POST'],
   ['license/trial-status', 'GET'],
   ['license/addons', 'GET'],
+  ['license/transfer-info', 'GET'],
+  ['license/check-user-limit', 'GET'],
+  ['license/transfer', 'POST'],
+  // دخول المالك بالبريد قبل أي جلسة (PRE_GATE عندهم) — خنقه داخله.
+  ['auth/owner-login', 'POST'],
+  // الإعداد الأول: status قراءة حالة، وcreate-admin حارسه عدد
+  // المستخدمين داخل المعالج (403 بعد أول مستخدم).
+  ['setup/status', 'GET'],
+  ['setup/create-admin', 'POST'],
+  // أقفال السجلات: حراس الجلسة/المدير داخل المعالجات كما عندهم،
+  // وcheck بلا جلسة أصلًا.
+  ['api/lock/acquire', 'POST'],
+  ['api/lock/release', 'POST'],
+  ['api/lock/check', 'GET'],
+  ['api/lock/list', 'GET'],
+  // configure مهجور بلا كتابة عندهم — ردّه الصريح قبل الجلسة.
+  ['api/network/configure', 'POST'],
   ['api/network/current-config', 'GET'],
   // PRE_GATE عندهم (db/middleware.js:592) بلا فحص جلسة داخل المعالج،
   // واكتشاف الشبكة قبل الدخول يناديه — عام محليًا بـGET وحده؛ الحماية
@@ -6184,6 +6547,9 @@ const AUTHZ_SKIP = new Set([
   'update/check', 'update/download', 'update/install',
   // البيانات التجريبية: حراسها داخل المعالجات (فارغة/مدير/علم demo).
   'demo/status', 'demo/seed', 'demo/reset',
+  // أقفال السجلات PRE_GATE عندهم: جلسة/مدير داخل المعالج، لا مورد
+  // صلاحية مركزي — وإلا رُفض الكاشير صاحب القفل نفسه بـ403.
+  'api/lock/acquire', 'api/lock/release', 'api/lock/check', 'api/lock/list',
 ]);
 // إعفاءات بفعل واحد: عندهم `users/update-login` معفاة بفعلها PUT وحده
 // (db.js:4192) و`users/setup-admin` قبل البوابة بـPOST وحده (db.js:4093) —
@@ -6389,7 +6755,8 @@ function createElosDb(deps) {
     // أو بنافذة التنصيب القصيرة بعد إنشاء أول مالك (انظر setupWindow).
     // علامة ضائعة مع حسابات قائمة لا تعيد فتح الإعداد لأي منادٍ.
     let preUserCount = null;
-    if (PUBLIC_UNTIL_SETUP.has(route) || route === 'mobile-link/set-login') {
+    if (PUBLIC_UNTIL_SETUP.has(route) || route === 'mobile-link/set-login'
+        || route === 'setup/create-admin') {
       try { preUserCount = ctx.auth.userCount(); } catch (_e) { preUserCount = 1; }
     }
     const windowForRoute = route === 'settings/first-setup'
@@ -6407,7 +6774,7 @@ function createElosDb(deps) {
     // العلامة: معالجُه يفرّق بين لا جلسة (401) وغير مدير (403) ومدير
     // يعيد الضبط — وبلا هذا كان المدير يُرفض في منتصف التنصيب.
     if (!isPublic || route === 'users/setup-admin' || route === 'settings/first-setup' || route === 'demo/seed'
-        || route === 'mobile-link/set-login') {
+        || route === 'mobile-link/set-login' || route.startsWith('api/lock/')) {
       // requireAuth عندهم (middleware.js:749): جلسة حيّة لمستخدم معطّل/
       // محذوف ← تُحذف الجلسة والرد 403 لا 401. الفحص قبل session() لأنها
       // تحذف الصفّ عند القراءة.
@@ -6556,7 +6923,7 @@ function createElosDb(deps) {
       if (/^repairs\/(open-day|close-day|day-report|shift-cash|shift-details|shift-fund|shift-expense|shift-suppliers|shift-supplier-payment|client-batch-payment)$/.test(route)) {
         counter(route, method, 'implemented');
         if (method === 'GET' || method === 'PUT' || method === 'DELETE') {
-          return fail('معرف التذكرة غير صحيح', 400);
+          return new Response('معرف التذكرة غير صحيح', { status: 400 });
         }
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
@@ -6566,7 +6933,7 @@ function createElosDb(deps) {
         counter(route, method, 'implemented');
         if (method === 'PUT' || method === 'DELETE'
           || (method === 'GET' && route === 'repairs/pay-tech-commission')) {
-          return fail('معرف التذكرة غير صحيح', 400);
+          return new Response('معرف التذكرة غير صحيح', { status: 400 });
         }
         return fail(`Route not found: ${route.toLowerCase()}`, 404);
       }
@@ -6574,7 +6941,7 @@ function createElosDb(deps) {
       // فيردّ `404 Route not found: <route>` (db.js:42750).
       // Batch16 session lifecycle: wrong method / extra segment on the
       // auth/session family falls to end of db.js -> 404 Route not found.
-      if (/^(auth\/(login|verify|logout)|login|logout|session\/keepalive|sessions|session-terminate)(\/|$)/.test(route)) {
+      if (/^(auth\/(login|verify|logout|owner-login)|login|logout|session\/keepalive|sessions|session-terminate)(\/|$)/.test(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
@@ -6645,10 +7012,20 @@ function createElosDb(deps) {
       }
       // Batch17: wrong method / extra segment falls to end of db.js
       // (404 Route not found) after auth+permission gates.
-      if (/^(license\/(status|machine-id|activate|start-trial|trial-status|addons)|wa-status|update-status|api\/sync\/check|api\/network\/(current-config|local-ips)|branches\/(join-token|set-sync-token))(\/|$)/.test(route)
+      if (/^(license\/(status|machine-id|activate|start-trial|trial-status|addons|transfer-info|check-user-limit|transfer)|wa-status|update-status|api\/sync\/check|api\/network\/(current-config|local-ips|configure)|api\/lock\/(acquire|release|check|list)|setup\/(status|create-admin)|branches\/(join-token|set-sync-token))(\/|$)/.test(route)
           || ['settings', 'settings/check-setup', 'settings/first-setup',
             'create-backup', 'backup-history', 'health'].includes(route)
           || /^(settings|create-backup|backup-history|health)\//.test(route)) {
+        counter(route, method, 'implemented');
+        return fail(`Route not found: ${route}`, 404);
+      }
+      // قسم الصيانة/المالية: فعل خاطئ على مسار معروف (خزنة/تحويلات/
+      // محافظ/بيع قطعة/تتبّع صيانة/حضور/شفت مستخدم) يسقط لآخر db.js
+      // فيردّ 404 Route not found لا 501 — كما أسماء ليست مسارات أصلًا
+      // في هذا القسم (maintenance/repair/repairTickets/help/archive).
+      // المجهول حقًّا خارج العائلات يبقى 501 صريحًا (لا نجاح وهمي).
+      if (/^(safe([/-]|$)|transfer|wallet-sms|bank-accounts([/-]|$)|repair-part-sale$|repair-track\/|attendance-session|user-shift\/)/.test(route)
+        || ['maintenance', 'repair', 'repairtickets', 'help', 'archive'].includes(route)) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }
@@ -6702,7 +7079,7 @@ function createElosDb(deps) {
         { ...ctx, session, setupWindow: windowForRoute, params: spec.params || {} }, request, url);
       // انتقالات نافذة التنصيب على نجاح الخطوات وحدها.
       if (response.status >= 200 && response.status < 300 && method === 'POST') {
-        if (route === 'users/setup-admin' && preUserCount === 0) {
+        if ((route === 'users/setup-admin' || route === 'setup/create-admin') && preUserCount === 0) {
           setupWindow = { until: Date.now() + 15 * 60 * 1000, firstSetupDone: false };
         } else if (route === 'settings/first-setup' && setupWindowActive()) {
           setupWindow.firstSetupDone = true;
@@ -6743,7 +7120,7 @@ function createElosDb(deps) {
       }
       return response;
     } catch (err) {
-      return asResponse(err);
+      return asResponse(err, route);
     } finally {
       if (ctx.views && typeof ctx.views.useBranch === 'function') ctx.views.useBranch(0);
     }

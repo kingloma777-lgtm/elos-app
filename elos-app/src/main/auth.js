@@ -111,6 +111,49 @@ function validIdentity(value, max) {
   const v = value.trim();
   return v && v.length <= max && !IDENTITY_BAD.test(v) ? v : null;
 }
+/**
+ * بريد دخول المالك (`auth/owner-login`): بريد حساب المدير المحلي كما
+ * كتبه في الإعداد الأول (`adminEmail`)، يُخزَّن مُطبَّعًا (قصّ + حروف
+ * صغيرة) في `auth_users.owner_email`. ليس بريد المحل
+ * (`mobile_link_email`) ولا يُستبدل به أبدًا، وليس ادّعاء تحقق خارجي:
+ * الدخول به يشترط كلمة مرور الحساب المحلية نفسها، فهو اسم دخول بديل
+ * للمدير لا باب ثانٍ أضعف. غيابه/فراغه = لا بريد (null)؛ وحاضر فاسد
+ * الشكل يُرفض عند الكتابة بدل تخزينه ميتًا.
+ */
+const OWNER_EMAIL_RE = /^[^\s@<>"'`&]+@[^\s@<>"'`&]+\.[^\s@<>"'`&]{2,}$/;
+function validOwnerEmail(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return false;
+  const v = value.trim().toLowerCase();
+  if (!v) return null;
+  return v.length <= 254 && OWNER_EMAIL_RE.test(v) ? v : false;
+}
+
+// خنق دخول المالك كما الأصل (db.js:89-115): 5 محاولات فاشلة من نفس
+// المصدر ← قفل 15 دقيقة، في ذاكرة العملية. المفتاح مصدر الطلب كما
+// يمرّره الجسر (جهاز LAN المقترن أو عنوانه)، لا البريد — تدوير البريد
+// لا يفتح عدّادًا جديدًا.
+const OWNER_LOGIN_MAX = 5;
+const OWNER_LOGIN_LOCK_MS = 15 * 60 * 1000;
+const ownerLoginThrottle = new Map();
+function ownerLoginLockRemainingMs(key, at) {
+  const e = ownerLoginThrottle.get(key);
+  if (!e || e.count < OWNER_LOGIN_MAX) return 0;
+  const rem = e.until - at;
+  return rem > 0 ? rem : 0;
+}
+function noteOwnerLoginFail(key, at) {
+  const e = ownerLoginThrottle.get(key) || { count: 0, until: 0 };
+  e.count += 1;
+  if (e.count >= OWNER_LOGIN_MAX) e.until = at + OWNER_LOGIN_LOCK_MS;
+  ownerLoginThrottle.set(key, e);
+  if (ownerLoginThrottle.size > 512) {
+    for (const [k, v] of ownerLoginThrottle.entries()) {
+      if (at > v.until && v.count < OWNER_LOGIN_MAX) ownerLoginThrottle.delete(k);
+    }
+  }
+}
+
 // Fixed dummy credential: unknown-user login pays the same scrypt cost
 // as a wrong password, so timing does not enumerate accounts.
 const DUMMY_SALT = '0'.repeat(32);
@@ -351,6 +394,11 @@ function createAuth({ app, gen, clock }) {
     if (!cols.includes('employee_id')) {
       conn.prepare('ALTER TABLE auth_users ADD COLUMN employee_id INTEGER').run();
     }
+    // بريد دخول المالك (auth/owner-login) — عمود جديد، والصفوف القائمة
+    // بلا بريد (NULL) فلا يدخل أصحابها بالبريد حتى يُضبط لهم صراحةً.
+    if (!cols.includes('owner_email')) {
+      conn.prepare('ALTER TABLE auth_users ADD COLUMN owner_email TEXT').run();
+    }
     // Batch16 session lifecycle: الدور الأساسي (admin/cashier/viewer) منفصل
     // عن دور الصلاحيات المخصّص — الأصل `users.role` + `user_permissions`،
     // وردود login/verify/sessions تحمل الدور الأساسي لا اسم دور الصلاحيات.
@@ -415,12 +463,14 @@ function createAuth({ app, gen, clock }) {
     return row ? Number(row.n) : 0;
   }
 
-  function createUser({ username, password, fullName, role, baseRole, branchId = 0 }) {
+  function createUser({ username, password, fullName, role, baseRole, branchId = 0, email }) {
     provision();
     const name = validIdentity(username, 64);
     if (!name) throw new Error('اسم المستخدم مطلوب وبلا رموز ترميز');
     const display = fullName == null || fullName === '' ? name : validIdentity(fullName, 200);
     if (!display) throw new Error('الاسم المعروض غير صحيح');
+    const ownerEmail = validOwnerEmail(email);
+    if (ownerEmail === false) throw new Error('البريد غير صحيح');
     const pass = validPasswordValue(password);
     if (!pass) throw new Error('كلمة المرور: 4 أحرف على الأقل و256 على الأكثر');
     if (conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name)) {
@@ -434,9 +484,9 @@ function createAuth({ app, gen, clock }) {
     const base = BASE_ROLES.includes(baseRole) ? baseRole
       : (BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier');
     const info = conn.prepare(`
-      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, is_active, base_role)
-      VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-    `).run(name, hash, salt, display, roleRow.id, Number(branchId) || 0, base);
+      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, is_active, base_role, owner_email)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+    `).run(name, hash, salt, display, roleRow.id, Number(branchId) || 0, base, ownerEmail);
 
     return { id: Number(info.lastInsertRowid), username: name, role: roleRow.name, branchId: Number(branchId) || 0 };
   }
@@ -759,11 +809,144 @@ function createAuth({ app, gen, clock }) {
     };
   }
 
+  /** عدد المستخدمين النشطين — لفحص حدّ الترخيص (`license/check-user-limit`). */
+  function activeUserCount() {
+    provision();
+    const row = conn.prepare('SELECT COUNT(*) AS n FROM auth_users WHERE is_active = 1').get();
+    return row ? Number(row.n) : 0;
+  }
+
+  /**
+   * دخول المالك بالبريد (`auth/owner-login`، db.js:2727 عندهم).
+   *
+   * عندهم التحقق من البريد وكلمته على خادم الشركة الأم، والجلسة تُفتح
+   * لمدير الجهاز المختار. تيمو لا يملك حساب مالك خارجيًا يتحقق منه،
+   * ولا يخترع نجاحًا: البريد هنا بريد حساب المدير المحلي المضبوط عند
+   * الإعداد (`owner_email`)، وكلمته كلمة الحساب المحلية نفسها بنفس
+   * قفل المحاولات — فلا باب أضعف من الدخول بالاسم، وبريد المحل
+   * (`mobile_link_email`) لا يُستشار ولا يُستبدل به.
+   *
+   * الشكل كما عندهم: نجاح `{success, sessionId, user}`، وتعدّد مديرين
+   * بنفس البريد وكلمة مطابقة `{success:false, needsPick, admins}` —
+   * لكن الاختيار عندنا **بعد** التحقق من الكلمة لا قبله، فلا تُسرَّب
+   * أسماء المديرين لمن لم يثبت شيئًا (تشديد معلن). النجاح يفكّ قفل
+   * الحساب المؤقت كما عندهم (مسار استرجاع)، والفشل يُخنق بالمصدر
+   * 5 ← 15 دقيقة فوق عدّاد الحساب نفسه. التدقيق بلا بريد.
+   */
+  function ownerLogin({ email, password, userId, source } = {}) {
+    provision();
+    const at = now();
+    const throttleKey = typeof source === 'string' && source ? source.slice(0, 128) : 'local';
+    const lockMs = ownerLoginLockRemainingMs(throttleKey, at);
+    if (lockMs > 0) {
+      logAudit('LOGIN_FAILED_OWNER_EMAIL', { reason: 'rate_limited' });
+      return {
+        ok: false, rateLimited: true,
+        error: `محاولات كتير. حاول بعد ${Math.ceil(lockMs / 60000)} دقيقة`,
+      };
+    }
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const pass = typeof password === 'string' ? password.trim() : '';
+    if (!cleanEmail || !pass) {
+      return { ok: false, error: 'البريد وكلمة المرور مطلوبين' };
+    }
+    if (cleanEmail.length > 254 || pass.length > 256 || !OWNER_EMAIL_RE.test(cleanEmail)) {
+      noteOwnerLoginFail(throttleKey, at);
+      logAudit('LOGIN_FAILED_OWNER_EMAIL', { reason: 'bad_credentials' });
+      return { ok: false, error: 'البريد أو كلمة المرور غلط.', code: 'bad_credentials' };
+    }
+
+    // مديرو هذا الجهاز وحدهم (فرع 0 أو فرع الجهاز) كما `_deviceAdmins`
+    // عندهم — بريد مدير فرع آخر لا يفتح جلسة من هنا.
+    const admins = conn.prepare(`
+      SELECT u.*, COALESCE(u.base_role, r.name) AS base_role_eff
+      FROM auth_users u JOIN auth_roles r ON r.id = u.role_id
+      WHERE COALESCE(u.base_role, r.name) = 'admin' AND u.is_active = 1
+        AND (COALESCE(u.branch_id, 0) = 0 OR u.branch_id = ?)
+      ORDER BY u.id ASC
+    `).all(deviceBranchId());
+    if (!admins.length) {
+      return { ok: false, error: 'مافيش حساب مدير نشط على الجهاز ده.' };
+    }
+    const byEmail = admins.filter(
+      (u) => typeof u.owner_email === 'string' && u.owner_email.toLowerCase() === cleanEmail);
+    if (!byEmail.length) {
+      verifyPassword(pass, DUMMY_HASH, DUMMY_SALT); // timing parity
+      noteOwnerLoginFail(throttleKey, at);
+      logAudit('LOGIN_FAILED_OWNER_EMAIL', { reason: 'not_owner' });
+      return { ok: false, error: 'البريد أو كلمة المرور غلط.', code: 'bad_credentials' };
+    }
+
+    const matched = byEmail.filter(
+      (u) => verifyPassword(pass, u.password_hash, u.password_salt));
+    if (!matched.length) {
+      // عدّاد الحساب نفسه كما الدخول بالاسم: الفشل يُنسب لحساب البريد
+      // الأول، وقفله لا يمنع مسار الاسترجاع هذا من المحاولة الصحيحة.
+      const target = byEmail[0];
+      const attempts = Number(target.failed_attempts || 0) + 1;
+      try {
+        if (attempts >= MAX_FAILED) {
+          conn.prepare('UPDATE auth_users SET failed_attempts = ?, locked_until = ? WHERE id = ?')
+            .run(attempts, at + LOCK_MS, target.id);
+          logAudit('ACCOUNT_LOCKED',
+            { username: String(target.username).toUpperCase(), failedAttempts: attempts }, target.id);
+        } else {
+          conn.prepare('UPDATE auth_users SET failed_attempts = ? WHERE id = ?')
+            .run(attempts, target.id);
+        }
+      } catch (_e) { /* العدّاد لا يحوّل الرفض إلى قبول */ }
+      noteOwnerLoginFail(throttleKey, at);
+      logAudit('LOGIN_FAILED_OWNER_EMAIL', { reason: 'bad_credentials' }, target.id);
+      return { ok: false, error: 'البريد أو كلمة المرور غلط.', code: 'bad_credentials' };
+    }
+
+    let target = matched[0];
+    if (matched.length > 1) {
+      if (userId === undefined || userId === null || userId === '') {
+        return {
+          ok: false, needsPick: true,
+          admins: matched.map((a) => ({
+            id: Number(a.id), username: a.username, displayName: a.full_name || a.username,
+          })),
+        };
+      }
+      target = matched.find((a) => Number(a.id) === Number(userId)) || null;
+      if (!target) {
+        return { ok: false, error: 'المستخدم المختار مش مدير نشط على الجهاز ده.' };
+      }
+    } else if (userId !== undefined && userId !== null && userId !== ''
+        && Number(userId) !== Number(target.id)) {
+      return { ok: false, error: 'المستخدم المختار مش مدير نشط على الجهاز ده.' };
+    }
+
+    conn.prepare(`
+      UPDATE auth_users
+      SET failed_attempts = 0, locked_until = NULL, last_login_at = datetime('now','localtime')
+      WHERE id = ?
+    `).run(target.id);
+    ownerLoginThrottle.delete(throttleKey);
+    const sess = createSession(target.id);
+    const fresh = userById(target.id);
+    logAudit('LOGIN_SUCCESS_OWNER_EMAIL',
+      { username: String(target.username).toUpperCase() }, target.id);
+    return {
+      ok: true,
+      sessionId: sess.id,
+      user: {
+        id: Number(fresh.id),
+        username: fresh.username,
+        displayName: fresh.full_name || fresh.username,
+        role: baseRoleOf(fresh),
+        permissions: permissionsFor(fresh),
+      },
+    };
+  }
+
   /** أول مالك — للتنصيب. يرفض إن وُجد أي مستخدم، فلا يُنشئ مالكًا ثانيًا. */
-  function createFirstOwner({ username, password, fullName, branchId = 0 }) {
+  function createFirstOwner({ username, password, fullName, branchId = 0, email }) {
     provision();
     if (userCount() > 0) return { ok: false, status: 409, error: 'الإعداد مكتمل بالفعل' };
-    const created = createUser({ username, password, fullName, role: 'admin', branchId });
+    const created = createUser({ username, password, fullName, role: 'admin', branchId, email });
     const sess = createSession(created.id);
     return { ok: true, sessionId: sess.id, user: { id: created.id, username: created.username, role: 'admin' } };
   }
@@ -776,12 +959,15 @@ function createAuth({ app, gen, clock }) {
    * 500 من قيد UNIQUE، وجلسات الهدف تُلغى عند تغيير الكلمة (عندهم تبقى).
    * حارس «مدير فقط/فرع الشركة» في المعالج قبل النداء.
    */
-  function setupAdmin({ username, password, fullName, actor } = {}) {
+  function setupAdmin({ username, password, fullName, actor, email } = {}) {
     provision();
     const name = validIdentity(username, 64);
     if (!name) {
       return { ok: false, status: 400, error: 'اسم المستخدم وكلمة المرور مطلوبان وبلا رموز ترميز' };
     }
+    // بريد حاضر يُضبط (أو يُمسح بفراغ صريح)، وغائب لا يمسّ المضبوط.
+    const ownerEmail = email === undefined ? undefined : validOwnerEmail(email);
+    if (ownerEmail === false) return { ok: false, status: 400, error: 'البريد غير صحيح' };
     const pass = validPasswordValue(password);
     if (!pass) return { ok: false, status: 400, error: 'كلمة المرور: 4 أحرف على الأقل و256 على الأكثر' };
     const display = fullName == null || fullName === '' ? 'المدير' : validIdentity(fullName, 200);
@@ -799,7 +985,11 @@ function createAuth({ app, gen, clock }) {
     conn.prepare(`
       UPDATE auth_users SET username = ?, password_hash = ?, password_salt = ?, full_name = ?,
         is_active = 1, failed_attempts = 0, locked_until = NULL
-      WHERE id = ?`).run(name, hash, salt, display, target.id);
+        ${ownerEmail === undefined ? '' : ', owner_email = ?'}
+      WHERE id = ?`).run(
+      ...(ownerEmail === undefined
+        ? [name, hash, salt, display, target.id]
+        : [name, hash, salt, display, ownerEmail, target.id]));
     destroyUserSessions(target.id);
     logAudit('SETUP_ADMIN_RESET',
       { username: name.toUpperCase(), by: actor && actor.username ? String(actor.username).toUpperCase() : null },
@@ -862,7 +1052,7 @@ function createAuth({ app, gen, clock }) {
   }
 
   /** إنشاء من شاشة المستخدمين — الدور يُحلّ من `auth_roles` لا من قائمة هنا. */
-  function adminCreateUser({ username, password, displayName, role, employeeId, workBranchId, actor }) {
+  function adminCreateUser({ username, password, displayName, role, employeeId, workBranchId, actor, email }) {
     provision();
     // كما الأصل (db.js:23257): الاسم يُخزَّن بحروف كبيرة.
     const rawName = validIdentity(username, 64);
@@ -890,6 +1080,8 @@ function createAuth({ app, gen, clock }) {
     if (!display) return { ok: false, status: 400, error: 'الاسم المعروض غير صحيح' };
     const dupe = conn.prepare('SELECT id FROM auth_users WHERE UPPER(username) = UPPER(?)').get(name);
     if (dupe) return { ok: false, status: 400, error: 'اسم المستخدم موجود بالفعل' };
+    const ownerEmail = validOwnerEmail(email);
+    if (ownerEmail === false) return { ok: false, status: 400, error: 'البريد غير صحيح' };
 
     // فرع العمل كما الأصل (db.js:23267): صريح إن حُدّد، وإلا الأدمن =
     // كل الفروع (0) وغيره = فرع الجهاز (على HQ = 1)؛ وجهاز الفرع يفرض
@@ -911,13 +1103,14 @@ function createAuth({ app, gen, clock }) {
     const linkedEmployeeId = employeeId === undefined || employeeId === null || employeeId === ''
       ? null : employeeId;
     const info = conn.prepare(`
-      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active, base_role)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+      INSERT INTO auth_users(username, password_hash, password_salt, full_name, role_id, branch_id, employee_id, is_active, base_role, owner_email)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     `).run(
       name, hash, salt, display, roleRow.id,
       workBranch,
       linkedEmployeeId,
-      BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier'
+      BASE_ROLES.includes(roleRow.name) ? roleRow.name : 'cashier',
+      ownerEmail
     );
     // كما الأصل (db.js:23281): USER_CREATED بفاعل الإنشاء.
     logAudit('USER_CREATED', { username: name, role: newRole, employee_id: linkedEmployeeId },
@@ -1027,6 +1220,11 @@ function createAuth({ app, gen, clock }) {
       // القائمة — جلسة أُنشئت بنطاق فرع لا تعيش بعد نقل صاحبها منه.
       // نفس الفرع صراحةً لا يمسّ الجلسات.
       if (wb !== Number(current.branch_id)) killSessions = true;
+    }
+    if (patch.email !== undefined) {
+      const ownerEmail = validOwnerEmail(patch.email);
+      if (ownerEmail === false) return { ok: false, status: 400, error: 'البريد غير صحيح' };
+      sets.push('owner_email = ?'); args.push(ownerEmail);
     }
     if (patch.password !== undefined && patch.password !== '') {
       const pw = validPasswordValue(patch.password);
@@ -1445,7 +1643,7 @@ function createAuth({ app, gen, clock }) {
     roles, roleByName,
     userCount, createUser, findUser, userById, permissionsFor,
     createSession, session, destroySession, destroyUserSessions, remainingHours,
-    login, createFirstOwner, setupAdmin, deviceBranchId,
+    login, ownerLogin, activeUserCount, createFirstOwner, setupAdmin, deviceBranchId,
     listUsers, adminCreateUser, adminUpdateUser, adminDeleteUser, touchLastLogin,
     listSessions, terminateSessions, customPermissions, setUserPermissions, resetUserPermissions, auditLog, logAudit, peekReject,
     resetAdmins, resetPasswordByEmail, verifyAdmin,
@@ -1482,7 +1680,7 @@ function seedDemoUsers(auth) {
 
 module.exports = {
   createAuth, hashPassword, verifyPassword, newSalt, newSessionId,
-  validPasswordValue, verifyAdminOnConn,
+  validPasswordValue, validOwnerEmail, verifyAdminOnConn,
   roleTemplates, SCHEMA, DEMO_USERS, seedDemoUsers,
   MAX_SESSION_AGE, SESSION_IDLE, MAX_FAILED, LOCK_MS,
 };

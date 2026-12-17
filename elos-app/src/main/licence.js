@@ -68,16 +68,23 @@ function resolveBootGate(fileValue, envValue) {
 
 /**
  * حسم الإقلاع من سياسة وبوابة — دالة نقية تُختبر وحدها.
- * @returns {{policy:string, allow:boolean, entry:'work'|'license', reason:string}}
+ * اختلاف الجهاز وحده (`device-mismatch`: حمولة موقَّعة مربوطة بجهاز
+ * آخر) يهبط تحت `enforce` على شاشة نقل التفعيل كما عندهم
+ * (`main/windows.js` يفتح transfer.html عند عدم تطابق الجهاز) بدل
+ * شاشة الترخيص العامة؛ و`log-only` لا يتغيّر: يفتح على العمل.
+ * @returns {{policy:string, allow:boolean, entry:'work'|'license'|'transfer', reason:string}}
  */
 function bootDecision(policy, gate) {
   const allow = Boolean(gate && gate.allow);
   const resolved = policy === 'enforce' ? 'enforce' : 'log-only';
+  const reason = (gate && gate.reason) || '-';
   return {
     policy: resolved,
     allow,
-    entry: resolved === 'enforce' && !allow ? 'license' : 'work',
-    reason: (gate && gate.reason) || '-',
+    entry: resolved !== 'enforce' || allow
+      ? 'work'
+      : (reason === 'device-mismatch' ? 'transfer' : 'license'),
+    reason,
   };
 }
 

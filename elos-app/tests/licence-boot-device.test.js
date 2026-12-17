@@ -90,10 +90,11 @@ test('licence boot: نسخ القاعدة لجهاز آخر لا يبيع أوف
     assert.strictEqual(gate.reason, 'device-mismatch');
     assert.strictEqual(copied.status().sell, false);
     // log-only: الإقلاع يفتح على العمل رغم الرفض (سياسة موثقة)،
-    // وenforce يهبط على شاشة الترخيص — نفس البوابة، قرار مالك واحد.
+    // وenforce يهبط باختلاف الجهاز على شاشة نقل التفعيل كما الأصل —
+    // نفس البوابة، قرار مالك واحد.
     assert.strictEqual(copied.boot().entry, 'work');
     const enforced = licenceOn(app, dir, 'device-b', ACTIVE, { bootGate: 'enforce' });
-    assert.strictEqual(enforced.boot().entry, 'license');
+    assert.strictEqual(enforced.boot().entry, 'transfer');
     assert.strictEqual(enforced.boot().policy, 'enforce');
   } finally { cleanup(dir); }
 });

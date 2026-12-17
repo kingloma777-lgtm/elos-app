@@ -78,6 +78,11 @@ const HOST_ONLY = Object.freeze([
   'api/network/client-heartbeat',
   'api/backup',
   'api/licence',
+  // إعداد أول وإعداد شبكة: أفعال مضيف — جهاز فرعي مقترن لا ينشئ أول
+  // مدير على المضيف. (أقفال السجلات api/lock/* ليست هنا عمدًا:
+  // غرضها التنسيق بين الأجهزة، وlicense/transfer ردّه فشل بلا كتابة.)
+  'setup',
+  'api/network/configure',
   'mobile-link',
   // التحديث فعل مضيف: جهاز فرعي لا يفحص ولا ينزّل ولا يثبّت.
   'update',
