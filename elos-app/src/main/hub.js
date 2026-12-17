@@ -178,6 +178,12 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
         quarantined += (page.quarantined || []).length;
         if (!page.has_more) break;
       }
+      // احتفاظ: pruneSent/pruneInbox/pruneSyncTouch كانت بلا مستدعٍ فتنمو
+      // جداول المزامنة أبدًا وتبطئ كل دورة. أفضل جهد: فشل التقليم لا
+      // يُفشل مزامنة ناجحة.
+      try { syncEngine.pruneSent(db, 7); } catch (_e) { /* الدورة التالية */ }
+      try { require('../sync/inbox').pruneInbox(db, 30); } catch (_e) { /* الدورة التالية */ }
+      try { require('../sync/touch').pruneSyncTouch(db); } catch (_e) { /* الدورة التالية */ }
       saveStatus({ lastSync: { at: new Date().toISOString(), pushed, applied, skipped, quarantined, ok: true }, lastError: null });
       return { pushed, applied, skipped, quarantined, queued: hub.queuedCount, cursor: hub.cursor };
     } catch (err) {
@@ -273,8 +279,12 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
 
   function startTimers({ syncMs = 5 * 60 * 1000, heartbeatMs = 15 * 60 * 1000 } = {}) {
     const run = (fn, label) => () => { fn().catch((err) => console.error(`[hub] ${label}:`, err.message)); };
-    const t1 = setInterval(run(syncOnce, 'sync'), syncMs);
-    const t2 = setInterval(run(heartbeat, 'heartbeat'), heartbeatMs);
+    // Jitter: آلاف الفروع تقلع في أوقات متقاربة فتصطف على نفس الدقيقة
+    // وتضرب الهب دفعة واحدة كل ٥ دقائق. إزاحة أولية عشوائية حتى دقيقة
+    // تفك الاصطفاف بلا تغيير الإيقاع.
+    const jitter = () => Math.floor(Math.random() * 60000);
+    const t1 = setInterval(run(syncOnce, 'sync'), syncMs + jitter());
+    const t2 = setInterval(run(heartbeat, 'heartbeat'), heartbeatMs + jitter());
     if (t1.unref) t1.unref();
     if (t2.unref) t2.unref();
     return { stop() { clearInterval(t1); clearInterval(t2); } };

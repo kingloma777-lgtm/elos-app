@@ -9,11 +9,11 @@
 
 | البند | العدد |
 |---|---|
-| مسارات تناديها الشجرة | **396** |
-| نسجّلها | **377** |
-| لا نسجّلها | **19** |
+| مسارات تناديها الشجرة | **398** |
+| نسجّلها | **383** |
+| لا نسجّلها | **15** |
 | — لم تُنفَّذ بعد | 0 |
-| — محجوبة على خدمة خارجية | 7 |
+| — محجوبة على خدمة خارجية | 3 |
 | — ليست مسارًا أصلًا (طباعة/تصدير) | 12 |
 | مسارات الإقلاع على elos-db | 49 |
 | منها مسجَّل | 49 |
@@ -61,20 +61,20 @@
 | 33 | `branch-requests/incoming-count` | GET | 1 | موصول |
 | 34 | `clients/top` | GET | 1 | موصول |
 | 35 | `dashboard-alerts` | GET | 1 | موصول |
-| 36 | `health` | GET | 1 | موصول |
-| 49 | `demo/status` | GET | 1 | موصول (بيانات تجريبية مملوكة) |
-| 37 | `loyalty-summary` | GET | 1 | موصول |
-| 38 | `main-safe-balance` | GET | 1 | موصول |
-| 39 | `money-transfers` | GET | 1 | موصول |
-| 40 | `reminders` | GET | 1 | موصول |
-| 41 | `repair-parts-purchases` | GET | 1 | موصول |
-| 42 | `repairs/kpis` | GET | 1 | موصول |
-| 43 | `safe-transactions` | GET | 1 | موصول |
-| 44 | `sessions` | GET | 1 | موصول |
-| 45 | `shortages/summary` | GET | 1 | موصول |
-| 46 | `store-requests/count` | GET | 1 | موصول |
-| 47 | `users` | GET | 1 | موصول |
-| 48 | `users/active` | GET | 1 | موصول |
+| 36 | `demo/status` | GET | 1 | موصول |
+| 37 | `health` | GET | 1 | موصول |
+| 38 | `loyalty-summary` | GET | 1 | موصول |
+| 39 | `main-safe-balance` | GET | 1 | موصول |
+| 40 | `money-transfers` | GET | 1 | موصول |
+| 41 | `reminders` | GET | 1 | موصول |
+| 42 | `repair-parts-purchases` | GET | 1 | موصول |
+| 43 | `repairs/kpis` | GET | 1 | موصول |
+| 44 | `safe-transactions` | GET | 1 | موصول |
+| 45 | `sessions` | GET | 1 | موصول |
+| 46 | `shortages/summary` | GET | 1 | موصول |
+| 47 | `store-requests/count` | GET | 1 | موصول |
+| 48 | `users` | GET | 1 | موصول |
+| 49 | `users/active` | GET | 1 | موصول |
 
 ## ما لا نسجّله — والسبب
 
@@ -95,10 +95,6 @@
 | `restore/reset-confirm` | js/license-screen.js | not a route — file restore path |
 | `restore/reset-request` | js/license-screen.js | not a route — file restore path |
 | `sync/cloud-accuracy` | settings-2.js | blocked on an external service — cloud sync |
-| `wa-campaign-action` | pages/debts.html | blocked on an external service — whatsapp |
-| `wa-campaign-add` | pages/marketing.html | blocked on an external service — whatsapp |
-| `wa-campaigns` | pages/marketing.html | blocked on an external service — whatsapp |
-| `wa-enqueue` | pos.js | blocked on an external service — whatsapp |
 
 ## ما نسجّله ولم يُنادَ عند الإقلاع
 
@@ -111,6 +107,8 @@
 | `accessory-sale` | pos.js |
 | `account-adjustment-add` | clients.html |
 | `account-adjustment-delete` | clients.html |
+| `account-disbursement` | clients.html |
+| `account-receipt` | clients.html |
 | `api/network/configure` | network-discovery.js |
 | `api/network/connected-clients` | settings.js |
 | `api/network/discover` | js/license-screen.js |
@@ -427,6 +425,10 @@
 | `update-device` | archive.html |
 | `users/setup-admin` | js/first-setup-screen.js |
 | `vat-report` | vat-report.js |
+| `wa-campaign-action` | pages/debts.html |
+| `wa-campaign-add` | pages/marketing.html |
+| `wa-campaigns` | pages/marketing.html |
+| `wa-enqueue` | pos.js |
 | `wallet-sms-list` | transfers.js |
 | `wallet-sms-resolve` | transfers.js |
 | `wallet-transactions` | safe.js |

@@ -494,3 +494,32 @@ test('F2 — المجدوِل: نبضة إقلاع فورية، دورية، ب�
   assert.deepStrictEqual(errors, ['boom'], 'الفشل يُعلَن ولا يرمي');
   slow.stop();
 });
+
+test('converted trial: stale trial_ends_at never stops a paid licence', () => {
+  const now = Date.now();
+  const past = new Date(now - 86400000).toISOString();
+  const future = new Date(now + 365 * 86400000).toISOString();
+  const base = {
+    kind: 'licence.answer', status: 'active',
+    licence_key: 'TMO-X', device_fingerprint: 'fp-1',
+  };
+  const decidePayload = (payload) => decide({
+    envelope: null, trust, lastGood: payload, effectiveNow: now,
+    fingerprint: 'fp-1', licenceKey: 'TMO-X',
+  });
+  // Trial converted to lifetime: perpetual, trial date is history.
+  assert.strictEqual(decidePayload({
+    ...base, plan: 'lifetime', expires_at: null, trial_ends_at: past,
+  }).sell, true);
+  // Trial converted to annual: ends at expires_at, not the old trial.
+  assert.strictEqual(decidePayload({
+    ...base, plan: 'annual', expires_at: future, trial_ends_at: past,
+  }).sell, true);
+  // A real trial still ends, and a dated plan with no end fails closed.
+  assert.strictEqual(decidePayload({
+    ...base, status: 'trial', plan: 'trial', expires_at: past, trial_ends_at: past,
+  }).reason, 'trial_expired');
+  assert.strictEqual(decidePayload({
+    ...base, plan: 'annual', expires_at: null, trial_ends_at: null,
+  }).reason, 'invalid-expiry');
+});

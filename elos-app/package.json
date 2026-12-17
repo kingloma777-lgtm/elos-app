@@ -20,14 +20,15 @@
     "dist": "electron-builder --win nsis --x64",
     "dist:dir": "electron-builder --win --dir --x64",
     "pack": "electron-builder --dir",
+    "predist": "node tools/make-icon.js",
+    "predist:dir": "node tools/make-icon.js",
+    "prepack": "node tools/make-icon.js",
     "shots": "node tools/shots.js",
     "smoke": "electron . --smoke",
     "start": "electron .",
     "sync-baseline": "node tools/sync-baseline.js",
     "sync-registry": "node tools/gen-sync-registry.js",
-    "test": "node tools/run-tests.js",
-    "predist": "node tools/make-icon.js",
-    "predist:dir": "node tools/make-icon.js"
+    "test": "node tools/run-tests.js"
   },
   "version": "1.0.0"
 }

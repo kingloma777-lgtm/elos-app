@@ -62,3 +62,36 @@ test('ui-guard: main يحقن الحارس في app.html ويخدمه وأيقو
   assert.ok(guard.includes("addEventListener('invalid'"));
   assert.ok(guard.includes('isNavigating = false'));
 });
+
+const { isSubmitText, createSubmitGuard, mirrorValues, SUBMIT_WINDOW_MS } =
+  require('../src/owned-ui/guard/ui-guard');
+
+test('ui-guard: الإرسال المزدوج على نفس زر الحفظ يُحبس داخل النافذة فقط', () => {
+  const g = createSubmitGuard(SUBMIT_WINDOW_MS);
+  const btn = {}; const other = {};
+  assert.strictEqual(g.allow(btn, 1000), true);
+  assert.strictEqual(g.allow(btn, 1100), false, 'نقرة ثانية سريعة = مزدوجة');
+  assert.strictEqual(g.allow(other, 1100), true, 'زر آخر لا يُحبس');
+  assert.strictEqual(g.allow(btn, 1000 + SUBMIT_WINDOW_MS + 1), true, 'بعد النافذة يمر');
+  assert.strictEqual(isSubmitText('حفظ العميل'), true);
+  assert.strictEqual(isSubmitText('تأكيد الدفع'), true);
+  assert.strictEqual(isSubmitText('إضافة عميل'), false, 'زر فتح مودال لا يُحبس');
+  assert.strictEqual(isSubmitText('بحث'), false);
+});
+
+test('ui-guard: عكس قيم المعرّفات المكررة (خزينة) على النسخ الباقية', () => {
+  const els = [{ textContent: '1,911,459.00' }, { textContent: '0.00' }, { textContent: '0.00' }];
+  assert.strictEqual(mirrorValues(els), 2);
+  assert.deepStrictEqual(els.map((e) => e.textContent),
+    ['1,911,459.00', '1,911,459.00', '1,911,459.00']);
+  assert.strictEqual(mirrorValues(els), 0, 'لا تغيير عند التساوي');
+  assert.strictEqual(mirrorValues([{ textContent: 'x' }]), 0);
+  assert.strictEqual(mirrorValues([]), 0);
+});
+
+test('ui-guard: main يحقن الحارس في كل صفحة HTML لا الشل وحده', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'src/main/main.js'), 'utf8');
+  const injections = main.split('__owned/ui-guard.js').length - 1;
+  assert.ok(injections >= 6, `حقن الحارس ${injections} مواضع (شل/إعداد/دخول/POS-عملاء-خزنة/صيانة/عام)`);
+  assert.ok(main.includes("lastIndexOf('</body>')"), 'الحقن العام قبل آخر وسم إغلاق');
+});

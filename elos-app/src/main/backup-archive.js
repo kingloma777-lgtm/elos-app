@@ -96,7 +96,19 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
       }
       const metaFile = path.join(dataDir, 'db', 'elos.meta.db');
       if (fs.existsSync(metaFile)) {
-        entries.push({ name: 'db/elos.meta.db', bytes: fs.readFileSync(metaFile) });
+        // لقطة متسقة بـVACUUM INTO لا قراءة ملف حيّ: معاملات meta
+        // الملتزمة قد تكون في elos.meta.db-wal وحده، وقراءة الملف
+        // الخام تنتج نسخة ممزقة/متأخرة.
+        const metaSnap = path.join(dir, `.meta-snapshot-${stamp}.db`);
+        let metaDb = null;
+        try {
+          metaDb = openDb(metaFile, { readonly: true, fileMustExist: true });
+          metaDb.exec(`VACUUM INTO '${metaSnap.replace(/'/g, "''")}'`);
+          entries.push({ name: 'db/elos.meta.db', bytes: fs.readFileSync(metaSnap) });
+        } finally {
+          if (metaDb) closeQuietly(metaDb);
+          try { if (fs.existsSync(metaSnap)) fs.unlinkSync(metaSnap); } catch (_e) { /* تجاهل */ }
+        }
       }
     }
 

@@ -52,7 +52,12 @@ async function loadLicenceById(licenceId) {
  * trial ended" rather than the generic "expired".
  */
 async function trialEndsAt(licenceId) {
-  const row = await db.one('SELECT trial_ends_at FROM trial_claims WHERE licence_id = ?', [licenceId]);
+  // Converted trials keep their claim row; its end date must not ride
+  // along on the paid licence's payload (clients read it as expiry).
+  const row = await db.one(
+    'SELECT trial_ends_at FROM trial_claims WHERE licence_id = ? AND converted_at IS NULL',
+    [licenceId]
+  );
   return row && row.trial_ends_at ? new Date(row.trial_ends_at) : null;
 }
 
@@ -88,7 +93,7 @@ function effectiveStatus(licence, now = new Date()) {
 async function buildPayload(licence, fingerprint) {
   const addons = await db.all(ACTIVE_ADDON, [licence.account_id]);
   const now = new Date();
-  const endsAt = await trialEndsAt(licence.id);
+  const endsAt = licence.plan === 'trial' ? await trialEndsAt(licence.id) : null;
   return {
     v: 1,
     kind: 'licence.answer',

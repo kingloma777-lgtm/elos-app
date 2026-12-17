@@ -96,6 +96,11 @@ const NO_FRAME_BRIDGE = process.argv.includes('--no-frame-bridge');
 // الخاسر يخرج **قبل** `whenReady`، فلا يفتح قاعدة ولا يشغّل خدمة ولا
 // يلمس ملفًا. والرابح يستقبل الحدث فيعيد نافذته إلى المقدمة.
 // ══════════════════════════════════════════════════════════════════
+// Pin the app name before the single-instance lock and any userData
+// lookup: packaged data must always land in %APPDATA%\Temo (the path
+// BUILD.md promises and uninstall retention assumes), never drift with
+// package.json name/productName edits.
+app.setName('Temo');
 const HAS_SINGLE_INSTANCE = app.requestSingleInstanceLock();
 if (!HAS_SINGLE_INSTANCE) {
   app.quit();
@@ -279,7 +284,7 @@ function serveRenderer() {
       if (rel === '/first-setup.html') {
         const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
           '</body>',
-          '<script src="app://elos/__owned/demo-seed.js"></script></body>'
+          '<script src="app://elos/__owned/ui-guard.js"></script><script src="app://elos/__owned/demo-seed.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -290,7 +295,7 @@ function serveRenderer() {
       if (rel === '/login.html') {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
-          '<script src="app://elos/__owned/reset.js"></script></body>'
+          '<script src="app://elos/__owned/ui-guard.js"></script><script src="app://elos/__owned/reset.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -304,7 +309,7 @@ function serveRenderer() {
         const at = served.lastIndexOf('</body>');
         const html = at >= 0
           ? served.slice(0, at)
-            + '<script src="app://elos/__owned/pos-parity.js"></script>'
+            + '<script src="app://elos/__owned/ui-guard.js"></script><script src="app://elos/__owned/pos-parity.js"></script>'
             + served.slice(at)
           : served;
         return new Response(html, {
@@ -321,7 +326,7 @@ function serveRenderer() {
       if (ownedPageScript) {
         const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
           '</body>',
-          '<script src="app://elos/__owned/' + ownedPageScript + '"></script></body>'
+          '<script src="app://elos/__owned/ui-guard.js"></script><script src="app://elos/__owned/' + ownedPageScript + '"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -343,8 +348,15 @@ function serveRenderer() {
       if (url.hostname === 'assets') headers['access-control-allow-origin'] = '*';
       // تطهير الهوية: لا بيانات شركة أم في أي نص يصل للمستخدم.
       if (/\.(html|js|css|json|svg|txt)$/i.test(rel)) {
-        return new Response(
-          fixVendorRuntime(scrubBrand(body.toString('utf8')), rel), { headers });
+        let text = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
+        // حارس الواجهة المملوك في كل صفحة HTML (صفحات iframe هي
+        // أغلب الشاشات) — قبل آخر </body> لأن بعض الصفحات تحمل
+        // الوسم داخل قوالب نصية. license.html لها فرعها الخاص أعلاه.
+        if (/\.html$/i.test(rel)) {
+          const at = text.lastIndexOf('</body>');
+          if (at >= 0) text = text.slice(0, at) + '<script src="app://elos/__owned/ui-guard.js"></script>' + text.slice(at);
+        }
+        return new Response(text, { headers });
       }
       return new Response(body, { headers });
     } catch (_err) {

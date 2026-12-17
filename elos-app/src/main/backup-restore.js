@@ -36,6 +36,16 @@ const { SCHEMA_VERSION, readVersion } = require('../db/schema-build');
 const MARKER = 'restore-pending.json';
 const STAGING_RE = /^\.restore-staging-[A-Za-z0-9-]+$/;
 const LIVE_FILES = ['db/elos.db', 'db/elos.meta.db', 'device.json'];
+// النسخة الوقائية تشمل ملفات WAL/SHM: معاملات ملتزمة قد تعيش في
+// elos.db-wal وحده بعد انقطاع كهرباء، ونسخ القاعدة بدونه ثم حذف
+// الـWAL عند الاستبدال كان يفقد أحدث المبيعات بصمت عند الرجوع.
+// الاستبدال نفسه يثبّت LIVE_FILES فقط من المجهَّز (لقطة مفحوصة)؛
+// الـsidecars للرجوع الوقائي حصرًا.
+const PROTECTIVE_FILES = [
+  'db/elos.db', 'db/elos.db-wal', 'db/elos.db-shm', 'db/elos.db-journal',
+  'db/elos.meta.db', 'db/elos.meta.db-wal', 'db/elos.meta.db-shm', 'db/elos.meta.db-journal',
+  'device.json',
+];
 
 function markerPath(dataDir) {
   return path.join(dataDir, MARKER);
@@ -140,7 +150,7 @@ function cancelPendingRestore({ dataDir }) {
 
 function copyLiveTo(dataDir, destRoot) {
   const copied = [];
-  for (const rel of LIVE_FILES) {
+  for (const rel of PROTECTIVE_FILES) {
     const src = path.join(dataDir, rel);
     if (!fs.existsSync(src)) continue;
     const dest = path.join(destRoot, rel);
@@ -226,7 +236,9 @@ function applyPendingRestore({ dataDir }) {
     // رجوع كامل بالوقائية — لا قاعدة نصف مسترجعة.
     try {
       removeLiveSidecars(dataDir);
-      for (const rel of LIVE_FILES) {
+      // الرجوع يعيد الـsidecars الوقائية كما كانت — حذفها هنا كان
+      // يفقد معاملات WAL الملتزمة التي حفظتها النسخة الوقائية.
+      for (const rel of PROTECTIVE_FILES) {
         const saved = path.join(protective, rel);
         const dest = path.join(dataDir, rel);
         if (fs.existsSync(saved)) {
@@ -234,7 +246,6 @@ function applyPendingRestore({ dataDir }) {
           fs.copyFileSync(saved, dest);
         }
       }
-      removeLiveSidecars(dataDir);
     } catch (_e) { /* الوقائية باقية على القرص للاسترجاع اليدوي */ }
     const out = fail(`فشل الاسترجاع وأُعيدت القاعدة السابقة: ${err.message}`);
     out.protective = protective;

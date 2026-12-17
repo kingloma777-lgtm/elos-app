@@ -286,3 +286,5 @@ require('./repairs-write.test'); // صيانة: كتابة/أثر مالي وم�
 require('./section01-drawer-settings-ipc.test'); // Section01: درج/إعدادات IPC (كان يتيمًا)
 require('./sync-inbox.test'); // صندوق وارد المزامنة (كان يتيمًا)
 require('./parity-repairs-finance.test'); // مطابقة صيانة/مالية D1-D8: واجهات مملوكة/حضور/شفت/حدود/404/400
+
+require('./mass-readiness.test'); // Mass readiness: قبض/صرف/API/حملات/إلغاء (8)

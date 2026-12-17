@@ -35,8 +35,12 @@ function detailOf(payload) {
   if (!payload) {
     return { isLifetime: false, expiryDate: null, daysRemaining: null, typeName: null };
   }
-  const isLifetime = !payload.expires_at && !payload.trial_ends_at;
-  const end = payload.trial_ends_at || payload.expires_at || null;
+  const isTrial = payload.status === 'trial' || payload.plan === 'trial';
+  const isLifetime = payload.plan === 'lifetime'
+    || (!payload.expires_at && !payload.trial_ends_at);
+  const end = isLifetime ? null
+    : (isTrial ? (payload.trial_ends_at || payload.expires_at)
+      : (payload.expires_at || null));
   return {
     isLifetime,
     expiryDate: end,
@@ -93,7 +97,7 @@ function statusOf(gate) {
   if (!payload) {
     return { valid: false, error: 'لا يوجد ترخيص مفعل', needsActivation: true, ...display };
   }
-  const isTrial = Boolean(payload.trial_ends_at);
+  const isTrial = payload.status === 'trial' || payload.plan === 'trial';
   if (!gate.allow) {
     if (gate.reason === 'trial_expired') {
       // تجربة منتهية عندهم = لا ترخيص مفعّل (license.js getCurrentLicense).
@@ -159,7 +163,8 @@ function statusOf(gate) {
  */
 function trialStatusOf(gate, server) {
   const payload = gate && gate.payload ? gate.payload : null;
-  if (payload && payload.trial_ends_at) {
+  if (payload && payload.trial_ends_at
+    && (payload.status === 'trial' || payload.plan === 'trial')) {
     const active = Boolean(gate.allow);
     return {
       exists: true,

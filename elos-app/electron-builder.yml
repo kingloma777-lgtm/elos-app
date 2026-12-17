@@ -34,9 +34,14 @@ win:
         - x64
   icon: build/icon.png
   artifactName: Temo-Setup-${version}.${ext}
+  # Per-user install, no elevation: the in-app updater spawns the new
+  # installer silently (/S) as the same user, so the install directory
+  # must stay user-writable for updates to apply at all.
+  requestedExecutionLevel: asInvoker
 nsis:
   oneClick: false
   perMachine: false
+  allowElevation: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true

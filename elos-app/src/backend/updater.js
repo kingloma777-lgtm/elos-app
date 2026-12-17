@@ -184,6 +184,21 @@ function createUpdater({
     };
   }
 
+
+  /**
+   * Re-derive the manifest from the stored signed envelope, every time.
+   * State on disk is not trusted: only a payload that still verifies
+   * against the shipped key set (and still passes version/channel/url
+   * rules for this install) may be downloaded or installed.
+   */
+  function verifiedManifest(state) {
+    if (!state || !state.envelope) return null;
+    const payload = verifyEnvelope(state.envelope, trust);
+    if (!payload) return null;
+    const verdict = verifyManifest(payload, { currentVersion, channel });
+    return verdict.ok ? verdict.manifest : null;
+  }
+
   async function request(url, init = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -247,6 +262,10 @@ function createUpdater({
       force: verdict.manifest.force,
       notes: verdict.manifest.notes,
       manifest: verdict.manifest,
+      // The signed envelope is the authority at download/install time;
+      // the plain manifest copy in state is display data only. A tampered
+      // update-state.json must not be able to swap url/sha512/fileName.
+      envelope,
       lastError: null,
       lastCheckAt: new Date(now()).toISOString(),
     });
@@ -261,9 +280,13 @@ function createUpdater({
     if (inFlight) return inFlight;
     inFlight = (async () => {
       const s = readState();
-      const manifest = s.manifest;
-      if (!manifest || compareVersions(manifest.version, currentVersion) <= 0) {
-        return { ok: false, outcome: 'no-manifest', reason: 'check-first', ...status() };
+      const manifest = verifiedManifest(s);
+      if (!manifest) {
+        return {
+          ok: false, outcome: 'no-manifest',
+          reason: s.manifest ? 'manifest-unverifiable' : 'check-first',
+          ...status(),
+        };
       }
       fs.mkdirSync(dir, { recursive: true });
       const finalPath = path.join(dir, manifest.fileName);
@@ -332,12 +355,14 @@ function createUpdater({
    */
   async function install() {
     const s = readState();
-    const manifest = s.manifest;
+    const manifest = verifiedManifest(s);
     if (!manifest || !s.stagedPath || s.stagedVersion !== manifest.version) {
       return { ok: false, outcome: 'not-staged', ...status() };
     }
-    if (compareVersions(manifest.version, currentVersion) <= 0) {
-      return { ok: false, outcome: 'rejected', reason: 'downgrade-refused', ...status() };
+    // The staged file is the one download() verified, in our directory,
+    // under the signed file name — never a path state alone nominates.
+    if (s.stagedPath !== path.join(dir, manifest.fileName)) {
+      return { ok: false, outcome: 'rejected', reason: 'staged-path-untrusted', ...status() };
     }
     let size = -1;
     try { size = fs.statSync(s.stagedPath).size; } catch (_e) { size = -1; }
@@ -371,7 +396,7 @@ function createUpdater({
       writeState({
         state: 'confirmed', pending: null, previousVersion: from,
         stagedVersion: null, stagedPath: null, latest: currentVersion,
-        manifest: null, lastError: null,
+        manifest: null, envelope: null, lastError: null,
       });
       return { outcome: 'confirmed', from, to, ...status() };
     }
