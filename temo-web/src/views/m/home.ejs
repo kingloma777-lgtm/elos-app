@@ -50,31 +50,31 @@
 
 <div class="stats kpi-grid">
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>الفروع</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'branches' }) %></span>الفروع</div>
     <div class="v"><%= totalBranches %></div>
     <div class="kpi-hint">السعر بيتحسب لكل فرع — مفيش عمولة على مبيعاتك.</div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'chart' }) %></span>فروع شغّالة</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'home' }) %></span>فروع شغّالة</div>
     <div class="v"><%= sellingBranches %></div>
     <svg class="bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="<%= sellingPct %> بالمئة من فروعك شغّالة"><rect class="bar-track" x="0" y="0" width="100" height="8" rx="4" /><rect class="bar-fill" x="0" y="0" width="<%= sellingPct %>" height="8" rx="4" /></svg>
     <div class="kpi-hint"><%= sellingPct %>٪ من فروعك بتبيع دلوقتي.</div>
   </div>
   <div class="stat kpi<%= expirySoon ? ' kpi-warn' : '' %>">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>أقرب انتهاء</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'clock' }) %></span>أقرب انتهاء</div>
     <div class="v">
       <% if (account.next_expiry) { %><%= helpers.dateOnly(account.next_expiry) %><% if (nextLeft !== null) { %> <small>(باقي <%= nextLeft %> يوم)</small><% } %><% } else if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else { %>—<% } %>
     </div>
     <div class="kpi-hint"><% if (account.expiry_kind === 'lifetime') { %>ترخيصك مش بيحتاج تجديد.<% } else { %><a href="/m/renew">تجديد الاشتراك</a><% } %></div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>النسخ الاحتياطية</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'backups' }) %></span>النسخ الاحتياطية</div>
     <div class="v"><% if (backups === null) { %>محلية<% } else { %><%= backups.length %><% } %></div>
     <div class="muted"><a href="/m/backups">التفاصيل</a></div>
     <div class="kpi-hint"><% if (backups === null) { %>نسخك على جهاز المحل بس.<% } else { %>نسخ سحابية وصلت من فروعك.<% } %></div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>أقصى انتهاء</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'calendar' }) %></span>أقصى انتهاء</div>
     <div class="v">
       <% if (account.expiry_kind === 'lifetime') { %>مدى الحياة<% } else if (account.expiry) { %><%= helpers.dateOnly(account.expiry) %><% } else { %>—<% } %>
     </div>

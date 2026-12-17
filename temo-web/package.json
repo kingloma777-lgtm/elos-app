@@ -8,6 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
+    "fonts": "node scripts/copy-fonts.js",
+    "prestart": "node scripts/copy-fonts.js",
     "start": "node app.js",
     "migrate": "node src/migrate.js",
     "cron": "node cron.js",

@@ -17,3 +17,7 @@ docs/screenshots/*.png
 # Uploaded page images are user data, not source. The directory is kept.
 src/public/uploads/*
 !src/public/uploads/.gitkeep
+
+# Tajawal copies are build output; single tracked source is
+# elos-app/src/assets/fonts/ — regenerate with `npm run fonts`.
+src/public/fonts/*.woff2

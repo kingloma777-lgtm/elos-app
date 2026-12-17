@@ -74,49 +74,49 @@
 
 <div class="stats kpi-grid">
   <div class="stat stat-gold kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'users' }) %></span>الحسابات</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shops' }) %></span>الحسابات</div>
     <div class="v"><%= num(s.accounts) %></div>
     <div class="muted"><%= num(s.branches) %> فرع<%= num(s.suspended_accounts) ? ' · ' + num(s.suspended_accounts) + ' موقوف' : '' %></div>
     <div class="kpi-hint"><a href="/op/accounts">كل حسابات المحلات</a></div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>تراخيص سارية</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'licences' }) %></span>تراخيص سارية</div>
     <div class="v"><%= annual + lifetime %></div>
     <div class="muted"><%= annual %> سنوي · <%= lifetime %> مدى الحياة</div>
     <div class="kpi-hint"><a href="/op/licences">إدارة التراخيص</a></div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'phone' }) %></span>تجارب شغّالة</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'trial' }) %></span>تجارب شغّالة</div>
     <div class="v"><%= trial %></div>
     <div class="muted"><%= expired %> ترخيص منتهي</div>
     <div class="kpi-hint">تابع التجربة قبل ما تخلص عشان تتحول لاشتراك.</div>
   </div>
   <div class="stat kpi<%= num(s.expiring_30) ? ' kpi-warn' : '' %>">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'shield' }) %></span>بينتهي خلال ٣٠ يوم</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'clock' }) %></span>بينتهي خلال ٣٠ يوم</div>
     <div class="v"><%= num(s.expiring_30) %></div>
     <div class="muted"><a href="/op/licences?expiring=30">شوفهم وكلّمهم واتساب</a></div>
     <div class="kpi-hint">التجديد المبكر بيمنع توقف الفرع.</div>
   </div>
   <div class="stat stat-gold kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'chart' }) %></span>إيراد مؤكد</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'payments' }) %></span>إيراد مؤكد</div>
     <div class="v"><%= helpers.money(num(s.revenue_confirmed)) %> <small>ج.م</small></div>
     <div class="muted">الشهر ده: <%= helpers.money(num(s.revenue_month)) %> ج.م</div>
     <div class="kpi-hint">دفعات مؤكدة بس — المعلّقة والمستردة مش محسوبة.</div>
   </div>
   <div class="stat kpi<%= num(s.payments_pending) ? ' kpi-warn' : '' %>">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'register' }) %></span>دفعات قيد المراجعة</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'history' }) %></span>دفعات قيد المراجعة</div>
     <div class="v"><%= num(s.payments_pending) %></div>
     <div class="muted"><a href="/op/payments?state=pending">راجعها وأكّدها</a></div>
     <div class="kpi-hint">التأكيد بيطبّق الخطة على الترخيص فورًا.</div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'phone' }) %></span>طلبات جديدة</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'trial' }) %></span>طلبات جديدة</div>
     <div class="v"><%= num(s.leads_new) %></div>
     <div class="muted">من <%= num(s.leads_total) %> طلب · <a href="/op/leads?state=new">افتح</a></div>
     <div class="kpi-hint">الرد السريع على واتساب بيزوّد التحويل.</div>
   </div>
   <div class="stat kpi">
-    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'box' }) %></span>النسخ الاحتياطية السحابية</div>
+    <div class="k"><span class="kpi-icon"><%- include('../partials/icon', { name: 'backups' }) %></span>النسخ الاحتياطية السحابية</div>
     <% if (hubInfo.backups) { %>
     <div class="v"><%= hubInfo.backups.count %></div>
     <div class="muted"><%= hubInfo.backups.latest ? 'آخر نسخة ' + helpers.dateTime(hubInfo.backups.latest) : '—' %><%= hubInfo.health ? ' · ' + hubInfo.health.branches + ' فرع متصل' : '' %></div>

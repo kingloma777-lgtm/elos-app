@@ -285,3 +285,4 @@ require('./maintenance-finance-redesign.test'); // إعادة تصميم الص�
 require('./admin-redesign.test'); // إعادة تصميم دفعات 8–10: تقارير/موظفون/مستخدمون/فروع (6)
 require('./settings-store-redesign.test'); // إعادة تصميم الإعدادات+السكانر+المتجر: طبقة عرض مملوكة (5)
 require('./remaining-redesign.test'); // إعادة تصميم المتبقي + الشِل المشترك (5)
+require('./remaining-pages-redesign.test'); // إعادة تصميم صفحات الفجوة الـ12 (6)

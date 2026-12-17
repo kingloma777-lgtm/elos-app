@@ -6,7 +6,7 @@
    of what is below, and the landing page stops inheriting panel decisions
    (white cards, teal tints) that were never meant for a sales page.
 
-   Design language: ink + one gold. The page alternates ink bands and paper
+   Design language: dark green + one copper. The page alternates ink bands and paper
    bands so the eye always knows where a section starts, and every section
    carries a numbered kicker so the page reads as a list of arguments rather
    than a stack of boxes.
@@ -24,10 +24,11 @@
    =========================================================================== */
 
 :root {
-  --lp-ink: #0a1215;
-  --lp-ink-2: #0e1a1f;
-  --lp-ink-3: #12252b;
+  --lp-ink: #0a2e2a;
+  --lp-ink-2: #0d3833;
+  --lp-ink-3: #11403a;
   --lp-paper: #f6f2ea;
+  --lp-card: #ffffff;
   --lp-tint: #efe8db;
   --lp-line: #e2d9c8;
   --lp-line-soft: #ece5d8;
@@ -146,9 +147,9 @@ body {
 }
 
 .site-head .btn:hover {
-  background: #16292f;
+  background: #11403a;
   color: #e6b455;
-  border-color: #16292f;
+  border-color: #11403a;
 }
 
 .site-nav {
@@ -237,7 +238,7 @@ body {
 }
 
 .btn-ghost:hover {
-  background: #fff;
+  background: var(--lp-card);
   color: var(--lp-ink);
   border-color: #cfc4ae;
 }
@@ -628,13 +629,13 @@ select:focus-visible {
 }
 
 .pain {
-  background: #fff;
+  background: var(--lp-card);
   padding: clamp(1.3rem, 2.4vw, 1.9rem);
   transition: background 0.25s ease;
 }
 
 .pain:hover {
-  background: #fffdf8;
+  background: var(--lp-card);
 }
 
 .pain h3 {
@@ -671,7 +672,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   padding: 1.5rem 1.4rem;
-  background: #fff;
+  background: var(--lp-card);
 }
 
 .module-card:hover {
@@ -848,7 +849,7 @@ select:focus-visible {
   place-items: center;
   border-radius: 50%;
   border: 1px solid #e2d2b0;
-  background: #fff;
+  background: var(--lp-card);
   flex: none;
 }
 
@@ -2081,5 +2082,27 @@ main[id] {
   .js-anim [data-reveal="zoom"] {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Identity: Kufi headings/buttons, dark theme follows the system. */
+h1, h2, h3, .btn, .brand { font-family: var(--font-head); }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lp-paper: #0b1b17;
+    --lp-card: #122a23;
+    --lp-tint: #163129;
+    --lp-line: #2a463b;
+    --lp-line-soft: #203a30;
+    --lp-gold-tint: #2c2a18;
+    --lp-muted: #a9bfae;
+  }
+  body { color: #f0ead9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
