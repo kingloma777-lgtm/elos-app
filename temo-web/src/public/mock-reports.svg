@@ -1,48 +1,48 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" role="img">
 <rect width="1280" height="800" fill="#f6f2ea"/>
-<rect x="1040" width="240" height="800" fill="#0a2e2a"/>
-<rect x="1172" y="34" width="52" height="52" rx="13" fill="#d7a13c" stroke="none" stroke-width="0"/><text x="1198" y="72" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#1b1204" text-anchor="middle" font-weight="800" >ت</text>
-<text x="1156" y="72" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#fdfbf6" text-anchor="end" font-weight="800" >تيمو</text>
-<text x="1228" y="128" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الكاشير</text>
-<text x="1228" y="190" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >المخزون</text>
-<text x="1228" y="252" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >العملاء</text>
-<text x="1228" y="314" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الصيانة</text>
-<text x="1228" y="376" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الخزينة</text>
-<rect x="1064" y="404" width="192" height="50" rx="12" fill="#11403a" stroke="rgba(215,161,60,.45)" stroke-width="1.5"/>
+<rect x="1040" width="240" height="800" fill="#0a1215"/>
+<rect x="1172" y="34" width="52" height="52" rx="13" fill="#d7a13c" stroke="none" stroke-width="0"/><text x="1198" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#1b1204" text-anchor="middle" font-weight="800" >ت</text>
+<text x="1156" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="30" fill="#fdfbf6" text-anchor="end" font-weight="800" >تيمو</text>
+<text x="1228" y="128" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الكاشير</text>
+<text x="1228" y="190" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >المخزون</text>
+<text x="1228" y="252" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >العملاء</text>
+<text x="1228" y="314" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الصيانة</text>
+<text x="1228" y="376" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الخزينة</text>
+<rect x="1064" y="404" width="192" height="50" rx="12" fill="#12252b" stroke="rgba(215,161,60,.45)" stroke-width="1.5"/>
 <rect x="1244" y="404" width="5" height="50" rx="2" fill="#d7a13c"/>
-<text x="1228" y="438" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#d7a13c" text-anchor="end" font-weight="700" >التقارير</text>
-<text x="1228" y="500" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الفروع</text>
-<text x="1228" y="562" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الموظفون</text>
-<text x="1000" y="72" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="36" fill="#0a2e2a" text-anchor="end" font-weight="800" >التقارير</text>
-<text x="1000" y="108" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#5a666d" text-anchor="end" font-weight="400" >مكسبك النهاردة من غير ما تجمع ورق آخر اليوم</text>
-<rect x="48" y="44" width="150" height="34" rx="17" fill="rgba(10,18,21,.06)" stroke="none" stroke-width="0"/><text x="123.0" y="67" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#5a666d" text-anchor="middle" font-weight="700" >رسم توضيحي</text>
-<rect x="700" y="140" width="310" height="132" rx="16" fill="#0a2e2a" stroke="none" stroke-width="1.5"/>
-<text x="978" y="184" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#a9b6bb" text-anchor="end" font-weight="400" >مبيعات اليوم</text>
-<text x="978" y="228" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#d7a13c" text-anchor="end" font-weight="800" >٢٤٬٨٥٠ ج.م</text>
-<text x="978" y="258" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="end" font-weight="600" >+١٢٪ عن امبارح</text>
+<text x="1228" y="438" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#d7a13c" text-anchor="end" font-weight="700" >التقارير</text>
+<text x="1228" y="500" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الفروع</text>
+<text x="1228" y="562" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#a9b6bb" text-anchor="end" font-weight="400" >الموظفون</text>
+<text x="1000" y="72" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="36" fill="#0a1215" text-anchor="end" font-weight="800" >التقارير</text>
+<text x="1000" y="108" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="19" fill="#5a666d" text-anchor="end" font-weight="400" >مكسبك النهاردة من غير ما تجمع ورق آخر اليوم</text>
+<rect x="48" y="44" width="150" height="34" rx="17" fill="rgba(10,18,21,.06)" stroke="none" stroke-width="0"/><text x="123.0" y="67" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="17" fill="#5a666d" text-anchor="middle" font-weight="700" >رسم توضيحي</text>
+<rect x="700" y="140" width="310" height="132" rx="16" fill="#0a1215" stroke="none" stroke-width="1.5"/>
+<text x="978" y="184" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#a9b6bb" text-anchor="end" font-weight="400" >مبيعات اليوم</text>
+<text x="978" y="228" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#d7a13c" text-anchor="end" font-weight="800" >٢٤٬٨٥٠ ج.م</text>
+<text x="978" y="258" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#a9b6bb" text-anchor="end" font-weight="600" >+١٢٪ عن امبارح</text>
 <rect x="370" y="140" width="310" height="132" rx="16" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
-<text x="648" y="184" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#5a666d" text-anchor="end" font-weight="400" >صافي الربح</text>
-<text x="648" y="228" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#0a2e2a" text-anchor="end" font-weight="800" >٥٬٣٢٠ ج.م</text>
-<text x="648" y="258" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#2f8a5b" text-anchor="end" font-weight="600" >بعد التكلفة</text>
+<text x="648" y="184" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#5a666d" text-anchor="end" font-weight="400" >صافي الربح</text>
+<text x="648" y="228" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#0a1215" text-anchor="end" font-weight="800" >٥٬٣٢٠ ج.م</text>
+<text x="648" y="258" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#2f8a5b" text-anchor="end" font-weight="600" >بعد التكلفة</text>
 <rect x="40" y="140" width="310" height="132" rx="16" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
-<text x="318" y="184" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#5a666d" text-anchor="end" font-weight="400" >عدد الفواتير</text>
-<text x="318" y="228" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#0a2e2a" text-anchor="end" font-weight="800" >٨٦</text>
-<text x="318" y="258" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوسط ٢٨٩ ج.م</text>
+<text x="318" y="184" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="18" fill="#5a666d" text-anchor="end" font-weight="400" >عدد الفواتير</text>
+<text x="318" y="228" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#0a1215" text-anchor="end" font-weight="800" >٨٦</text>
+<text x="318" y="258" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#2f8a5b" text-anchor="end" font-weight="600" >متوسط ٢٨٩ ج.م</text>
 <rect x="40" y="304" width="960" height="436" rx="14" fill="#fffdf8" stroke="#e2d9c8" stroke-width="1.5"/>
-<text x="968" y="356" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a2e2a" text-anchor="end" font-weight="700" >مبيعات آخر ٧ أيام</text>
-<rect x="880" y="514" width="64" height="126" rx="9" fill="#11403a"/>
-<text x="912" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >السبت</text>
-<rect x="762" y="472" width="64" height="168" rx="9" fill="#11403a"/>
-<text x="794" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الأحد</text>
-<rect x="644" y="500" width="64" height="140" rx="9" fill="#11403a"/>
-<text x="676" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الاثنين</text>
-<rect x="526" y="439" width="64" height="201" rx="9" fill="#11403a"/>
-<text x="558" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الثلاثاء</text>
-<rect x="408" y="456" width="64" height="184" rx="9" fill="#11403a"/>
-<text x="440" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الأربعاء</text>
-<rect x="290" y="388" width="64" height="252" rx="9" fill="#11403a"/>
-<text x="322" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الخميس</text>
+<text x="968" y="356" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="21" fill="#0a1215" text-anchor="end" font-weight="700" >مبيعات آخر ٧ أيام</text>
+<rect x="880" y="514" width="64" height="126" rx="9" fill="#12252b"/>
+<text x="912" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >السبت</text>
+<rect x="762" y="472" width="64" height="168" rx="9" fill="#12252b"/>
+<text x="794" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الأحد</text>
+<rect x="644" y="500" width="64" height="140" rx="9" fill="#12252b"/>
+<text x="676" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الاثنين</text>
+<rect x="526" y="439" width="64" height="201" rx="9" fill="#12252b"/>
+<text x="558" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الثلاثاء</text>
+<rect x="408" y="456" width="64" height="184" rx="9" fill="#12252b"/>
+<text x="440" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الأربعاء</text>
+<rect x="290" y="388" width="64" height="252" rx="9" fill="#12252b"/>
+<text x="322" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الخميس</text>
 <rect x="172" y="360" width="64" height="280" rx="9" fill="#d7a13c"/>
-<text x="204" y="676" font-family="'Tajawal','Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الجمعة</text>
+<text x="204" y="676" font-family="'Segoe UI',Tahoma,Arial,sans-serif" font-size="16" fill="#5a666d" text-anchor="middle" font-weight="400" >الجمعة</text>
 <line x1="72" y1="640" x2="968" y2="640" stroke="#e2d9c8" stroke-width="2"/>
 </svg>

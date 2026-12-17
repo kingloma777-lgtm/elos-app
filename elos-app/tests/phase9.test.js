@@ -353,7 +353,13 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   //   `apiFn(\`held-invoices/${heldId}\`)` (`pos-held-core.js:240`). الماسح
   //   يرى `held-invoices` وحدها لأن ما بعد `${}` ليس نصًّا. والمسار في
   //   `ROUTES` مفتاحه `held-invoices/detail` لأن `DYNAMIC` يطابقه بـregex.
-  const VIA_IPC = new Map([['login', 'js/login-screen.js:554 sendLoginAttempt']]);
+  const VIA_IPC = new Map([
+    ['login', 'js/login-screen.js:554 sendLoginAttempt'],
+    // بيانات تجريبية: واجهتنا المملوكة تناديها عبر storeBridge/IPC
+    // بثوابت ROUTES، فالماسح الحرفي لا يرى fetch — والمستهلك موجود.
+    ['demo/status', 'owned-ui/demo/demo-seed.js storeBridge.api(ROUTES.status)'],
+    ['demo/seed', 'owned-ui/demo/demo-seed.js storeBridge.api(ROUTES.seed)'],
+  ]);
   const VIA_TEMPLATE = new Map([
     ['held-invoices/detail', 'pos-held-core.js:240 apiFn(`held-invoices/${heldId}`)'],
   ]);

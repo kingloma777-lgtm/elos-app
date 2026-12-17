@@ -3412,6 +3412,19 @@ const ROUTES = {
     method: 'GET',
     async run(ctx, _request, url) { return json(ctx.salesLedger.invoices(url)); },
   },
+  // بيانات تجريبية نوفمبر: حالة عامة، زرع على قاعدة فارغة فقط،
+  // وإعادة ضبط للمدير وحده داخل المعالج (AUTHZ_SKIP).
+  'demo/status': {
+    method: 'GET',
+    async run(ctx) { return demoJson(() => demoOf(ctx).status()); },
+  },
+  'demo/seed': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return demoJson(() => demoOf(ctx).seed(p || {}, ctx.session || {}));
+    },
+  },
 };
 
 /**
@@ -4224,19 +4237,7 @@ const ROUTES_METHOD = {
     },
   },
 
-  // بيانات تجريبية نوفمبر: حالة عامة، زرع على قاعدة فارغة فقط،
-  // وإعادة ضبط للمدير وحده داخل المعالج (AUTHZ_SKIP).
-  'GET demo/status': {
-    method: 'GET',
-    async run(ctx) { return demoJson(() => demoOf(ctx).status()); },
-  },
-  'POST demo/seed': {
-    method: 'POST',
-    async run(ctx, request) {
-      const p = await readBody(request);
-      return demoJson(() => demoOf(ctx).seed(p || {}, ctx.session || {}));
-    },
-  },
+
   'POST demo/reset': {
     method: 'POST',
     async run(ctx, request) {

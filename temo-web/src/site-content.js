@@ -62,7 +62,7 @@ function cleanImagePath(value) {
 const MODULES = [
   {
     key: 'till',
-    icon: 'till',
+    icon: 'register',
     title: 'كاشير',
     status: 'live',
     body: 'بيع سريع: امسح الباركود، اختار العميل، اقبض. الفاتورة تتطبع والنت مقطوع، وتقفيل الوردية في خطوة واحدة.',
@@ -70,7 +70,7 @@ const MODULES = [
   },
   {
     key: 'stock',
-    icon: 'stock',
+    icon: 'box',
     title: 'مخزون وأجهزة IMEI',
     status: 'live',
     body: 'الكمية اللي على الرف هي اللي في البرنامج. كل موبايل برقم IMEI بتاعه، وجرد وتالف وتنبيه للأصناف اللي قربت تخلص.',
@@ -78,7 +78,7 @@ const MODULES = [
   },
   {
     key: 'clients',
-    icon: 'clients',
+    icon: 'users',
     title: 'عملاء وأقساط',
     status: 'live',
     body: 'كل عميل وله فواتيره ومديونيته وأقساطه ومواعيدها. تعرف مين عليه كام وإمتى، من غير ما تفتح دفتر.',
@@ -86,7 +86,7 @@ const MODULES = [
   },
   {
     key: 'repairs',
-    icon: 'wrench',
+    icon: 'shield',
     title: 'صيانة',
     status: 'live',
     body: 'كل جهاز داخل برقم أمر صيانة وحالته وقطع غياره، من الاستلام لحد ما يبقى جاهز لصاحبه.',
@@ -94,7 +94,7 @@ const MODULES = [
   },
   {
     key: 'safe',
-    icon: 'safe',
+    icon: 'box',
     title: 'خزينة ومصروفات',
     status: 'live',
     body: 'رصيد الخزينة وحركاتها والمصروفات مسجلة، وفرق الدرج بيبان وقت تقفيل الوردية مش آخر الشهر.',
@@ -102,7 +102,7 @@ const MODULES = [
   },
   {
     key: 'branches',
-    icon: 'branches',
+    icon: 'box',
     title: 'فروع',
     status: 'live',
     body: 'كل فرع ببياناته وخزينته لوحده، والسعر لكل فرع على حدة — من غير نسبة من مبيعاتك.',
@@ -110,7 +110,7 @@ const MODULES = [
   },
   {
     key: 'employees',
-    icon: 'team',
+    icon: 'users',
     title: 'موظفون وصلاحيات',
     status: 'live',
     body: 'كل موظف بدخوله وصلاحياته، وكل حركة مسجلة باسم اللي عملها.',
@@ -118,7 +118,7 @@ const MODULES = [
   },
   {
     key: 'reports',
-    icon: 'reports',
+    icon: 'chart',
     title: 'تقارير',
     status: 'live',
     body: 'مكسبك النهاردة، أفضل صنف، وحركة الخزينة — من غير ما تجمع ورق آخر اليوم.',
@@ -126,7 +126,7 @@ const MODULES = [
   },
   {
     key: 'backup',
-    icon: 'backup',
+    icon: 'shield',
     title: 'نسخ احتياطي ومزامنة',
     status: 'live',
     body: 'نسخة احتياطية مشفّرة من بياناتك ومزامنة بين الفروع، وشغلك اليومي على جهاز المحل حتى لو النت قطع.',

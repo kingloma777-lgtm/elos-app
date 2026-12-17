@@ -134,16 +134,6 @@ check(
     + (mailStatus.issues.length ? ' issues=' + mailStatus.issues.join(',') : '')
 );
 
-// 10. Tajawal copies the CSS references must actually be on disk; they are
-// generated from the single tracked source in elos-app/src/assets/fonts/.
-const { FILES: FONT_FILES, DEST: FONT_DEST } = require('./copy-fonts');
-const missingFonts = FONT_FILES.filter((name) => !fs.existsSync(path.join(FONT_DEST, name)));
-check(
-  'Tajawal font copies present (npm run fonts)',
-  missingFonts.length === 0,
-  missingFonts.length ? 'missing: ' + missingFonts.join(', ') : FONT_FILES.length + ' files'
-);
-
 const failed = results.filter((r) => !r.ok);
 console.log('');
 console.log(`${results.length - failed.length}/${results.length} checks passed`);

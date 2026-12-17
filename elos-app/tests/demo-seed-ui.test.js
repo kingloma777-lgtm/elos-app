@@ -18,24 +18,26 @@ const main = read('src/main/main.js');
 test('demo-seed: الحقن في first-setup وapp فقط والملف في القائمة المسموحة', () => {
   assert.ok(main.includes("'demo-seed.js': 'demo'"), 'allowlist الملف المملوك');
   const tag = '<script src="app://elos/__owned/demo-seed.js"></script>';
-  // وسم في الشِل + وسم مشروط بالإعداد الأول داخل كتلة الصفحات المتبقية
+  // وسم في الشِل + وسم في كتلة الإعداد الأول وحدها (الواجهة الأصلية
+  // قبل PR #79: لا طبقات إعادة تصميم ولا قضبان في main)
   assert.strictEqual(main.split(tag).length - 1, 2, 'وسما حقن فقط');
   const appBlock = main.slice(
     main.indexOf("if (rel === '/app.html')"),
-    main.indexOf("if (rel === '/pos.html')")
+    main.indexOf("if (rel === '/first-setup.html')")
   );
   assert.ok(appBlock.includes(tag), 'الحقن داخل كتلة app.html');
-  assert.ok(appBlock.includes('__owned/admin-redesign.js'), 'حقن الشِل القائم باقٍ');
-  assert.ok(main.includes("rel === '/first-setup.html'\n            ? '" + tag + "'"),
-    'حقن الإعداد الأول مشروط بصفحته وحدها');
+  const setupBlock = main.slice(
+    main.indexOf("if (rel === '/first-setup.html')"),
+    main.indexOf("if (rel === '/login.html')")
+  );
+  assert.ok(setupBlock.includes(tag), 'حقن الإعداد الأول في كتلته وحدها');
+  assert.ok(!/redesign|rails|anti-fouc/i.test(main),
+    'لا أثر لطبقات التصميم المرجعة في main');
   const loginBlock = main.slice(
     main.indexOf("if (rel === '/login.html')"),
     main.indexOf("if (rel === '/license.html')")
   );
   assert.ok(!loginBlock.includes(tag), 'لا حقن في شاشة الدخول');
-  // وسم remaining يبقى ثلاثة كما يحرسه اختباره (شِل + license + مستقلة)
-  const remaining = '<script src="app://elos/__owned/remaining-redesign.js"></script>';
-  assert.strictEqual(main.split(remaining).length - 1, 3, 'حقن remaining لم يتضاعف');
 });
 
 test('demo-seed: مسارات العقد الثلاثة في قائمة store:api وحدها', () => {
@@ -131,11 +133,11 @@ test('demo-seed: النصوص المطلوبة والتوجيهات وحالات
   assert.ok(ui.includes("e.key === 'Escape'"), 'إغلاق بلوحة المفاتيح');
 });
 
-test('demo-seed: هوية تيمو وحقن idempotent بلا قواعد عامة', () => {
-  for (const token of ['#0a2e2a', '#f6f2ea', '#d7a13c', 'Noto Kufi Arabic',
+test('demo-seed: تنسيق بسيط محايد وحقن idempotent بلا قواعد عامة', () => {
+  for (const token of ['font-family:inherit',
     'direction:rtl', 'prefers-reduced-motion', ':focus-visible',
     'position:fixed']) {
-    assert.ok(demo.CSS.includes(token), `توكن تصميم مفقود: ${token}`);
+    assert.ok(demo.CSS.includes(token), `توكن تنسيق مفقود: ${token}`);
   }
   assert.ok(!/url\(\s*['"]?https?:/.test(demo.CSS), 'لا أصول من الشبكة');
   // كل محدّد في الورقة مسبوق بنطاق temo-demo (عدا html[data-theme] الحاوي)
