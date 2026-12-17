@@ -66,6 +66,7 @@ contextBridge.exposeInMainWorld('authBridge', {
   maximizeToggleWindow: () => { hit('authBridge', 'maximizeToggleWindow', 'implemented'); ipcRenderer.send('window:maximize-toggle'); },
   closeWindow: () => { hit('authBridge', 'closeWindow', 'implemented'); ipcRenderer.send('window:close'); },
   navigateToLogin: () => { hit('authBridge', 'navigateToLogin', 'implemented'); ipcRenderer.send('app:navigate-login'); },
+  navigateToFirstSetup: () => { hit('authBridge', 'navigateToFirstSetup', 'implemented'); ipcRenderer.send('app:navigate-first-setup'); },
 
   // فتح رابط خارجي — يُلغى عندنا: لا شبكة
   openExternal: (url) => {
