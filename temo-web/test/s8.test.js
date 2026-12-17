@@ -20,7 +20,22 @@ test.after(async () => {
   await h.close();
 });
 
+const crypto = require('node:crypto');
+const part = (label) => crypto.createHash('sha256').update('test-device:' + label).digest('hex');
+// A new trial requires device evidence (install id + hardware parts) —
+// derive a stable synthetic machine from the fingerprint so repeat
+// calls with the same fingerprint present the same device.
+function evidence(fp) {
+  return {
+    install_id: 'install-' + fp,
+    hardware: [part(fp + ':host'), part(fp + ':cpu'), part(fp + ':mem')],
+  };
+}
+
 async function post(base, path, body) {
+  if (path.endsWith('start-trial') && body.device_fingerprint && !body.install_id) {
+    body = { ...body, ...evidence(body.device_fingerprint) };
+  }
   const res = await fetch(base + path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

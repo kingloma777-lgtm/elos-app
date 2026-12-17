@@ -31,6 +31,19 @@ const COLUMNS = [
   // Send claim/CAS for reset requests (see schema.sql).
   ['password_reset_requests', 'claim_token', 'CHAR(64) NULL AFTER status'],
   ['password_reset_requests', 'sending_started_at', 'DATETIME NULL AFTER claim_token'],
+  // Live-row uniqueness (see schema.sql): generated columns that are the
+  // account/address while the row is live and NULL once closed. Both
+  // engines support GENERATED ALWAYS AS (CASE …) STORED.
+  ['password_reset_requests', 'live_account_id',
+    "INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status IN ('pending','sending','sent','send_failed') THEN account_id ELSE NULL END) STORED"],
+  ['owner_email_verifications', 'live_pending_email',
+    "VARCHAR(254) GENERATED ALWAYS AS (CASE WHEN status IN ('pending','sending','sent','send_failed') THEN pending_email ELSE NULL END) STORED"],
+  // Signed update manifest fields (updater): nullable — a release without
+  // them is downloadable info only, never a signed manifest.
+  ['releases', 'sha512', 'CHAR(128) NULL AFTER sha256'],
+  ['releases', 'size', 'BIGINT NULL AFTER sha512'],
+  ['releases', 'channel', "VARCHAR(32) NOT NULL DEFAULT 'stable' AFTER size"],
+  ['releases', 'file_name', 'VARCHAR(120) NULL AFTER channel'],
 ];
 
 // Indexes added after their table first shipped, same reasoning as COLUMNS:
@@ -41,6 +54,10 @@ const COLUMNS = [
 // without an email never collide.
 const INDEXES = [
   ['accounts', 'uq_accounts_owner_email', 'UNIQUE KEY `uq_accounts_owner_email` (`owner_email`)'],
+  ['password_reset_requests', 'uq_pwreset_live_account',
+    'UNIQUE KEY `uq_pwreset_live_account` (`live_account_id`)'],
+  ['owner_email_verifications', 'uq_owner_email_live_pending',
+    'UNIQUE KEY `uq_owner_email_live_pending` (`live_pending_email`)'],
 ];
 
 // Tables in reverse dependency order, for test resets only. New tables
@@ -149,6 +166,39 @@ async function widenResetStatusEnum() {
   return true;
 }
 
+// Before the live-row UNIQUE indexes can be added to a database that
+// already holds duplicate live rows (the cross-account pending race the
+// indexes now close), supersede every live row that has a newer live
+// sibling for the same account/address. The newest code stays live; the
+// older codes are burned, never silently kept. No-op once the indexes
+// exist, because duplicates are then impossible.
+async function dedupeLiveRows() {
+  const rows = await db.q(
+    `SELECT INDEX_NAME FROM information_schema.STATISTICS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND INDEX_NAME IN ('uq_pwreset_live_account', 'uq_owner_email_live_pending')`
+  );
+  if (rows.length >= 2) return 0;
+  const live = "('pending','sending','sent','send_failed')";
+  const a = await db.q(
+    `UPDATE password_reset_requests r
+       JOIN password_reset_requests newer
+         ON newer.account_id = r.account_id AND newer.id > r.id
+        AND newer.status IN ${live}
+        SET r.status = 'superseded', r.code_hash = NULL, r.claim_token = NULL
+      WHERE r.status IN ${live}`
+  );
+  const b = await db.q(
+    `UPDATE owner_email_verifications r
+       JOIN owner_email_verifications newer
+         ON newer.pending_email = r.pending_email AND newer.id > r.id
+        AND newer.status IN ${live}
+        SET r.status = 'superseded', r.code_hash = NULL, r.claim_token = NULL
+      WHERE r.status IN ${live}`
+  );
+  return Number(a.affectedRows || 0) + Number(b.affectedRows || 0);
+}
+
 async function migrate({ quiet = false } = {}) {
   const list = statements();
   for (const sql of list) {
@@ -161,6 +211,7 @@ async function migrate({ quiet = false } = {}) {
   for (const [table, column, definition] of COLUMNS) {
     if (await ensureColumn(table, column, definition)) added.push(`${table}.${column}`);
   }
+  await dedupeLiveRows();
   for (const [table, index, definition] of INDEXES) {
     if (await ensureIndex(table, index, definition)) added.push(`${table}.${index}`);
   }

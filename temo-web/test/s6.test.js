@@ -50,7 +50,12 @@ test('S6.2 no payment gateway or card library is a dependency', () => {
 });
 
 test('S6.3 nothing in src/ spawns work outside the request', () => {
-  const files = walk(path.join(ROOT, 'src')).concat(walk(path.join(ROOT, 'client')));
+  // src/public ships to the browser (landing animation timers live and die
+  // with the page); the guard is about server/client-node work outside a
+  // request, so browser assets are out of scope.
+  const files = walk(path.join(ROOT, 'src'))
+    .filter((f) => !f.includes(path.join('src', 'public') + path.sep))
+    .concat(walk(path.join(ROOT, 'client')));
   const banned = [
     [/require\(['"]node:child_process['"]\)/, 'child_process'],
     [/require\(['"]node:worker_threads['"]\)/, 'worker_threads'],

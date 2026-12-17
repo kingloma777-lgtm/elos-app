@@ -130,7 +130,24 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
       } finally {
         fs.closeSync(fd);
       }
-      fs.renameSync(tmpPath, destPath);
+      if (overwrite) {
+        fs.renameSync(tmpPath, destPath);
+      } else {
+        // بلا كتابة فوق موجود — حتى لو ظهر الملف بعد فحص الوجود أعلاه
+        // (نسختان متزامنتان لنفس الاسم): `link` يفشل بـEEXIST بدل أن
+        // يستبدل صامتًا كما يفعل `rename`. نفس المجلد، فلا EXDEV.
+        try {
+          fs.linkSync(tmpPath, destPath);
+          fs.unlinkSync(tmpPath);
+        } catch (linkErr) {
+          if (linkErr && linkErr.code === 'EEXIST') {
+            throw new Error(`ملف النسخة موجود بالفعل: ${destPath}`);
+          }
+          // نظام ملفات بلا روابط صلبة: فحص أخير ثم rename.
+          if (fs.existsSync(destPath)) throw new Error(`ملف النسخة موجود بالفعل: ${destPath}`);
+          fs.renameSync(tmpPath, destPath);
+        }
+      }
     } catch (err) {
       try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_e) {}
       throw err;

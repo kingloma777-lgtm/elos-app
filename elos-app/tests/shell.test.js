@@ -252,6 +252,12 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
     // عنوان خادم ترخيص تيمو الافتراضي المثبّت (يُستبدل من البيئة/الإعداد
     // فقط) — ليس نداءً من هذا السطر؛ النقل الفعلي في عميل الترخيص.
     "src/main/licence.js — baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || 'https://inseka.net',",
+    // exec-lan: بيان تحديث تيمو المثبّت على inseka.net وحده (حارس مضيف
+    // في نفس الدالة يرفض أي مضيف آخر) — كعنوان الترخيص أعلاه.
+    "src/net/update.js — const DEFAULT_URL = 'https://inseka.net/version.json';",
+    // exec-licence-updater: عنوان خادم التحديث الافتراضي المثبّت —
+    // كعنوان الترخيص أعلاه؛ backend/updater يفرض https (أو loopback).
+    "src/main/updater.js — baseUrl: process.env.ELOS_UPDATE_URL || file.baseUrl || 'https://inseka.net',",
   ]);
   const storeHttpsSeen = [];
   const problems = [];
@@ -266,7 +272,7 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
       }
     });
   }
-  assert.strictEqual(storeHttpsSeen.length, 7, 'أسطر https المعلنة فقط');
+  assert.strictEqual(storeHttpsSeen.length, 9, 'أسطر https المعلنة فقط');
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
@@ -684,5 +690,9 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٤ (Section01 درج/إعدادات مخصّصة/IPC بلا جلسة/حجب جلسة الكونسول) = 991 (تصحيح عدّاد بعد دمج دفعات القسم).
   // + ١ (عدّ فعلي عند cb152e3 كان 992 لا 991) + ٢٠ (quality-whole-system) = 1012.
   // + ٩ (عيوب الجولة الحية الشاملة live-defects) = 1021.
-  assert.strictEqual(count, 1021, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٧ (exec-workflows: نسخ/استرجاع مرحلي + رحلة 25 workflow) = 1028.
+  // + ٨ (exec-licence-updater: بوابة إقلاع/جهاز ٣ + محدّث موقّع ٥) = 1036.
+  // + ٢٠ (D+E+G متجر محلي/طابعة-ماسح/واتساب exec-store-devices) = 1056.
+  // + ١١ (exec-lan: مضيف+عميلان/جسر IPC ٧ + مصفوفة dynamic ٤) = 1067.
+  assert.strictEqual(count, 1067, `عدد الاختبارات تغيّر: ${count}`);
 });

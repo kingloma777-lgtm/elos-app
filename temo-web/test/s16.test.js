@@ -66,7 +66,7 @@ test('P24.3 the open page is marked active, the others are not', async () => {
   await h.withServer(async (base) => {
     const { c } = await signedIn(base);
     const res = await c.req('/op/content');
-    assert.match(res.text, /class="is-active">الصفحة</, 'the current item is the only active one');
+    assert.match(res.text, /href="\/op\/content" class="is-active"/, 'the current item is the only active one');
     const active = res.text.match(/class="is-active"/g) || [];
     assert.equal(active.length, 1, 'exactly one active item');
   });

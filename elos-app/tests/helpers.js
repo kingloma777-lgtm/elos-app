@@ -205,4 +205,24 @@ function vendorSources() {
   return out;
 }
 
-module.exports = { SCHEMA, BASELINE, TMP_ROOT, tempDir, dbPaths, cleanup, sweepStale, isOwnedTempDir, fakeIpc, vendorSources };
+/**
+ * أمر تشغيل Electron للاختبارات الحقيقية (t72/t76/t-FONT).
+ *
+ * على Windows لا يتغيّر شيء. على Linux بلا شاشة (VM/CI) يحتاج Electron
+ * إطارًا افتراضيًا، وكـroot يرفض الإقلاع أصلًا بلا --no-sandbox
+ * (FATAL: Running as root without --no-sandbox). بلا هذا كانت الاختبارات
+ * الحقيقية حمراء في أي بيئة Linux معزولة رغم سلامة المنتج — فشل بيئة
+ * يُقرأ كفشل كود. المفاتيح تسبق '.' لأنها مفاتيح Chromium لا وسائط تطبيق.
+ */
+function electronCommand(electron, args, env = process.env) {
+  const switches = [];
+  if (process.platform === 'linux') {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      switches.push('--no-sandbox');
+    }
+    if (!env.DISPLAY) switches.push('--ozone-platform=headless', '--disable-gpu');
+  }
+  return { command: electron, args: [...switches, ...args] };
+}
+
+module.exports = { SCHEMA, BASELINE, TMP_ROOT, tempDir, dbPaths, cleanup, sweepStale, isOwnedTempDir, fakeIpc, vendorSources, electronCommand };

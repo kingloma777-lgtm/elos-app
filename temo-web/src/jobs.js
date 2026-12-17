@@ -52,6 +52,14 @@ async function tick(source = 'cron') {
   // delivered code can never verify; resend issues a fresh one).
   const staleResetSends = await passwordReset.recoverStaleSending();
   const staleOwnerEmailSends = await ownerEmail.recoverStaleSending();
+  // Fresh 'pending' rows whose deferred/initiated send never claimed
+  // (crash before claim, or mail configured since) are re-issued inside
+  // a short window; older rows stay for the operator's deliberate resend.
+  // Two per type per tick: each send is bounded by the SMTP deadline, and
+  // the tick must stay far under the host's request ceiling — the next
+  // five-minute tick drains the rest.
+  const resetPendingRetried = await passwordReset.retryPending({ limit: 2 });
+  const ownerEmailPendingRetried = await ownerEmail.retryPending({ limit: 2 });
 
   const detail = {
     licences_expired: licences.affectedRows || 0,
@@ -64,6 +72,8 @@ async function tick(source = 'cron') {
     reset_requests_deleted: resetsPruned.affectedRows || 0,
     stale_reset_sends_recovered: staleResetSends,
     stale_owner_email_sends_recovered: staleOwnerEmailSends,
+    reset_pending_retried: resetPendingRetried,
+    owner_email_pending_retried: ownerEmailPendingRetried,
     ms: Date.now() - t0,
     source,
   };

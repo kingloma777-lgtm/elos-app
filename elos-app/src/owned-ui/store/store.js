@@ -28,14 +28,16 @@ $('#modalClose').onclick = () => { $('#modal').hidden = true; };
 // ── التبويبات ──
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
-  for (const t of ['products', 'requests', 'settings']) $(`#tab-${t}`).hidden = t !== name;
+  for (const t of ['products', 'requests', 'settings', 'storefront']) $(`#tab-${t}`).hidden = t !== name;
   if (name === 'requests') loadRequests();
   if (name === 'settings') loadSettings();
+  if (name === 'storefront') { loadStorefront(); loadSfOrders(); }
 }
 document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 if (mode === 'requests') {
   document.querySelector('[data-tab="products"]').hidden = true;
   document.querySelector('[data-tab="settings"]').hidden = true;
+  document.querySelector('[data-tab="storefront"]').hidden = true;
 }
 
 // ── حالة الربط: صدق كامل، لا provisioning مُلفَّق ──
@@ -250,6 +252,162 @@ $('#settingsForm').onsubmit = async (e) => {
     showLink(s.link); toast('اتحفظت إعدادات المتجر');
   } catch (err) { $('#settingsMsg').textContent = err.message; }
 };
+
+
+// ── معاينة متجر العميل: كتالوج/سلة/checkout/تتبّع (storefront/*) ──
+// السلة تعيش في localStorage فتبقى بعد التحديث وإعادة الفتح؛ الأسعار
+// والتوفر يُعاد التحقق منهما من الخادم عند كل عرض وإرسال.
+let sfPage = 1; let sfTotal = 0; const SF_PAGE_SIZE = 24;
+let sfCart = [];
+try { sfCart = JSON.parse(localStorage.getItem('temoSfCart') || '[]'); } catch (_e) { sfCart = []; }
+let sfIdem = localStorage.getItem('temoSfIdem') || '';
+function sfSaveCart() {
+  localStorage.setItem('temoSfCart', JSON.stringify(sfCart));
+  const n = sfCart.reduce((a, l) => a + l.qty, 0);
+  const b = $('#cartBadge'); b.textContent = n; b.hidden = !n;
+}
+const AVAIL_LABEL = { in: 'متوفر', low: 'كمية محدودة', out: 'غير متوفر' };
+async function loadStorefront() {
+  const q = new URLSearchParams({ section: $('#sfSection').value, q: $('#sfSearch').value.trim(),
+    sort: $('#sfSort').value, page: sfPage, page_size: SF_PAGE_SIZE });
+  try {
+    const data = await api('storefront/catalog?' + q);
+    sfTotal = data.total || 0;
+    const shop = data.shop || {};
+    const banner = $('#sfShop');
+    banner.hidden = false;
+    banner.textContent = `${shop.name || ''}${shop.hours ? ' · ' + shop.hours : ''}${shop.address ? ' · ' + shop.address : ''} — معاينة محلية، النشر العام لسه منفصل`;
+    $('#sfPageInfo').textContent = `صفحة ${sfPage} — ${sfTotal} منتج`;
+    $('#sfItems').innerHTML = (data.items || []).map((it) => `
+      <article class="sf-card ${it.orderable ? '' : 'sf-out'}">
+        <h4>${esc(it.title)}</h4>
+        <div class="muted">${esc([it.storage, it.ram, it.condition, it.brand, (it.colors || []).join('، ')].filter(Boolean).join(' · '))}</div>
+        ${it.description ? `<div>${esc(it.description)}</div>` : ''}
+        <div class="price">${it.price == null ? 'السعر عند الطلب' : money(it.price)}</div>
+        <div class="muted">${AVAIL_LABEL[it.availability] || ''} (${esc(it.available_qty)})</div>
+        <button class="sf-add primary" data-kind="${esc(it.kind)}" data-key="${esc(it.key)}"
+          data-title="${esc(it.title)}" ${it.orderable ? '' : 'disabled'}>أضف للسلة</button>
+      </article>`).join('') || '<p class="muted">مفيش منتجات منشورة مطابقة.</p>';
+    document.querySelectorAll('.sf-add').forEach((b) => { b.onclick = () => sfAdd(b.dataset); });
+  } catch (e) {
+    $('#sfItems').innerHTML = `<p class="muted">${esc(e.message)}</p>`;
+  }
+  renderSfCart();
+}
+function sfAdd(d) {
+  const line = sfCart.find((l) => l.kind === d.kind && l.key === d.key);
+  if (d.kind === 'device' && line) return toast('الجهاز ده في السلة أصلًا — قطعة واحدة');
+  if (line) line.qty = Math.min(99, line.qty + 1);
+  else sfCart.push({ kind: d.kind, key: d.key, title: d.title, qty: 1 });
+  sfSaveCart(); renderSfCart(); toast('اتضاف للسلة');
+}
+async function renderSfCart() {
+  sfSaveCart();
+  if (!sfCart.length) { $('#sfCart').innerHTML = '<p class="muted">السلة فارغة.</p>'; $('#sfCartTotal').textContent = ''; return; }
+  let validated = null;
+  try { validated = await post('storefront/cart', { cart: sfCart }); } catch (e) { /* يعرض الخام */ }
+  const byId = {};
+  if (validated) for (const l of validated.lines || []) byId[l.kind + '|' + l.key] = l;
+  const problems = {};
+  if (validated) for (const pr of validated.problems || []) problems[pr.kind + '|' + pr.key] = pr.message;
+  $('#sfCart').innerHTML = sfCart.map((l, i) => {
+    const v = byId[l.kind + '|' + l.key];
+    return `<div class="sf-line"><span class="grow"><b>${esc(l.title || l.key)}</b>
+      ${v && v.unit_price != null ? `<span class="muted">${money(v.unit_price)}</span>` : ''}
+      ${problems[l.kind + '|' + l.key] ? `<div class="muted">${esc(problems[l.kind + '|' + l.key])}</div>` : ''}</span>
+      <span class="sf-qty"><button data-dec="${i}">−</button><b>${esc(l.qty)}</b><button data-inc="${i}">+</button></span>
+      <button data-del-line="${i}">حذف</button></div>`;
+  }).join('');
+  $('#sfCartTotal').textContent = validated && validated.total != null
+    ? `الإجمالي: ${money(validated.total)}` : '';
+  document.querySelectorAll('[data-inc]').forEach((b) => { b.onclick = () => {
+    const l = sfCart[Number(b.dataset.inc)];
+    if (l.kind === 'device') return toast('قطعة واحدة بس');
+    l.qty = Math.min(99, l.qty + 1); renderSfCart(); }; });
+  document.querySelectorAll('[data-dec]').forEach((b) => { b.onclick = () => {
+    const l = sfCart[Number(b.dataset.dec)]; l.qty -= 1;
+    if (l.qty < 1) sfCart.splice(Number(b.dataset.dec), 1);
+    renderSfCart(); }; });
+  document.querySelectorAll('[data-del-line]').forEach((b) => { b.onclick = () => {
+    sfCart.splice(Number(b.dataset.delLine), 1); renderSfCart(); }; });
+}
+$('#sfRefresh').onclick = () => loadStorefront();
+$('#sfSection').onchange = $('#sfSort').onchange = () => { sfPage = 1; loadStorefront(); };
+let sfSearchTimer;
+$('#sfSearch').oninput = () => { clearTimeout(sfSearchTimer);
+  sfSearchTimer = setTimeout(() => { sfPage = 1; loadStorefront(); }, 300); };
+$('#sfPrev').onclick = () => { if (sfPage > 1) { sfPage -= 1; loadStorefront(); } };
+$('#sfNext').onclick = () => { if (sfPage * SF_PAGE_SIZE < sfTotal) { sfPage += 1; loadStorefront(); } };
+// ماسح wedge: انفجار مفاتيح + Enter في حقل البحث = بحث كود فوري
+let sfWedge = { buf: '', last: 0, burst: true };
+$('#sfSearch').addEventListener('keydown', async (e) => {
+  const now = Date.now();
+  if (e.key === 'Enter' && sfWedge.burst && sfWedge.buf.length >= 4) {
+    e.preventDefault();
+    const code = sfWedge.buf; sfWedge = { buf: '', last: 0, burst: true };
+    try {
+      const r = await post('scanner/lookup', { code });
+      toast(r.found ? `المسح: ${r.matches.map((m) => m.title).join('، ')}` : `الكود ${code} مش موجود في المخزون`);
+      $('#sfSearch').value = code; sfPage = 1; loadStorefront();
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  if (e.key.length === 1) {
+    if (sfWedge.buf && now - sfWedge.last > 50) sfWedge.burst = false;
+    if (!sfWedge.buf) sfWedge.burst = true;
+    sfWedge.buf += e.key; sfWedge.last = now;
+  }
+});
+$('#sfCheckout').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!sfCart.length) return toast('السلة فارغة');
+  const f = e.target; const btn = $('#sfSubmit');
+  if (!sfIdem) { sfIdem = 'sf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem('temoSfIdem', sfIdem); }
+  btn.disabled = true;
+  try {
+    const r = await post('storefront/checkout', {
+      customer: { name: f.elements.name.value, phone: f.elements.phone.value },
+      note: f.elements.note.value || undefined,
+      cart: sfCart.map((l) => ({ kind: l.kind, key: l.key, qty: l.qty })),
+      idempotency_key: sfIdem,
+    });
+    $('#sfMsg').textContent = `اتسجّل طلبك بكود ${r.order.code} — المحل هيرد عليك. تتبّعه بنفس الكود.`;
+    sfCart = []; sfIdem = ''; localStorage.removeItem('temoSfIdem');
+    renderSfCart(); loadSfOrders();
+  } catch (err) { $('#sfMsg').textContent = err.message; }
+  finally { btn.disabled = false; }
+};
+$('#sfTrack').onclick = async () => {
+  try {
+    const r = await api('storefront/order?code=' + encodeURIComponent($('#sfTrackCode').value.trim()));
+    const o = r.order;
+    $('#sfTrackOut').innerHTML = `الحالة: <b>${esc(o.status)}</b>`
+      + (o.total != null ? ` · الإجمالي ${money(o.total)}` : '')
+      + `<br>${(o.items || []).map((i) => `${esc(i.title)} × ${esc(i.qty)}`).join('، ')}`
+      + (o.decision_note ? `<br>${esc(o.decision_note)}` : '');
+  } catch (err) { $('#sfTrackOut').textContent = err.message; }
+};
+async function loadSfOrders() {
+  try {
+    const data = await api('storefront/orders?status=pending&page=1&page_size=20');
+    $('#sfOrders').innerHTML = (data.items || []).map((o) => `
+      <div class="sf-line"><span class="grow"><b>${esc(o.code)}</b> ${esc(o.customer_name)}
+        <span dir="ltr">${esc(o.customer_phone)}</span>
+        <div class="muted">${(o.items || []).map((i) => `${esc(i.title)} × ${esc(i.qty)}`).join('، ')}
+        ${o.total != null ? '· ' + money(o.total) : ''}</div></span>
+        <button class="sf-accept primary" data-id="${esc(o.id)}">قبول وحجز</button>
+        <button class="sf-reject" data-id="${esc(o.id)}">رفض</button></div>`).join('')
+      || '<p class="muted">مفيش طلبات متجر معلّقة.</p>';
+    document.querySelectorAll('.sf-accept').forEach((b) => { b.onclick = async () => {
+      try { const r = await post('storefront/orders/accept', { id: b.dataset.id });
+        toast(`اتحجز برقم ${r.held ? r.held.number : ''}`); loadSfOrders(); loadStorefront(); }
+      catch (err) { toast(err.message); } }; });
+    document.querySelectorAll('.sf-reject').forEach((b) => { b.onclick = async () => {
+      try { await post('storefront/orders/reject', { id: b.dataset.id }); loadSfOrders(); }
+      catch (err) { toast(err.message); } }; });
+  } catch (e) { $('#sfOrders').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
 
 // ── إقلاع: طلبات معلّقة تفتح تبويبها الأول ──
 (async () => {

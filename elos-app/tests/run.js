@@ -131,6 +131,8 @@ require('./licence-trust.test');
 
 // المرحلة 17 — S4: هوية الجهاز والتجربة (t198..t203)
 require('./licence-device.test');
+require('./licence-boot-device.test');
+require('./updater.test');
 
 // المرحلة 19 — S1: النسخة الاحتياطية (t205..t210)
 require('./backup-phase19.test');
@@ -271,3 +273,7 @@ require('./section01-auth.test'); // Section01: مصادقة C1/C2/H3/H7 + تح�
 require('./section01-reverification.test'); // Section01 reopened: سباق جلسة/تقنيع/صلاحيات مخصصة
 require('./quality-whole-system.test'); // Quality: adversarial whole-system probes (20)
 require('./live-defects.test'); // عيوب الجولة الحية الشاملة WS-* (9)
+require('./exec-workflows-backup.test'); // Exec: backup restore staged/rollback + 25-workflow journey (7)
+require('./exec-store-devices.test'); // D+E+G: متجر محلي/طابعة-ماسح/واتساب (20)
+require('./lan-exec.test'); // exec-lan: مضيف+عميلان/اقتران/منع تكرار/جسر IPC (7)
+require('./dynamic-authz.test'); // exec-lan: مصفوفة 136 مسارًا ديناميكيًّا × أدوار (4)

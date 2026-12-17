@@ -30,7 +30,7 @@ async function merchantSession(base, accountId, whatsapp) {
     form: { _csrf: csrf },
   });
   assert.equal(issued.status, 200);
-  const match = /class="mono">([A-F0-9]{8})</.exec(issued.text);
+  const match = /class="mono">([A-F0-9]{12})</.exec(issued.text);
   assert.ok(match, 'the operator page must show the issued code');
   const code = match[1];
 
@@ -211,7 +211,9 @@ test('S4.4 a used code cannot be replayed, and a wrong code is refused', async (
       method: 'POST',
       form: { whatsapp: '01099999999', code: 'DEADBEEF' },
     });
-    assert.equal(unknown.status, 404);
+    // Uniform refusal: an unknown number is indistinguishable from a
+    // wrong code (anti-enumeration), not a revealing 404.
+    assert.equal(unknown.status, wrong.status);
   });
 });
 

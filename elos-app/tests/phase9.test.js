@@ -26,7 +26,7 @@ const { InventoryBackend } = require('../src/backend/inventory');
 const { createElosDb, ROUTES } = require('../src/main/elos-db');
 const { createAuth } = require('../src/main/auth');
 const { createViews } = require('../src/main/db-views');
-const { tempDir, dbPaths, cleanup } = require('./helpers');
+const { tempDir, dbPaths, cleanup, electronCommand } = require('./helpers');
 const { readManifest } = require('../tools/verify-vendor');
 
 const ROOT = path.join(__dirname, '..');
@@ -268,7 +268,7 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   for (const file of files) {
     const src = fs.readFileSync(file, 'utf8');
     src.split('\n').forEach((line, i) => {
-      for (const m of line.matchAll(/\bfetch\s*\(\s*([`'"])([^`'"]*)\1/g)) {
+      for (const m of line.matchAll(/\b(?:fetch|rawFetch|fetchWithTimeout)\s*\(\s*([`'"])([^`'"]*)\1/g)) {
         fetchCalls += 1;
         const target = m[2];
         const url = /^https?:\/\/([^/`'"]+)/i.exec(target);
@@ -291,6 +291,10 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
         //    الكشف كان `api/sync/check` يُقرأ «بلا مستهلك» وهو يُنادى 5 مرات.
         const viaBase = /^\$\{[^}]*\}\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/i.exec(target);
         if (viaBase) dbPaths.add(viaBase[1]);
+        // ①ب مضيف متغيّر بمنفذ: `fetch(\`http://${ip}:${port}/api/network/ping\`)`
+        //    في شاشات الترخيص/الشبكة — المستهلك موجود والمسار بعد المضيف.
+        const viaHost = /^https?:\/\/\$\{[^}]*\}(?::\$\{[^}]*\})?\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)/i.exec(target);
+        if (viaHost) dbPaths.add(viaHost[1]);
       }
 
       // ② المسار في نصّ عاديّ خارج `fetch`: `pos.js:10966`
@@ -303,7 +307,15 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
       // ③ المسار في دالة مساعدة: `api('branches/current')`، `apiFn('held-settings')`،
       //    `req('branches/current')`. هذه الدوال تفتح `elos-db://` + المسار،
       //    فالمستهلك موجود والنداء غير مكتوب بـ`fetch` مباشرةً.
-      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|post)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
+      for (const m of line.matchAll(/\b(?:api|apiFn|req|request|post|_clientAction)\(\s*['"`]([a-z0-9-]+(?:\/[a-z0-9-]+)*)(?:\?[^'"`]*)?['"`]/gi)) {
+        dbPaths.add(m[1]);
+      }
+
+      // ④ المسار ملصوقًا بعنوان الحلقة المحلية:
+      //    `fetch('http://127.0.0.1:' + port + '/mobile-link/invite')`.
+      //    الماسح الأول يرى المضيف فقط، فيُقرأ المسار «بلا مستهلك» وهو
+      //    يُنادى فعلًا من شاشات الربط والإعدادات.
+      for (const m of line.matchAll(/\+\s*['"`]\/([a-z0-9-]+(?:\/[a-z0-9-]+)*)['"`]/gi)) {
         dbPaths.add(m[1]);
       }
     });
@@ -314,7 +326,9 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
   assert.ok(loopback > 0, 'لا نداء للحلقة المحلية — الاعتراض بلا موضوع');
   assert.ok(dbFetches.size > 20, `مسارات elos-db مختلفة: ${dbFetches.size}`);
 
-  const strayTemplated = templated.filter((t) => !/(license|network|first-setup)/.test(t.file));
+  // مضيف متغيّر لمسار شبكة صريح (settings.js قسم الشبكة) كشاشات الشبكة.
+  const strayTemplated = templated.filter((t) => !/(license|network|first-setup)/.test(t.file)
+    && !/\/api\/network\//.test(t.target));
   assert.deepStrictEqual(strayTemplated, [],
     `مضيف متغيّر خارج شاشات الترخيص/الشبكة: ${strayTemplated.map((t) => `${t.file}:${t.line}`).join(', ')}`);
 
@@ -374,6 +388,14 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
     ['repairs/shift/closings', 'db.js:37921 · لا نداء في elos-full/renderer (تحقّق بـgrep على الشجرة كلها) — أرشيف تقفيلات الشفت لعميل خارجي؛ نُفِّذ لوفاء العقد'],
     ['held-purchases', 'db/held-purchases.js:598 · لا نداء في elos-full/renderer (grep: ثلاثة نداءات قوالب فقط لـ/context و/pay و/cancel) — إنشاء طلب الشراء من الموبايل (createPurchase mobile) والقائمة لعميل خارجي؛ شاشة المعلّقات تقرأ `held-invoices?kind=purchase`'],
     ['held-purchases/detail', 'db/held-purchases.js:604 · لا نداء في elos-full/renderer — تفاصيل طلب الشراء لعميل الموبايل/الخارجي؛ الشاشة تفتحه عبر `held-invoices/:id`؛ المسار في ROUTES مفتاحه held-purchases/detail لأن DYNAMIC يطابقه بـregex'],
+    // مسارات مملوكة (exec-*) بلا شاشة مورّد تناديها — مستهلكها واجهة
+    // مملوكة/عميل خارجي/فعل مدير صريح، وكلها مختبرة ومحروسة صلاحيةً:
+    ['storefront/item', 'exec-store-devices · تفاصيل صنف لواجهة متجر العميل العامة؛ معاينة S5 تقرأ catalog ولا تفتح item بعد'],
+    ['update/check', 'exec-licence-updater · فعل مدير صريح (HOST_ONLY)؛ الفحص الدوري في main لا ينادي المسار'],
+    ['update/download', 'exec-licence-updater · فعل مدير صريح (HOST_ONLY) — لا تنزيل صامتًا أبدًا'],
+    ['update/install', 'exec-licence-updater · فعل مدير صريح (HOST_ONLY) — لا تثبيت صامتًا أبدًا'],
+    ['wa-queue/enqueue', 'exec-store-devices · إدراج واتساب بصلاحية مبيعات؛ في قائمة store:api المملوكة ولا شاشة مورّد تناديه'],
+    ['wa-queue/status', 'exec-store-devices · حالة طابور واتساب بصلاحية مبيعات؛ في قائمة store:api المملوكة ولا شاشة مورّد تناديه'],
   ]);
   // مسارات 4.3.1 بلا مستهلك في الشجرة الحالية — الشاشة نفسها إضافة 4.3.1.
   //
@@ -398,10 +420,10 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
 // t72 — الإقلاع الحقيقي
 // ══════════════════════════════════════════════════════════════════
 
-test('t72 — التطبيق يُقلع على app.html: الشريط 39، الرئيسية نشطة، 1440×900', { timeout: 240000 }, () => {
+test('t72 — التطبيق يُقلع على app.html: الشريط 40، الرئيسية نشطة، 1440×900', { timeout: 240000 }, () => {
   // FIXTURE  تشغيل Electron حقيقي في مجلد مؤقت
   // ADDS     (أ) الإقلاع ينتهي بصفر ويكتب boot-home.json
-  //          (ب) المقاس 1440×900، والشريط 39 عنصرًا و6 مجموعات
+  //          (ب) المقاس 1440×900، والشريط 40 عنصرًا (39 من شجرتهم + متجر S5 المملوك) و6 مجموعات
   //          (ج) تقرير البدائل مكتوب وفيه نداءات
   const out = tempDir('elos-p9-boot-');
   const electron = require('electron');
@@ -418,10 +440,11 @@ test('t72 — التطبيق يُقلع على app.html: الشريط 39، ال�
   fs.mkdirSync(dataDir, { recursive: true });
   env.ELOS_DATA_DIR = dataDir;
 
-  const res = spawnSync(electron, [
+  const launch = electronCommand(electron, [
     '.', '--phase9', out, '--size', '1440x900',
     `--user-data-dir=${path.join(out, 'user-data')}`,
-  ], {
+  ], env);
+  const res = spawnSync(launch.command, launch.args, {
     cwd: ROOT,
     encoding: 'utf8',
     env,
@@ -438,7 +461,7 @@ test('t72 — التطبيق يُقلع على app.html: الشريط 39، ال�
   // الرئيسية، فالرابط `app.html#home` — والـhash هو ما يقرأه موجّههم.
   assert.strictEqual(boot.href, 'app://elos/app.html#home', 'المستند هو مستندهم على صفحة الدخول');
   assert.deepStrictEqual(boot.size, [1440, 900], 'مقاس المحتوى');
-  assert.strictEqual(boot.dockItems, 39, 'عناصر الشريط');
+  assert.strictEqual(boot.dockItems, 40, 'عناصر الشريط: 39 بائع + 1 متجر S5');
   assert.strictEqual(boot.dockGroups, 6, 'المجموعات المنسدلة');
   assert.strictEqual(boot.activeRoute, 'home', 'الرئيسية نشطة عند الإقلاع');
   assert.match(boot.fontFamily, /Tajawal/, 'خطهم وصل من القرص');
@@ -458,6 +481,17 @@ test('t72 — التطبيق يُقلع على app.html: الشريط 39، ال�
   const pos = JSON.parse(fs.readFileSync(path.join(out, 'boot-pos.json'), 'utf8'));
   assert.strictEqual(pos.activeRoute, 'pos', 'نقطة البيع تُفتح من الشريط');
   assert.match(pos.iframeSrc || '', /pos\.html/, 'صفحتهم في الإطار');
+
+  // t73/t78/t145 يقرأون artifacts/ — وهي gitignored، فاستنساخ نظيف لا
+  // يملكها وكانوا حمرًا بلا ذنب كود. إقلاع t72 الطازج هو مصدرها الشرعي:
+  // ننسخ مخرجاته إليها بدل الاعتماد على بقايا تشغيل سابق على قرص أحد.
+  fs.mkdirSync(ARTIFACTS, { recursive: true });
+  for (const name of ['home.png', 'pos.png', 'stub-report.json']) {
+    fs.copyFileSync(path.join(out, name), path.join(ARTIFACTS, name));
+  }
+  const phase14 = path.join(ROOT, 'artifacts', 'phase14');
+  fs.mkdirSync(phase14, { recursive: true });
+  fs.copyFileSync(path.join(out, 'stub-report.json'), path.join(phase14, 'stub-report.json'));
 
   cleanup(out);
 });

@@ -64,6 +64,15 @@ CREATE TABLE IF NOT EXISTS lan_pair_requests (
   attempts   INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS lan_audit (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  at         TEXT NOT NULL,
+  action     TEXT NOT NULL,
+  device_id  TEXT,
+  actor      TEXT,
+  detail     TEXT
+);
+
 CREATE TABLE IF NOT EXISTS lan_registry (
   id         INTEGER PRIMARY KEY CHECK (id = 1),
   epoch      INTEGER NOT NULL DEFAULT 1,
@@ -128,8 +137,21 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
    * الإنشاء + فحص الاستعادة. يُنادى عند الإقلاع قبل أي مصادقة.
    * @returns {{epoch: number, restored: boolean, revoked: number}}
    */
+  /** سجل تدقيق حسّاس: فعل وجهاز وفاعل — لا توكن ولا PIN أبدًا. */
+  function audit(action, { deviceId = null, actor = null, detail = null } = {}) {
+    try {
+      meta.prepare('INSERT INTO lan_audit (at, action, device_id, actor, detail) VALUES (?, ?, ?, ?, ?)')
+        .run(iso(), String(action), deviceId ? String(deviceId) : null,
+          actor ? String(actor).slice(0, 120) : null,
+          detail ? String(detail).slice(0, 300) : null);
+    } catch (_e) { /* التدقيق لا يُسقط العملية */ }
+  }
+
   function provision() {
     meta.exec(DDL);
+    const cols = new Set(meta.prepare('PRAGMA table_info(lan_devices)').all().map((c) => c.name));
+    if (!cols.has('last_ip')) meta.exec('ALTER TABLE lan_devices ADD COLUMN last_ip TEXT');
+    if (!cols.has('blocked_at')) meta.exec('ALTER TABLE lan_devices ADD COLUMN blocked_at TEXT');
     const at = iso();
     meta.prepare(`
       INSERT INTO lan_registry (id, epoch, updated_at) VALUES (1, 1, ?)
@@ -173,6 +195,9 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
     // دقيقتين، وسقف محاولات — فالتخمين العملي غير مجدٍ على شبكة محل.
     const pin = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const created = clock();
+    // طلب واحد حيّ في كل مرة: توليد جديد يُبطل السابق. بلا هذا كان
+    // PIN خاطئ واحد يحرق محاولات كل الطلبات المعلّقة (انظر redeem).
+    meta.prepare('UPDATE lan_pair_requests SET used_at = ? WHERE used_at IS NULL').run(iso(created));
     meta.prepare(`
       INSERT INTO lan_pair_requests (id, pin_hash, ip, created_at, expires_at, used_at, attempts)
       VALUES (?, ?, ?, ?, ?, NULL, 0)
@@ -205,14 +230,20 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
       : meta.prepare('SELECT * FROM lan_pair_requests WHERE used_at IS NULL').all();
 
     const at = clock();
-    for (const row of rows) {
-      if (row.used_at) continue;
-      if (Date.parse(row.expires_at) <= at) continue;
-      if (Number(row.attempts) >= 5) continue;
-      if (!sameHash(hashToken(`${row.id}:${cleanPin}`), row.pin_hash)) {
-        meta.prepare('UPDATE lan_pair_requests SET attempts = attempts + 1 WHERE id = ?').run(row.id);
-        continue;
+    const live = rows.filter((row) => !row.used_at
+      && Date.parse(row.expires_at) > at && Number(row.attempts) < 5);
+    // مطابقة أولًا بلا عدّ: PIN خاطئ لا يحرق محاولات طلبات أخرى.
+    // عند الفشل تُعدّ محاولة واحدة على أحدث طلب حيّ وحده.
+    const matched = live.find((row) => sameHash(hashToken(`${row.id}:${cleanPin}`), row.pin_hash));
+    if (!matched) {
+      const target = live[live.length - 1];
+      if (target) {
+        meta.prepare('UPDATE lan_pair_requests SET attempts = attempts + 1 WHERE id = ?').run(target.id);
       }
+      audit('pair.failed', { actor: 'lan' });
+      return { ok: false, code: 'BAD_PIN', message: 'الرقم السري غير صالح أو منتهٍ' };
+    }
+    for (const row of [matched]) {
 
       // مطابقة: نستهلك الطلب ونُنشئ الجهاز في معاملة واحدة — لا جهاز بلا
       // طلب مستهلك، ولا طلب مستهلك بلا جهاز.
@@ -232,6 +263,7 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
         try { meta.exec('ROLLBACK'); } catch (_e) { /* لا معاملة */ }
         throw err;
       }
+      audit('pair.success', { deviceId, actor: 'lan', detail: String(name).trim() });
       return { ok: true, deviceId, token, generation: 1 };
     }
 
@@ -247,6 +279,7 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
     const row = meta.prepare('SELECT * FROM lan_devices WHERE id = ?').get(String(deviceId));
     if (!row) return { ok: false, code: 'UNKNOWN_DEVICE' };
     if (row.revoked_at) return { ok: false, code: 'REVOKED' };
+    if (row.blocked_at) return { ok: false, code: 'BLOCKED' };
     if (!sameHash(hashToken(token), row.token_hash)) return { ok: false, code: 'BAD_TOKEN' };
     return {
       ok: true,
@@ -260,8 +293,13 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
     };
   }
 
-  function touch(deviceId) {
-    meta.prepare('UPDATE lan_devices SET last_seen_at = ? WHERE id = ?').run(iso(), String(deviceId));
+  function touch(deviceId, ip) {
+    if (ip) {
+      meta.prepare('UPDATE lan_devices SET last_seen_at = ?, last_ip = ? WHERE id = ?')
+        .run(iso(), String(ip), String(deviceId));
+    } else {
+      meta.prepare('UPDATE lan_devices SET last_seen_at = ? WHERE id = ?').run(iso(), String(deviceId));
+    }
   }
 
   /**
@@ -273,14 +311,42 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
       UPDATE lan_devices SET revoked_at = ?, revoked_reason = ?
       WHERE id = ? AND revoked_at IS NULL
     `).run(iso(), String(reason), String(deviceId));
-    if (Number(res.changes) > 0) bumpEpoch();
+    if (Number(res.changes) > 0) {
+      bumpEpoch();
+      audit('device.revoke', { deviceId, detail: String(reason) });
+    }
     return { ok: Number(res.changes) > 0, changed: Number(res.changes) };
+  }
+
+  function rename(deviceId, name, actor) {
+    const clean = String(name || '').trim().slice(0, 80);
+    if (!clean) return { ok: false, code: 'BAD_NAME', message: 'اسم الجهاز مطلوب' };
+    const res = meta.prepare('UPDATE lan_devices SET name = ? WHERE id = ?').run(clean, String(deviceId));
+    if (Number(res.changes) > 0) audit('device.rename', { deviceId, actor, detail: clean });
+    return { ok: Number(res.changes) > 0, changed: Number(res.changes) };
+  }
+
+  /** حظر قابل للفكّ — غير الإلغاء النهائي: التوكن يبقى وفكّ الحظر يعيده. */
+  function setBlocked(deviceId, blocked, actor) {
+    const res = meta.prepare('UPDATE lan_devices SET blocked_at = ? WHERE id = ? AND revoked_at IS NULL')
+      .run(blocked ? iso() : null, String(deviceId));
+    if (Number(res.changes) > 0) {
+      audit(blocked ? 'device.block' : 'device.unblock', { deviceId, actor });
+    }
+    return { ok: Number(res.changes) > 0, changed: Number(res.changes) };
+  }
+
+  /** إزالة من القائمة = إلغاء نهائي مع بقاء الصف للتدقيق (لا حذف). */
+  function remove(deviceId, actor) {
+    const out = revoke(deviceId, 'removed');
+    if (out.ok) audit('device.remove', { deviceId, actor });
+    return out;
   }
 
   function list() {
     return meta.prepare(`
       SELECT id, name, scope, platform, app_version, generation, paired_at, last_seen_at,
-             revoked_at, revoked_reason
+             revoked_at, revoked_reason, last_ip, blocked_at
       FROM lan_devices ORDER BY paired_at DESC
     `).all().map((r) => ({
       deviceId: r.id,
@@ -291,9 +357,17 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
       generation: Number(r.generation),
       pairedAt: r.paired_at,
       lastSeenAt: r.last_seen_at,
+      lastIp: r.last_ip || null,
+      blockedAt: r.blocked_at || null,
       revokedAt: r.revoked_at,
       revokedReason: r.revoked_reason,
     }));
+  }
+
+  function auditLog(limit = 100) {
+    return meta.prepare('SELECT at, action, device_id, actor, detail FROM lan_audit ORDER BY id DESC LIMIT ?')
+      .all(Math.max(1, Math.min(500, Number(limit) || 100)))
+      .map((r) => ({ at: r.at, action: r.action, deviceId: r.device_id, actor: r.actor, detail: r.detail }));
   }
 
   function get(deviceId) {
@@ -307,6 +381,11 @@ function createLanRegistry({ meta, dataDir, now } = {}) {
     authenticate,
     touch,
     revoke,
+    rename,
+    setBlocked,
+    remove,
+    audit,
+    auditLog,
     list,
     get,
     epoch: metaEpoch,

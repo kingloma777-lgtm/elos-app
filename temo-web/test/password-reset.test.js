@@ -137,7 +137,7 @@ function runQuery(sql, params = []) {
     return store.requests
       .filter((r) => r.account_id === params[0]
         && ['pending', 'sending', 'sent', 'send_failed'].includes(r.status))
-      .map((r) => ({ id: r.id, status: r.status, sending_started_at: r.sending_started_at || null }));
+      .map((r) => ({ id: r.id, status: r.status, sending_started_at: r.sending_started_at || null, sent_at: r.sent_at || null }));
   }
   if (s.includes('FROM password_reset_requests') && s.includes("status = 'sent'")) {
     const rows = store.requests
@@ -495,14 +495,13 @@ test('attempts exhaust the code; new request supersedes the old code', async () 
   assert.equal((await passwordReset.verifyReset({ email: 'owner@example.com', code: firstCode })).outcome, 'invalid');
 
   await passwordReset.requestReset({ email: 'owner@example.com' });
-  await passwordReset.requestReset({ email: 'owner@example.com' });
-  assert.equal(store.requests[1].status, 'superseded');
-  assert.equal(store.requests[2].status, 'sent');
-  const staleCode = codeFromMail(receivedMail[1]);
-  const freshCode = codeFromMail(receivedMail[2]);
-  if (staleCode !== freshCode) {
-    assert.equal((await passwordReset.verifyReset({ email: 'owner@example.com', code: staleCode })).outcome, 'invalid');
-  }
+  // Immediate duplicate inside the 60s cooldown: no second mail, the
+  // live code is not superseded (concurrent-burst protection).
+  const dup = await passwordReset.requestReset({ email: 'owner@example.com' });
+  assert.equal(dup.outcome, 'already_sending');
+  assert.equal(store.requests.length, 2);
+  assert.equal(store.requests[1].status, 'sent');
+  const freshCode = codeFromMail(receivedMail[1]);
   assert.equal((await passwordReset.verifyReset({ email: 'owner@example.com', code: freshCode })).outcome, 'verified');
 });
 

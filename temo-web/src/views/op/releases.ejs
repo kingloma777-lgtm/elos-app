@@ -57,6 +57,22 @@
       <input id="sha256" name="sha256" required maxlength="64" value="<%= (form && form.sha256) || '' %>" />
     </div>
   </div>
+  <div class="field">
+      <label for="sha512">sha512 (اختياري — مع الحجم لبيان تحديث موقّع)</label>
+      <input id="sha512" name="sha512" maxlength="128" value="<%= (form && form.sha512) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="size">حجم المثبّت بالبايت</label>
+      <input id="size" name="size" inputmode="numeric" value="<%= (form && form.size) || '' %>" />
+    </div>
+    <div class="field">
+      <label for="channel">القناة</label>
+      <input id="channel" name="channel" maxlength="32" value="<%= (form && form.channel) || 'stable' %>" />
+    </div>
+    <div class="field">
+      <label for="file_name">اسم ملف المثبّت</label>
+      <input id="file_name" name="file_name" maxlength="120" value="<%= (form && form.file_name) || '' %>" />
+    </div>
   <div class="field mt-1">
     <label for="notes">ملاحظات</label>
     <input id="notes" name="notes" maxlength="500" value="<%= (form && form.notes) || '' %>" />

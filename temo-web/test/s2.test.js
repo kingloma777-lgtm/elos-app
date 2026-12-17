@@ -80,10 +80,10 @@ test('S2.2 activation is idempotent for the same fingerprint', async () => {
   const key = await keyFor(accountId);
 
   await h.withServer(async (base) => {
-    const first = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-1' });
+    const first = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-one-0001' });
     const bound = await h.db.one('SELECT activated_at, device_fingerprint FROM licences WHERE licence_key = ?', [key]);
 
-    const second = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-1' });
+    const second = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-one-0001' });
     const again = await h.db.one('SELECT activated_at, device_fingerprint FROM licences WHERE licence_key = ?', [key]);
 
     assert.equal(first.status, 200);
@@ -93,7 +93,7 @@ test('S2.2 activation is idempotent for the same fingerprint', async () => {
       new Date(again.activated_at).toISOString(),
       'a repeat activation must not move activated_at'
     );
-    assert.equal(again.device_fingerprint, 'fp-1');
+    assert.equal(again.device_fingerprint, 'fp-one-0001');
   });
 });
 
@@ -102,8 +102,8 @@ test('S2.3 a different fingerprint on an active key is a conflict, not a silent 
   const key = await keyFor(accountId);
 
   await h.withServer(async (base) => {
-    await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-old' });
-    const res = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-new' });
+    await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-old-0001' });
+    const res = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-new-0001' });
 
     assert.equal(res.status, 409);
     assert.equal(res.body.code, 'DEVICE_CONFLICT');
@@ -114,7 +114,7 @@ test('S2.3 a different fingerprint on an active key is a conflict, not a silent 
 
     // The key still belongs to the old machine.
     const row = await h.db.one('SELECT device_fingerprint FROM licences WHERE licence_key = ?', [key]);
-    assert.equal(row.device_fingerprint, 'fp-old');
+    assert.equal(row.device_fingerprint, 'fp-old-0001');
 
     // And the client keeps selling: the answer is an error, not a revocation.
     const decision = client.decide({ answer: { kind: 'error', http_status: 409, code: 'DEVICE_CONFLICT' }, publicKeyPem: PUBLIC_KEY });
@@ -127,11 +127,11 @@ test('S2.4 heartbeat refreshes the payload for the bound device', async () => {
   const key = await keyFor(accountId);
 
   await h.withServer(async (base) => {
-    const act = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-hb' });
+    const act = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-hb-00001' });
     const first = client.verifyEnvelope(act.body, PUBLIC_KEY);
 
     await new Promise((r) => setTimeout(r, 15));
-    const hb = await post(base, '/api/licence/heartbeat', { key, device_fingerprint: 'fp-hb' });
+    const hb = await post(base, '/api/licence/heartbeat', { key, device_fingerprint: 'fp-hb-00001' });
     const second = client.verifyEnvelope(hb.body, PUBLIC_KEY);
 
     assert.equal(hb.status, 200);
@@ -149,7 +149,7 @@ test('S2.5 rate limit per key returns 429 with Retry-After', async () => {
   await h.withServer(async (base) => {
     let blocked = null;
     for (let i = 0; i < 31; i += 1) {
-      const res = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-rate' });
+      const res = await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-rate-001' });
       if (res.status === 429) {
         blocked = res;
         break;
@@ -170,10 +170,10 @@ test('S2.6 a suspension is a signed answer; silence is not', async () => {
   const licence = await h.db.one('SELECT id FROM licences WHERE licence_key = ?', [key]);
 
   await h.withServer(async (base) => {
-    await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-rev' });
+    await post(base, '/api/licence/activate', { key, device_fingerprint: 'fp-rev-0001' });
     await h.db.q("UPDATE licences SET status = 'suspended' WHERE id = ?", [licence.id]);
 
-    const hb = await post(base, '/api/licence/heartbeat', { key, device_fingerprint: 'fp-rev' });
+    const hb = await post(base, '/api/licence/heartbeat', { key, device_fingerprint: 'fp-rev-0001' });
 
     // 200 + signed payload: the server answered, and the answer is "stopped".
     assert.equal(hb.status, 200);
@@ -192,7 +192,7 @@ test('S2.6 a suspension is a signed answer; silence is not', async () => {
   // keeps selling. This is the difference the API is built to make legible.
   const offline = await client.heartbeat('http://127.0.0.1:9', {
     key,
-    fingerprint: 'fp-rev',
+    fingerprint: 'fp-rev-0001',
   });
   assert.equal(offline.kind, 'transport');
   assert.equal(offline.envelope, undefined);
@@ -231,7 +231,7 @@ test('S2.8 an unknown key is a 404 and the client treats it as an error, not a l
   await h.withServer(async (base) => {
     const res = await post(base, '/api/licence/activate', {
       key: 'TMO-0000-0000-0000-0000-0000',
-      device_fingerprint: 'fp',
+      device_fingerprint: 'fp-unknown1',
     });
     assert.equal(res.status, 404);
     assert.equal(res.body.code, 'LICENCE_NOT_FOUND');

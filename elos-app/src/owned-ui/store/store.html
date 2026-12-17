@@ -15,6 +15,7 @@
   <button data-tab="products" class="tab active">المنتجات</button>
   <button data-tab="requests" class="tab">طلبات الحجز <span id="reqBadge" class="badge" hidden></span></button>
   <button data-tab="settings" class="tab">إعدادات المتجر</button>
+  <button data-tab="storefront" class="tab">معاينة المتجر <span id="cartBadge" class="badge" hidden></span></button>
 </nav>
 
 <section id="tab-products">
@@ -72,6 +73,54 @@
     <button type="submit" class="primary">حفظ</button>
     <div id="settingsMsg" class="hint"></div>
   </form>
+</section>
+
+<section id="tab-storefront" hidden>
+  <div id="sfShop" class="banner" hidden></div>
+  <div class="row">
+    <input id="sfSearch" type="search" placeholder="ابحث في المتجر…" data-scan-target="1">
+    <select id="sfSection">
+      <option value="">كل الأقسام</option>
+      <option value="devices_new">أجهزة جديدة</option>
+      <option value="devices_used">أجهزة مستعملة</option>
+      <option value="accessories">إكسسوارات</option>
+      <option value="parts">قطع غيار</option>
+    </select>
+    <select id="sfSort">
+      <option value="title">الاسم</option>
+      <option value="price_asc">السعر: الأقل</option>
+      <option value="price_desc">السعر: الأعلى</option>
+      <option value="availability">التوفر</option>
+    </select>
+    <button id="sfRefresh">تحديث</button>
+    <span class="muted">امسح باركود هنا للبحث عن صنف</span>
+  </div>
+  <div id="sfItems" class="sf-grid"></div>
+  <div class="row pager">
+    <button id="sfPrev">السابق</button><span id="sfPageInfo"></span><button id="sfNext">التالي</button>
+  </div>
+  <div class="sf-cols">
+    <div class="card">
+      <h3>السلة</h3>
+      <div id="sfCart"><p class="muted">السلة فارغة.</p></div>
+      <div id="sfCartTotal" class="price"></div>
+      <form id="sfCheckout">
+        <label>الاسم <input name="name" required maxlength="60"></label>
+        <label>الموبايل <input name="phone" required dir="ltr" inputmode="tel"></label>
+        <label>ملحوظة <input name="note" maxlength="300"></label>
+        <button type="submit" class="primary" id="sfSubmit">إرسال طلب الحجز</button>
+        <div id="sfMsg" class="hint" role="status"></div>
+      </form>
+    </div>
+    <div class="card">
+      <h3>تتبّع طلب</h3>
+      <div class="row"><input id="sfTrackCode" dir="ltr" maxlength="10" placeholder="كود الطلب">
+      <button id="sfTrack">تتبّع</button></div>
+      <div id="sfTrackOut" class="muted"></div>
+      <h3>طلبات المتجر (للتاجر)</h3>
+      <div id="sfOrders"><p class="muted">—</p></div>
+    </div>
+  </div>
 </section>
 
 <div id="modal" class="modal" hidden><div class="modal-box">

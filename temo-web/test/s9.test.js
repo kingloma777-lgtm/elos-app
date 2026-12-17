@@ -6,6 +6,7 @@
 // key happens to be configured. If these two drift apart during a rotation, the
 // server emits envelopes stamped with a kid whose key did not sign them — and
 // every client rejects them, on a merchant's machine, at the till.
+require('./helpers'); // env + synthetic keypair before config loads
 const test = require('node:test');
 const assert = require('node:assert');
 const crypto = require('node:crypto');
@@ -54,8 +55,10 @@ test('S9.1 — the kid names the key that signed, not the configured one', () =>
 test('S9.2 — the packaged key set names the key the server signs with', () => {
   // Guards against the quiet failure where the server rotates but the desktop's
   // config/licence-keys.json still lists only the old kid.
-  const manifestPath = require('node:path').resolve(__dirname, '..', 'config', 'licence-public.pem');
+  // The configured public key (config/licence-public.pem in production;
+  // the synthetic test pair under helpers) must be the signing key's pair.
+  const manifestPath = require('../src/config').licencePublicKeyPath;
   const publicKey = crypto.createPublicKey(fs.readFileSync(manifestPath));
-  assert.strictEqual(keyIdFor(publicKey), keyId(), 'config/licence-public.pem is the signing key');
+  assert.strictEqual(keyIdFor(publicKey), keyId(), 'configured public key is the signing key');
   assert.strictEqual(signPayload(PAYLOAD).kid, keyIdFor(publicKey));
 });

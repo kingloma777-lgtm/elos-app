@@ -251,8 +251,11 @@ needs, in order: an SMTP provider account, DNS for the From domain (MX if
 receiving, SPF, DKIM, DMARC aligned with the provider), the env vars from
 `.env.example` (`MAIL_MODE=live`, `SMTP_*`) set in cPanel, then proof:
 `npm run mail:check -- --verify` (no-send connect/EHLO/STARTTLS/AUTH/QUIT),
-a staging send to an allowlisted address (`MAIL_RECIPIENT_ALLOWLIST` outside
-production), and one approved real reset to a verified owner email. Until
+a staging send to an allowlisted address (`NODE_ENV=staging`,
+`MAIL_MODE=live`, `MAIL_RECIPIENT_ALLOWLIST` with only the owner's own
+addresses — the in-process `sink` is development/test only and is refused
+in staging, production, and whenever `NODE_ENV` is unset), and one
+approved real reset to a verified owner email. Until
 then keep `MAIL_MODE=off`: reset answers 503 honestly and requests wait in
 `/op/password-resets`. Owner emails recorded before verification existed are
 unverified (`owner_email_verified_at` NULL) and are not reset destinations

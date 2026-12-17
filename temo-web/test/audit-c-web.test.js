@@ -257,8 +257,15 @@ test('audit-c: lead XSS escaped in thanks and operator list; trial idempotent', 
     const leads = await c.req('/op/leads');
     assert.ok(!leads.text.includes('<script>alert(2)</script>'));
 
-    const t1 = await json(base, '/api/licence/start-trial', { device_fingerprint: 'fp-trial-audit-c-1', install_id: 't1', hardware: [] });
-    const t2 = await json(base, '/api/licence/start-trial', { device_fingerprint: 'fp-trial-audit-c-1', install_id: 't1', hardware: [] });
+    const crypto = require('node:crypto');
+    const part = (label) => crypto.createHash('sha256').update('test-device:' + label).digest('hex');
+    const trialBody = {
+      device_fingerprint: 'fp-trial-audit-c-1',
+      install_id: 'install-fp-trial-audit-c-1',
+      hardware: [part('audit-c:host'), part('audit-c:cpu'), part('audit-c:mem')],
+    };
+    const t1 = await json(base, '/api/licence/start-trial', trialBody);
+    const t2 = await json(base, '/api/licence/start-trial', trialBody);
     assert.equal(t1.status, 200);
     assert.equal(t2.status, 200);
     const claims = await db.one("SELECT COUNT(*) AS n FROM trial_claims WHERE fingerprint = 'fp-trial-audit-c-1'");

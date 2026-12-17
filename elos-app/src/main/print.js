@@ -38,11 +38,18 @@
 const fsDefault = require('fs');
 const path = require('path');
 const { randomUUID } = require('crypto');
+const { drawerCommandBytes } = require('./receipt');
 
 const PRINT_CHANNELS = Object.freeze({
   silent: 'print:silent',
   getPrinters: 'print:get-printers',
   error: 'print:error',
+  // اسما preload الموحّدة + اسما exec-lan مرادفان لنفس المعالجين —
+  // لا معالجين متنافسين ولا قناة ميتة من أي مسار.
+  pdf: 'print:pdf',
+  drawer: 'print:drawer',
+  openCashDrawer: 'print:open-cash-drawer',
+  exportPdf: 'print:export-pdf',
 });
 
 /** سقف سخي لمحتوى HTML — إيصال بشعار مضمّن لا يقترب منه؛ حارس ضد اللامعقول فقط. */
@@ -145,6 +152,23 @@ function normalizePrintOptions(options) {
     paperWidth = pw;
   }
 
+  // نسخ وإعادة محاولة صريحة فقط: الافتراضي نسخة بلا إعادة — إعادة
+  // تلقائية بعد فشل غامض قد تطبع إيصالين، فالقرار للمنادي وحده.
+  let copies = 1;
+  if (options.copies !== undefined && options.copies !== null) {
+    copies = Number(options.copies);
+    if (!Number.isInteger(copies) || copies < 1 || copies > 5) {
+      reject('عدد النسخ يجب أن يكون عددًا صحيحًا من 1 لـ5');
+    }
+  }
+  let retries = 0;
+  if (options.retries !== undefined && options.retries !== null) {
+    retries = Number(options.retries);
+    if (!Number.isInteger(retries) || retries < 0 || retries > 2) {
+      reject('عدد إعادات المحاولة يجب أن يكون من 0 لـ2');
+    }
+  }
+
   return {
     htmlContent,
     deviceName,
@@ -152,6 +176,8 @@ function normalizePrintOptions(options) {
     pageSize: normalizePageSize(options.pageSize),
     showDialog: normalizeBoolean(options.showDialog, 'showDialog'),
     autoCut: normalizeBoolean(options.autoCut, 'autoCut'),
+    copies,
+    retries,
   };
 }
 
@@ -228,6 +254,8 @@ function registerPrintIpc(deps) {
     ipcMain,
     BrowserWindow,
     app,
+    dialog = null,
+    rawPrint = null,
     fs = fsDefault,
     settleMs = DEFAULT_SETTLE_MS,
     cleanupDelayMs = DEFAULT_CLEANUP_DELAY_MS,
@@ -273,7 +301,19 @@ function registerPrintIpc(deps) {
   });
 
   // ── الطباعة الصامتة ──────────────────────────────────────────────
-  async function handlePrintSilent(event, options) {
+  // يرجع {dispatched, done}: dispatched عند تسليم المهمة للدرايفر
+  // (عقد الإطلاق والنسيان للريندرر)، وdone عند كولباك النتيجة
+  // (تحتاجه النسخ/الإعادة للتسلسل بلا تداخل). onResult اختياري
+  // (exec-lan: درج عبر الطباعة الصامتة يحتاج النتيجة التفصيلية).
+  function handlePrintSilent(event, options, onResult) {
+    let resolveDispatched; let resolveDone;
+    const dispatched = new Promise((r) => { resolveDispatched = r; });
+    const done = new Promise((r) => { resolveDone = r; });
+    handlePrintJob(event, options, (ok) => { resolveDispatched(ok); resolveDone(ok); },
+      () => resolveDispatched(true), onResult);
+    return { dispatched, done };
+  }
+  async function handlePrintJob(event, options, resolveJob, onDispatch, onResult) {
     const sender = event && event.sender;
     let printWin = null;
     let tmpFile = null;
@@ -320,10 +360,11 @@ function registerPrintIpc(deps) {
       // حارس المهلة يغطي المهمة الصامتة كلها (تحميل + طباعة) من هنا.
       if (!normalized.showDialog && watchdogMs > 0) {
         watchdog = setTimeout(() => {
-          if (settled) return;
+          if (settled) { resolveJob(false); return; }
           settled = true;
           sendError(`انتهت مهلة الطباعة (${Math.round(watchdogMs / 1000)} ثانية) دون رد من الطابعة`);
           cleanup(true);
+          resolveJob(false);
         }, watchdogMs);
         if (typeof watchdog.unref === 'function') watchdog.unref();
       }
@@ -359,9 +400,9 @@ function registerPrintIpc(deps) {
       }
 
       await printWin.loadFile(tmpFile);
-      if (settled) return; // حارس المهلة أبلغ ونظّف أثناء التحميل
+      if (settled) { resolveJob(false); return; } // حارس المهلة أبلغ ونظّف أثناء التحميل
       await sleep(settleMs);
-      if (settled) return;
+      if (settled) { resolveJob(false); return; }
 
       let contentPx;
       if (normalized.pageSize === undefined && normalized.autoCut) {
@@ -376,7 +417,7 @@ function registerPrintIpc(deps) {
           contentPx = undefined;
         }
       }
-      if (settled) return;
+      if (settled) { resolveJob(false); return; }
       const pageSize = resolvePageSize(normalized, contentPx);
 
       // خيارات Electron تُبنى صراحة هنا — لا نشر لخيارات المنادي.
@@ -394,17 +435,22 @@ function registerPrintIpc(deps) {
         '| paper:', `${normalized.paperWidth}mm`,
         '| pageSize:', JSON.stringify(pageSize));
 
-      if (settled) return;
+      if (settled) { resolveJob(false); return; }
+      onDispatch();
       wc.print(printOptions, (success, errorType) => {
-        if (settled) return; // كولباك متأخر بعد حارس المهلة — نُظّف وأُبلغ أصلًا
+        if (settled) { resolveJob(false); return; } // كولباك متأخر بعد حارس المهلة — نُظّف وأُبلغ أصلًا
         settled = true;
+        if (typeof onResult === 'function') onResult({ success, errorType });
         if (watchdog) { clearTimeout(watchdog); watchdog = null; }
         if (success) {
           log.info('[PRINT] ✅ Print job sent successfully');
+          resolveJob(true);
         } else if (/cancel/i.test(String(errorType || ''))) {
           log.info('[PRINT] Print cancelled by user');
+          resolveJob(true); // إلغاء المستخدم ليس فشلًا يُعاد
         } else {
           sendError(errorType || 'فشلت الطباعة');
+          resolveJob(false);
         }
         const timer = setTimeout(() => cleanup(false), cleanupDelayMs);
         if (typeof timer.unref === 'function') timer.unref();
@@ -412,15 +458,261 @@ function registerPrintIpc(deps) {
     } catch (err) {
       if (!settled) {
         settled = true;
+        if (typeof onResult === 'function') onResult({ success: false, errorType: err && err.message });
         cleanup(true);
         sendError(err && err.message ? err.message : err);
       } else {
         cleanup(true);
       }
+      resolveJob(false);
     }
   }
 
-  ipcMain.on(PRINT_CHANNELS.silent, handlePrintSilent);
+  // النسخ/الإعادة متسلسلة داخل المهمة: نسخة لا تبدأ قبل كولباك
+  // سابقتها. مهام مستقلة تتوازى كما قبل (السبولر يرتّبها).
+  function enqueuePrint(event, options) {
+    let copies = 1; let retries = 0;
+    try {
+      const n = normalizePrintOptions(options);
+      copies = n.copies; retries = n.retries;
+    } catch (_e) { /* handlePrintSilent يبلّغ الخطأ مرة واحدة */ }
+    const first = handlePrintSilent(event, options);
+    if (copies > 1 || retries > 0) {
+      (async () => {
+        let ok = await first.done;
+        let attempt = 0;
+        while (!ok && attempt < retries) {
+          attempt++;
+          log.warn('[PRINT] retry', attempt, 'of', retries);
+          ok = await handlePrintSilent(event, options).done;
+        }
+        for (let copy = 1; copy < copies; copy++) {
+          ok = await handlePrintSilent(event, options).done;
+          attempt = 0;
+          while (!ok && attempt < retries) {
+            attempt++;
+            log.warn('[PRINT] retry', attempt, 'of', retries);
+            ok = await handlePrintSilent(event, options).done;
+          }
+        }
+      })().catch((e) => log.error('[PRINT] copies/retry failed:', e && e.message));
+    }
+    return first.dispatched;
+  }
+  ipcMain.on(PRINT_CHANNELS.silent, enqueuePrint);
+
+  // ── تصدير PDF (طابعة افتراضية حقيقية عبر printToPDF) ──
+  const handleExportPdf = async (event, options) => {
+    try {
+      const html = options && (options.html || options.htmlContent);
+      if (typeof html !== 'string' || !html.trim()) return { success: false, error: 'لا يوجد محتوى للتصدير' };
+      if (html.length > MAX_HTML_CHARS) return { success: false, error: 'محتوى التصدير أكبر من الحد المسموح' };
+      let fileName = String((options && options.fileName) || 'temo.pdf')
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
+      if (!/\.pdf$/i.test(fileName)) fileName += '.pdf';
+      let target = options && options.outputPath ? String(options.outputPath) : null;
+      if (!target) {
+        if (!dialog || typeof dialog.showSaveDialog !== 'function') {
+          return { success: false, error: 'نافذة الحفظ غير متاحة' };
+        }
+        const win = BrowserWindow.fromWebContents(event && event.sender);
+        const picked = await dialog.showSaveDialog(win || undefined, {
+          defaultPath: path.join(app.getPath('documents'), fileName),
+          filters: [{ name: 'PDF', extensions: ['pdf'] }],
+        });
+        if (!picked || picked.canceled || !picked.filePath) return { canceled: true };
+        target = picked.filePath;
+      }
+      const tmpFile = path.join(app.getPath('temp'), `elos-pdf-${process.pid}-${randomUUID()}.html`);
+      const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; font-src data:">';
+      fs.writeFileSync(tmpFile, csp + html, 'utf-8');
+      const pdfWin = new BrowserWindow({ show: false, width: 800, height: 1000,
+        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+      try {
+        await pdfWin.loadFile(tmpFile);
+        await sleep(settleMs);
+        const paperWidth = String((options && options.paperWidth) || '');
+        // pageSize في printToPDF بالبوصة (خلافًا لـprint بالميكرون):
+        // عرض الورق الفعلي وارتفاع A4 كحد عملي بدل رول الدرايفر.
+        const pageSize = paperWidth === '58' || paperWidth === '80'
+          ? { width: Number(paperWidth) / 25.4, height: 297 / 25.4 }
+          : 'A4';
+        // هوامش printToPDF بالبوصة وبلا marginType (خلافًا لـprint).
+        const buf = await pdfWin.webContents.printToPDF({
+          printBackground: true, pageSize,
+          margins: { top: 0, bottom: 0, left: 0, right: 0 },
+        });
+        if (!Buffer.isBuffer(buf) || buf.length < 5 || buf.slice(0, 4).toString() !== '%PDF') {
+          return { success: false, error: 'لم يتولّد ملف PDF صالح' };
+        }
+        fs.writeFileSync(target, buf);
+        log.info('[PRINT] PDF written:', target, buf.length, 'bytes');
+        return { success: true, path: target, bytes: buf.length };
+      } finally {
+        try { if (!pdfWin.isDestroyed()) pdfWin.close(); } catch (_e) {}
+        try { fs.unlinkSync(tmpFile); } catch (_e) {}
+      }
+    } catch (err) {
+      log.error('[PRINT] PDF export failed:', err && err.message ? err.message : err);
+      return { success: false, error: String((err && err.message) || err) };
+    }
+  };
+  ipcMain.handle(PRINT_CHANNELS.pdf, handleExportPdf);
+  ipcMain.handle(PRINT_CHANNELS.exportPdf, handleExportPdf);
+
+
+  // بديل exec-lan للدرج بلا مُرسل خام: البايتات تُطبع صامتًا على
+  // طابعة الإيصالات؛ نجاح الكولباك يعني «وصل الأمر للدرايفر» لا
+  // «فتح الدرج» — الدرج الفعلي يعتمد على توصيله بالطابعة.
+  function handleDrawerViaSilent(event, options = {}) {
+    let bytes;
+    try {
+      bytes = drawerCommandBytes(options.command || 'both', options.custom || '');
+    } catch (err) {
+      return Promise.resolve({ success: false, error: err.message });
+    }
+    const deviceName = typeof options.deviceName === 'string' && options.deviceName.trim()
+      ? options.deviceName.trim() : undefined;
+    const html = '<pre style="font-family:monospace;font-size:1px;margin:0">'
+      + bytes.toString('latin1').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      + '</pre>';
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (value) => { if (!settled) { settled = true; resolve(value); } };
+      const timer = setTimeout(
+        () => done({ success: false, error: 'انتهت مهلة أمر الدرج دون رد من الطابعة', printerName: deviceName || null }),
+        15000,
+      );
+      if (timer.unref) timer.unref();
+      const sender = event && event.sender;
+      const fakeSender = {
+        send: (channel, payload) => {
+          if (channel === PRINT_CHANNELS.error) {
+            clearTimeout(timer);
+            done({ success: false, error: payload.error, printerName: deviceName || null });
+          }
+          if (sender && typeof sender.send === 'function') {
+            try { sender.send(channel, payload); } catch (_e) { /* مغلقة */ }
+          }
+        },
+        isDestroyed: () => false,
+      };
+      const job = handlePrintSilent({ sender: fakeSender }, {
+        htmlContent: html, deviceName, paperWidth: '80',
+      }, (result) => {
+        clearTimeout(timer);
+        done(result.success
+          ? { success: true, printerName: deviceName || null }
+          : { success: false, error: result.errorType || 'تعذّر فتح الدرج', printerName: deviceName || null });
+      });
+      job.done.then((ok) => {
+        // مسارات لا تنادي onResult (مهلة/تحقق) لا تترك الدرج معلّقًا.
+        clearTimeout(timer);
+        if (!ok) done({ success: false, error: 'تعذّر فتح الدرج', printerName: deviceName || null });
+      });
+    });
+  }
+
+  // ── درج الكاش: بايتات ESC/POS خام لطابعة الإيصالات ──
+  // Electron لا يملك RAW spooling؛ المُرسل يُحقن (main يبنيه حسب
+  // النظام). بلا مُرسل الرد فشل صريح — لا نجاح مُلفَّق.
+  const handleDrawerRaw = async (_event, options) => {
+    const deviceName = options && options.deviceName ? String(options.deviceName).trim() : '';
+    try {
+      const bytes = drawerCommandBytes(options && options.command, options && options.custom);
+      if (typeof rawPrint !== 'function') {
+        return { success: false, printerName: deviceName || null,
+          error: 'إرسال الأوامر الخام للطابعة غير متاح على هذا الجهاز' };
+      }
+      const res = await rawPrint({ deviceName: deviceName || undefined, bytes });
+      if (res && res.success) return { success: true, printerName: deviceName || res.printerName || null };
+      return { success: false, printerName: deviceName || null,
+        error: String((res && res.error) || 'تعذّر إرسال أمر الدرج') };
+    } catch (err) {
+      return { success: false, printerName: deviceName || null,
+        error: String((err && err.message) || err) };
+    }
+  };
+  ipcMain.handle(PRINT_CHANNELS.drawer, handleDrawerRaw);
+  // مرادف exec-lan: خام إن توفّر المُرسل (main يمرّره دائمًا)، وإلا
+  // بديل LAN الأصلي — بايتات الدرج عبر الطباعة الصامتة نفسها.
+  ipcMain.handle(PRINT_CHANNELS.openCashDrawer, async (event, options = {}) => {
+    if (typeof rawPrint === 'function') return handleDrawerRaw(event, options);
+    return handleDrawerViaSilent(event, options || {});
+  });
+}
+
+/**
+ * مُرسل خام افتراضي لدرج الكاش. لينكس: CUPS `lp -o raw`.
+ * ويندوز: winspool RAW عبر PowerShell (اسم الطابعة والملف عبر بيئة
+ * العملية لا داخل نص السكربت — لا حقن). execFile يُحقن للاختبار.
+ * النجاح يعني أن السبولر قبل البايتات — فتح الدرج فيزيائيًا يعتمد
+ * على توصيله بالطابعة، ولا يُدّعى أكثر من ذلك.
+ */
+function createRawPrint(deps = {}) {
+  const execFile = deps.execFile || require('child_process').execFile;
+  const platform = deps.platform || process.platform;
+  const fs = deps.fs || fsDefault;
+  const tmpDir = deps.tmpDir || require('os').tmpdir();
+  return function rawPrint({ deviceName, bytes }) {
+    return new Promise((resolve) => {
+      const done = (err, stdout, stderr) => resolve(err
+        ? { success: false, error: err.code === 'ENOENT'
+            ? 'أداة الطباعة الخام (lp) غير مثبّتة على هذا الجهاز'
+            : String((stderr || err.message || err)).trim().slice(0, 200) }
+        : { success: true, printerName: deviceName || null });
+      try {
+        if (platform === 'linux' || platform === 'darwin') {
+          const args = [...(deviceName ? ['-d', deviceName] : []), '-o', 'raw'];
+          const child = execFile('lp', args, { timeout: 15000 }, done);
+          if (child && child.stdin) { child.stdin.end(bytes); }
+          return;
+        }
+        if (platform === 'win32') {
+          if (!deviceName) {
+            resolve({ success: false, error: 'اختر طابعة الإيصالات من الإعدادات أولًا' });
+            return;
+          }
+          const tmpFile = path.join(tmpDir, `elos-drawer-${process.pid}-${randomUUID()}.bin`);
+          fs.writeFileSync(tmpFile, bytes);
+          const script = [
+            'Add-Type -TypeDefinition @"',
+            'using System;using System.Runtime.InteropServices;',
+            'public class RawPrint{',
+            '[DllImport("winspool.drv",CharSet=CharSet.Unicode)]public static extern bool OpenPrinter(string n,out IntPtr h,IntPtr d);',
+            '[DllImport("winspool.drv")]public static extern bool ClosePrinter(IntPtr h);',
+            '[StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]public struct DOC{public string n;public string o;public string t;}',
+            '[DllImport("winspool.drv",CharSet=CharSet.Unicode)]public static extern int StartDocPrinter(IntPtr h,int l,ref DOC d);',
+            '[DllImport("winspool.drv")]public static extern bool EndDocPrinter(IntPtr h);',
+            '[DllImport("winspool.drv")]public static extern bool StartPagePrinter(IntPtr h);',
+            '[DllImport("winspool.drv")]public static extern bool EndPagePrinter(IntPtr h);',
+            '[DllImport("winspool.drv")]public static extern bool WritePrinter(IntPtr h,byte[] b,int c,out int w);}',
+            '"@',
+            '$h=[IntPtr]::Zero',
+            'if(-not [RawPrint]::OpenPrinter($env:TELO_PRINTER,[ref]$h,[IntPtr]::Zero)){throw "OpenPrinter failed"}',
+            'try{$doc=New-Object RawPrint+DOC;$doc.n="TemoDrawer";$doc.t="RAW"',
+            'if([RawPrint]::StartDocPrinter($h,1,[ref]$doc) -eq 0){throw "StartDocPrinter failed"}',
+            '[void][RawPrint]::StartPagePrinter($h)',
+            '$bytes=[IO.File]::ReadAllBytes($env:TELO_BYTES);$w=0',
+            'if(-not [RawPrint]::WritePrinter($h,$bytes,$bytes.Length,[ref]$w)){throw "WritePrinter failed"}',
+            '[void][RawPrint]::EndPagePrinter($h);[void][RawPrint]::EndDocPrinter($h)}',
+            'finally{[void][RawPrint]::ClosePrinter($h)}',
+          ].join('\n');
+          execFile('powershell.exe',
+            ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+            { timeout: 20000, env: { ...process.env, TELO_PRINTER: deviceName, TELO_BYTES: tmpFile } },
+            (err, stdout, stderr) => {
+              try { fs.unlinkSync(tmpFile); } catch (_e) {}
+              done(err, stdout, stderr);
+            });
+          return;
+        }
+        resolve({ success: false, error: 'إرسال الأوامر الخام غير مدعوم على هذا النظام' });
+      } catch (err) {
+        resolve({ success: false, error: String((err && err.message) || err) });
+      }
+    });
+  };
 }
 
 module.exports = {
@@ -428,5 +720,7 @@ module.exports = {
   PrintOptionsError,
   normalizePrintOptions,
   resolvePageSize,
+  drawerCommandBytes,
   registerPrintIpc,
+  createRawPrint,
 };

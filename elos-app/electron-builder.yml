@@ -1,6 +1,8 @@
 # Temo packaged build — client installer.
-# Auto-update is intentionally OFF (publish: null) until an updater
-# service exists. Never fake update success.
+# Updates are discovered via the signed manifest at inseka.net
+# (/api/update/manifest, config/update.json) and verified in-app
+# (Ed25519 + sha512) before any install. electron-builder publish
+# stays null: no unsigned auto-update channel. Never fake success.
 appId: com.temo.app
 productName: Temo
 copyright: Copyright © Temo
@@ -13,6 +15,7 @@ files:
   - config/**
   - config/licence.json
   - config/licence-keys.json
+  - config/update.json
   - package.json
   - "!src/**/*.map"
   - "!tests/**"

@@ -99,7 +99,9 @@ async function fresh(fn) {
   const cash = (await call('auth/login', 'POST', { username: 'cash1', password: 'cash-1234' })).body.sessionId;
   const cash2 = (await call('auth/login', 'POST', { username: 'cash2', password: 'cash-1234' })).body.sessionId;
 
-  d.prepare("INSERT OR IGNORE INTO warehouses (id,name,type,is_active,branch_id) VALUES (1,'main','devices',1,1),(2,'b2wh','devices',1,2),(3,'acc','accessories',1,1)").run();
+  // first-setup زرع مخازن افتراضية 1..4 — نحذفها ونثبّت مخازن الاختبار
+  d.prepare("DELETE FROM warehouses").run();
+  d.prepare("INSERT INTO warehouses (id,name,type,is_active,branch_id) VALUES (1,'main','devices',1,1),(2,'b2wh','devices',1,2),(3,'acc','accessories',1,1)").run();
   d.prepare("INSERT INTO employees (id,name,salary,hire_date,status,branch_id) VALUES (1,'سارة',6000,'2025-01-01','active',1),(2,'B2Emp',6000,'2025-01-01','active',2)").run();
   d.prepare("INSERT INTO payment_wallets (id,name,type,is_default,is_active,branch_id) VALUES (10,'drawer','cash',1,1,1),(12,'vodafone','mobile_wallet',1,1,1),(20,'b2drawer','cash',1,1,2)").run();
   for (let i = 1; i <= 6; i++) {

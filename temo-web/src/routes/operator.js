@@ -2267,6 +2267,13 @@ router.post(
     const sha256 = String(req.body.sha256 || '').trim().toLowerCase();
     const forced = req.body.forced === 'on' || req.body.forced === '1';
     const notes = String(req.body.notes || '').trim().slice(0, 500) || null;
+    // Signed-manifest fields: optional, but all-or-nothing — a half-filled
+    // manifest must never publish.
+    const sha512 = String(req.body.sha512 || '').trim().toLowerCase() || null;
+    const sizeRaw = String(req.body.size || '').trim();
+    const size = sizeRaw ? Number(sizeRaw) : null;
+    const channel = String(req.body.channel || 'stable').trim().toLowerCase() || 'stable';
+    const fileName = String(req.body.file_name || '').trim().slice(0, 120) || null;
 
     const problems = [];
     if (!/^\d+\.\d+\.\d+$/.test(version)) problems.push('رقم النسخة لازم يكون 1.2.3');
@@ -2283,6 +2290,11 @@ router.post(
       problems.push('أقل نسخة مدعومة مش ممكن تكون أحدث من النسخة نفسها');
     }
     if (!/^[0-9a-f]{64}$/.test(sha256)) problems.push('sha256 لازم يكون 64 حرف hex');
+    if ((sha512 === null) !== (size === null)) problems.push('بيان التحديث الموقّع يحتاج sha512 والحجم معًا أو لا شيء');
+    if (sha512 !== null && !/^[0-9a-f]{128}$/.test(sha512)) problems.push('sha512 لازم يكون 128 حرف hex');
+    if (size !== null && (!Number.isSafeInteger(size) || size <= 0)) problems.push('حجم المثبّت لازم يكون رقمًا موجبًا');
+    if (!/^[a-z0-9-]{1,32}$/.test(channel)) problems.push('القناة حروف صغيرة وأرقام وشرطات فقط');
+    if (fileName !== null && !/^[A-Za-z0-9._-]{1,120}$/.test(fileName)) problems.push('اسم ملف المثبّت غير صالح');
 
     if (problems.length) {
       const releases = await db.all(
@@ -2299,8 +2311,8 @@ router.post(
     try {
       await db.tx(async (conn) => {
       const [rel] = await conn.query(
-        'INSERT INTO releases (version, released_at, min_supported, forced, url, sha256, notes, created_at) VALUES (?,?,?,?,?,?,?,?)',
-        [version, new Date(), minSupported, forced ? 1 : 0, url, sha256, notes, new Date()]
+        'INSERT INTO releases (version, released_at, min_supported, forced, url, sha256, sha512, size, channel, file_name, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [version, new Date(), minSupported, forced ? 1 : 0, url, sha256, sha512, size, channel, fileName, notes, new Date()]
       );
       await audit.record(conn, {
         actor_type: 'operator',

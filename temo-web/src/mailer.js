@@ -11,12 +11,14 @@
 //
 // Modes (MAIL_MODE, see config.js):
 //  - off:  sendMail throws EMAIL_NOT_CONFIGURED; nothing is sent or faked.
-//  - sink: the message is captured in-process and never leaves the server
-//          (tests / staging proof). Refused in production, where a sink
-//          would fake a "sent" the owner never receives.
-//  - live: real SMTP. Outside production a live send may only go to
-//          MAIL_RECIPIENT_ALLOWLIST recipients, so staging can never mail a
-//          real shop owner by accident.
+//  - sink: the message is captured in-process and never leaves the server.
+//          Development/test ONLY: refused in staging, in production, and
+//          whenever NODE_ENV is unset or unrecognised — a production host
+//          that forgot NODE_ENV must never fake a "sent" the owner never
+//          receives. Staging proves itself with live + allowlist instead.
+//  - live: real SMTP. Unless NODE_ENV is exactly 'production' a live send
+//          may only go to MAIL_RECIPIENT_ALLOWLIST recipients, so staging
+//          (or a mislabelled host) can never mail a real shop owner.
 //
 // TLS certificate verification is mandatory: rejectUnauthorized is always
 // true and there is deliberately no env switch for it. SMTP_TLS_SERVERNAME
@@ -70,6 +72,29 @@ function validHostname(host) {
 
 const RESERVED_FROM = /(^|\.)(example\.(com|net|org)|invalid|test|local|localhost)$/i;
 
+// Environment classification, fail-closed. `environment` comes from
+// NODE_ENV via config.js; a hand-built smtp object without it (tests,
+// older callers) falls back to the boolean `production` flag. Only an
+// explicit development/test may use the sink; only explicit
+// development/test/staging escapes production-grade TLS/auth rules; only
+// explicit production may mail recipients outside the allowlist. An unset
+// or misspelled NODE_ENV therefore gets the strictest reading everywhere.
+function environmentOf(smtp) {
+  if (smtp && typeof smtp.environment === 'string') {
+    return smtp.environment.trim().toLowerCase();
+  }
+  return smtp && smtp.production ? 'production' : 'development';
+}
+function sinkAllowed(smtp) {
+  return ['development', 'test'].includes(environmentOf(smtp));
+}
+function productionLike(smtp) {
+  return !['development', 'test', 'staging'].includes(environmentOf(smtp));
+}
+function explicitProduction(smtp) {
+  return environmentOf(smtp) === 'production';
+}
+
 // Strict configuration check. Returns issue *codes* only — safe to show an
 // operator / print in preflight, because no value (least of all a secret)
 // is ever included. `configured` means a send may be attempted at all;
@@ -80,19 +105,25 @@ function validateConfig(smtp = config.smtp) {
   const mode = String(smtp.mode || (smtp.host ? 'live' : 'off')).trim().toLowerCase();
   if (!['off', 'sink', 'live'].includes(mode)) issues.push('mail_mode_invalid');
   if (mode === 'off') return { configured: false, mode, issues };
-  if (mode === 'sink' && smtp.production) issues.push('sink_in_production');
+  if (mode === 'sink' && !sinkAllowed(smtp)) issues.push('sink_in_production');
+  const prodLike = productionLike(smtp);
 
   const fromAddr = parseAddress(smtp.from);
   if (!fromAddr) issues.push('from_invalid');
-  else if (smtp.production && RESERVED_FROM.test(fromAddr.split('@')[1])) issues.push('from_domain_reserved');
+  else if (prodLike && RESERVED_FROM.test(fromAddr.split('@')[1])) issues.push('from_domain_reserved');
   const fromName = String(smtp.fromName || displayNameOf(smtp.from) || 'Temo');
   if (!fromName.trim() || fromName.length > 64 || /[\r\n<>"]/.test(fromName)) issues.push('from_name_invalid');
   if (smtp.replyTo && !parseAddress(smtp.replyTo)) issues.push('reply_to_invalid');
   if (smtp.tlsServername && !validHostname(smtp.tlsServername)) issues.push('tls_servername_invalid');
 
+  if (smtp.timeoutMs !== undefined
+    && (!Number.isInteger(Number(smtp.timeoutMs))
+      || Number(smtp.timeoutMs) < 100 || Number(smtp.timeoutMs) > 60000)) {
+    issues.push('timeout_invalid');
+  }
   if (mode === 'live') {
     if (!validHostname(smtp.host)) issues.push('host_invalid');
-    else if (smtp.production && !isLoopback(smtp.host) && !String(smtp.host).includes('.')
+    else if (prodLike && !isLoopback(smtp.host) && !String(smtp.host).includes('.')
       && !net.isIP(String(smtp.host).replace(/^\[|\]$/g, ''))) issues.push('host_not_fqdn');
     const port = Number(smtp.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) issues.push('port_invalid');
@@ -101,15 +132,26 @@ function validateConfig(smtp = config.smtp) {
       // and plaintext submission on 25 is never a production configuration.
       if (port === 465 && !smtp.secure) issues.push('port_secure_mismatch');
       if (port === 587 && smtp.secure) issues.push('port_secure_mismatch');
-      if (port === 25 && smtp.production && !isLoopback(smtp.host)) issues.push('port_25_production');
+      if (port === 25 && prodLike && !isLoopback(smtp.host)) issues.push('port_25_production');
     }
     if (Boolean(smtp.user) !== Boolean(smtp.pass)) issues.push('credentials_half_set');
-    if (smtp.production && !isLoopback(smtp.host)) {
+    if (prodLike && !isLoopback(smtp.host)) {
       if (!smtp.user) issues.push('auth_required');
       if (smtp.allowInsecure) issues.push('allow_insecure_production');
     }
-    if (!smtp.production && !(Array.isArray(smtp.recipientAllowlist) && smtp.recipientAllowlist.length)) {
-      issues.push('recipient_allowlist_empty');
+    if (!explicitProduction(smtp)) {
+      const list = Array.isArray(smtp.recipientAllowlist) ? smtp.recipientAllowlist : [];
+      if (!list.length) issues.push('recipient_allowlist_empty');
+      // A malformed entry silently never matches; name it instead of
+      // letting staging believe an address is allowlisted when it is not.
+      const malformed = list.some((entry) => {
+        const e = String(entry || '').trim().toLowerCase();
+        if (e.startsWith('@') || e.startsWith('*@')) {
+          return !validHostname(e.replace(/^\*?@/, ''));
+        }
+        return !parseAddress(e);
+      });
+      if (malformed) issues.push('recipient_allowlist_invalid');
     }
   }
   return { configured: issues.length === 0, mode, issues };
@@ -129,6 +171,7 @@ function status(smtp = config.smtp) {
     mode: v.mode,
     configured: v.configured,
     issues: v.issues,
+    environment: smtp ? environmentOf(smtp) || 'unset' : 'unset',
     from_domain: fromAddr ? fromAddr.split('@')[1] : null,
     from_name: String((smtp && smtp.fromName) || 'Temo'),
     reply_to_set: Boolean(smtp && smtp.replyTo),
@@ -140,7 +183,9 @@ function status(smtp = config.smtp) {
 }
 
 function recipientAllowed(toAddr, smtp) {
-  if (smtp.production) return true;
+  // Only an explicit production environment mails outside the allowlist;
+  // unset/staging/misspelled NODE_ENV stays allowlist-bound.
+  if (explicitProduction(smtp)) return true;
   const list = Array.isArray(smtp.recipientAllowlist) ? smtp.recipientAllowlist : [];
   const domain = toAddr.split('@')[1];
   return list.some((entry) => {
@@ -211,8 +256,8 @@ function buildMessage({ from, fromName, replyTo, to, subject, text, html }) {
 }
 
 // --- sink -------------------------------------------------------------------
-// In-process capture for MAIL_MODE=sink. Bounded so a long staging run
-// cannot grow memory without limit; newest messages are kept.
+// In-process capture for MAIL_MODE=sink (development/test only). Bounded
+// so a long run cannot grow memory without limit; newest are kept.
 const sink = [];
 function sinkMessages() { return sink.slice(); }
 function clearSink() { sink.length = 0; }
@@ -241,6 +286,13 @@ function session(socket, deadlineAt) {
   }
   function onData(chunk) {
     buffer += chunk.toString('utf8');
+    // A hostile/broken server streaming endless reply text must not grow
+    // memory until the deadline: real SMTP replies are a few short lines.
+    if (buffer.length > 65536 || lines.length > 200) {
+      onError(mailError('EMAIL_SEND_FAILED', 'smtp reply too large'));
+      socket.destroy();
+      return;
+    }
     let idx;
     while ((idx = buffer.indexOf('\n')) >= 0) {
       lines.push(buffer.slice(0, idx).replace(/\r$/, ''));
@@ -249,15 +301,20 @@ function session(socket, deadlineAt) {
     pump();
   }
   function onError(err) {
-    failure = err;
+    if (!failure) failure = err;
     if (waiter) {
       const w = waiter;
       waiter = null;
-      w.reject(err);
+      w.reject(failure);
     }
+  }
+  function onClose() {
+    // Peer closed without a final reply: fail now, not at the deadline.
+    onError(mailError('EMAIL_SEND_FAILED', 'smtp connection closed'));
   }
   socket.on('data', onData);
   socket.on('error', onError);
+  socket.on('close', onClose);
   // Inactivity timeout, capped by the overall deadline: a server that
   // trickles one byte at a time cannot hold the session past the deadline.
   socket.setTimeout(Math.max(1, deadlineAt - Date.now()), () => {
@@ -269,6 +326,7 @@ function session(socket, deadlineAt) {
     detach() {
       socket.removeListener('data', onData);
       socket.removeListener('error', onError);
+      socket.removeListener('close', onClose);
       socket.setTimeout(0);
     },
     read() {
@@ -296,6 +354,18 @@ function extensionsOf(reply) {
     if (m) ext.add(m[1].toUpperCase());
   }
   return ext;
+}
+
+// "250-AUTH LOGIN PLAIN" / legacy "250-AUTH=LOGIN": the mechanisms offered.
+function authMechanismsOf(reply) {
+  const mechanisms = new Set();
+  for (const line of reply.lines) {
+    const m = /^\d{3}[ -]AUTH[ =](.+)$/i.exec(line);
+    if (m) {
+      for (const name of m[1].trim().split(/\s+/)) mechanisms.add(name.toUpperCase());
+    }
+  }
+  return mechanisms;
 }
 
 // Connect + greeting + EHLO + STARTTLS (when offered / required) + AUTH,
@@ -343,7 +413,8 @@ async function connectSmtp(smtp) {
     if (greeting.code !== 220) {
       throw mailError('EMAIL_SEND_FAILED', 'smtp greeting ' + greeting.code);
     }
-    let ext = extensionsOf(await within(io.command('EHLO ' + ehloName, [250])));
+    let ehlo = await within(io.command('EHLO ' + ehloName, [250]));
+    let ext = extensionsOf(ehlo);
 
     if (!encrypted && ext.has('STARTTLS')) {
       await within(io.command('STARTTLS', [220]));
@@ -355,7 +426,8 @@ async function connectSmtp(smtp) {
         socket.once('secureConnect', resolve);
         socket.once('error', reject);
       }));
-      ext = extensionsOf(await within(io.command('EHLO ' + ehloName, [250])));
+      ehlo = await within(io.command('EHLO ' + ehloName, [250]));
+      ext = extensionsOf(ehlo);
     }
 
     // Fail closed rather than put credentials or a reset code on a plaintext
@@ -371,9 +443,17 @@ async function connectSmtp(smtp) {
       if (!ext.has('AUTH')) {
         throw mailError('EMAIL_SEND_FAILED', 'smtp server offers no AUTH');
       }
-      await within(io.command('AUTH LOGIN', [334]));
-      await within(io.command(Buffer.from(smtp.user, 'utf8').toString('base64'), [334]));
-      await within(io.command(Buffer.from(smtp.pass, 'utf8').toString('base64'), [235]));
+      const mechanisms = authMechanismsOf(ehlo);
+      if (mechanisms.size === 0 || mechanisms.has('LOGIN')) {
+        await within(io.command('AUTH LOGIN', [334]));
+        await within(io.command(Buffer.from(smtp.user, 'utf8').toString('base64'), [334]));
+        await within(io.command(Buffer.from(smtp.pass, 'utf8').toString('base64'), [235]));
+      } else if (mechanisms.has('PLAIN')) {
+        const plain = Buffer.from('\0' + smtp.user + '\0' + smtp.pass, 'utf8').toString('base64');
+        await within(io.command('AUTH PLAIN ' + plain, [235]));
+      } else {
+        throw mailError('EMAIL_SEND_FAILED', 'smtp server offers no supported AUTH mechanism');
+      }
       authenticated = true;
     }
     return {

@@ -43,6 +43,8 @@ test('print normalize — defaults: 80mm roll, default printer, silent', () => {
     pageSize: undefined,
     showDialog: false,
     autoCut: false,
+    copies: 1,
+    retries: 0,
   });
 });
 
@@ -65,9 +67,12 @@ test('print normalize — trims deviceName, accepts numeric paperWidth and label
 });
 
 test('print normalize — unknown caller keys are dropped, never spread', () => {
-  const n = normalizePrintOptions({ htmlContent: HTML, silent: false, copies: 99 });
+  const n = normalizePrintOptions({ htmlContent: HTML, silent: false, copies: 2, retries: 1 });
   assert.equal('silent' in n, false);
-  assert.equal('copies' in n, false);
+  assert.equal(n.copies, 2);
+  assert.equal(n.retries, 1);
+  assert.throws(() => normalizePrintOptions({ htmlContent: HTML, copies: 99 }), /عدد النسخ/);
+  assert.throws(() => normalizePrintOptions({ htmlContent: HTML, retries: 3 }), /إعادات المحاولة/);
 });
 
 test('print normalize — rejects invalid options with a named error', () => {
@@ -612,10 +617,13 @@ test('preload onPrintError — forwards print:error payloads to the callback', (
   assert.ok(p.hits().some((h) => h.method === 'onPrintError' && h.kind === 'implemented'));
 });
 
-test('preload printBridge — drawer and PDF remain stubs in Phase A', async () => {
+test('preload printBridge — drawer and PDF invoke main channels', async () => {
   const p = loadPreload('{}');
-  assert.equal(await p.exposed.printBridge.openCashDrawer(), null);
-  assert.equal((await p.exposed.printBridge.exportPdf({ html: HTML })).canceled, true);
-  assert.ok(p.hits().some((h) => h.method === 'openCashDrawer' && h.kind === 'stub'));
-  assert.ok(p.hits().some((h) => h.method === 'exportPdf' && h.kind === 'stub'));
+  await p.exposed.printBridge.openCashDrawer({ deviceName: 'POS-80', command: 'both' });
+  await p.exposed.printBridge.exportPdf({ html: HTML, fileName: 'x.pdf' });
+  // قناتا preload الموحّدة؛ main يسجّل أيضًا اسمي exec-lan
+  // (print:open-cash-drawer/print:export-pdf) كمرادفين لنفس المعالجين.
+  assert.deepEqual(p.invoked, ['print:drawer', 'print:pdf']);
+  assert.ok(p.hits().some((h) => h.method === 'openCashDrawer' && h.kind === 'implemented'));
+  assert.ok(p.hits().some((h) => h.method === 'exportPdf' && h.kind === 'implemented'));
 });

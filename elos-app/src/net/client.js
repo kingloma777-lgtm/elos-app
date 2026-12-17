@@ -30,6 +30,7 @@
  * تتحسّن بالانتظار. شاشة تقول «جارٍ الاتصال» في الحالتين تكذب على الكاشير.
  */
 
+const { lanFetch } = require('./http-fetch');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -62,7 +63,7 @@ function backoffMs(attempt) {
 function createLanClient({ dataDir, now, fetchImpl, timeoutMs = 8000 } = {}) {
   if (!dataDir) throw new TypeError('createLanClient يحتاج مجلد البيانات');
   const clock = typeof now === 'function' ? now : () => Date.now();
-  const doFetch = typeof fetchImpl === 'function' ? fetchImpl : fetch;
+  const doFetch = typeof fetchImpl === 'function' ? fetchImpl : lanFetch;
   const file = path.join(dataDir, CREDENTIALS_FILE);
 
   let state = STATES.disconnected;
@@ -189,9 +190,11 @@ function createLanClient({ dataDir, now, fetchImpl, timeoutMs = 8000 } = {}) {
           // مفتاح التكرار يمرّ كما وصل — ولا نُختلقه: مفتاح مُخمَّن قد يجمع
           // بيعتين متشابهتين مقصودتين في واحدة، وهو أسوأ من تكرارهما.
           ...(idempotencyKey ? { 'x-elos-idempotency-key': String(idempotencyKey) } : {}),
-          ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
+          ...(method !== 'GET' && method !== 'HEAD' ? { 'content-type': 'application/json' } : {}),
         },
-        body: method === 'POST' ? (body || '') : undefined,
+        // PUT/PATCH/DELETE تحمل جسمًا كـPOST — حصر الجسم بـPOST كان
+        // يفرّغ تعديلات العميل صامتًا.
+        body: method !== 'GET' && method !== 'HEAD' ? (body || '') : undefined,
         signal,
       }));
 

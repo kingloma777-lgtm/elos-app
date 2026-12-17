@@ -42,6 +42,9 @@ const { HeldInvoicesBackend, errorResponse: heldErrorResponse } = require('../ba
 const { HeldPurchasesBackend } = require('../backend/held-purchases');
 const { StoreBackend } = require('../backend/store');
 const { StoreRequestsBackend } = require('../backend/store-requests');
+const { StorefrontBackend } = require('../backend/storefront');
+const scanner = require('../backend/scanner');
+const { WhatsAppQueue } = require('../backend/whatsapp-queue');
 const mobileLink = require('../backend/mobile-link');
 const repairActions = require('../backend/repair-ticket-actions');
 
@@ -131,6 +134,21 @@ const storeJsonAsync = async (fn) => {
  */
 const storeRequestsOf = (ctx) => ctx.storeRequests
   || (ctx.storeRequests = new StoreRequestsBackend({ db: ctx.app, held: heldOf(ctx) }));
+const storefrontOf = (ctx) => ctx.storefront
+  || (ctx.storefront = new StorefrontBackend({ db: ctx.app, held: heldOf(ctx) }));
+const waQueueOf = (ctx) => ctx.waQueue || (ctx.waQueue = new WhatsAppQueue({ db: ctx.app }));
+const ownedJson = (fn) => {
+  try { return json(fn()); } catch (e) {
+    if (e && ['StorefrontError', 'ScannerError', 'WhatsAppQueueError'].includes(e.name)) {
+      return json(Object.assign({ ok: false, error: e.message, error_code: e.code }, e.details || {}), e.status || 400);
+    }
+    if (e && e.name === 'HeldError') {
+      const r = heldErrorResponse(e);
+      return json(r.body, r.status);
+    }
+    throw e;
+  }
+};
 /**
  * طلبات الفروع (db.js:16051-16146): أخطاؤهم `{error}` فقط بحالتها،
  * وposInt يرمي نصًّا خامًا 400 — لا code/details.
@@ -195,6 +213,19 @@ const backupGuard = (ctx) => {
   const bound = Number(ctx.session && ctx.session.branchId) || 0;
   if (bound > 0 && bound !== 1) return fail('النسخ الاحتياطي للفرع الرئيسي فقط', 403);
   return null;
+};
+/** خدمة LAN المحقونة من main (deps.lan) — غيابها خطأ صريح لا بديل. */
+const lanOf = (ctx) => (ctx && ctx.lan ? ctx.lan : null);
+const lanMissing = () => fail('خدمة الشبكة المحلية غير مهيّأة', 503);
+/** هدف بعيد من ?__target=ip:port (تحويل blockNetwork) أو ?ip=&port=. */
+const lanTarget = (url) => {
+  const t = url && url.searchParams ? url.searchParams.get('__target') : null;
+  if (t) {
+    const [ip, port] = String(t).split(':');
+    return { ip, port: Number(port) || 48572 };
+  }
+  const ip = url && url.searchParams ? url.searchParams.get('ip') : null;
+  return ip ? { ip, port: Number(url.searchParams.get('port')) || 48572 } : null;
 };
 const actorOfSettings = (ctx, extra = {}) => ({
   userId: ctx.session ? ctx.session.userId : null,
@@ -423,26 +454,16 @@ const syncCheckOf = (ctx) => (ctx && ctx.app
   ? (ctx.app.__syncCheck || (ctx.app.__syncCheck = createSyncCheck()))
   : createSyncCheck());
 
-// حالة التحديث: لا عميل تحديث محليًا، فالجواب الصادق هو شكل «أوفلاين»
-// عندهم (update-checker.js) بكاش 6 ساعات (db.js:33121) — لا ادّعاء تحديث.
-let updateStatusCache = null;
-function offlineUpdateStatus() {
-  const now = Date.now();
-  if (!updateStatusCache || (now - updateStatusCache.at) > 6 * 60 * 60 * 1000) {
-    updateStatusCache = {
-      at: now,
-      status: {
-        current: APP_VERSION || '0.0.0',
-        latest: null,
-        updateAvailable: false,
-        forceUpdate: false,
-        downloadUrl: null,
-        notes: null,
-        offline: true,
-      },
-    };
-  }
-  return updateStatusCache.status;
+// حالة التحديث من المحدّث الحقيقي (backend/updater.js): بيان موقّع
+// Ed25519، لا ادّعاء تحديث بلا تحقق. بلا محدّث في السياق (اختبارات
+// قديمة) الجواب الصادق شكل «أوفلاين» عندهم.
+function updateStatusOf(ctx) {
+  if (ctx && ctx.updater) return ctx.updater.status();
+  return {
+    current: APP_VERSION || '0.0.0', latest: null, updateAvailable: false,
+    forceUpdate: false, downloadUrl: null, notes: null, offline: true,
+    state: 'unavailable',
+  };
 }
 
 /**
@@ -1192,6 +1213,84 @@ const ROUTES = {
       const p = await readBody(request);
       return storeReqJson(() => storeRequestsOf(ctx).reject(p, ctx.session));
     },
+  },
+
+  // 🛍️ واجهة متجر العميل المحلية (storefront.js — كود مملوك): كتالوج/
+  // تفاصيل/سلة/checkout/تتبّع عامة بلا حساب عميل (PUBLIC_METHOD)،
+  // ومقفولة تمامًا حين المتجر مقفول. طلبات التاجر وقبولها بصلاحية
+  // المبيعات (طبقة OWNED في authz.js). النشر العام خارجي منفصل.
+  'storefront/catalog': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return ownedJson(() => storefrontOf(ctx).catalog(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+  'storefront/item': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return ownedJson(() => storefrontOf(ctx).item(
+        String(url.searchParams.get('kind') || ''), url.searchParams.get('key')));
+    },
+  },
+  'storefront/cart': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => ({ ok: true, ...storefrontOf(ctx).validateCart(p.cart) }));
+    },
+  },
+  'storefront/checkout': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => storefrontOf(ctx).checkout(p));
+    },
+  },
+  'storefront/order': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return ownedJson(() => storefrontOf(ctx).track(url.searchParams.get('code')));
+    },
+  },
+  'storefront/orders': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      return ownedJson(() => storefrontOf(ctx).listOrders(Object.fromEntries(url.searchParams.entries())));
+    },
+  },
+  'storefront/orders/accept': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => storefrontOf(ctx).accept(p, ctx.session));
+    },
+  },
+  'storefront/orders/reject': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => storefrontOf(ctx).reject(p, ctx.session));
+    },
+  },
+  // 📟 بحث كود ممسوح (scanner.js) — صلاحية مبيعات قراءة.
+  'scanner/lookup': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => scanner.lookup(ctx.app.db, p.code));
+    },
+  },
+  // 💬 طابور واتساب (whatsapp-queue.js): إدخال صادق بلا ادّعاء إرسال.
+  'wa-queue/enqueue': {
+    method: 'POST',
+    async run(ctx, request) {
+      const p = await readBody(request);
+      return ownedJson(() => waQueueOf(ctx).enqueue(p));
+    },
+  },
+  'wa-queue/status': {
+    method: 'GET',
+    async run(ctx) { return ownedJson(() => ({ ok: true, ...waQueueOf(ctx).status() })); },
   },
 
   // GET /expense-categories — db.js:19133 · النشط افتراضيًا، `all=1` للكل
@@ -2448,7 +2547,7 @@ const ROUTES = {
     async run(ctx) {
       const l = licenceOf(ctx);
       if (!l) return licenceMissing();
-      return json(statusOf(l.client.gate()));
+      return json(statusOf(l.gate()));
     },
   },
 
@@ -2512,7 +2611,7 @@ const ROUTES = {
       const l = licenceOf(ctx);
       if (!l) return licenceMissing();
       // ترخيص مدفوع صالح يمنع التجربة عندهم قبل فحص الرقم (db.js:2866).
-      const gate = l.client.gate();
+      const gate = l.gate();
       if (gate.allow && gate.payload && !gate.payload.trial_ends_at) {
         return json({ success: false, error: 'يوجد ترخيص مفعّل بالفعل على هذا الجهاز.' });
       }
@@ -2551,7 +2650,7 @@ const ROUTES = {
       // الحمولة المحلية المتحقَّقة تحسم التجربة الجارية/المنتهية على
       // الوقت الفعّال — نفس ما تحكم به البوابة — والخادم يُسأل فقط
       // حين لا حمولة تجربة عندنا (هل استُخدمت على جهاز آخر؟).
-      const gate = l.client.gate();
+      const gate = l.gate();
       if (gate.payload && gate.payload.trial_ends_at) {
         return json(trialStatusOf(gate, null));
       }
@@ -2565,7 +2664,7 @@ const ROUTES = {
     method: 'GET',
     async run(ctx) {
       const l = licenceOf(ctx);
-      return json({ addons: l ? addonsOf(l.client.gate()) : [] });
+      return json({ addons: l ? addonsOf(l.gate()) : [] });
     },
   },
 
@@ -2601,11 +2700,51 @@ const ROUTES = {
   },
   'update-status': {
     method: 'GET',
-    async run() { return json(offlineUpdateStatus()); },
+    async run(ctx) { return json(updateStatusOf(ctx)); },
+  },
+  // أفعال المحدّث: مدير فقط، وجلسة مطلوبة (ليست في PUBLIC_METHOD).
+  'update/check': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.updater) return fail('المحدّث غير مهيأ', 503);
+      return json(await ctx.updater.check());
+    },
+  },
+  'update/download': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.updater) return fail('المحدّث غير مهيأ', 503);
+      return json(await ctx.updater.download());
+    },
+  },
+  'update/install': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      if (!ctx.updater) return fail('المحدّث غير مهيأ', 503);
+      return json(await ctx.updater.install());
+    },
   },
   'api/network/current-config': {
     method: 'GET',
-    async run() {
+    async run(ctx) {
+      // الحالة الحقيقية من خدمة LAN (وضع الجهاز على القرص)، لا بيئة.
+      const lan = lanOf(ctx);
+      if (lan) {
+        const { state } = lan.networkState();
+        return json({
+          mode: state.mode,
+          port: state.port,
+          serverIP: state.serverIP,
+          serverPort: state.serverPort,
+          clientMode: state.mode === 'client',
+          isNetworkMode: state.mode !== 'standalone',
+          hostRunning: state.hostRunning,
+          paired: state.paired,
+        });
+      }
       return json({
         mode: process.env.ELOS_SERVER_MODE || 'local',
         port: parseInt(process.env.ELOS_SERVER_PORT, 10) || 48572,
@@ -2652,6 +2791,131 @@ const ROUTES = {
   },
 
   // ══════════════════════════════════════════════════════════════════
+  // الشبكة المحلية — مسارات الشاشات (settings/network-setup/license).
+  // التنفيذ في src/net/service.js؛ هنا نقل وشكل وحرّاس فقط.
+  // الإدارة (قائمة/PIN/حظر/إزالة) للمدير، وHOST_ONLY على LAN.
+  // ══════════════════════════════════════════════════════════════════
+  'api/network/ping': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const target = lanTarget(url);
+      if (target) {
+        const out = await lan.testConnection(target);
+        return json(out, out.success ? 200 : 502);
+      }
+      return json(lan.pingLocal());
+    },
+  },
+  'api/network/client-info': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const target = lanTarget(url);
+      if (target) {
+        const out = await lan.fetchClientInfo(target);
+        return json(out, out.success ? 200 : 502);
+      }
+      return json(lan.clientInfoLocal());
+    },
+  },
+  'api/network/connected-clients': {
+    method: 'GET',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      return json(lan.connectedClients());
+    },
+  },
+  'api/network/pairing-pin': {
+    method: 'GET',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const out = lan.pairingPin();
+      return json(out, out.success ? 200 : 409);
+    },
+  },
+  'api/network/pairing-pin/regenerate': {
+    method: 'POST',
+    async run(ctx) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const out = lan.pairingPin({ regenerate: true });
+      return json(out, out.success ? 200 : 409);
+    },
+  },
+  'api/network/rename-client': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const body = await readBody(request);
+      const out = lan.clientAction('rename', body, ctx.session && ctx.session.username);
+      return json(out, out.success ? 200 : 400);
+    },
+  },
+  'api/network/block-client': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const body = await readBody(request);
+      const out = lan.clientAction('block', body, ctx.session && ctx.session.username);
+      return json(out, out.success ? 200 : 400);
+    },
+  },
+  'api/network/remove-client': {
+    method: 'POST',
+    async run(ctx, request) {
+      const no = adminOnly(ctx); if (no) return no;
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const body = await readBody(request);
+      const out = lan.clientAction('remove', body, ctx.session && ctx.session.username);
+      return json(out, out.success ? 200 : 400);
+    },
+  },
+  'api/network/discover': {
+    method: 'GET',
+    async run(ctx) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      return json(await lan.discover());
+    },
+  },
+  'api/network/test-connection': {
+    method: 'GET',
+    async run(ctx, _request, url) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const target = lanTarget(url);
+      if (!target) return json({ success: false, error: 'الرجاء إدخال عنوان السيرفر' }, 400);
+      const out = await lan.testConnection(target);
+      return json(out, out.success ? 200 : 502);
+    },
+  },
+  'api/network/register-client': {
+    method: 'POST',
+    async run(ctx, request, url) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      const body = await readBody(request);
+      const target = lanTarget(url) || {};
+      const out = await lan.registerClient({
+        ip: body.serverIP || body.ip || target.ip,
+        port: body.serverPort || body.port || target.port,
+        pin: body.pin,
+        clientName: body.clientName || body.name,
+      });
+      return json(out, out.success ? 200 : 400);
+    },
+  },
+  'api/network/client-heartbeat': {
+    method: 'POST',
+    async run(ctx) {
+      const lan = lanOf(ctx); if (!lan) return lanMissing();
+      return json({ success: true, timestamp: new Date().toISOString() });
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════
   // المرحلة 19 — S1: النسخة الاحتياطية.
   //
   // بيانات التاجر كانت بلا نسخة في أي مكان: `create-backup` غير مسجَّل،
@@ -2673,6 +2937,18 @@ const ROUTES = {
       // مجلد البيانات لا مجلد عمل العملية.
       let wanted = body && typeof body.customPath === 'string' ? body.customPath.trim() : '';
       if (wanted && !path.isAbsolute(wanted)) wanted = path.join(dataDir, wanted);
+      if (wanted) {
+        // وجهة النسخة ملف .temo جديد — لا كتابة فوق قاعدة حيّة أو هوية
+        // جهاز أو أي ملف داخل مجلد القاعدة، مهما طلب العميل.
+        const resolved = path.resolve(wanted);
+        const live = [ctx.app.dbPath, ctx.app.metaPath, path.join(dataDir, 'device.json'),
+          `${ctx.app.dbPath}-wal`, `${ctx.app.dbPath}-shm`]
+          .filter(Boolean).map((p) => path.resolve(p));
+        if (!/\.temo$/i.test(resolved) || live.includes(resolved)) {
+          return json({ success: false, error: 'مسار النسخة يجب أن يكون ملف .temo لا يطابق ملفات البيانات الحيّة' });
+        }
+        wanted = resolved;
+      }
       let dest = wanted;
       if (!dest) {
         dest = path.join(dir, backupArchive.dailyName());
@@ -5834,9 +6110,22 @@ const PUBLIC_METHOD = new Map([
   // واكتشاف الشبكة قبل الدخول يناديه — عام محليًا بـGET وحده؛ الحماية
   // من أجهزة LAN في HOST_ONLY (net/pairing.js) لا في بوابة الجلسة.
   ['api/network/local-ips', 'GET'],
+  // ping/client-info: اكتشاف مضيف قبل الدخول، ردّ مقتضب بلا أسرار.
+  ['api/network/ping', 'GET'],
+  ['api/network/client-info', 'GET'],
+  // register-client: اقتران قبل الدخول بـPIN المضيف (محدود المعدّل عنده).
+  ['api/network/register-client', 'POST'],
   ['api/sync/check', 'POST'],
   // set-login أثناء الإعداد الأول بلا جلسة؛ بعد الإعداد المدير فقط داخل المعالج.
   ['mobile-link/set-login', 'POST'],
+  // واجهة متجر العميل: زائر بلا حساب. الحماية: بوابة المتجر المفتوح،
+  // سقوف طلبات معلّقة، idempotency، ولا بيانات حساسة في الردود.
+  // على LAN يظل اقتران الجهاز مطلوبًا قبل الوصول أصلًا (net/pairing).
+  ['storefront/catalog', 'GET'],
+  ['storefront/item', 'GET'],
+  ['storefront/cart', 'POST'],
+  ['storefront/checkout', 'POST'],
+  ['storefront/order', 'GET'],
 ]);
 
 /**
@@ -5862,6 +6151,8 @@ const AUTHZ_SKIP = new Set([
   'mobile-link/status', 'mobile-link/set-login', 'mobile-link/generate',
   'mobile-link/legacy-credentials', 'mobile-link/invite', 'mobile-link/reset',
   'mobile-link/link-by-code',
+  // المحدّث: حارسه مدير داخل المعالج، لا صلاحية مركزية.
+  'update/check', 'update/download', 'update/install',
 ]);
 // إعفاءات بفعل واحد: عندهم `users/update-login` معفاة بفعلها PUT وحده
 // (db.js:4192) و`users/setup-admin` قبل البوابة بـPOST وحده (db.js:4093) —
@@ -6059,6 +6350,7 @@ function createElosDb(deps) {
     }
 
     const ctx = deps.backend();
+    if (deps.lan && !ctx.lan) ctx.lan = typeof deps.lan === 'function' ? deps.lan() : deps.lan;
     const auth = ctx.auth;
 
     // ── البوابة: جلسة، ثم صلاحية ──────────────────────────────────
@@ -6168,7 +6460,8 @@ function createElosDb(deps) {
       // Batch19 cluster A: accessories فعل خاطئ (PUT/DELETE/PATCH) و
       // sales/purchases بمقطع زائد يسقطان لآخر db.js فيردّان 404 لا 501.
       if (route === 'accessories' || route.startsWith('sales/') || route.startsWith('purchases/')
-        || route.startsWith('mobile-link/')) {
+        || route.startsWith('mobile-link/') || route.startsWith('storefront/')
+        || route.startsWith('scanner/') || route.startsWith('wa-queue/')) {
         counter(route, method, 'implemented');
         return fail(`Route not found: ${route}`, 404);
       }

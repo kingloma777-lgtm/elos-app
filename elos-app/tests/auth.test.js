@@ -419,8 +419,13 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
     // عام بفعل يجب أن تمرّ من هذا السطر (ترخيص يسبق الدخول، اكتشاف
     // شبكة قبل الجلسة، فحص طوابع مزامنة LAN).
     assert.deepStrictEqual([...PUBLIC_METHOD].sort(), [
+      // exec-lan: اكتشاف/اقتران قبل الدخول — ping/client-info مقتضبان،
+      // وregister محمي بـPIN المضيف وحدّ معدّل الاقتران.
+      ['api/network/client-info', 'GET'],
       ['api/network/current-config', 'GET'],
       ['api/network/local-ips', 'GET'],
+      ['api/network/ping', 'GET'],
+      ['api/network/register-client', 'POST'],
       ['api/sync/check', 'POST'],
       ['license/activate', 'POST'],
       ['license/addons', 'GET'],
@@ -430,6 +435,13 @@ test('t137 — كل مسار مسجَّل يرفض بلا جلسة، والاس�
       ['license/trial-status', 'GET'],
       // Audit-B: ربط الموبايل الأول أثناء التنصيب بلا جلسة؛ الدهس/بعد الإعداد للمدير.
       ['mobile-link/set-login', 'POST'],
+      // D: واجهة متجر العميل — زائر بلا حساب، ببوابة متجر مفتوح وسقوف
+      // طلبات وidempotency؛ طلبات التاجر ليست هنا (صلاحية مبيعات).
+      ['storefront/cart', 'POST'],
+      ['storefront/catalog', 'GET'],
+      ['storefront/checkout', 'POST'],
+      ['storefront/item', 'GET'],
+      ['storefront/order', 'GET'],
     ]);
 
     // (هـ) `auth/login` عبر HTTP يصل إلى معالجه بلا جلسة، ويصير جلسة

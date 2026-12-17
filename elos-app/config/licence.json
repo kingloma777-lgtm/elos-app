@@ -2,6 +2,8 @@
   "_note": "Where the desktop app asks about licences. The base URL is configuration, not code: the same build points at a local instance during development and at the deployed host in the field.",
   "_override": "ELOS_LICENCE_URL replaces baseUrl without touching this file.",
   "baseUrl": "https://inseka.net",
+  "bootGate": "log-only",
+  "_bootGateNote": "Owner policy, isolated here: log-only (documented default) opens setup/login and only logs the licence gate; enforce lands on license.html when the gate does not allow. ELOS_LICENCE_BOOT_GATE=enforce can only escalate, never downgrade an enforce build.",
   "timeoutMs": 8000,
   "_timeoutNote": "A slow answer is the same as no answer: the app sells and retries. Keep this short — it runs before the shell opens."
 }
