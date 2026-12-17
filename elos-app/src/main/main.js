@@ -175,6 +175,43 @@ function fontsCss() {
   return faces.join('\n');
 }
 
+
+/** منع وميض التصميم القديم (FOUC): طبقات إعادة التصميم تُحقن آخر
+ *  الصفحة وتطبّق عند DOMContentLoaded، فكان المتصفح يرسم شكل البائع
+ *  لحظة قبلها. الحل عرضي فقط وقت التقديم: خلفية هوية تيمو وإخفاء
+ *  الجسم من أول بايت في <head>، وإظهاره مرة واحدة بعد اكتمال
+ *  DOMContentLoaded (كل طبقات التصميم طبّقت) وإطارَي رسم، مع مهلة
+ *  أمان تُظهر الصفحة مهما حدث حتى لا تبقى مخفية أبدًا. خطوط Tajawal
+ *  الأساسية تُحمَّل مسبقًا من نفس الأصل حتى لا يومض خط بديل. */
+const ANTI_FOUC_HEAD =
+  '<style id="temo-anti-fouc">'
+  + 'html{background:#f6f2ea}'
+  + 'html[data-theme="dark"]{background:#0a2e2a}'
+  + 'body{opacity:0!important;animation:temo-fouc-fallback 0s 1.6s forwards}'
+  + '@keyframes temo-fouc-fallback{to{opacity:1}}'
+  + 'html.temo-ready body{opacity:1!important;transition:opacity .12s ease}'
+  + '</style>'
+  + '<link rel="preload" as="font" type="font/woff2" crossorigin '
+  + 'href="app://elos/assets/fonts/tajawal-arabic-400.woff2">'
+  + '<link rel="preload" as="font" type="font/woff2" crossorigin '
+  + 'href="app://elos/assets/fonts/tajawal-arabic-700.woff2">'
+  + '<script>(function(){var done=false;'
+  + 'function reveal(){if(done)return;done=true;'
+  + 'document.documentElement.classList.add("temo-ready");}'
+  + 'document.addEventListener("DOMContentLoaded",function(){'
+  + 'requestAnimationFrame(function(){requestAnimationFrame(reveal);});});'
+  + 'setTimeout(reveal,1600);})();</script>';
+
+function injectAntiFouc(html) {
+  if (html.includes('temo-anti-fouc')) return html;
+  const head = html.match(/<head[^>]*>/i);
+  if (head) {
+    const at = head.index + head[0].length;
+    return html.slice(0, at) + ANTI_FOUC_HEAD + html.slice(at);
+  }
+  return ANTI_FOUC_HEAD + html;
+}
+
 function serveRenderer() {
   protocol.handle('app', async (request) => {
     let url;
@@ -242,7 +279,7 @@ function serveRenderer() {
             '</body>',
             '<script src="app://elos/__owned/settings-store-redesign.js"></script></body>'
           );
-          return new Response(html, {
+          return new Response(injectAntiFouc(html), {
             headers: { 'content-type': MIME['.html'], ...NO_STORE },
           });
         }
@@ -308,7 +345,7 @@ function serveRenderer() {
           + '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script>'
           + '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -320,7 +357,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -332,7 +369,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/dashboard-inventory-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -349,7 +386,7 @@ function serveRenderer() {
             + '<script src="app://elos/__owned/settings-store-redesign.js"></script>'
             + src.slice(at)
           : src;
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -363,7 +400,7 @@ function serveRenderer() {
           '<script src="app://elos/__owned/reset.js"></script>'
           + '<script src="app://elos/__owned/login-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -382,7 +419,7 @@ function serveRenderer() {
         const html = cut < 0 ? served : served.slice(0, cut)
           + '<script src="app://elos/__owned/parties-redesign.js"></script>'
           + served.slice(cut);
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -395,7 +432,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -405,7 +442,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -417,7 +454,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -435,7 +472,7 @@ function serveRenderer() {
         const html = cut < 0 ? served : served.slice(0, cut)
           + '<script src="app://elos/__owned/remaining-pages-redesign.js"></script>'
           + served.slice(cut);
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -450,7 +487,7 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
         );
-        return new Response(html, {
+        return new Response(injectAntiFouc(html), {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
@@ -465,8 +502,10 @@ function serveRenderer() {
       if (url.hostname === 'assets') headers['access-control-allow-origin'] = '*';
       // تطهير الهوية: لا بيانات شركة أم في أي نص يصل للمستخدم.
       if (/\.(html|js|css|json|svg|txt)$/i.test(rel)) {
+        const servedText = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
         return new Response(
-          fixVendorRuntime(scrubBrand(body.toString('utf8')), rel), { headers });
+          rel.endsWith('.html') ? injectAntiFouc(servedText) : servedText,
+          { headers });
       }
       return new Response(body, { headers });
     } catch (_err) {

@@ -286,3 +286,4 @@ require('./admin-redesign.test'); // إعادة تصميم دفعات 8–10: ت
 require('./settings-store-redesign.test'); // إعادة تصميم الإعدادات+السكانر+المتجر: طبقة عرض مملوكة (5)
 require('./remaining-redesign.test'); // إعادة تصميم المتبقي + الشِل المشترك (5)
 require('./remaining-pages-redesign.test'); // إعادة تصميم صفحات الفجوة الـ12 (6)
+require('./anti-fouc.test'); // منع وميض التصميم القديم FOUC (4)
