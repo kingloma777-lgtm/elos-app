@@ -221,7 +221,7 @@ function serveRenderer() {
       const ownedSubdir = {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
         'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
-        'login-redesign.js': 'login',
+        'login-redesign.js': 'login', 'pos-redesign.js': 'pos',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -261,10 +261,25 @@ function serveRenderer() {
       // حقن شارة/تنقّل المتجر في الشل وقت التقديم فقط — ملف البائع
       // على القرص لا يُلمس (نفس نمط allowLocalScheme).
       if (rel === '/app.html') {
+        // pos-redesign في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
+        // نقطة البيع نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/ui-guard.js"></script>'
-          + '<script src="app://elos/__owned/badge.js"></script></body>'
+          + '<script src="app://elos/__owned/badge.js"></script>'
+          + '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم نقطة البيع: حقن طبقة عرض مملوكة في pos.html وحدها
+      // وقت التقديم (نفس نمط login-redesign) مع بقاء تطهير الهوية
+      // وإصلاحات التشغيل كما هي — ملف البائع على القرص لا يُلمس.
+      if (rel === '/pos.html') {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },

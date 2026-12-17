@@ -278,3 +278,4 @@ require('./exec-store-devices.test'); // D+E+G: متجر محلي/طابعة-م�
 require('./lan-exec.test'); // exec-lan: مضيف+عميلان/اقتران/منع تكرار/جسر IPC (7)
 require('./dynamic-authz.test'); // exec-lan: مصفوفة 136 مسارًا ديناميكيًّا × أدوار (4)
 require('./login-redesign.test'); // إعادة تصميم الدخول: طبقة عرض مملوكة (4)
+require('./pos-redesign.test'); // إعادة تصميم نقطة البيع: طبقة عرض مملوكة (4)
