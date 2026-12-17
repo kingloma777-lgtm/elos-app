@@ -221,6 +221,7 @@ function serveRenderer() {
       const ownedSubdir = {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
         'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
+        'login-redesign.js': 'login',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
@@ -269,12 +270,15 @@ function serveRenderer() {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
-      // استعادة بريدية: حقن واجهتنا في شاشة الدخول وقت التقديم فقط —
-      // يستبدل دوال البائع بنفس الأسماء، والتنفيذ IPC إلى main.
+      // استعادة بريدية + إعادة تصميم عرضية: حقن واجهتينا في شاشة
+      // الدخول وحدها وقت التقديم فقط — reset يستبدل دوال البائع بنفس
+      // الأسماء والتنفيذ IPC إلى main، وlogin-redesign يعيد ترتيب
+      // العرض ويلبس نفس العناصر هوية تيمو بلا أي مساس بالمنطق.
       if (rel === '/login.html') {
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
-          '<script src="app://elos/__owned/reset.js"></script></body>'
+          '<script src="app://elos/__owned/reset.js"></script>'
+          + '<script src="app://elos/__owned/login-redesign.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },

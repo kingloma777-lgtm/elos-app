@@ -277,3 +277,4 @@ require('./exec-workflows-backup.test'); // Exec: backup restore staged/rollback
 require('./exec-store-devices.test'); // D+E+G: متجر محلي/طابعة-ماسح/واتساب (20)
 require('./lan-exec.test'); // exec-lan: مضيف+عميلان/اقتران/منع تكرار/جسر IPC (7)
 require('./dynamic-authz.test'); // exec-lan: مصفوفة 136 مسارًا ديناميكيًّا × أدوار (4)
+require('./login-redesign.test'); // إعادة تصميم الدخول: طبقة عرض مملوكة (4)
