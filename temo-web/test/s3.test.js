@@ -49,9 +49,11 @@ test('S3.1 a scripted operator session: create, issue, pay, extend, suspend — 
         branch_name: 'الفرع الرئيسي',
       },
     });
-    assert.equal(created.status, 302);
-    const accountId = Number(/\/op\/accounts\/(\d+)/.exec(created.location)[1]);
-    const issuedKey = decodeURIComponent(/issued=([^&]+)/.exec(created.location)[1]);
+    // Creation renders the account page with the issued key card (200),
+    // it no longer redirects with the key in the URL.
+    assert.equal(created.status, 200);
+    const accountId = Number(/حساب #(\d+)/.exec(created.text)[1]);
+    const issuedKey = /(TMO(?:-[0-9A-Z]{4}){5})/.exec(created.text)[1];
     assert.match(issuedKey, /^TMO(-[0-9A-Z]{4}){5}$/);
 
     // 3. Add a second branch and issue it a licence.
@@ -68,12 +70,14 @@ test('S3.1 a scripted operator session: create, issue, pay, extend, suspend — 
       method: 'POST',
       form: { _csrf: csrf, plan: 'annual' },
     });
-    assert.equal(issue.status, 302);
+    // Issuing renders the account page with the new key card, like creation.
+    assert.equal(issue.status, 200);
+    assert.match(issue.text, /TMO(?:-[0-9A-Z]{4}){5}/);
 
     // 4. Record a manual payment with its reference.
     const pay = await c.req(`/op/accounts/${accountId}/payments`, {
       method: 'POST',
-      form: { _csrf: csrf, amount_egp: '4800', method: 'instapay', reference: 'IP-9931', state: 'confirmed' },
+      form: { _csrf: csrf, amount_egp: '4800', method: 'instapay', reference: 'IP-9931', state: 'confirmed', plan: 'annual', branch_id: String(branches[0].id) },
     });
     assert.equal(pay.status, 302);
 

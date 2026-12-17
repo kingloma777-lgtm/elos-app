@@ -51,18 +51,19 @@ const req = (route, method = 'GET', body = null) => ({
 
 test('P0.1 قراءة من مسار غير مسجَّل تفشل 501 ولا تعيد مصفوفة فارغة', async () => {
   const { handle } = makeHandler();
-  const res = await handle(req('api/network/connected-clients'));
+  // exec-lan: connected-clients صارت منفّذة؛ غير المسجَّل حقًّا يبقى 501.
+  const res = await handle(req('api/network/no-such-route'));
   assert.strictEqual(res.status, 501, 'لا 200 ولا 503 — مسار غير موجود');
 
   const body = await res.json();
   assert.strictEqual(body.code, 'NOT_IMPLEMENTED');
-  assert.strictEqual(body.route, 'api/network/connected-clients', 'الردّ يسمّي المسار');
+  assert.strictEqual(body.route, 'api/network/no-such-route', 'الردّ يسمّي المسار');
   assert.ok(!Array.isArray(body), 'لم يعد مصفوفة فارغة تُقرأ «لا أجهزة»');
 });
 
 test('P0.2 كتابة على مسار غير مسجَّل تفشل 501 ولا تعيد ok:true', async () => {
   const { handle } = makeHandler();
-  const res = await handle(req('api/network/block-client', 'POST', { machineId: 'x' }));
+  const res = await handle(req('api/network/no-such-action', 'POST', { machineId: 'x' }));
   assert.strictEqual(res.status, 501);
 
   const body = await res.json();
@@ -76,8 +77,8 @@ test('P0.3 العدّاد يميّز المنفَّذ من غيره', async () =
   await handle(req('health'));
   assert.deepStrictEqual(hits.at(-1), { route: 'health', method: 'GET', kind: 'implemented' });
 
-  await handle(req('api/network/pairing-pin'));
-  assert.deepStrictEqual(hits.at(-1), { route: 'api/network/pairing-pin', method: 'GET', kind: 'stub' });
+  await handle(req('api/network/no-such-route'));
+  assert.deepStrictEqual(hits.at(-1), { route: 'api/network/no-such-route', method: 'GET', kind: 'stub' });
 });
 
 test('P0.4 المسار المسجَّل ما زال يعمل كما كان', async () => {

@@ -183,8 +183,9 @@ class LocalBackend {
    * @param {object} opts
    * @param {import('../db').AppDatabase} opts.db قاعدة مفتوحة — مطلوبة، لا تُخترع
    */
-  constructor({ db } = {}) {
+  constructor({ db, lan } = {}) {
     this.db = db || null;
+    this.lan = lan || null;
     this._locks = new LockRegistry();
     this.version = appVersion();
 
@@ -194,6 +195,11 @@ class LocalBackend {
       localIps: () => self.networkLocalIps(),
       currentConfig: () => self.networkCurrentConfig(),
       ping: () => self.networkPing(),
+      clientInfo: () => self.networkOp('clientInfoLocal'),
+      connectedClients: () => self.networkOp('connectedClients'),
+      pairingPin: () => self.networkOp('pairingPin'),
+      discover: () => self.networkOp('discover'),
+      testConnection: (input) => self.networkOp('testConnection', input),
     };
     this.whatsapp = {
       status: () => self.whatsappStatus(),
@@ -238,6 +244,17 @@ class LocalBackend {
       version: this.version,
       timestamp: new Date().toISOString(),
     };
+  }
+
+  /**
+   * عملية شبكة عبر خدمة LAN المحقونة (src/net/service.js).
+   * بلا حقن: ردّ صادق «غير مهيّأة» — لا نجاح ولا قائمة فارغة موهِمة.
+   */
+  networkOp(method, input) {
+    if (!this.lan || typeof this.lan[method] !== 'function') {
+      return { success: false, error: 'خدمة الشبكة المحلية غير مهيّأة على هذا الجهاز', code: 'LAN_NOT_CONFIGURED' };
+    }
+    return this.lan[method](input);
   }
 
   // ── الأقفال ────────────────────────────────────────────────────
@@ -316,6 +333,21 @@ class LocalBackend {
       case 'network.localIps': return this.networkLocalIps();
       case 'network.currentConfig': return this.networkCurrentConfig();
       case 'network.ping': return this.networkPing();
+      case 'network.clientInfo': return this.networkOp('clientInfoLocal');
+      case 'network.connectedClients': return this.networkOp('connectedClients');
+      case 'network.registerClient': return this.networkOp('registerClient', input);
+      case 'network.removeClient': return this.lan
+        ? this.lan.clientAction('remove', input) : this.networkOp('connectedClients');
+      case 'network.renameClient': return this.lan
+        ? this.lan.clientAction('rename', input) : this.networkOp('connectedClients');
+      case 'network.blockClient': return this.lan
+        ? this.lan.clientAction('block', input) : this.networkOp('connectedClients');
+      case 'network.clientHeartbeat': return { success: true, timestamp: new Date().toISOString() };
+      case 'network.pairingPin': return this.networkOp('pairingPin');
+      case 'network.pairingPinRegenerate': return this.lan
+        ? this.lan.pairingPin({ regenerate: true }) : this.networkOp('pairingPin');
+      case 'network.discover': return this.networkOp('discover');
+      case 'network.testConnection': return this.networkOp('testConnection', input);
       case 'locks.acquire': return this.locksAcquire(input);
       case 'locks.release': return this.locksRelease(input);
       case 'locks.check': return this.locksCheck(input);

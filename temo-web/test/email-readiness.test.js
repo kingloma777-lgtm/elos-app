@@ -83,6 +83,13 @@ function runUpdate(s, params) {
   } else if (s.includes("status = 'handled'")) {
     const r = byId(params[2]);
     if (r) { r.status = 'handled'; r.code_hash = null; r.claim_token = null; r.handled_by = params[0]; r.handled_at = params[1]; affected = 1; }
+  } else if (s.includes('pending_email = ?') && s.includes("status = 'superseded'")) {
+    for (const r of rows) {
+      if (r.pending_email !== params[0] || r.id === params[1]) continue;
+      if (['pending', 'sending', 'sent', 'send_failed'].includes(r.status)) {
+        r.status = 'superseded'; r.code_hash = null; r.claim_token = null; affected += 1;
+      }
+    }
   } else if (s.includes('account_id = ?') && (s.includes("status = 'superseded'") || s.includes("status = 'cancelled'"))) {
     const target = s.includes('cancelled') ? 'cancelled' : 'superseded';
     for (const r of rows) {
@@ -170,7 +177,7 @@ function runQuery(sql, params = []) {
     return store.requests
       .filter((r) => r.account_id === params[0]
         && ['pending', 'sending', 'sent', 'send_failed'].includes(r.status))
-      .map((r) => ({ id: r.id, status: r.status, sending_started_at: r.sending_started_at }));
+      .map((r) => ({ id: r.id, status: r.status, sending_started_at: r.sending_started_at, sent_at: r.sent_at || null }));
   }
   if (s.includes('FROM password_reset_requests') && s.includes("status = 'sent'")) {
     return store.requests
@@ -629,7 +636,10 @@ test('review regressions: concurrent owner/reset requests mail once; licence ado
     ownerEmail.requestVerification({ accountId: 4, email: 'mona@example.com', operatorId: 9 }),
     ownerEmail.requestVerification({ accountId: 4, email: 'mona2@example.com', operatorId: 9 }),
   ]);
-  assert.deepEqual([a.outcome, b.outcome].sort(), ['rate_limited', 'sent']);
+  // Either honest block depending on whether the first send had
+  // finished when the second acquired the lock — never a second mail.
+  assert.ok(['already_sending', 'rate_limited'].includes([a.outcome, b.outcome].find((o) => o !== 'sent')));
+  assert.equal([a.outcome, b.outcome].filter((o) => o === 'sent').length, 1);
   assert.equal(store.verifications.filter((r) => r.status === 'sent').length, 1);
   assert.equal(mailer.sinkMessages().length, 1);
 
@@ -654,4 +664,134 @@ test('review regressions: concurrent owner/reset requests mail once; licence ado
   const payload = JSON.parse(Buffer.from(ok.envelope.payload, 'base64url').toString('utf8'));
   assert.equal(payload.licence_id, 101);
   assert.equal(payload.account_id, 1);
+});
+
+// --- environment fail-closed (sink / allowlist / insecure) --------------------
+test('mailer environment: sink only in development/test, whatever NODE_ENV says', async () => {
+  const sink = {
+    mode: 'sink', host: '', port: 587, user: '', pass: '',
+    from: 'no-reply@temo.example', fromName: 'Temo', replyTo: '',
+    secure: false, allowInsecure: false, tlsServername: '', recipientAllowlist: [],
+  };
+  for (const environment of ['production', 'staging', '', 'prod', 'live']) {
+    const v = mailer.validateConfig({ ...sink, environment });
+    assert.equal(v.configured, false, 'sink refused for NODE_ENV=' + JSON.stringify(environment));
+    assert.ok(v.issues.includes('sink_in_production'));
+    await assert.rejects(
+      () => mailer.sendMail(
+        { to: 'owner@example.com', subject: 'x', text: 'y' },
+        { ...sink, environment }
+      ),
+      (err) => err.code === 'EMAIL_NOT_CONFIGURED',
+      'sendMail refuses the sink for NODE_ENV=' + JSON.stringify(environment)
+    );
+  }
+  for (const environment of ['development', 'test']) {
+    assert.equal(mailer.validateConfig({ ...sink, environment }).configured, true);
+  }
+  // Legacy hand-built objects without environment keep the boolean reading.
+  assert.equal(mailer.validateConfig({ ...sink, production: false }).configured, true);
+  assert.equal(mailer.validateConfig({ ...sink, production: true }).configured, false);
+});
+
+test('mailer environment: unset NODE_ENV gets production-grade live rules + allowlist', async () => {
+  const live = {
+    mode: 'live', host: 'smtp.provider.example', port: 587,
+    user: 'u', pass: 'p', from: 'no-reply@inseka.net', fromName: 'Temo',
+    replyTo: '', secure: false, allowInsecure: false, tlsServername: '',
+    recipientAllowlist: ['allowed@example.com'],
+  };
+  // Unset: allowInsecure and reserved From are production-rejected, and
+  // recipients stay allowlist-bound (only explicit production mails free).
+  assert.ok(mailer.validateConfig({ ...live, environment: '', allowInsecure: true })
+    .issues.includes('allow_insecure_production'));
+  assert.ok(mailer.validateConfig({ ...live, environment: '', from: 'no-reply@example.com' })
+    .issues.includes('from_domain_reserved'));
+  assert.ok(mailer.validateConfig({ ...live, environment: '', user: '', pass: '' })
+    .issues.includes('auth_required'));
+  assert.ok(mailer.validateConfig({ ...live, environment: '', recipientAllowlist: [] })
+    .issues.includes('recipient_allowlist_empty'));
+  await assert.rejects(
+    () => mailer.sendMail(
+      { to: 'owner@example.com', subject: 'x', text: 'y' },
+      { ...live, environment: '' }
+    ),
+    (err) => err.code === 'EMAIL_RECIPIENT_NOT_ALLOWED'
+  );
+  // Staging: same allowlist binding; malformed entries are named.
+  await assert.rejects(
+    () => mailer.sendMail(
+      { to: 'owner@example.com', subject: 'x', text: 'y' },
+      { ...live, environment: 'staging' }
+    ),
+    (err) => err.code === 'EMAIL_RECIPIENT_NOT_ALLOWED'
+  );
+  assert.ok(mailer.validateConfig({
+    ...live, environment: 'staging', recipientAllowlist: ['not-an-address'],
+  }).issues.includes('recipient_allowlist_invalid'));
+  assert.equal(mailer.validateConfig({
+    ...live, environment: 'staging', recipientAllowlist: ['@example.com', 'a@b.co'],
+  }).configured, true);
+  assert.ok(mailer.validateConfig({ ...live, environment: 'staging', timeoutMs: 5 })
+    .issues.includes('timeout_invalid'));
+});
+
+// --- AUTH PLAIN-only server -----------------------------------------------------
+test('verifyConnection: AUTH PLAIN when LOGIN is not offered', async () => {
+  const commands = [];
+  const server = net.createServer((socket) => {
+    let buffer = '';
+    socket.write('220 fake.local ESMTP\r\n');
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString('utf8');
+      let idx;
+      while ((idx = buffer.indexOf('\r\n')) >= 0) {
+        const line = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        commands.push(line.split(' ')[0].toUpperCase());
+        if (line.startsWith('EHLO')) socket.write('250-fake.local\r\n250 AUTH PLAIN\r\n');
+        else if (line.startsWith('AUTH PLAIN ')) {
+          const decoded = Buffer.from(line.slice('AUTH PLAIN '.length), 'base64').toString('utf8');
+          socket.write(decoded === '\0reset@temo.example\0smtp-test-pass' ? '235 ok\r\n' : '535 no\r\n');
+        } else if (line.startsWith('QUIT')) { socket.write('221 bye\r\n'); socket.end(); }
+        else socket.write('250 ok\r\n');
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const result = await mailer.verifyConnection({
+      mode: 'live', production: false, environment: 'test', host: '127.0.0.1',
+      port: server.address().port, user: 'reset@temo.example', pass: 'smtp-test-pass',
+      from: 'no-reply@temo.example', fromName: 'Temo', replyTo: '',
+      secure: false, allowInsecure: false, tlsServername: '',
+      recipientAllowlist: ['@example.com'], timeoutMs: 5000,
+    });
+    assert.equal(result.authenticated, true);
+    assert.ok(commands.includes('AUTH'));
+    assert.ok(!commands.includes('MAIL') && !commands.includes('DATA'), 'no mail sent');
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('reset: deferred send answers before SMTP completes (anti-enumeration timing)', async () => {
+  seed();
+  let release;
+  const blocking = {
+    isConfigured: () => true,
+    sendMail: () => new Promise((resolve) => { release = () => resolve({ sent: true }); }),
+  };
+  const started = Date.now();
+  const queued = await passwordReset.requestReset(
+    { email: 'owner@example.com' },
+    { mailer: blocking, deferSend: true }
+  );
+  assert.equal(queued.outcome, 'queued');
+  assert.ok(Date.now() - started < 1000, 'known email does not wait on SMTP');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(store.requests[0].status, 'sending', 'send continues in-process');
+  release();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(store.requests[0].status, 'sent');
 });

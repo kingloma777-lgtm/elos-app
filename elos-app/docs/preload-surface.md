@@ -16,8 +16,8 @@ node tools/scan-surface.js
 
 | البند | العدد |
 |---|---|
-| دوال مختلفة (global.method) | **28** |
-| نداءات كلية | **65** |
+| دوال مختلفة (global.method) | **35** |
+| نداءات كلية | **73** |
 | ملفات تنادي | **17** |
 | أسطح كائنات مُعرَّضة | 5 من 8 (`authBridge`, `printBridge`, `elosHeld`, `storeBridge`, `resetBridge` — الأخيران لواجهتنا المملوكة (S5 واستعادة بريدية)) |
 
@@ -45,6 +45,13 @@ node tools/scan-surface.js
 | authBridge | saveClientConfig | `{ mode, serverIP, serverPort, serverName, connectedAt }` | `Promise<object>` | src/renderer/js/license-screen.js:1376 | 1 |
 | authBridge | showBackupSaveDialog | — | `Promise<{canceled, filePath}>` | src/renderer/settings.js:1309 | 1 |
 | authBridge | showRestoreBackupDialog | — | `Promise<{canceled, …}>` | src/renderer/settings.js:1365 | 1 |
+| authBridge | getNetworkState | — | `Promise<{success, state:{mode,port,serverIP,serverPort}}>` | src/renderer/settings.js:2702 | 2 |
+| authBridge | setNetworkRole | `role: string` | `Promise<{success, state}>` | src/renderer/network-setup.html:1140 | 1 |
+| authBridge | clearClientConfig | — | `Promise<{success, state}>` | src/renderer/network-setup.html:1139 | 1 |
+| authBridge | getClientConfig | — | `Promise<{success, config}>` | src/renderer/app.html:2370 | 1 |
+| authBridge | getFirewallStatus | — | `Promise<{supported, exists, port}>` | src/renderer/settings.js:3000 | 1 |
+| authBridge | openFirewallPort | — | `Promise<{success, error?}>` | src/renderer/settings.js:3021 | 1 |
+| authBridge | clearAppCache | — | `Promise<{ok, freed}>` | src/renderer/settings.js:1706 | 1 |
 | printBridge | printSilent | `{ htmlContent, deviceName?, pageSize?: {width,height}, autoCut?, paperWidth? }` | void (`send('print:silent', options)`) | src/renderer/barcode-service.js:1504 | 9 |
 | printBridge | getPrinters | — | `Promise<Array<{name, …}>>` | src/renderer/pos.js:9877 | 4 |
 | printBridge | openCashDrawer | `{ deviceName?, command?, custom? }` | `Promise<object>` | src/renderer/settings.js:495 | 1 |

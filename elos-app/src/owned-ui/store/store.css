@@ -16,3 +16,12 @@ form{display:grid;gap:12px;max-width:640px}label{display:grid;gap:6px;font-weigh
 .x{position:absolute;inset-inline-end:10px;top:10px;border:0;background:none;font-size:22px}
 .toast{position:fixed;bottom:20px;inset-inline-start:20px;background:#0a1215;color:#f6f2ea;padding:12px 18px;border-radius:12px;z-index:9}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px}
+
+.sf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:14px}
+.sf-card{background:#fff;border:1px solid #e4dcc9;border-radius:14px;padding:14px;display:grid;gap:6px}
+.sf-card h4{margin:0;font-size:16px}.sf-out{opacity:.55}
+.sf-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.sf-line{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #e4dcc9}
+.sf-qty{display:inline-flex;gap:6px;align-items:center}.sf-qty button{padding:2px 10px}
+@media (max-width:720px){body{padding:12px}.sf-cols{grid-template-columns:1fr}
+.sf-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.tabs{overflow-x:auto}}

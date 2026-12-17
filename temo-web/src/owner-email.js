@@ -49,9 +49,11 @@ function hashEquals(a, b) {
 }
 
 async function issueAndSend(row, { mail = mailer, now = new Date() } = {}) {
-  const code = generateCode();
-  const expires = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
-  const claimToken = await sendClaim.claimSend({
+  const code = row.preclaimed ? row.preclaimed.code : generateCode();
+  const expires = row.preclaimed
+    ? row.preclaimed.expires
+    : new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
+  const claimToken = row.preclaimed ? row.preclaimed.claimToken : await sendClaim.claimSend({
     table: 'owner_email_verifications',
     id: row.id,
     codeHash: verificationCodeHash(row.account_id, row.pending_email, code),
@@ -97,74 +99,106 @@ async function requestVerification(
   // before the tx let two concurrent operator submits both pass, insert
   // two live pending rows and mail two codes (rate cap bypassed, either
   // code verifiable). Serialised here, the second submit sees the first
-  // row and hits the cooldown / already-sending outcome instead.
-  const row = await db.tx(async (conn) => {
-    const [accounts] = await conn.query(
-      'SELECT id, shop_name, owner_email, owner_email_verified_at, status FROM accounts WHERE id = ? FOR UPDATE',
-      [accountId]
-    );
-    const account = accounts[0];
-    if (!account) return { outcome: 'not_found' };
-    if (account.owner_email === email && account.owner_email_verified_at) {
-      return { outcome: 'already_verified' };
+  // row and hits the cooldown / already-sending outcome instead. The one
+  // race the account lock cannot see — the same address initiated for a
+  // DIFFERENT account concurrently — is closed by the database itself
+  // (uq_owner_email_live_pending on the generated live_pending_email):
+  // the losing insert raises ER_DUP_ENTRY and is reported as email_taken,
+  // never as a 500 and never as a second mailed code. InnoDB may instead
+  // pick a deadlock victim (ER_LOCK_DEADLOCK) between the two inserts'
+  // gap locks; the transaction is idempotent to retry, and on retry the
+  // winner's live row is visible, so the loser lands on email_taken.
+  let row;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      row = await db.tx(async (conn) => {
+        const [accounts] = await conn.query(
+          'SELECT id, shop_name, owner_email, owner_email_verified_at, status FROM accounts WHERE id = ? FOR UPDATE',
+          [accountId]
+        );
+        const account = accounts[0];
+        if (!account) return { outcome: 'not_found' };
+        if (account.owner_email === email && account.owner_email_verified_at) {
+          return { outcome: 'already_verified' };
+        }
+        const [others] = await conn.query(
+          'SELECT id FROM accounts WHERE owner_email = ? AND id <> ?',
+          [email, accountId]
+        );
+        if (others.length) return { outcome: 'email_taken' };
+        const [otherPending] = await conn.query(
+          `SELECT id FROM owner_email_verifications
+            WHERE pending_email = ? AND account_id <> ?
+              AND status IN ('pending','sending','sent','send_failed')`,
+          [email, accountId]
+        );
+        if (otherPending.length) return { outcome: 'email_taken' };
+        const [recent] = await conn.query(
+          `SELECT id, status, sending_started_at, created_at FROM owner_email_verifications
+            WHERE account_id = ? AND created_at > ? ORDER BY id DESC`,
+          [accountId, new Date(now.getTime() - 3600 * 1000)]
+        );
+        const freshSending = recent.find((r) => r.status === 'sending'
+          && r.sending_started_at
+          && new Date(r.sending_started_at).getTime() > now.getTime() - sendClaim.STALE_SENDING_MS);
+        if (freshSending) return { outcome: 'already_sending' };
+        if (recent.length >= MAX_REQUESTS_PER_HOUR) return { outcome: 'rate_limited' };
+        if (recent.length
+          && new Date(recent[0].created_at).getTime() > now.getTime() - REQUEST_COOLDOWN_MS) {
+          return { outcome: 'rate_limited' };
+        }
+        // No fresh send exists (checked above under the lock), so a 'sending'
+        // row here is a stale crashed claim and is superseded with the rest —
+        // leaving it live would let its possibly-delivered code verify later.
+        await conn.query(
+          `UPDATE owner_email_verifications
+              SET status = 'superseded', code_hash = NULL, claim_token = NULL
+            WHERE account_id = ? AND status IN ('pending','sending','sent','send_failed')`,
+          [accountId]
+        );
+        const [ins] = await conn.query(
+          `INSERT INTO owner_email_verifications
+             (account_id, pending_email, status, attempts, requested_by, ip, created_at)
+           VALUES (?, ?, 'pending', 0, ?, ?, ?)`,
+          [accountId, email, operatorId, ip || null, now]
+        );
+        await audit.record(conn, {
+          actor_type: 'operator',
+          actor_id: operatorId,
+          account_id: accountId,
+          action: 'account.owner_email_verification_requested',
+          detail: {
+            verification_id: ins.insertId,
+            old_email_hash: account.owner_email ? emailHash(account.owner_email) : null,
+            new_email_hash: emailHash(email),
+            ip: ip || null,
+          },
+        });
+        // Claim inside the tx (as password-reset): a concurrent submit
+        // serialised on the account lock sees fresh 'sending', never a
+        // bare 'pending' it could supersede into a second mail.
+        const code = generateCode();
+        const expires = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
+        const claimToken = await sendClaim.claimSendOn(conn, {
+          table: 'owner_email_verifications',
+          id: ins.insertId,
+          codeHash: verificationCodeHash(accountId, email, code),
+          expiresAt: expires,
+          now,
+        });
+        return {
+          id: ins.insertId, account_id: accountId, pending_email: email, shop_name: account.shop_name,
+          preclaimed: claimToken ? { code, expires, claimToken } : null,
+        };
+      });
+      break;
+    } catch (err) {
+      if (err && err.code === 'ER_DUP_ENTRY') return { outcome: 'email_taken' };
+      if (err && (err.code === 'ER_LOCK_DEADLOCK' || err.code === 'ER_LOCK_WAIT_TIMEOUT')
+        && attempt < 2) continue;
+      throw err;
     }
-    const [others] = await conn.query(
-      'SELECT id FROM accounts WHERE owner_email = ? AND id <> ?',
-      [email, accountId]
-    );
-    if (others.length) return { outcome: 'email_taken' };
-    const [otherPending] = await conn.query(
-      `SELECT id FROM owner_email_verifications
-        WHERE pending_email = ? AND account_id <> ?
-          AND status IN ('pending','sending','sent','send_failed')`,
-      [email, accountId]
-    );
-    if (otherPending.length) return { outcome: 'email_taken' };
-    const [recent] = await conn.query(
-      `SELECT id, status, sending_started_at, created_at FROM owner_email_verifications
-        WHERE account_id = ? AND created_at > ? ORDER BY id DESC`,
-      [accountId, new Date(now.getTime() - 3600 * 1000)]
-    );
-    const freshSending = recent.find((r) => r.status === 'sending'
-      && r.sending_started_at
-      && new Date(r.sending_started_at).getTime() > now.getTime() - sendClaim.STALE_SENDING_MS);
-    if (freshSending) return { outcome: 'already_sending' };
-    if (recent.length >= MAX_REQUESTS_PER_HOUR) return { outcome: 'rate_limited' };
-    if (recent.length
-      && new Date(recent[0].created_at).getTime() > now.getTime() - REQUEST_COOLDOWN_MS) {
-      return { outcome: 'rate_limited' };
-    }
-    // No fresh send exists (checked above under the lock), so a 'sending'
-    // row here is a stale crashed claim and is superseded with the rest —
-    // leaving it live would let its possibly-delivered code verify later.
-    await conn.query(
-      `UPDATE owner_email_verifications
-          SET status = 'superseded', code_hash = NULL, claim_token = NULL
-        WHERE account_id = ? AND status IN ('pending','sending','sent','send_failed')`,
-      [accountId]
-    );
-    const [ins] = await conn.query(
-      `INSERT INTO owner_email_verifications
-         (account_id, pending_email, status, attempts, requested_by, ip, created_at)
-       VALUES (?, ?, 'pending', 0, ?, ?, ?)`,
-      [accountId, email, operatorId, ip || null, now]
-    );
-    await audit.record(conn, {
-      actor_type: 'operator',
-      actor_id: operatorId,
-      account_id: accountId,
-      action: 'account.owner_email_verification_requested',
-      detail: {
-        verification_id: ins.insertId,
-        old_email_hash: account.owner_email ? emailHash(account.owner_email) : null,
-        new_email_hash: emailHash(email),
-        ip: ip || null,
-      },
-    });
-    return {
-      id: ins.insertId, account_id: accountId, pending_email: email, shop_name: account.shop_name,
-    };
-  });
+  }
   if (row.outcome) return row;
 
   const sent = await issueAndSend(row, { mail, now });
@@ -267,6 +301,16 @@ async function verifyVerification({ email: rawEmail, code: rawCode, operatorId, 
         WHERE account_id = ? AND id <> ?
           AND status IN ('pending','sending','sent','send_failed')`,
       [row.account_id, row.id]
+    );
+    // Defence in depth: the live-pending UNIQUE makes a competing live
+    // row for this address impossible, but burn any that somehow exists
+    // (pre-index data) so its code can never activate later.
+    await conn.query(
+      `UPDATE owner_email_verifications
+          SET status = 'superseded', code_hash = NULL, claim_token = NULL
+        WHERE pending_email = ? AND id <> ?
+          AND status IN ('pending','sending','sent','send_failed')`,
+      [email, row.id]
     );
     // Codes mailed to the old address (or issued under the old binding)
     // must not survive the flip.
@@ -413,6 +457,42 @@ async function recoverStaleSending(now = new Date()) {
   return sendClaim.recoverStaleSending('owner_email_verifications', now);
 }
 
+// Same bounded crash recovery as password-reset.retryPending: a fresh
+// 'pending' verification whose send never claimed (crash, or mail was
+// unconfigured at initiation and is configured now) is re-issued by the
+// cron within a short window, through the claim CAS, and never to an
+// address another account has since verified.
+const RETRY_PENDING_WINDOW_MS = 35 * 60 * 1000;
+async function retryPending(deps = {}) {
+  const mail = deps.mailer || mailer;
+  const now = deps.now || new Date();
+  const limit = Math.min(Math.max(Number(deps.limit) || 10, 1), 50);
+  if (!mail.isConfigured()) return 0;
+  const rows = await db.all(
+    `SELECT v.id, v.account_id, v.pending_email, a.shop_name
+       FROM owner_email_verifications v JOIN accounts a ON a.id = v.account_id
+      WHERE v.status = 'pending' AND v.created_at > ?
+        AND NOT EXISTS (
+          SELECT 1 FROM accounts other
+           WHERE other.owner_email = v.pending_email AND other.id <> v.account_id
+        )
+      ORDER BY v.id ASC LIMIT ?`,
+    [new Date(now.getTime() - RETRY_PENDING_WINDOW_MS), limit]
+  );
+  let sent = 0;
+  for (const row of rows) {
+    const result = await issueAndSend(row, { mail, now });
+    if (result.outcome === 'sent') sent += 1;
+    await audit.log({
+      actor_type: 'system',
+      account_id: row.account_id,
+      action: 'account.owner_email_verification_' + result.outcome,
+      detail: { verification_id: row.id, via: 'cron_retry_pending' },
+    });
+  }
+  return sent;
+}
+
 module.exports = {
   CODE_TTL_SECONDS,
   MAX_ATTEMPTS,
@@ -425,4 +505,5 @@ module.exports = {
   cancelPending,
   pendingForAccount,
   recoverStaleSending,
+  retryPending,
 };

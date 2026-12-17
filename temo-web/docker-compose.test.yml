@@ -1,0 +1,25 @@
+# Disposable MariaDB for the test suite only — never production data.
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   DB_PORT=3307 npm test
+#   docker compose -f docker-compose.test.yml down -v
+# The suite refuses any database whose name does not end in _test
+# (test/helpers.js) and forces DB_HOST=127.0.0.1, so it cannot reach a
+# production host even if the shell environment says otherwise.
+services:
+  temo-test-db:
+    image: mariadb:11.4
+    container_name: temo-test-db
+    environment:
+      # Local, disposable, loopback-only test instance. The suite connects
+      # as root with no password (TEST_DB_USER / TEST_DB_PASSWORD override).
+      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: temo_test
+    ports:
+      - "127.0.0.1:3307:3306"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

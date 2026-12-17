@@ -438,13 +438,17 @@ Body: `{ "email": "...", "code": "123456", "licence_key": "...", "device_fingerp
   per-email 15/hour.
 
 Mail modes (`MAIL_MODE=off|sink|live`): `off` sends nothing and answers 503;
-`sink` captures in-process for tests/staging and is refused in production;
+`sink` captures in-process for development/test only and is refused in
+staging, production, and whenever `NODE_ENV` is unset or unrecognised
+(fail-closed: a host that forgot `NODE_ENV` can never fake a "sent");
 `live` is real SMTP (`SMTP_HOST/PORT/USER/PASS/FROM`, `SMTP_FROM_NAME`,
 `SMTP_REPLY_TO`, optional `SMTP_SECURE`, `SMTP_TLS_SERVERNAME`,
-`SMTP_TIMEOUT_MS` overall deadline). TLS certificate verification is
-mandatory with no off switch; `SMTP_ALLOW_INSECURE` is rejected in production
-for non-loopback hosts. Outside production, live mail may only go to
-`MAIL_RECIPIENT_ALLOWLIST`. Secrets live in env only. `npm run mail:check`
+`SMTP_TIMEOUT_MS` overall deadline, AUTH LOGIN or PLAIN as offered). TLS
+certificate verification is mandatory with no off switch;
+`SMTP_ALLOW_INSECURE` is rejected for non-loopback hosts outside explicit
+development/test/staging. Unless `NODE_ENV` is exactly `production`, live
+mail may only go to `MAIL_RECIPIENT_ALLOWLIST`. Secrets live in env only.
+`npm run mail:check`
 prints status/issue codes without secrets; `--verify` additionally runs a
 no-send connect/EHLO/STARTTLS/AUTH/QUIT check (also a button in
 `/op/password-resets`, operator-owner only).

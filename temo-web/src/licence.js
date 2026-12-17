@@ -614,6 +614,41 @@ async function latestRelease(currentVersion) {
   };
 }
 
+// Signed update manifest for the desktop updater. Only a release carrying
+// sha512 + size on the requested channel is signable; anything less returns
+// null (404) rather than a manifest the client must reject. The payload is
+// signed by the route with the same Ed25519 key as licence answers.
+async function updateManifest(channel, currentVersion) {
+  const wanted = /^[a-z0-9-]{1,32}$/.test(String(channel || '')) ? String(channel) : 'stable';
+  const row = await db.one(
+    `SELECT version, released_at, min_supported, forced, url, sha512, size,
+            channel, file_name, notes
+       FROM releases
+      WHERE channel = ? AND sha512 IS NOT NULL AND size IS NOT NULL
+      ORDER BY released_at DESC, id DESC LIMIT 1`,
+    [wanted]
+  );
+  if (!row) return null;
+  if (!/^[0-9a-f]{128}$/i.test(String(row.sha512))) return null;
+  const size = Number(row.size);
+  if (!Number.isSafeInteger(size) || size <= 0) return null;
+  const forced = Number(row.forced) === 1
+    || (currentVersion ? cmpVersion(currentVersion, row.min_supported) < 0 : false);
+  return {
+    kind: 'update.manifest',
+    version: row.version,
+    channel: row.channel,
+    url: row.url,
+    sha512: String(row.sha512).toLowerCase(),
+    size,
+    file_name: row.file_name || null,
+    notes: row.notes || null,
+    force: forced,
+    published_at: new Date(row.released_at).toISOString(),
+    server_time: new Date().toISOString(),
+  };
+}
+
 // Numeric dotted comparison; missing segments count as zero.
 function cmpVersion(a, b) {
   const pa = String(a).split('.').map((n) => parseInt(n, 10) || 0);
@@ -633,6 +668,7 @@ module.exports = {
   trialStatus,
   markTrialConverted,
   latestRelease,
+  updateManifest,
   buildPayload,
   effectiveStatus,
   loadLicenceByKey,

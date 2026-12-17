@@ -156,7 +156,7 @@ test('S10.3 — a genuinely different machine: 409 for a human, and nothing chan
   await h.withServer(async (base) => {
     await post(base, '/api/licence/activate', {
       key,
-      device_fingerprint: 'fp-c',
+      device_fingerprint: 'fp-c-000001',
       install_id: installId,
       hardware: MACHINE_A,
     });
@@ -191,7 +191,7 @@ test('S10.4 — the same install id on different hardware is a copy, not a move:
   await h.withServer(async (base) => {
     await post(base, '/api/licence/activate', {
       key,
-      device_fingerprint: 'fp-d',
+      device_fingerprint: 'fp-d-000001',
       install_id: installId,
       hardware: MACHINE_A,
     });
@@ -200,7 +200,7 @@ test('S10.4 — the same install id on different hardware is a copy, not a move:
     // with it; the hardware does not.
     const res = await post(base, '/api/licence/activate', {
       key,
-      device_fingerprint: 'fp-d',
+      device_fingerprint: 'fp-d-000001',
       install_id: installId,
       hardware: MACHINE_B,
     });

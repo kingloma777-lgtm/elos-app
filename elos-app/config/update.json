@@ -1,0 +1,1 @@
+{"_note":"Where the desktop app discovers signed update manifests. The manifest must verify against config/licence-keys.json (Ed25519); no private key ships in the client. ELOS_UPDATE_URL / ELOS_UPDATE_CHANNEL override for local synthetic servers in testing.","baseUrl":"https://inseka.net","channel":"stable","checkMs":21600000,"manifestPath":"/api/update/manifest"}

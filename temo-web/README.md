@@ -15,12 +15,20 @@ npm run seed:demo             # optional: a few accounts, payments and leads
 npm start                     # http://127.0.0.1:3000
 ```
 
-Run the tests against a real database (create `temo_test` first):
+Run the tests against a real database (create `temo_test` first), or use
+the disposable MariaDB 11.4 in `docker-compose.test.yml` (loopback-only,
+tmpfs, no production data):
 
 ```bash
-npm test
+docker compose -f docker-compose.test.yml up -d --wait
+DB_PORT=3307 npm test
+docker compose -f docker-compose.test.yml down -v
 npm run preflight             # the host-facing checks
 ```
+
+The harness forces `DB_HOST=127.0.0.1` and refuses a database name that
+does not end in `_test`; `TEST_DB_NAME` / `TEST_DB_USER` /
+`TEST_DB_PASSWORD` / `DB_PORT` point it at your instance.
 
 Scripted sessions, each booting the real app on a random port and printing what
 happened:

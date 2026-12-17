@@ -209,7 +209,7 @@ test('P1.12 الوحدة لا تستورد Electron ولا الشبكة — تُ
   assert.ok(!/require\(['"](node:)?(http|https|net|tls|dgram)['"]\)/.test(src), 'لا شبكة في وحدة القرار');
 });
 
-test('P1.13 بوابة الإقلاع لا تسأل الترخيص — التنصيب/الدخول أولًا', () => {
+test('P1.13 بوابة الإقلاع بسياسة معزولة — الافتراضي log-only والتنصيب/الدخول أولًا', () => {
   // main.js لا يُحمَّل في اختبار (يُقلع التطبيق كله)، فالفحص على المصدر —
   // نفس أسلوب t95/P0.6.
   //
@@ -223,9 +223,16 @@ test('P1.13 بوابة الإقلاع لا تسأل الترخيص — التن�
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
+  // السياسة معزولة في config/licence.json وتحسمها licence.boot():
+  // الافتراضي الموثّق log-only (لا هبوط على الترخيص)، وenforce قرار
+  // مالك صريح في ملف البناء وحده. الإقلاع يقرأ الحسم لا البوابة خامًا.
+  const licenceCfg = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'config', 'licence.json'), 'utf8'));
+  assert.strictEqual(licenceCfg.bootGate, 'log-only', 'الافتراضي الموثّق log-only');
+  assert.ok(src.includes('backend().licence.boot()'), 'الإقلاع يحسم بالسياسة المعزولة');
   assert.ok(
     !src.includes('win.loadURL(`${APP_ORIGIN}/license.html`)'),
-    'مسار الإقلاع لا يهبط على شاشة الترخيص',
+    'لا هبوط مباشر على شاشة الترخيص خارج حسم السياسة',
   );
   assert.ok(
     !/if \(needsOwnLicence && !gate\.allow\)/.test(src),
@@ -236,8 +243,8 @@ test('P1.13 بوابة الإقلاع لا تسأل الترخيص — التن�
     'ولا عادت البوابة القديمة التي تمنع كل الأوضاع',
   );
   assert.ok(
-    src.includes('win.loadURL(`${APP_ORIGIN}/${entryPage(null'),
-    'الإقلاع يهبط على صفحة التنصيب أو الدخول',
+    src.includes('entryPage(null, () => backend().auth.userCount())'),
+    'مسار العمل يهبط على صفحة التنصيب أو الدخول',
   );
 
   // الإزالة لا تعني الحذف: أنظمة الترخيص باقية على القرص.

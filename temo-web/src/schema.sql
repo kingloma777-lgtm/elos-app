@@ -183,6 +183,10 @@ CREATE TABLE IF NOT EXISTS releases (
   forced        TINYINT(1)   NOT NULL DEFAULT 0,
   url           VARCHAR(255) NOT NULL,
   sha256        CHAR(64)     NOT NULL,
+  sha512        CHAR(128)    NULL,
+  size          BIGINT       NULL,
+  channel       VARCHAR(32)  NOT NULL DEFAULT 'stable',
+  file_name     VARCHAR(120) NULL,
   notes         VARCHAR(500) NULL,
   created_at    DATETIME     NOT NULL,
   PRIMARY KEY (id),
@@ -493,7 +497,15 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   verified_at   DATETIME     NULL,
   handled_by    INT UNSIGNED NULL,
   handled_at    DATETIME     NULL,
+  -- Exactly one LIVE request per account, enforced by the database, not
+  -- only by the account-row lock in password-reset.js: the generated
+  -- column is the account id while the row is live and NULL once it is
+  -- closed, and UNIQUE ignores NULLs on both MySQL and MariaDB.
+  live_account_id INT UNSIGNED GENERATED ALWAYS AS
+    (CASE WHEN status IN ('pending','sending','sent','send_failed')
+          THEN account_id ELSE NULL END) STORED,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_pwreset_live_account (live_account_id),
   KEY ix_pwreset_account (account_id, id),
   KEY ix_pwreset_status (status, id),
   KEY ix_pwreset_email (email, id),
@@ -528,7 +540,15 @@ CREATE TABLE IF NOT EXISTS owner_email_verifications (
   sent_at       DATETIME     NULL,
   expires_at    DATETIME     NULL,
   verified_at   DATETIME     NULL,
+  -- Exactly one LIVE pending verification per address across ALL accounts,
+  -- enforced by the database: two operators initiating the same address
+  -- for two accounts concurrently cannot both mail a code (the account-row
+  -- lock alone cannot see the other account). NULL once closed.
+  live_pending_email VARCHAR(254) GENERATED ALWAYS AS
+    (CASE WHEN status IN ('pending','sending','sent','send_failed')
+          THEN pending_email ELSE NULL END) STORED,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_owner_email_live_pending (live_pending_email),
   KEY ix_owner_email_verif_account (account_id, id),
   KEY ix_owner_email_verif_email (pending_email, id),
   KEY ix_owner_email_verif_status (status, id),

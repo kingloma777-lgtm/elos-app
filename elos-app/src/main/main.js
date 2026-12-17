@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, session, shell, protocol, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, session, shell, protocol, safeStorage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -45,22 +45,24 @@ const { RepairBackend } = require('../backend/repairs');
 const { InventoryBackend } = require('../backend/inventory');
 const { DayBackend } = require('../backend/day');
 const { CHANNELS, registerIpc } = require('./ipc');
-const { registerPrintIpc } = require('./print');
+const { registerPrintIpc, createRawPrint } = require('./print');
 const { createElosDb } = require('./elos-db');
 const { createViews } = require('./db-views');
 const { createAuth, seedDemoUsers } = require('./auth');
 const { createLicence } = require('./licence');
+const { createAppUpdater } = require('./updater');
 const backupSchedule = require('./backup-schedule');
+const backupArchive = require('./backup-archive');
+const backupRestore = require('./backup-restore');
 const { createHub } = require('./hub');
 const { allowLocalScheme } = require('./licence-page');
 const { scrubBrand, TEMO_ICON_SVG, fixVendorRuntime } = require('./brand-scrub');
 const { createPasswordReset, registerPasswordResetIpc } = require('./password-reset');
 const { createDeviceMode } = require('../device-mode');
-const { createLanRegistry } = require('../lan-registry');
-const { createRequestLog } = require('../request-log');
-const { createLanGuard } = require('../net/pairing');
-const { createLan } = require('../net');
-const { createLanClient } = require('../net/client');
+const { createLanService } = require('../net/service');
+const { isPrivateIpv4 } = require('../net/discover');
+const { registerBridgeIpc: registerLanBridgeIpc } = require('./bridge-ipc');
+const { applyPendingRestore } = require('./restore-pending');
 
 const SMOKE = process.argv.includes('--smoke');
 const CAPTURE_IDX = process.argv.indexOf('--capture');
@@ -342,11 +344,36 @@ function deviceModeState() {
   return deviceMode;
 }
 
-/** خادم الشبكة المحلية — يُنشأ في وضع المضيف وحده (انظر `startLan`). */
-let lan = null;
-
-/** عميل الشبكة المحلية — يُنشأ في وضع العميل وحده (انظر `protocol.handle`). */
-let lanClient = null;
+/** خدمة الشبكة المحلية — سجل وبوابة وخادم وعميل في مكان واحد. */
+let lanService = null;
+let elosDbHandlerRef = null;
+function lan() {
+  if (!lanService) {
+    lanService = createLanService({
+      dataDir: dataDir(),
+      deviceMode: deviceModeState(),
+      getMeta: () => backend().app.meta,
+      getHandle: () => elosDbHandlerRef,
+      getLicenceInfo: () => {
+        try {
+          const ctx = backend();
+          const gate = ctx.licence.gate(); // device-bound fingerprint
+          let companyName = null;
+          try {
+            const row = ctx.app.db.prepare(
+              "SELECT value FROM settings WHERE key = 'companyName'").get();
+            companyName = row && row.value ? String(row.value) : null;
+          } catch (_e) { /* اسم اختياري */ }
+          return { activated: Boolean(gate.allow), companyName };
+        } catch (_e) {
+          return { activated: false, companyName: null };
+        }
+      },
+      log: (l) => console.log(l),
+    });
+  }
+  return lanService;
+}
 
 let appDb = null;
 let sliceDb = null;
@@ -392,8 +419,12 @@ let views = null;
 let auth = null;
 let licence = null;
 let hub = null;
+let updater = null;
 
 function openDatabase() {
+  // استعادة معلّقة تُطبَّق قبل فتح أي قاعدة — لا استبدال وهي مفتوحة.
+  try { applyPendingRestore({ dataDir: dataDir(), log: (l) => console.log(l) }); }
+  catch (err) { console.error('[restore] فشل التطبيق:', err && err.message); }
   const { dbPath, metaPath } = dbPaths();
   appDb = new AppDatabase({ dbPath, metaPath });
   appDb.open();
@@ -490,6 +521,11 @@ function backend() {
   // مجلد البيانات نفسه — `<dataDir>/device.json` — لا في مجلد التثبيت.
   if (!licence) licence = createLicence({ app: appDb, dataDir: dataDir() });
   if (!hub) hub = createHub({ backend, dataDir: dataDir(), safeStorage, appVersion: app.getVersion() });
+  if (!updater) {
+    updater = createAppUpdater({
+      dataDir: dataDir(), currentVersion: app.getVersion(), trust: licence.trust,
+    });
+  }
   return {
     app: appDb, slice: sliceDb, returns: returnsDb,
     devices: devicesDb, clients: clientsDb, inventory: inventoryDb,
@@ -497,7 +533,7 @@ function backend() {
     settings: settingsDb, sku: skuDb, purchaseReturns: purchaseReturnsDb,
     accessoryReturn: accessoryReturnDb, warehouses: warehousesDb, branches: branchesDb, branchRequests: branchRequestsDb, branchTransfers: branchTransfersDb, suppliers: suppliersDb,
     employees: employeesDb, stocktakes: stocktakesDb, debtors: debtorsDb, safe: safeDb, paymentWallets: paymentWalletsDb, safeReport: safeReportDb, shiftClose: shiftCloseDb, drawer: drawerDb, partners: partnersDb, installments: installmentsDb, expenses: expensesDb, purchases: purchasesDb, transfers: transfersDb, salesOps: salesOpsDb, reportsOps: reportsOpsDb, miscOps: miscOpsDb, salesLedger: salesLedgerDb, held: heldDb, heldPurchases: heldPurchasesDb, posCheckout: posCheckoutDb, repairs: repairsDb,
-    views, auth, licence, hub,
+    views, auth, licence, hub, updater,
   };
 }
 
@@ -681,12 +717,21 @@ function createWindow(showWindow = true) {
   // ما يحمي التنصيب ليس هذه البوابة، بل `auth.createFirstOwner`:
   // `if (userCount() > 0) return 409`. فإعادة التنصيب ممنوعة بعد أول
   // مالك بغضّ النظر عن الترخيص — أي أن الإزالة لا تفتح ثغرة.
-  const licence = backend().licence.client.gate();
+  //
+  // السياسة معزولة في `config/licence.json` (`bootGate`) وتحسمها
+  // `licence.boot()`: الافتراضي الموثّق `log-only` كما أعلاه حرفيًا،
+  // و`enforce` وحده — قرار مالك صريح في ملف البناء — يهبط بمن لا
+  // تسمح له البوابة (مقاسة على بصمة هذا الجهاز) على شاشة الترخيص.
+  const boot = backend().licence.boot();
   process.stderr.write(
-    `[boot] licence allow=${licence.allow} reason=${licence.reason || '-'}`
-    + ` deviceMode=${deviceModeState().current().mode} — لا تمنع الإقلاع\n`
+    `[boot] licence allow=${boot.allow} reason=${boot.reason}`
+    + ` policy=${boot.policy} entry=${boot.entry}`
+    + ` deviceMode=${deviceModeState().current().mode}\n`
   );
-  win.loadURL(`${APP_ORIGIN}/${entryPage(null, () => backend().auth.userCount())}`);
+  const entry = boot.entry === 'license'
+    ? 'license.html'
+    : entryPage(null, () => backend().auth.userCount());
+  win.loadURL(`${APP_ORIGIN}/${entry}`);
 
   // ── خروجهم: `spa/app.js:734` يكتب `logout-request` في الكونسول ──
   // نسمعه ونعيد النافذة إلى شاشة الدخول. الجلسة نفسها حُذفت بالطلب
@@ -753,6 +798,21 @@ function blockNetwork() {
         }
       }
 
+      // ── مضيف LAN: شاشاتهم تنادي http://<ip>:48572/<route> مباشرة
+      // (وضع العميل يحوّل كل elos-db:// إليه). لا خروج من الريندرر:
+      // يُعاد إلى elos-db:// وmain يوكّل للمضيف بتوكنه. مسارات
+      // الاكتشاف/التسجيل تحمل الهدف في __target لتصل خدمة LAN.
+      const lanPort = Number(url && url.port);
+      if (url && isPrivateIpv4(host) && lanPort >= 48572 && lanPort <= 48581) {
+        const route = url.pathname.replace(/^\/+/, '');
+        if (route) {
+          const sep = url.search ? '&' : '?';
+          const target = /^api\/network\/(ping|client-info|register-client)$/.test(route)
+            ? `${sep}__target=${host}:${lanPort}` : '';
+          return callback({ redirectURL: `elos-db://${route}${url.search}${target}` });
+        }
+      }
+
       blocked.set(host, (blocked.get(host) || 0) + 1);
       return callback({ cancel: true });
     }
@@ -799,8 +859,63 @@ function registerBridgeIpc() {
     return { ok: true };
   });
 
+  // ── النسخ الاحتياطي: dialog حقيقي + استرجاع مرحلي ─────────────────
+  // كانا بديلين في preload يرجعان `{canceled:true}` دائمًا، فزرّا
+  // الإنشاء والاستعادة في الإعدادات ميتان من الواجهة. الصلاحية نفس
+  // حارس مسار create-backup: مدير غير مربوط أو مربوط بالرئيسي فقط.
+  const backupActor = (payload) => {
+    const sess = backend().auth.session(payload && payload.sessionId, { touch: false });
+    if (!sess || sess.role !== 'admin') return null;
+    const bound = Number(sess.branchId) || 0;
+    if (bound > 0 && bound !== 1) return null;
+    return sess;
+  };
+  ipcMain.handle('backup:save-dialog', async (e, payload) => {
+    if (!backupActor(payload)) return { canceled: true, error: 'النسخ الاحتياطي للمدير في الفرع الرئيسي فقط' };
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const dir = path.join(dataDir(), 'backups');
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (_err) { /* dialog يفتح على أي حال */ }
+    const out = await dialog.showSaveDialog(win && !win.isDestroyed() ? win : null, {
+      title: 'حفظ النسخة الاحتياطية',
+      defaultPath: path.join(dir, backupArchive.dailyName()),
+      filters: [{ name: 'نسخة Temo', extensions: ['temo'] }],
+    });
+    if (out.canceled || !out.filePath) return { canceled: true };
+    const filePath = /\.temo$/i.test(out.filePath) ? out.filePath : `${out.filePath}.temo`;
+    return { canceled: false, filePath };
+  });
+  ipcMain.handle('backup:restore-dialog', async (e, payload) => {
+    const actor = backupActor(payload);
+    if (!actor) return { success: false, error: 'الاسترجاع للمدير في الفرع الرئيسي فقط' };
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const out = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : null, {
+      title: 'اختيار نسخة احتياطية للاسترجاع',
+      properties: ['openFile'],
+      filters: [{ name: 'نسخة Temo', extensions: ['temo'] }],
+    });
+    if (out.canceled || !out.filePaths || !out.filePaths[0]) return { canceled: true };
+    try {
+      // تجهيز فقط: تحقق كامل + استخراج جانبي. الاستبدال عند الإقلاع
+      // التالي قبل فتح القاعدة، مع نسخة وقائية ورجوع عند الفشل.
+      const staged = backupRestore.stageRestore({
+        archiveFile: out.filePaths[0],
+        dataDir: dataDir(),
+        actor,
+      });
+      try {
+        backend().app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
+          .run('BACKUP_RESTORE_STAGED', JSON.stringify({ file: path.basename(out.filePaths[0]), tables: staged.tables }), actor.userId);
+      } catch (_err) { /* السجل لا يلغي تجهيزًا ناجحًا */ }
+      // الشاشة تعلن «جاري إعادة التشغيل» عند success — نمنحها لحظة ثم نعيد.
+      setTimeout(() => { app.relaunch(); app.quit(); }, 800);
+      return { success: true, tables: staged.tables };
+    } catch (err) {
+      return { success: false, error: err && err.message ? err.message : 'فشل الاسترجاع' };
+    }
+  });
+
   // ── الطباعة: قائمة الطابعات والطباعة الصامتة (print.js) ─────────
-  registerPrintIpc({ ipcMain, BrowserWindow, app, log: console });
+  registerPrintIpc({ ipcMain, BrowserWindow, app, dialog, rawPrint: createRawPrint(), log: console });
 
   // ── الدخول من شاشتهم ────────────────────────────────────────────
   // `js/login-screen.js:554` ينادي `authBridge.sendLoginAttempt({username,
@@ -852,33 +967,16 @@ function registerBridgeIpc() {
  * لا يُسكَت عنه — يُكتب في السجل ويُعلَن في الحالة، فلا يظن التاجر أن
  * الشاشات موصولة وهي ليست.
  */
-function startLan({ handle }) {
+function startLan() {
   try {
-    const meta = appDb && appDb.meta ? appDb.meta : backend().app.meta;
-    const registry = createLanRegistry({ meta, dataDir: dataDir() });
-    const provisioned = registry.provision();
-    if (provisioned.restored) {
-      console.error(`[lan] ميتاداتا قديمة استُعيدت — أُعيد إلغاء ${provisioned.revoked} جهازًا`);
+    const service = lan();
+    service.ensureRegistry();
+    if (deviceModeState().is('host')) {
+      service.startHost().then((res) => {
+        if (!res.ok) console.error(`[lan] ${res.message || res.code}`);
+      }).catch((err) => console.error('[lan] فشل الإقلاع:', err && err.message));
     }
-
-    const guard = createLanGuard({ registry });
-    // سجل الطلبات: يمنع تكرار البيع على شبكة متقطعة (P5).
-    const requestLog = createRequestLog({ meta });
-    requestLog.provision();
-    const pair = (body, ip) => {
-      let input;
-      try { input = JSON.parse(body || '{}'); } catch (_err) {
-        return { status: 400, value: { ok: false, code: 'BAD_JSON', message: 'جسم غير صالح' } };
-      }
-      const res = registry.redeemPairRequest({ ...input, name: input.name || `جهاز ${ip}` });
-      return res.ok ? { status: 200, value: res } : { status: 401, value: res };
-    };
-
-    lan = createLan({ handle, deviceMode: deviceModeState(), guard, pair, requestLog, log: (l) => console.log(l) });
-    lan.start().then((res) => {
-      if (!res.ok && res.code !== 'NOT_HOST') console.error(`[lan] ${res.message}`);
-    }).catch((err) => console.error('[lan] فشل الإقلاع:', err && err.message));
-    return { ok: true, registry };
+    return { ok: true };
   } catch (err) {
     console.error('[lan] لم تبدأ:', err && err.message ? err.message : err);
     return { ok: false, error: err };
@@ -889,6 +987,18 @@ app.whenReady().then(() => {
   // الخاسر في سباق النسخة الواحدة: لا يصل إلى هنا أصلًا بعد `app.quit()`,
   // وهذا الحرس يمنع أي إقلاع جزئي لو وصل.
   if (!HAS_SINGLE_INSTANCE) return;
+  // استرجاع مجهَّز من الجلسة السابقة: يُطبَّق قبل فتح أي قاعدة، مع
+  // نسخة وقائية ورجوع عند الفشل. الفشل يُسجَّل ولا يمنع الإقلاع.
+  try {
+    const restored = backupRestore.applyPendingRestore({ dataDir: dataDir() });
+    if (restored.applied) {
+      process.stderr.write(`[backup] restore applied tables=${restored.tables} protective=${restored.protective}\n`);
+    } else if (restored.reason === 'failed' || restored.reason === 'bad-marker') {
+      console.error('[backup] restore not applied:', restored.error);
+    }
+  } catch (err) {
+    console.error('[backup] restore apply error:', err && err.message ? err.message : err);
+  }
   blockNetwork();
   serveRenderer();
   registerBridgeIpc();
@@ -898,15 +1008,20 @@ app.whenReady().then(() => {
   // من البيع، بل نفس السطر.
   const elosDbHandler = createElosDb({
     backend,
+    lan: () => lan(),
     counter: (route, method, kind) => countHit('elos-db', `${method} ${route}`.trim(), kind),
   });
+  elosDbHandlerRef = elosDbHandler;
   // ── وضع العميل: نفس البروتوكول، وجهة أخرى ──
   // الريندرر لا يعرف أنه على جهاز فرعي: ينادي `elos-db://` كما ينادي
   // دائمًا. هنا فقط يُقرَّر إن كان الطلب يُخدَم محليًا أو يُمرَّر إلى
   // المضيف. لا تعديل على الشجرة المنسوخة، والبوابة تبقى مغلقة عليها.
-  lanClient = createLanClient({ dataDir: dataDir() });
   const serveElosDb = async (request) => {
-    if (deviceModeState().is('client')) return lanClient.proxy(request);
+    // مسارات إعداد الشبكة تُخدم محليًّا دائمًا (هي التي تُنشئ الربط)،
+    // وما عداها في وضع العميل يُوكَّل للمضيف.
+    const rawRoute = String(request.url || '').replace(/^elos-db:\/\//, '').split('?')[0];
+    const localNetwork = /^api\/network\/(discover|test-connection|register-client|ping|client-info|current-config|local-ips)$/.test(rawRoute);
+    if (deviceModeState().is('client') && !localNetwork) return lan().client.proxy(request);
     const response = await elosDbHandler(request);
     // S5: قبول/رفض طلب حجز ناجح محليًا يحدّث شارة الشل فورًا.
     try {
@@ -934,6 +1049,10 @@ app.whenReady().then(() => {
     'store/listing', 'store/listings-bulk', 'store/photos',
     'store-requests', 'store-requests/count', 'store-requests/candidates',
     'store-requests/accept', 'store-requests/reject',
+    'storefront/catalog', 'storefront/item', 'storefront/cart',
+    'storefront/checkout', 'storefront/order', 'storefront/orders',
+    'storefront/orders/accept', 'storefront/orders/reject',
+    'scanner/lookup', 'wa-queue/enqueue', 'wa-queue/status',
   ]);
   ipcMain.handle('store:api', async (_e, payload) => {
     const raw = String((payload && payload.path) || '');
@@ -966,7 +1085,25 @@ app.whenReady().then(() => {
   // سجل الأجهزة في قاعدة الميتا (لا قاعدة المرجع: عدد جداولها عقد)،
   // والمصادقة قبل أي منطق أعمال. أي فشل هنا لا يُسقِط التطبيق: المضيف
   // يبيع محليًا ولو تعذّرت الشبكة — والفشل يُعلَن في السجل لا يُخفى.
-  startLan({ handle: elosDbHandler });
+  startLan();
+  registerLanBridgeIpc({
+    ipcMain,
+    // قناتا النسخ مسجّلتان أعلاه بحارس جلسة/مدير/فرع رئيسي (workflows)؛
+    // تسجيلهما هنا ثانيةً يُسقط Electron بـsecond handler.
+    backupDialogs: false,
+    lan: lan(),
+    dialog,
+    getWindow: (e) => BrowserWindow.fromWebContents(e.sender),
+    session: session.defaultSession,
+    getVersion: () => app.getVersion(),
+    dataDir: dataDir(),
+    relaunch: () => { app.relaunch(); app.quit(); },
+    heldWarm: () => {
+      const held = backend().held;
+      const out = held && typeof held.listHeld === 'function' ? held.listHeld({}, null) : null;
+      return Array.isArray(out) ? out.length : (out && Array.isArray(out.rows) ? out.rows.length : null);
+    },
+  });
 
   // ── كل القنوات في مكان واحد: القائمة من ipc.js، والتنفيذ من نفس الملف ──
   registerIpc(ipcMain, { backend, status: safeStatus });
@@ -985,6 +1122,25 @@ app.whenReady().then(() => {
       });
     } catch (err) {
       console.error('[licence] heartbeat not started:', err && err.message ? err.message : err);
+    }
+  }
+
+  // ── المحدّث: حسم تثبيت سابق عند الإقلاع، وفحص بيان موقّع دوريًا.
+  // غير حاجب؛ التنزيل/التثبيت فعل مدير صريح، لا صامت أبدًا.
+  if (!SMOKE) {
+    try {
+      const settled = backend().updater.confirmOnBoot();
+      if (settled.outcome !== 'none') {
+        process.stderr.write(`[update] boot outcome=${settled.outcome} current=${settled.current}\n`);
+      }
+      backend().updater.startChecks({
+        onResult: (out) => process.stderr.write(
+          `[update] check outcome=${out.outcome} latest=${out.latest || '-'} available=${out.updateAvailable}\n`
+        ),
+        onError: (err) => console.error('[update] check:', err && err.message ? err.message : err),
+      });
+    } catch (err) {
+      console.error('[update] not started:', err && err.message ? err.message : err);
     }
   }
 

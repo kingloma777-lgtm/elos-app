@@ -58,7 +58,7 @@ async function withServer(opts, fn) {
 
 const url = (port, p) => `http://127.0.0.1:${port}${p}`;
 
-test('P2.1 /lan/health يجيب بلا جلسة ويعلن البروتوكول والمنفذ', async () => {
+test('P2.1 /lan/health يجيب بلا جلسة مقتضبًا: لا منفذ ولا عناوين', async () => {
   const { handle } = fakeHandle(ok200({}));
   await withServer({ handle }, async ({ port }) => {
     const res = await fetch(url(port, '/lan/health'));
@@ -67,7 +67,10 @@ test('P2.1 /lan/health يجيب بلا جلسة ويعلن البروتوكول 
     assert.strictEqual(body.ok, true);
     assert.strictEqual(body.service, 'elos-lan');
     assert.strictEqual(body.protocol, PROTOCOL);
-    assert.strictEqual(body.port, port, 'الصحة تقول المنفذ الحقيقي');
+    assert.strictEqual(body.port, undefined, 'لا منفذ لأي متصل');
+    assert.strictEqual(body.addresses, undefined, 'لا طوبولوجيا لأي متصل');
+    assert.strictEqual(body.uptimeMs, undefined);
+    assert.ok(port > 0);
     assert.strictEqual(res.headers.get('x-elos-lan'), String(PROTOCOL));
   });
 });
@@ -101,7 +104,7 @@ test('P2.3 مسار غير منفّذ عبر HTTP يفشل 501 لا 200 — لا
   });
 
   await withServer({ handle }, async ({ port }) => {
-    const res = await fetch(url(port, '/lan/api/network/connected-clients'));
+    const res = await fetch(url(port, '/lan/api/network/no-such-route'));
     assert.strictEqual(res.status, 501, 'غير المنفّذ يفشل صراحةً على الشبكة أيضًا');
     const body = await res.json();
     assert.strictEqual(body.code, 'NOT_IMPLEMENTED');
@@ -130,12 +133,18 @@ test('P2.4 الجسم فوق 256KB يُرفض 413 ولا يُخزَّن', async 
   });
 });
 
-test('P2.5 فعل غير GET/POST يُرفض 405 مع allow', async () => {
+test('P2.5 أفعال الأعمال الخمسة تمرّ، وغيرها 405 مع allow', async () => {
+  // exec-lan: مسارات ديناميكية PUT/PATCH/DELETE (users/:id...) كانت
+  // تموت على العميل بحصر GET/POST. المسموح أفعال الأعمال وحدها.
   const { handle } = fakeHandle(ok200({}));
   await withServer({ handle }, async ({ port }) => {
-    const res = await fetch(url(port, '/lan/api/clients'), { method: 'DELETE' });
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const ok = await fetch(url(port, '/lan/users/1'), { method });
+      assert.strictEqual(ok.status, 200, method);
+    }
+    const res = await fetch(url(port, '/lan/api/clients'), { method: 'OPTIONS' });
     assert.strictEqual(res.status, 405);
-    assert.strictEqual(res.headers.get('allow'), 'GET, POST');
+    assert.strictEqual(res.headers.get('allow'), 'GET, POST, PUT, PATCH, DELETE');
   });
 });
 

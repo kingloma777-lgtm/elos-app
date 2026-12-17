@@ -33,7 +33,9 @@
  *   · الجسم: 256KB. أكبر من أي طلب شرعي، وأصغر من أن يستهلك ذاكرة الجهاز.
  *   · التزامن: 8 طلبات. الزائد يُرفض بـ503 صريح لا يُصفّ في طابور لا نهاية له.
  *   · المهل: رؤوس 10s، طلب 15s. جلسة تفتح ولا ترسل لا تُحتجز للأبد.
- *   · الأفعال: GET وPOST فقط. لا PUT ولا DELETE على هذه الواجهة.
+ *   · الأفعال: GET/POST/PUT/PATCH/DELETE — مسارات الأعمال الديناميكية
+ *     (`users/:id` PUT، `stocktakes/:id` DELETE...) تحتاجها، وحصرها
+ *     بـGET/POST كان يكسر العميل في أول تعديل.
  */
 
 const http = require('node:http');
@@ -153,7 +155,7 @@ function createLanServer({
   let lastError = null;
 
   /** يجيب الطلب الواحد بعد أن صار جسمه نصًّا. */
-  async function serve(req, res, route, body) {
+  async function serve(req, res, route, body, device) {
     const url = new URL(req.url, `http://${req.headers.host || 'lan'}`);
     const headers = new Map();
     for (const [k, v] of Object.entries(req.headers)) {
@@ -161,7 +163,8 @@ function createLanServer({
     }
 
     // ── الاقتران: الباب الوحيد المفتوح، ومحدود بالمعدّل ──
-    if (guard && route === 'pair') {
+    // `api/network/register-client` اسم البائع لنفس الباب (PIN).
+    if (guard && (route === 'pair' || route === 'api/network/register-client')) {
       const ip = req.socket.remoteAddress || '?';
       if (!guard.pairAllowed(ip, Date.now())) {
         reply(res, 429, { error: 'محاولات اقتران كثيرة', code: 'PAIR_RATE_LIMITED' }, { 'retry-after': '60' });
@@ -171,7 +174,12 @@ function createLanServer({
         reply(res, 501, { error: 'الاقتران غير مهيّأ', code: 'PAIR_NOT_CONFIGURED' });
         return;
       }
-      const out = pair(body, ip) || {};
+      let out;
+      try { out = pair(body, ip) || {}; } catch (err) {
+        say(`[lan] pair ⇒ ${err && err.message ? err.message : err}`);
+        reply(res, 500, { error: 'خطأ داخلي', code: 'INTERNAL' });
+        return;
+      }
       reply(res, out.status || 200, out.value === undefined ? null : out.value);
       return;
     }
@@ -180,8 +188,15 @@ function createLanServer({
     // مفتاح التكرار يصل من العميل. بلا سجل: لا حماية. ووجود السجل لا يغيّر
     // شيئًا للطلبات التي لا تحمل مفتاحًا (كل القراءات).
     const idemKey = headers.get('x-elos-idempotency-key');
-    if (requestLog && req.method === 'POST' && idemKey) {
-      const verdict = requestLog.begin({ key: idemKey, route, body });
+    const mutating = req.method !== 'GET' && req.method !== 'HEAD';
+    let scopedKey = null;
+    if (requestLog && mutating && idemKey) {
+      const verdict = requestLog.begin({
+        key: idemKey, route, body, method: req.method,
+        deviceId: device ? device.deviceId : null,
+        sessionId: headers.get('x-session-id'),
+      });
+      scopedKey = verdict.scopedKey || idemKey;
       if (verdict.state === 'replay') {
         res.writeHead(verdict.status, {
           'content-type': 'application/json; charset=utf-8',
@@ -208,12 +223,23 @@ function createLanServer({
       }
     }
 
-    const response = await handle({
-      url: `elos-db://${route}${url.search}`,
-      method: req.method,
-      headers,
-      text: async () => body,
-    });
+    let response;
+    try {
+      response = await handle({
+        url: `elos-db://${route}${url.search}`,
+        method: req.method,
+        headers,
+        text: async () => body,
+      });
+    } catch (err) {
+      // استثناء المعالج: لا نتيجة معروفة ولا كتابة مؤكدة — تحرير
+      // الحجز وإلا بقيت المحاولة inflight للأبد. (إن كتب المعالج ثم
+      // رمى، فهذا هو الخطر المعروف الموثّق؛ الحجز العالق أسوأ.)
+      if (requestLog && scopedKey) {
+        try { requestLog.abandon(scopedKey); } catch (_e) { /* سجل */ }
+      }
+      throw err;
+    }
 
     const out = {};
     if (response && response.headers) {
@@ -227,10 +253,10 @@ function createLanServer({
     // نُكمل السجل **قبل** إرسال الردّ: لو انقطع الاتصال بعد الإرسال وقبل
     // التسجيل، صار الطلب «غير معروف» عند العميل ومُسجَّلًا عندنا — وهو
     // الترتيب الآمن. و5xx لا يُسجَّل: لا شيء وقع، فليُعَد.
-    if (requestLog && req.method === 'POST' && idemKey) {
+    if (requestLog && scopedKey) {
       const status = response.status || 200;
-      if (status < 500) requestLog.complete({ key: idemKey, status, response: text });
-      else requestLog.abandon(idemKey);
+      if (status < 500) requestLog.complete({ key: scopedKey, status, response: text });
+      else requestLog.abandon(scopedKey);
     }
     res.writeHead(response.status || 200, {
       ...out,
@@ -247,8 +273,9 @@ function createLanServer({
     }
 
     // ── الأفعال: GET وPOST وحدهما ──
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      reply(res, 405, { error: 'فعل غير مسموح', code: 'METHOD_NOT_ALLOWED' }, { allow: 'GET, POST' });
+    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      reply(res, 405, { error: 'فعل غير مسموح', code: 'METHOD_NOT_ALLOWED' },
+        { allow: 'GET, POST, PUT, PATCH, DELETE' });
       return;
     }
 
@@ -262,21 +289,23 @@ function createLanServer({
 
     // ── الفحص الصحي: قبل التزامن وقبل الجسم، ولا يحتاج جلسة ──
     if (pathname === `/${PREFIX}/health`) {
+      // بلا مصادقة ⇒ أقصى حدّ: لا عناوين ولا منفذ ولا زمن تشغيل ولا
+      // نشاط — طوبولوجيا المضيف لا تُهدى لأي متصل بالشبكة.
       reply(res, 200, {
         ok: true,
         service: 'elos-lan',
         protocol: PROTOCOL,
         mode,
         version: VERSION,
-        port: listeningPort,
-        addresses: privateAddresses().map((a) => a.address),
-        uptimeMs: startedAt ? Date.now() - startedAt : 0,
-        active,
       });
       return;
     }
 
-    const route = routeOf(pathname);
+    // أسماء البائع على الجذر (`http://host:48572/api/network/ping`):
+    // ping/client-info قراءة عامة مقتضبة، وregister-client باب PIN.
+    // ما عداها تحت /lan/ وحده وبمصادقة الجهاز.
+    const alias = /^\/api\/network\/(ping|client-info|register-client)$/.exec(pathname);
+    const route = alias ? `api/network/${alias[1]}` : routeOf(pathname);
     if (!route) {
       reply(res, 404, { error: `مسار غير معروف: ${pathname}`, code: 'UNKNOWN_PATH' });
       return;
@@ -284,8 +313,13 @@ function createLanServer({
 
     // ── المصادقة قبل أي عمل: جهاز ∩ مستخدم ──
     // `pair` وحده يمرّ بلا توكن لأنه هو من يُنشئه (ويُحدّ بالمعدّل أدناه).
-    if (guard && route !== 'pair') {
-      const verdict = guard.verify(req.headers, { method: req.method, route });
+    const publicAlias = (route === 'api/network/ping' || route === 'api/network/client-info')
+      && req.method === 'GET';
+    let device = null;
+    if (guard && route !== 'pair' && route !== 'api/network/register-client' && !publicAlias) {
+      const verdict = guard.verify(req.headers, { method: req.method, route },
+        req.socket.remoteAddress || null);
+      device = verdict.device || null;
       if (!verdict.ok) {
         reply(res, verdict.status || 401, {
           error: verdict.message || 'غير مصرَّح',
@@ -332,7 +366,7 @@ function createLanServer({
     req.on('end', () => {
       if (aborted) return;
       const body = Buffer.concat(chunks).toString('utf8');
-      serve(req, res, route, body)
+      serve(req, res, route, body, device)
         .catch((err) => {
           // استثناء غير متوقَّع من طبقة أدنى: 500 صريح، ولا كشف لتفاصيل داخلية.
           say(`[lan] ${route} ⇒ ${err && err.message ? err.message : err}`);

@@ -154,7 +154,7 @@ test('hub: خدمة main تنبض وتُظهر الحالة، والسر يُو�
     app: { db },
     licence: {
       baseUrl,
-      client: { status: () => ({ licenceKey: 'KEY-1' }) },
+      status: () => ({ licenceKey: 'KEY-1' }), // device-bound (exec-licence-updater)
       identity: () => ({ fingerprint: 'fp-1' }),
     },
   });

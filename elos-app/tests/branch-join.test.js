@@ -63,7 +63,7 @@ async function fresh(fn) {
       app: dev.app,
       licence: {
         baseUrl: 'https://hub.test',
-        client: { status: () => ({ licenceKey: 'TEST-KEY' }) },
+        status: () => ({ licenceKey: 'TEST-KEY' }), // device-bound (exec-licence-updater)
         identity: () => ({ fingerprint: 'fp-' + dev.dir }),
       },
     }),

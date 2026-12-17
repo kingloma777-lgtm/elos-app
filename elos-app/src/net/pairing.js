@@ -71,9 +71,16 @@ const HOST_ONLY = Object.freeze([
   'api/network/revoke',
   'api/network/block-client',
   'api/network/connected-clients',
+  'api/network/rename-client',
+  'api/network/remove-client',
+  'api/network/discover',
+  'api/network/test-connection',
+  'api/network/client-heartbeat',
   'api/backup',
   'api/licence',
   'mobile-link',
+  // التحديث فعل مضيف: جهاز فرعي لا يفحص ولا ينزّل ولا يثبّت.
+  'update',
 ]);
 
 function isHostOnly(route) {
@@ -160,7 +167,7 @@ function createLanGuard({
    * @param {Map<string,string>|object} headers
    * @param {{method?: string, route: string}} target
    */
-  function verify(headers, target = {}) {
+  function verify(headers, target = {}, ip) {
     const get = (name) => {
       if (!headers) return null;
       if (typeof headers.get === 'function') return headers.get(name);
@@ -189,12 +196,15 @@ function createLanGuard({
     if (!nonce) return deny(401, 'NO_NONCE', 'الـnonce مطلوب');
     purgeNonces(at);
     if (nonces.has(nonce)) return deny(401, 'REPLAY', 'الطلب مُعاد إرساله');
-    nonces.set(nonce, at + windowMs);
+    // لا يُستهلك الـnonce قبل المصادقة: مهاجم بلا توكن كان يحرق
+    // nonce شرعيًّا ملتقطًا فيُرفض صاحبه REPLAY. الاستهلاك عند النجاح
+    // وحده (قبل الإرجاع) — وإعادة الإرسال بعد نجاح تُرفض كما يجب.
 
     const auth = registry.authenticate({ deviceId, token });
     if (!auth.ok) {
       const code = auth.code;
       if (code === 'REVOKED') return deny(401, 'REVOKED', 'الجهاز مُلغى — أعد الاقتران');
+      if (code === 'BLOCKED') return deny(403, 'BLOCKED', 'الجهاز محظور من الجهاز الرئيسي');
       if (code === 'UNKNOWN_DEVICE') return deny(401, 'UNKNOWN_DEVICE', 'جهاز غير معروف');
       return deny(401, 'BAD_TOKEN', 'توكن غير صحيح');
     }
@@ -213,7 +223,8 @@ function createLanGuard({
       return deny(401, 'NO_SESSION', 'جلسة المستخدم مطلوبة فوق توكن الجهاز');
     }
 
-    registry.touch(deviceId);
+    nonces.set(nonce, at + windowMs);
+    registry.touch(deviceId, ip);
     return { ok: true, device: auth.device };
   }
 

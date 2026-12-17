@@ -43,6 +43,11 @@ const { normalizeEmail, emailHash, generateCode } = require('./password-reset-co
 const CODE_TTL_SECONDS = 10 * 60;
 const TOKEN_TTL_SECONDS = 10 * 60;
 const MAX_ATTEMPTS = 5;
+// A code mailed seconds ago is still live: a duplicate/concurrent
+// request inside this window must not supersede it and mail another
+// (mirrors owner-email REQUEST_COOLDOWN_MS). Operator resend is a
+// separate deliberate path and is not cooled down.
+const REQUEST_COOLDOWN_MS = 60 * 1000;
 
 // Bound to the email so a hash lifted from one account's row cannot be
 // brute-forced against another's, and keyed with APP_SECRET so a database
@@ -134,9 +139,14 @@ async function resolveAccount(email, { licenceKey, deviceFingerprint } = {}) {
 // configured) with the hash cleared, so a code nobody received can never
 // be verified against.
 async function issueAndSend(row, { mail = mailer, now = new Date() } = {}) {
-  const code = generateCode();
-  const expires = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
-  const claimToken = await sendClaim.claimSend({
+  // requestReset claims inside its transaction (row.preclaimed) so the
+  // claim is visible the moment the account lock is released; resend /
+  // cron paths claim here as before.
+  const code = row.preclaimed ? row.preclaimed.code : generateCode();
+  const expires = row.preclaimed
+    ? row.preclaimed.expires
+    : new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
+  const claimToken = row.preclaimed ? row.preclaimed.claimToken : await sendClaim.claimSend({
     table: 'password_reset_requests',
     id: row.id,
     codeHash: codeHash(row.email, code),
@@ -199,7 +209,7 @@ async function requestReset(
     // 'sending' claim blocks a concurrent request outright (no new row, no
     // second mail); a stale claim is a crashed send and is superseded.
     const [live] = await conn.query(
-      `SELECT id, status, sending_started_at FROM password_reset_requests
+      `SELECT id, status, sending_started_at, sent_at FROM password_reset_requests
         WHERE account_id = ? AND status IN ('pending','sending','sent','send_failed')
         FOR UPDATE`,
       [account.id]
@@ -208,6 +218,13 @@ async function requestReset(
       && r.sending_started_at
       && new Date(r.sending_started_at).getTime() > now.getTime() - sendClaim.STALE_SENDING_MS);
     if (freshSending) return { alreadySending: true, id: freshSending.id };
+    // Concurrent duplicates serialise here, but the first may already
+    // have finished sending (sink/fast SMTP) before the second acquires
+    // the lock — that is still the same burst, not a deliberate resend.
+    const freshSent = live.find((r) => r.status === 'sent'
+      && r.sent_at
+      && new Date(r.sent_at).getTime() > now.getTime() - REQUEST_COOLDOWN_MS);
+    if (freshSent) return { alreadySending: true, id: freshSent.id };
     await conn.query(
       `UPDATE password_reset_requests
           SET status = 'superseded', code_hash = NULL, claim_token = NULL
@@ -220,13 +237,29 @@ async function requestReset(
        VALUES (?, ?, ?, 'pending', 0, ?, ?)`,
       [account.id, email, licenceId, ip || null, now]
     );
+    // Claim the send inside this transaction: committing a bare
+    // 'pending' row left a window where a concurrent request (serialised
+    // on the account lock above) superseded it and mailed a second code
+    // before the first sender claimed. Now it sees fresh 'sending'.
+    const code = generateCode();
+    const expires = new Date(now.getTime() + CODE_TTL_SECONDS * 1000);
+    const claimToken = await sendClaim.claimSendOn(conn, {
+      table: 'password_reset_requests',
+      id: ins.insertId,
+      codeHash: codeHash(email, code),
+      expiresAt: expires,
+      now,
+    });
     await audit.record(conn, {
       actor_type: 'system',
       account_id: account.id,
       action: 'password_reset.requested',
       detail: { request_id: ins.insertId, licence_id: licenceId, ip: ip || null },
     });
-    return { id: ins.insertId, email, shop_name: account.shop_name, account_id: account.id };
+    return {
+      id: ins.insertId, email, shop_name: account.shop_name, account_id: account.id,
+      preclaimed: claimToken ? { code, expires, claimToken } : null,
+    };
   });
   if (row.alreadySending) return { outcome: 'already_sending', requestId: row.id };
 
@@ -495,6 +528,44 @@ async function recoverStaleSending(now = new Date()) {
   return sendClaim.recoverStaleSending('password_reset_requests', now);
 }
 
+// Bounded crash recovery for the deferred send: a process that died after
+// parking the row but before claiming it (or while mail was unconfigured
+// and has since been configured) leaves a fresh 'pending' row the user is
+// still waiting on. The five-minute cron re-issues those — only recent
+// rows (older requests are the operator's deliberate resend, never a
+// surprise code hours later), only while mail is configured, and through
+// the same claim CAS, so a concurrent operator resend cannot double-mail.
+const RETRY_PENDING_WINDOW_MS = 15 * 60 * 1000;
+async function retryPending(deps = {}) {
+  const mail = deps.mailer || mailer;
+  const now = deps.now || new Date();
+  const limit = Math.min(Math.max(Number(deps.limit) || 10, 1), 50);
+  if (!mail.isConfigured()) return 0;
+  const rows = await db.all(
+    `SELECT r.id, r.account_id, r.email, a.shop_name
+       FROM password_reset_requests r JOIN accounts a ON a.id = r.account_id
+      WHERE r.status = 'pending' AND r.created_at > ?
+        AND a.status = 'active' AND a.owner_email = r.email
+        AND a.owner_email_verified_at IS NOT NULL
+      ORDER BY r.id ASC LIMIT ?`,
+    [new Date(now.getTime() - RETRY_PENDING_WINDOW_MS), limit]
+  );
+  let sent = 0;
+  for (const row of rows) {
+    const result = await issueAndSend(row, { mail, now });
+    if (result.outcome === 'sent') sent += 1;
+    await audit.log({
+      actor_type: 'system',
+      account_id: row.account_id,
+      action: result.outcome === 'sent'
+        ? 'password_reset.sent'
+        : 'password_reset.' + result.outcome,
+      detail: { request_id: row.id, via: 'cron_retry_pending' },
+    });
+  }
+  return sent;
+}
+
 module.exports = {
   CODE_TTL_SECONDS,
   TOKEN_TTL_SECONDS,
@@ -510,4 +581,5 @@ module.exports = {
   resendRequest,
   markHandled,
   recoverStaleSending,
+  retryPending,
 };

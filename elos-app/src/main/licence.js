@@ -47,6 +47,37 @@ function readConfig() {
     baseUrl: process.env.ELOS_LICENCE_URL || file.baseUrl || 'https://inseka.net',
     timeoutMs: Number(file.timeoutMs) > 0 ? Number(file.timeoutMs) : 8000,
     heartbeatMs: Number(file.heartbeatMs) > 0 ? Number(file.heartbeatMs) : DEFAULT_HEARTBEAT_MS,
+    bootGate: resolveBootGate(file.bootGate, process.env.ELOS_LICENCE_BOOT_GATE),
+  };
+}
+
+/**
+ * سياسة بوابة الإقلاع — قرار المالك، معزول في مكان واحد.
+ *
+ * الموثّق والقائم: `log-only` — التطبيق يفتح على التنصيب/الدخول،
+ * والترخيص يُسأل ويُسجَّل ولا يمنع الإقلاع. البديل `enforce` يهبط
+ * بمن لا تسمح له البوابة على شاشة الترخيص.
+ *
+ * البيئة تستطيع التصعيد فقط (`enforce`) ولا تستطيع التخفيف: بناءٌ
+ * مضبوط `enforce` في ملفه لا يفتحه متغيّر بيئة على جهاز عميل.
+ */
+function resolveBootGate(fileValue, envValue) {
+  if (fileValue === 'enforce' || envValue === 'enforce') return 'enforce';
+  return 'log-only';
+}
+
+/**
+ * حسم الإقلاع من سياسة وبوابة — دالة نقية تُختبر وحدها.
+ * @returns {{policy:string, allow:boolean, entry:'work'|'license', reason:string}}
+ */
+function bootDecision(policy, gate) {
+  const allow = Boolean(gate && gate.allow);
+  const resolved = policy === 'enforce' ? 'enforce' : 'log-only';
+  return {
+    policy: resolved,
+    allow,
+    entry: resolved === 'enforce' && !allow ? 'license' : 'work',
+    reason: (gate && gate.reason) || '-',
   };
 }
 
@@ -116,16 +147,22 @@ function startLicenceHeartbeat({
 }
 
 /**
- * @param {{app: object, dataDir: string, transport?: Function}} deps
+ * @param {{app: object, dataDir: string, transport?: Function,
+ *          identity?: Function, trust?: object, config?: object}} deps
+ * `identity`/`trust`/`config` حقنٌ للاختبار الصناعي وحده؛ الإنتاج
+ * يستدعي بلا أيٍّ منها فيأخذ هوية الجهاز ومفاتيح الإنتاج والملف.
  */
-function createLicence({ app, dataDir, transport }) {
-  const cfg = readConfig();
+function createLicence({ app, dataDir, transport, identity: identityImpl, trust: trustImpl, config }) {
+  const cfg = { ...readConfig(), ...(config || {}) };
+  if (config && config.bootGate) {
+    cfg.bootGate = resolveBootGate(config.bootGate, process.env.ELOS_LICENCE_BOOT_GATE);
+  }
   const clock = createClockMark({ app });
 
   // مجموعة الثقة تُحمَّل مرة واحدة عند الإقلاع. لو كان الملف مفقودًا فهذا
   // عيب بناء، ويُرمى — لكنه لا يوقف البيع: العميل بلا مفاتيح لا يتحقق من
   // شيء، فيرجع إلى `no-payload`، والدرج يفتح.
-  const trust = loadKeySet();
+  const trust = trustImpl || loadKeySet();
 
   const client = createLicenceClient({
     app,
@@ -138,7 +175,27 @@ function createLicence({ app, dataDir, transport }) {
 
   /** الهوية الحالية: رقم التنصيب، والبصمة، والدليل. */
   function identity() {
-    return deviceIdentity({ dataDir });
+    return identityImpl ? identityImpl() : deviceIdentity({ dataDir });
+  }
+
+  /**
+   * حالة/بوابة هذا الجهاز تحديدًا — لا بصمة محفوظة.
+   *
+   * `client.status()` بلا بصمة يقارن الحمولة ببصمتها هي، فنسخ قاعدة
+   * البيانات إلى جهاز آخر كان يبيع أوفلاين للأبد. كل مستدعي إنتاج
+   * يمرّ من هنا، فتُقاس الحمولة على بصمة الجهاز الحالي دائمًا.
+   */
+  function status() {
+    return client.status({ fingerprint: identity().fingerprint });
+  }
+
+  function gate() {
+    return client.gate({ fingerprint: identity().fingerprint });
+  }
+
+  /** حسم إقلاع هذا الجهاز بسياسة المالك المعزولة أعلاه. */
+  function boot() {
+    return bootDecision(cfg.bootGate, gate());
   }
 
   /** نبضة الإقلاع والدورية لهذا العميل بهوية هذا الجهاز. */
@@ -173,7 +230,13 @@ function createLicence({ app, dataDir, transport }) {
     } catch (_e) { return null; }
   }
 
-  return { client, clock, trust, identity, binding, startHeartbeat, baseUrl: cfg.baseUrl };
+  return {
+    client, clock, trust, identity, binding, startHeartbeat,
+    status, gate, boot, bootGate: cfg.bootGate, baseUrl: cfg.baseUrl,
+  };
 }
 
-module.exports = { createLicence, startLicenceHeartbeat, DEFAULT_HEARTBEAT_MS, CONFIG_PATH };
+module.exports = {
+  createLicence, startLicenceHeartbeat, resolveBootGate, bootDecision,
+  DEFAULT_HEARTBEAT_MS, CONFIG_PATH,
+};

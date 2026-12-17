@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 /**
- * جسر الـpreload — 28 دالة و3 قيم، لا أكثر.
+ * جسر الـpreload — 35 دالة و3 قيم، لا أكثر.
  *
  * القائمة ليست اختيارًا: هي حصيلة مسح ثابت للشجرة المُستضافة، موثّقة صفًّا
  * بصفّ في `docs/preload-surface.md` مع `file:line` لأول نداء وعدد النداءات.
@@ -16,9 +16,8 @@ const { contextBridge, ipcRenderer } = require('electron');
  *     الكتابة صامتةً وتنكسر كل قراءة في `api.js`. لذلك لا يُعرَّض.
  *   · `elosWA` و`walletSmsBridge` — صفر نداء في الشجرة كلها.
  *
- * كل دالة غير منفّذة ترجع القيمة المحايدة لشكلها المُعلَن (`undefined` أو
- * `Promise<null>`) وتُبلّغ عن نفسها بسطر واحد، فيُحصيها main ويضعها في
- * `artifacts/phase9/stub-report.json`. لا دالة هنا تحسب أو تقرّب مبلغًا.
+ * كل دالة منفّذة في main وتُبلّغ عن نفسها بسطر واحد فيُحصيها main.
+ * لا دالة هنا تحسب أو تقرّب مبلغًا، ولا توكن يعبر هذا الجسر.
  */
 
 const CHANNELS = Object.freeze({
@@ -36,12 +35,6 @@ function hit(global, method, kind) {
   }
 }
 
-/** دالة بديلة: تسجّل النداء وترجع القيمة المحايدة لشكلها. */
-const stub = (global, method, value) => (..._args) => {
-  hit(global, method, 'stub');
-  return value;
-};
-
 // ── قيم ────────────────────────────────────────────────────────────
 // ELOS_LOCAL_TOKEN: توكنهم يحمي مسار /mobile-link في خادمهم الشبكي، ولا
 // خادم عندنا. نصّ فارغ = «غير مهيّأ»، وكل قراءة عندهم تسقط إلى localStorage.
@@ -58,7 +51,7 @@ contextBridge.exposeInMainWorld('ELOS_LOCAL_TOKEN', '');
 contextBridge.exposeInMainWorld('ELOS_APP_VERSION', appVersion);
 contextBridge.exposeInMainWorld('ELOS_PLATFORM', platform);
 
-// ── authBridge: 16 دالة ────────────────────────────────────────────
+// ── authBridge: 23 دالة ────────────────────────────────────────────
 contextBridge.exposeInMainWorld('authBridge', {
   // المنفّذة الوحيدة: نسخة التطبيق — نصّ جاهز، لا حساب.
   getAppVersion: () => {
@@ -95,18 +88,68 @@ contextBridge.exposeInMainWorld('authBridge', {
     hit('authBridge', 'onLoginError', 'implemented');
     ipcRenderer.on('auth:login-error', (_event, data) => callback(data));
   },
-  deviceCheckin: stub('authBridge', 'deviceCheckin', Promise.resolve(null)),
+  deviceCheckin: () => {
+    hit('authBridge', 'deviceCheckin', 'implemented');
+    return ipcRenderer.invoke('auth:device-checkin');
+  },
 
-  // تحديثات ونسخ احتياطية وإعداد عميل — خارج الشريحة
-  checkAppUpdate: stub('authBridge', 'checkAppUpdate', Promise.resolve(null)),
-  saveClientConfig: stub('authBridge', 'saveClientConfig', Promise.resolve(null)),
-  showBackupSaveDialog: stub('authBridge', 'showBackupSaveDialog', Promise.resolve({ canceled: true })),
-  showRestoreBackupDialog: stub('authBridge', 'showRestoreBackupDialog', Promise.resolve({ canceled: true })),
+  // تحديثات ونسخ احتياطية وإعداد عميل وشبكة — تنفيذها في main
+  // (bridge-ipc.js + net/service.js)، والتوكن لا يصل هنا أبدًا.
+  checkAppUpdate: () => {
+    hit('authBridge', 'checkAppUpdate', 'implemented');
+    return ipcRenderer.invoke('app:check-update');
+  },
+  saveClientConfig: (config) => {
+    hit('authBridge', 'saveClientConfig', 'implemented');
+    return ipcRenderer.invoke('network:save-client-config', config || {});
+  },
+  getNetworkState: () => {
+    hit('authBridge', 'getNetworkState', 'implemented');
+    return ipcRenderer.invoke('network:get-state');
+  },
+  setNetworkRole: (role) => {
+    hit('authBridge', 'setNetworkRole', 'implemented');
+    return ipcRenderer.invoke('network:set-role', role);
+  },
+  clearClientConfig: () => {
+    hit('authBridge', 'clearClientConfig', 'implemented');
+    return ipcRenderer.invoke('network:clear-client-config');
+  },
+  getClientConfig: () => {
+    hit('authBridge', 'getClientConfig', 'implemented');
+    return ipcRenderer.invoke('network:get-client-config');
+  },
+  getFirewallStatus: () => {
+    hit('authBridge', 'getFirewallStatus', 'implemented');
+    return ipcRenderer.invoke('network:get-firewall-status');
+  },
+  openFirewallPort: () => {
+    hit('authBridge', 'openFirewallPort', 'implemented');
+    return ipcRenderer.invoke('network:open-firewall-port');
+  },
+  clearAppCache: () => {
+    hit('authBridge', 'clearAppCache', 'implemented');
+    return ipcRenderer.invoke('app:clear-cache');
+  },
+  // النسخ الاحتياطي: dialog حقيقي في main. الجلسة تمرّ ليتحقق main
+  // من دور المدير والفرع الرئيسي قبل فتح أي dialog أو تجهيز استرجاع.
+  showBackupSaveDialog: () => {
+    hit('authBridge', 'showBackupSaveDialog', 'implemented');
+    let sessionId = '';
+    try { sessionId = localStorage.getItem('sessionId') || ''; } catch (_e) { sessionId = ''; }
+    return ipcRenderer.invoke('backup:save-dialog', { sessionId });
+  },
+  showRestoreBackupDialog: () => {
+    hit('authBridge', 'showRestoreBackupDialog', 'implemented');
+    let sessionId = '';
+    try { sessionId = localStorage.getItem('sessionId') || ''; } catch (_e) { sessionId = ''; }
+    return ipcRenderer.invoke('backup:restore-dialog', { sessionId });
+  },
 });
 
 // ── printBridge: 5 دوال ────────────────────────────────────────────
 // الطباعة منفّذة (main/print.js): قائمة الطابعات، الطباعة الصامتة،
-// وأخطاؤها. درج الكاش وتصدير PDF بديلان بعد — مرحلة لاحقة صريحة.
+// أخطاؤها، تصدير PDF عبر printToPDF، ودرج الكاش بأمر ESC/POS خام.
 contextBridge.exposeInMainWorld('printBridge', {
   printSilent: (options = {}) => {
     hit('printBridge', 'printSilent', 'implemented');
@@ -128,8 +171,21 @@ contextBridge.exposeInMainWorld('printBridge', {
     hit('printBridge', 'getPrinters', 'implemented');
     return ipcRenderer.invoke('print:get-printers');
   },
-  openCashDrawer: stub('printBridge', 'openCashDrawer', Promise.resolve(null)),
-  exportPdf: stub('printBridge', 'exportPdf', Promise.resolve({ canceled: true })),
+  openCashDrawer: (options = {}) => {
+    hit('printBridge', 'openCashDrawer', 'implemented');
+    // إعدادات الدرج من appSettings إن لم يمرّر المنادي جهازًا/أمرًا.
+    try {
+      const s = JSON.parse(localStorage.getItem('appSettings') || '{}');
+      if (!options.deviceName) options.deviceName = s.cashDrawerPrinter || s.printerDeviceName || '';
+      if (!options.command) options.command = s.cashDrawerCommand || 'both';
+      if (!options.custom) options.custom = s.cashDrawerCustom || '';
+    } catch (_err) { /* main يطبّق افتراضياته */ }
+    return ipcRenderer.invoke('print:drawer', options);
+  },
+  exportPdf: (options = {}) => {
+    hit('printBridge', 'exportPdf', 'implemented');
+    return ipcRenderer.invoke('print:pdf', options);
+  },
   onPrintError: (callback) => {
     hit('printBridge', 'onPrintError', 'implemented');
     if (typeof callback === 'function') {
@@ -177,7 +233,10 @@ contextBridge.exposeInMainWorld('resetBridge', {
 
 // ── elosHeld: 1 دالة ───────────────────────────────────────────────
 contextBridge.exposeInMainWorld('elosHeld', {
-  panelOpen: stub('elosHeld', 'panelOpen', undefined),
+  panelOpen: () => {
+    hit('elosHeld', 'panelOpen', 'implemented');
+    return ipcRenderer.invoke('held:panel-open');
+  },
 });
 
 module.exports = { CHANNELS };

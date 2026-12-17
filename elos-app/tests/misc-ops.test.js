@@ -58,10 +58,10 @@ async function fresh(fn) {
   d.prepare("INSERT INTO payment_wallets (id, name, type, is_default, is_active, branch_id) VALUES (3, 'محفظة إلكترونية - افتراضي', 'mobile_wallet', 1, 1, 1)").run();
   d.prepare("INSERT INTO payment_wallets (id, name, type, is_default, is_active, branch_id) VALUES (4, 'محفظة موقوفة', 'cash', 0, 0, 1)").run();
 
-  // مخازن
-  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (1, 'مخزن الأجهزة الرئيسي', 'devices', 1, 1)").run();
-  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (2, 'مخزن الأصول الثابتة', 'fixed_assets', 1, 1)").run();
-  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (3, 'مخزن الإكسسوارات', 'accessories', 1, 1)").run();
+  // مخازن — provision() يزرع الافتراضية، فالتثبيت upsert لا إدخال أعمى
+  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (1, 'مخزن الأجهزة الرئيسي', 'devices', 1, 1) ON CONFLICT(id) DO UPDATE SET name=excluded.name, type=excluded.type, is_active=excluded.is_active, branch_id=excluded.branch_id").run();
+  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (2, 'مخزن الأصول الثابتة', 'fixed_assets', 1, 1) ON CONFLICT(id) DO UPDATE SET name=excluded.name, type=excluded.type, is_active=excluded.is_active, branch_id=excluded.branch_id").run();
+  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (3, 'مخزن الإكسسوارات', 'accessories', 1, 1) ON CONFLICT(id) DO UPDATE SET name=excluded.name, type=excluded.type, is_active=excluded.is_active, branch_id=excluded.branch_id").run();
 
   // أجهزة
   const dev = d.prepare(`INSERT INTO devices (id, type, model, imei1, imei2, short_code, purchase_cost, expected_price, status, quantity, warehouse_id, branch_id, created_at)

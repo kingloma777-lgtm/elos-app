@@ -184,7 +184,9 @@ function cleanIp(ip) {
  */
 async function createJoinCode(auth, input, ip) {
   const data = validateCreateInput(input);
-  const now = new Date();
+  // DATETIME columns store whole seconds; truncate so the expiry returned
+  // at creation equals the one preview reads back from the row.
+  const now = new Date(Math.floor(Date.now() / 1000) * 1000);
   const expiresAt = new Date(now.getTime() + JOIN_CODE_TTL_SECONDS * 1000);
   try {
     return await db.tx(async (conn) => {

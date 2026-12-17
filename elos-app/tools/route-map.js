@@ -21,7 +21,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const THEIR_DB = path.join(ROOT, '..', 'elos-full', 'db.js');
+const THEIR_DB = process.env.ELOS_REFERENCE_ROOT
+  ? path.join(process.env.ELOS_REFERENCE_ROOT, 'db.js')
+  : path.join(ROOT, '..', 'elos-full', 'db.js');
 const SCHEMA = path.join(ROOT, 'src', 'db', 'schema', 'elos-schema.sql');
 // أحدث تقرير إقلاع متاح. المرحلة 13 أضافت مسارات (health، current-user-role،
 // login) فصار تقرير المرحلة 10 قديمًا — والخريطة تُبنى على الأحدث لا على

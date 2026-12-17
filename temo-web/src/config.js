@@ -126,7 +126,10 @@ const config = {
     ROOT,
     env.LICENCE_PRIVATE_KEY_PATH || 'secrets/licence-private.pem'
   ),
-  licencePublicKeyPath: path.join(ROOT, 'config', 'licence-public.pem'),
+  licencePublicKeyPath: path.resolve(
+    ROOT,
+    env.LICENCE_PUBLIC_KEY_PATH || 'config/licence-public.pem'
+  ),
   // The human answering WhatsApp. Used for the merchant support button and the
   // "no sales data" promise on the landing page.
   supportWhatsapp: waDigits(env.SUPPORT_WHATSAPP),
@@ -145,18 +148,28 @@ const config = {
   // derived in src/mailer.js so the rule lives next to the protocol code.
   smtp: {
     // MAIL_MODE: off (honest 503, nothing sent) | sink (captured in-process,
-    // never leaves the server; tests/staging only, refused in production) |
-    // live (real SMTP). Unset keeps the legacy meaning: live when a host is
-    // configured, off otherwise. An unrecognised value is a misconfiguration
-    // and the mailer reports not-configured rather than guessing.
+    // never leaves the server; development/test ONLY — refused in staging,
+    // production and whenever NODE_ENV is unset or unrecognised, so a
+    // production host that forgot NODE_ENV can never fake a "sent") |
+    // live (real SMTP; staging proves itself with live + the allowlist
+    // below, never with the sink). Unset keeps the legacy meaning: live
+    // when a host is configured, off otherwise. An unrecognised value is a
+    // misconfiguration and the mailer reports not-configured rather than
+    // guessing.
     mode: String(env.MAIL_MODE || '').trim().toLowerCase()
       || (env.SMTP_HOST ? 'live' : 'off'),
-    // Non-production live sends may only go to these recipients (exact
-    // addresses, or @domain entries). Empty outside production = no live
-    // recipient is allowed, so a staging box can never mail a real owner.
+    // Live sends may only go to these recipients (exact addresses, or
+    // @domain entries) unless NODE_ENV is exactly 'production'. Empty
+    // outside production = no live recipient is allowed, so a staging box
+    // can never mail a real owner by accident.
     recipientAllowlist: String(env.MAIL_RECIPIENT_ALLOWLIST || '')
       .split(',').map((v) => v.trim().toLowerCase()).filter(Boolean),
     production: isProd,
+    // Raw NODE_ENV for the mailer's fail-closed rules: only an explicit
+    // development/test may use the sink, only explicit staging is treated
+    // as non-production for TLS/auth strictness, and anything else
+    // (unset, typo, 'prod') gets production-grade mail rules.
+    environment: String(env.NODE_ENV || '').trim().toLowerCase(),
     host: env.SMTP_HOST || '',
     // Raw port text is kept so the mailer can reject a non-numeric /
     // out-of-range port as misconfiguration instead of silently using 587.

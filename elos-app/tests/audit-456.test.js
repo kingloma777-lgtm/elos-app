@@ -94,7 +94,9 @@ async function fresh(fn) {
   auth.createUser({ username: 'cashier1', password: 'cashier-1234', role: 'cashier', branchId: 1 });
   const sidCash = (await call('auth/login', 'POST', { username: 'cashier1', password: 'cashier-1234' })).body.sessionId;
 
-  d.prepare("INSERT OR IGNORE INTO warehouses (id,name,type,is_active,branch_id) VALUES (1,'main','devices',1,1),(2,'b2','devices',1,2)").run();
+  // first-setup زرع مخازن افتراضية 1..4 — نحذفها ونثبّت مخازن الاختبار
+  d.prepare("DELETE FROM warehouses").run();
+  d.prepare("INSERT INTO warehouses (id,name,type,is_active,branch_id) VALUES (1,'main','devices',1,1),(2,'b2','devices',1,2)").run();
   d.prepare("INSERT INTO employees (id,name,salary,hire_date,status,branch_id) VALUES (1,'سارة',6000,'2025-01-01','active',1)").run();
   d.prepare("INSERT INTO payment_wallets (id,name,type,is_default,is_active,branch_id) VALUES (10,'drawer','cash',1,1,1),(12,'vodafone','mobile_wallet',1,1,1)").run();
   d.prepare("INSERT INTO devices (id,type,model,imei1,purchase_cost,expected_price,status,warehouse_id,branch_id) VALUES (1,'Apple','iPhone','111',5000,8000,'in_stock',1,1),(2,'Apple','iPhone2','222',5000,8000,'in_stock',1,1)").run();

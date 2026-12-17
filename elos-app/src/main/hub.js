@@ -93,7 +93,7 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
 
   function client() {
     const ctx = backend();
-    const gate = ctx.licence.client.status();
+    const gate = ctx.licence.status();
     const identity = ctx.licence.identity();
     if (!gate.licenceKey) {
       throw new HubError('validation', 'no licence key yet: activate or start a trial before using the hub');
@@ -192,7 +192,7 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
     if (!base) throw new HubError('validation', 'خدمة الربط غير مهيأة على هذا الجهاز');
     const headers = { 'Content-Type': 'application/json' };
     if (authed) {
-      const gate = ctx.licence.client.status();
+      const gate = ctx.licence.status();
       if (!gate.licenceKey) throw new HubError('validation', 'فعّل الترخيص أو ابدأ التجربة قبل توليد كود ربط فرع');
       headers['x-licence-key'] = gate.licenceKey;
       headers['x-device-fingerprint'] = ctx.licence.identity().fingerprint;

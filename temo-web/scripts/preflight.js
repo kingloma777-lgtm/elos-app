@@ -119,9 +119,17 @@ check('deploy guide does not use * * * * *', !/^\s*\* \* \* \* \*/m.test(deploy)
 const mailer = require('../src/mailer');
 const mailStatus = mailer.status();
 check(
+  'NODE_ENV is explicit and recognised',
+  ['production', 'staging', 'development', 'test'].includes(
+    String(env.NODE_ENV || '').trim().toLowerCase()
+  ),
+  'NODE_ENV=' + (env.NODE_ENV || 'unset')
+    + ' (unset gets production-grade mail rules and no sink, but name it)'
+);
+check(
   'mail mode is coherent',
   mailStatus.mode === 'off' || mailStatus.configured,
-  'mode=' + mailStatus.mode
+  'mode=' + mailStatus.mode + ' environment=' + mailStatus.environment
     + (mailStatus.from_domain ? ' from_domain=' + mailStatus.from_domain : '')
     + (mailStatus.issues.length ? ' issues=' + mailStatus.issues.join(',') : '')
 );

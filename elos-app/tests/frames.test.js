@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const { tempDir, cleanup } = require('./helpers');
+const { tempDir, cleanup, electronCommand } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -36,11 +36,12 @@ function boot(extraArgs, out) {
   fs.mkdirSync(dataDir, { recursive: true });
   env.ELOS_DATA_DIR = dataDir;
 
-  const res = spawnSync(electron, [
+  const launch = electronCommand(electron, [
     '.', '--phase9', out, '--size', '1440x900',
     `--user-data-dir=${path.join(out, 'user-data')}`,
     ...extraArgs,
-  ], {
+  ], env);
+  const res = spawnSync(launch.command, launch.args, {
     cwd: ROOT,
     encoding: 'utf8',
     env,

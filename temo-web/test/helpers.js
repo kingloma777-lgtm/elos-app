@@ -13,6 +13,24 @@ process.env.PUBLIC_URL = 'http://127.0.0.1:3000';
 process.env.SUPPORT_WHATSAPP = '201012345678';
 // صور الرفع في الاختبارات تروح لمجلد مؤقت، مش لمجلد أصول الموقع.
 process.env.UPLOADS_DIR = require('node:path').join(__dirname, '.tmp', 'uploads');
+// Synthetic licence keypair per test run: a fresh clone has no
+// secrets/licence-private.pem (gitignored, correctly), so signing tests
+// must not depend on the production keypair. Generated into test/.tmp
+// (gitignored) and pointed at via env before config loads.
+{
+  const crypto = require('node:crypto');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, '.tmp', 'licence');
+  fs.mkdirSync(dir, { recursive: true });
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const priv = path.join(dir, 'licence-private.pem');
+  const pub = path.join(dir, 'licence-public.pem');
+  fs.writeFileSync(priv, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  fs.writeFileSync(pub, publicKey.export({ type: 'spki', format: 'pem' }));
+  process.env.LICENCE_PRIVATE_KEY_PATH = priv;
+  process.env.LICENCE_PUBLIC_KEY_PATH = pub;
+}
 
 const db = require('../src/db');
 const migrate = require('../src/migrate');

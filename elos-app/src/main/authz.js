@@ -54,7 +54,20 @@ function isDeleteRoute(route) {
  * المورد الذي يحكمه مسار.
  * يرجّع `{resource, action, source}` — و`resource: 'unknown'` يعني «غير مصنّف».
  */
+// مسارات مملوكة جديدة لا وجود لها في مرجع المورّد — تصنيفها هنا
+// صريح ولا يُكتب في authz.gen.json المولَّد من كودهم.
+const OWNED_ROUTES = {
+  'storefront/orders': { resource: 'sales', action: 'read' },
+  'storefront/orders/accept': { resource: 'sales', action: 'write' },
+  'storefront/orders/reject': { resource: 'sales', action: 'write' },
+  'scanner/lookup': { resource: 'sales', action: 'read' },
+  'wa-queue/enqueue': { resource: 'sales', action: 'write' },
+  'wa-queue/status': { resource: 'sales', action: 'read' },
+};
+
 function resourceFor(route, method) {
+  const owned = OWNED_ROUTES[String(route || '')];
+  if (owned) return { ...owned, alternatives: [owned.resource], source: 'owned' };
   const gen = load();
   const key = String(route || '');
   const action = isDeleteRoute(key) ? 'delete' : actionFor(method);
@@ -119,9 +132,44 @@ function resourceFor(route, method) {
     }
   }
 
-  // ٤. لا تصنيف.
+  // ٤. تصنيف مملوك (exec-lan): عائلات ديناميكية لا يعرفها سجلّ الأصل
+  //    فكانت تسقط إلى `unknown` فيُرفض صاحب الصلاحية الصحيحة ويمرّ
+  //    المالك وحده — 23 نمطًا من 136. البدائل منسوبة من مسار الأساس
+  //    في السجل نفسه (`bank-accounts` ← cash_ledger، `stocktakes` ←
+  //    inventory، `installment-*` ← sales...)، والفعل من الطريقة
+  //    (و`installment-delete` حذفٌ باسمه). لا توسيع: حدّ البادئة
+  //    `/` أو `-` صريح، فلا يبتلع `stocktakesx` ولا `installmentx`.
+  for (const rule of OWNED_PREFIX_RULES) {
+    if (rule.method && rule.method !== String(method || 'GET').toUpperCase()) continue;
+    if (!rule.re.test(key)) continue;
+    return {
+      resource: rule.res[0],
+      alternatives: rule.res.slice(),
+      action: rule.action || action,
+      source: 'owned-prefix',
+    };
+  }
+
+  // ٥. لا تصنيف.
   return { resource: 'unknown', alternatives: ['unknown'], action, source: 'unmapped' };
 }
+
+/**
+ * قواعد البادئات المملوكة — انظر الخطوة ٤ في `resourceFor`.
+ * `api/network/*` إدارة شبكة: settings (والأفعال الحسّاسة فوقها
+ * adminOnly داخل المعالج + HOST_ONLY على LAN). `ping`/`client-info`
+ * عامّان بفعلهما في PUBLIC_METHOD فلا يصلان هنا أصلًا بلا جلسة.
+ */
+const OWNED_PREFIX_RULES = Object.freeze([
+  { re: /^bank-accounts(\/|$)/, res: ['cash_ledger'] },
+  { re: /^purchase-invoices\//, method: 'GET', res: ['purchases', 'accessories'], action: 'read' },
+  { re: /^purchase-invoices(\/|$)/, res: ['purchases'] },
+  { re: /^stocktakes(\/|$)/, res: ['inventory'] },
+  { re: /^repair-day-closings\//, res: ['cash_ledger', 'repairs'], action: 'read' },
+  { re: /^installment-(plans|pay|update|settle)(\/|$)/, res: ['sales'] },
+  { re: /^installment-delete(\/|$)/, res: ['sales'], action: 'delete' },
+  { re: /^api\/network\//, res: ['settings'] },
+]);
 
 /**
  * هل يملك صاحب `permissions` هذا المورد بهذا الفعل؟
@@ -180,4 +228,4 @@ function check(permissions, route, method) {
 
 const LABEL = { read: 'القراءة', write: 'التعديل', delete: 'الحذف' };
 
-module.exports = { load, actionFor, isDeleteRoute, resourceFor, hasPermission, hasAny, check, GEN };
+module.exports = { load, actionFor, isDeleteRoute, resourceFor, hasPermission, hasAny, check, GEN, OWNED_ROUTES, OWNED_PREFIX_RULES };

@@ -207,6 +207,26 @@ router.get('/releases/latest', async (req, res, next) => {
   }
 });
 
+// Signed update manifest (desktop updater discovery). 404 = nothing
+// signable published on this channel; never an unsigned manifest.
+router.get('/update/manifest', async (req, res, next) => {
+  try {
+    if (!(await guard(req, res, null))) return;
+    const manifest = await licences.updateManifest(req.query.channel, req.query.current);
+    if (!manifest) {
+      return res.status(404).set('Cache-Control', 'no-store').json({
+        kind: 'error',
+        code: 'NO_RELEASE',
+        message_ar: 'مفيش تحديث منشور لحد دلوقتي.',
+        retryable: true,
+      });
+    }
+    answer(res, manifest);
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Desktop password reset (src/password-reset.js).
 //

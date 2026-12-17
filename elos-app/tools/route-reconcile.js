@@ -41,12 +41,24 @@ function scanTree() {
       else if (/\.(js|html)$/.test(e.name)) files.push(full);
     }
   })(RENDERER);
+  // واجهتنا المملوكة مستهلك حقيقي أيضًا (متجر S5 ينادي store-requests/count
+  // عند الإقلاع) — بلا كنسها يظهر مسار الإقلاع بلا صفّ في المطابقة.
+  const OWNED = path.join(ROOT, 'src', 'owned-ui');
+  (function walkOwned(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walkOwned(full);
+      else if (/\.(js|html)$/.test(e.name)) files.push(full);
+    }
+  })(OWNED);
 
   const found = new Map(); // route → أول ملف يذكره
 
   for (const file of files) {
     const src = fs.readFileSync(file, 'utf8');
-    const rel = path.relative(RENDERER, file).replace(/\\/g, '/');
+    const rel = file.startsWith(RENDERER)
+      ? path.relative(RENDERER, file).replace(/\\/g, '/')
+      : 'owned-ui/' + path.relative(path.join(ROOT, 'src', 'owned-ui'), file).replace(/\\/g, '/');
     src.split('\n').forEach((line) => {
       for (const m of line.matchAll(/\bfetch\s*\(\s*([`'"])([^`'"]*)\1/g)) {
         const target = m[2];

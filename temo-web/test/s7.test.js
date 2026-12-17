@@ -134,7 +134,7 @@ test('S7.4 enrolment shows a secret and an otpauth URI, and only a correct code 
     const csrf = c.csrf(before.text);
     assert.ok(csrf, 'the enrolment page carries a CSRF token');
 
-    const started = await c.req('/op/totp/start', { method: 'POST', form: { _csrf: csrf } });
+    const started = await c.req('/op/totp/start', { method: 'POST', form: { _csrf: csrf, password: PASSWORD } });
     assert.equal(started.status, 302);
 
     const row = await h.db.one(

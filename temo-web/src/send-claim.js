@@ -23,11 +23,20 @@ function table(name) {
   return name;
 }
 
-async function claimSend({ table: name, id, codeHash, expiresAt, now = new Date() }) {
+async function claimSend(args) {
+  return claimSendOn(db, args);
+}
+
+// Same claim on a transaction connection: the caller inserts the row and
+// claims it before commit, so a concurrent request serialised on the
+// account lock always sees a fresh 'sending' row — never a 'pending'
+// row it would supersede while the first sender is about to mail.
+async function claimSendOn(conn, { table: name, id, codeHash, expiresAt, now = new Date() }) {
   const t = table(name);
   const claimToken = crypto.randomBytes(32).toString('hex');
   const staleBefore = new Date(now.getTime() - STALE_SENDING_MS);
-  const result = await db.q(
+  const query = conn === db ? db.q : async (sql, params) => (await conn.query(sql, params))[0];
+  const result = await query(
     `UPDATE ${t}
         SET code_hash = ?, status = 'sending', attempts = 0,
             expires_at = ?, sent_at = NULL, verified_at = NULL, claim_token = ?,
@@ -77,4 +86,4 @@ async function recoverStaleSending(name, now = new Date()) {
   return result ? Number(result.affectedRows || 0) : 0;
 }
 
-module.exports = { claimSend, finishSend, failSend, recoverStaleSending, STALE_SENDING_MS };
+module.exports = { claimSend, claimSendOn, finishSend, failSend, recoverStaleSending, STALE_SENDING_MS };

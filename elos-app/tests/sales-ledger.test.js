@@ -49,7 +49,8 @@ async function fresh(fn) {
   // ── عملاء وموردون ومخزن ──
   d.prepare("INSERT INTO clients (id, name, phone, branch_id, is_active) VALUES (1, 'عميل أول', '01000000001', 1, 1)").run();
   d.prepare("INSERT INTO suppliers (id, name, phone, branch_id) VALUES (1, 'مورد أول', '01100000001', 1)").run();
-  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (1, 'مخزن الأجهزة الرئيسي', 'devices', 1, 1)").run();
+  // provision() يزرع مخازن افتراضية — upsert يثبّت مخزن الأجهزة رقم 1
+  d.prepare("INSERT INTO warehouses (id, name, type, is_active, branch_id) VALUES (1, 'مخزن الأجهزة الرئيسي', 'devices', 1, 1) ON CONFLICT(id) DO UPDATE SET name=excluded.name, type=excluded.type, is_active=excluded.is_active, branch_id=excluded.branch_id").run();
 
   // ── أجهزة: Samsung A1 64 (ثلاثة: 1، 2، 4 في فرع 2) + Samsung A2 128 ──
   const dev = d.prepare(`INSERT INTO devices (id, type, model, storage, imei1, short_code, purchase_cost, expected_price, status, quantity, warehouse_id, branch_id, created_at)

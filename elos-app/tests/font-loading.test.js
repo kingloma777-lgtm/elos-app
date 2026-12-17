@@ -13,7 +13,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { tempDir, cleanup } = require('./helpers');
+const { tempDir, cleanup, electronCommand } = require('./helpers');
 
 const ROOT = path.join(__dirname, '..');
 const PORT = 9333;
@@ -102,15 +102,19 @@ test('t-FONT — Tajawal يُحمَّل من app://elos بلا CORS أو 404', {
   seedDb.close();
 
   const electron = require('electron');
-  const child = spawn(electron, ['.',
-    `--user-data-dir=${userDir}`, `--remote-debugging-port=${PORT}`, '--remote-allow-origins=*'], {
+  const launch = electronCommand(electron, ['.',
+    `--user-data-dir=${userDir}`, `--remote-debugging-port=${PORT}`, '--remote-allow-origins=*'], env);
+  const child = spawn(launch.command, launch.args, {
     cwd: ROOT, env, stdio: 'ignore', windowsHide: true,
   });
 
   try {
     const login = await attach((t) => /login\.html/.test(t.url), 120);
+    // الحقول موجودة في HTML قبل أن يربط login-screen معالج الإرسال
+    // ويحمّل المستخدمين — الإرسال قبلها no-op صامت. بلاطة owner دليل
+    // أن السكربت اشتغل وحمّل القائمة فعلًا.
     const formReady = async () => login.eval(
-      "!!(document.getElementById('usernameField') && document.getElementById('passwordField') && document.getElementById('usernameForm'))"
+      "!!(document.getElementById('usernameField') && document.getElementById('passwordField') && document.getElementById('usernameForm')) && document.body.innerText.includes('owner')"
     );
     let ready = false;
     for (let i = 0; i < 40; i += 1) {
@@ -128,7 +132,16 @@ test('t-FONT — Tajawal يُحمَّل من app://elos بلا CORS أو 404', {
 
     const app = await attach((t) => /app\.html/.test(t.url), 120);
     const mark = app.events.length;
-    await app.eval("window.router.navigate('repairs')");
+    // app.html قد يعيد التحميل مرة عند تثبيت الجلسة — eval أثناءها يفشل
+    // بسياق مدمَّر. إعادة محاولة محدودة حتى يستقر الراوتر.
+    let navigated = false;
+    for (let i = 0; i < 20 && !navigated; i += 1) {
+      navigated = await app.eval(
+        "!!(window.router && (window.router.navigate('repairs'), true))"
+      ).catch(() => false);
+      if (!navigated) await sleep(500);
+    }
+    assert.strictEqual(navigated, true, 'router must navigate to repairs');
     await sleep(2500);
 
     const loaded = await app.eval("document.fonts.check('16px Tajawal')");
