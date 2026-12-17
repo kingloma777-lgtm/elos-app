@@ -222,12 +222,29 @@ function serveRenderer() {
         'store.html': 'store', 'store.js': 'store', 'store.css': 'store',
         'badge.js': 'store', 'reset.js': 'reset', 'ui-guard.js': 'guard',
         'login-redesign.js': 'login', 'pos-redesign.js': 'pos',
+        'dashboard-inventory-redesign.js': 'dashboard-inventory',
+        'parties-redesign.js': 'parties',
+        'maintenance-finance-redesign.js': 'maintenance-finance',
+        'admin-redesign.js': 'admin',
+        'settings-store-redesign.js': 'settings-store',
+        'remaining-redesign.js': 'remaining',
       }[name];
       if (!ownedSubdir) {
         return new Response('not found', { status: 404 });
       }
       try {
         const body = await fs.promises.readFile(path.join(OWNED_UI_DIR, ownedSubdir, name));
+        // إعادة تصميم المتجر: طبقة عرض مملوكة تُحقن في store.html وحدها
+        // وقت التقديم — ملفا المتجر على القرص لا يُلمسان، ومنطقه كما هو.
+        if (name === 'store.html') {
+          const html = body.toString('utf8').replace(
+            '</body>',
+            '<script src="app://elos/__owned/settings-store-redesign.js"></script></body>'
+          );
+          return new Response(html, {
+            headers: { 'content-type': MIME['.html'], ...NO_STORE },
+          });
+        }
         return new Response(body, {
           headers: { 'content-type': MIME[path.extname(name)] || 'text/plain; charset=utf-8', ...NO_STORE },
         });
@@ -263,11 +280,29 @@ function serveRenderer() {
       if (rel === '/app.html') {
         // pos-redesign في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
         // نقطة البيع نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
+        // dashboard-inventory-redesign مثله مشروط بمسارات الرئيسية/
+        // المخزون وحدها (الرئيسية fragment داخل الشِل فتُنسَّق منه).
+        // admin-redesign (دفعات 8–10) مشروط بمسارات التقارير/الموظفين/
+        // المستخدمين/الفروع/تحويلاتها وحدها، ويزول فور مغادرتها.
         const html = scrubBrand(body.toString('utf8')).replace(
           '</body>',
           '<script src="app://elos/__owned/ui-guard.js"></script>'
           + '<script src="app://elos/__owned/badge.js"></script>'
-          + '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
+          // الشِل المشترك + الشاشات المتبقية (قبل POS حتى يغلب شكل POS
+          // المشروط أثناء مساره) — عرضي فقط، محتوى بقية المسارات لا يُمس.
+          + '<script src="app://elos/__owned/remaining-redesign.js"></script>'
+          // settings-store في الشِل عرضي مشروط: لا يفعّل شكله إلا ومسار
+          // الإعدادات أو المتجر نشط، ويزول فور مغادرتهما (قبل POS حتى
+          // يغلب شكل POS المشروط أثناء مساره).
+          + '<script src="app://elos/__owned/settings-store-redesign.js"></script>'
+          + '<script src="app://elos/__owned/pos-redesign.js"></script>'
+          + '<script src="app://elos/__owned/dashboard-inventory-redesign.js"></script>'
+          // parties-redesign في الشِل عرضي مشروط كذلك: لا يفعّل شكله إلا
+          // ومسار من batches 4-5 (عملاء/أقساط/مديونيات/موردين/مشتريات)
+          // نشط، ويزول فور مغادرته — بقية الشاشات كما هي.
+          + '<script src="app://elos/__owned/parties-redesign.js"></script>'
+          + '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script>'
+          + '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
         );
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
@@ -281,6 +316,35 @@ function serveRenderer() {
           '</body>',
           '<script src="app://elos/__owned/pos-redesign.js"></script></body>'
         );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم المخزون/المنتجات: حقن طبقة عرض مملوكة في
+      // inventory.html وحدها وقت التقديم (نفس نمط pos-redesign) مع
+      // بقاء تطهير الهوية وإصلاحات التشغيل كما هي — ملف البائع لا يُلمس.
+      if (rel === '/inventory.html') {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/dashboard-inventory-redesign.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم الإعدادات والسكانر: حقن طبقة عرض مملوكة فيهما وحدهما
+      // وقت التقديم (نفس نمط pos-redesign) مع بقاء تطهير الهوية
+      // وإصلاحات التشغيل كما هي — ملفا البائع على القرص لا يُلمسان.
+      if (rel === '/settings.html' || rel === '/scanner-settings.html') {
+        // آخر </body> لا أوله: قالب طباعة الباركود التجريبي في
+        // scanner-settings.html يحمل </body> داخل نصّه.
+        const src = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
+        const at = src.lastIndexOf('</body>');
+        const html = at >= 0
+          ? src.slice(0, at)
+            + '<script src="app://elos/__owned/settings-store-redesign.js"></script>'
+            + src.slice(at)
+          : src;
         return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });
@@ -299,8 +363,72 @@ function serveRenderer() {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
+      // إعادة تصميم batches 4-5: حقن طبقة عرض مملوكة في شاشات
+      // العملاء/الأقساط/الموردين/المشتريات وحدها وقت التقديم (نفس نمط
+      // pos-redesign) مع بقاء تطهير الهوية وإصلاحات التشغيل كما هي —
+      // ملفات البائع على القرص لا تُلمس.
+      if ([
+        '/clients.html', '/installments.html', '/suppliers.html',
+        '/purchases.html', '/purchases-general.html', '/item-purchases.html',
+      ].includes(rel)) {
+        // آخر </body> لا أوله: clients.html فيه </body> داخل قالب طباعة
+        // في سكربت مضمّن، والاستبدال الأول يكسر ذلك السكربت.
+        const served = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel);
+        const cut = served.lastIndexOf('</body>');
+        const html = cut < 0 ? served : served.slice(0, cut)
+          + '<script src="app://elos/__owned/parties-redesign.js"></script>'
+          + served.slice(cut);
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم الصيانة والخزنة/الحسابات: طبقة عرض مملوكة في
+      // صفحاتها الست وحدها وقت التقديم (نفس نمط login/pos-redesign)
+      // مع بقاء تطهير الهوية وإصلاحات التشغيل — البائع لا يُلمس.
+      if (['/repairs.html', '/repair-parts.html', '/repair-parts-sales.html',
+        '/safe.html', '/expenses.html', '/general-accounts.html'].includes(rel)) {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/maintenance-finance-redesign.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
       if (rel === '/license.html') {
-        return new Response(scrubBrand(allowLocalScheme(body.toString('utf8'))), {
+        // سياسة الصفحة كما هي (+ elos-db:) وحقن طبقة العرض المتبقية فقط.
+        const html = scrubBrand(allowLocalScheme(body.toString('utf8'))).replace(
+          '</body>',
+          '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // الشاشات المتبقية المستقلة: طبقة عرض مملوكة وقت التقديم فقط —
+      // ملفات البائع على القرص لا تُلمس، والتطهير/الإصلاح كما هما.
+      if (['/first-setup.html', '/network-setup.html', '/help.html',
+        '/archive.html', '/already-running.html', '/blacklist.html'].includes(rel)) {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/remaining-redesign.js"></script></body>'
+        );
+        return new Response(html, {
+          headers: { 'content-type': type, ...NO_STORE },
+        });
+      }
+      // إعادة تصميم دفعات 8–10: حقن طبقة عرض مملوكة في صفحات التقارير
+      // والموظفين والمستخدمين وتقرير الهامش وحدها وقت التقديم (نفس نمط
+      // pos-redesign) مع بقاء تطهير الهوية وإصلاحات التشغيل كما هي —
+      // ملفات البائع على القرص لا تُلمس. الفروع/التحويلات أجزاء SPA
+      // داخل الشِل، يغطيها حقن app.html المشروط أعلاه.
+      if (rel === '/reports.html' || rel === '/employees.html'
+        || rel === '/users.html' || rel === '/pricing-margin-report.html') {
+        const html = fixVendorRuntime(scrubBrand(body.toString('utf8')), rel).replace(
+          '</body>',
+          '<script src="app://elos/__owned/admin-redesign.js"></script></body>'
+        );
+        return new Response(html, {
           headers: { 'content-type': type, ...NO_STORE },
         });
       }
