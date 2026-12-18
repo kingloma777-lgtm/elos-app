@@ -255,6 +255,20 @@ test('S3.3 a refund is refused outside the 30-day window and recorded inside it'
   });
 });
 
+test('S3.3b refund age: MySQL DATETIME rounding must not make a payment -1 days old', () => {
+  // DATETIME is second-precision: MariaDB truncates fractional seconds,
+  // MySQL 8.4 rounds them, so a payment recorded "now" can read back up
+  // to half a second in the future on MySQL. That is age 0, not -1.
+  const now = new Date('2026-12-18T04:06:41.000Z');
+  assert.equal(h.domain.refundAgeDays(new Date(now.getTime() + 500), now), 0);
+  assert.equal(h.domain.refundAgeDays(new Date(now.getTime() + 1999), now), 0);
+  // A genuinely future-dated payment stays negative (still refused).
+  assert.ok(h.domain.refundAgeDays(new Date(now.getTime() + 86400000), now) < 0);
+  assert.equal(h.domain.refundAgeDays(now, now), 0);
+  assert.equal(h.domain.refundAgeDays(new Date(now.getTime() - 30 * 86400000), now), 30);
+  assert.equal(h.domain.refundAgeDays(new Date(now.getTime() - 31 * 86400000), now), 31);
+});
+
 test('S3.4 the operator panel is closed to anyone without a session', async () => {
   await h.withServer(async (base) => {
     const c = h.client(base);

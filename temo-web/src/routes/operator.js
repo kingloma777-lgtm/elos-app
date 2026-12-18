@@ -1927,7 +1927,7 @@ router.get(
     );
     if (!payment) return next();
     payment.plan = domain.parsePaymentPlan(payment);
-    const ageDays = Math.floor((Date.now() - new Date(payment.received_at).getTime()) / 86400000);
+    const ageDays = domain.refundAgeDays(payment.received_at);
     res.render('op/refund-payment', {
       page: 'op',
       payment,
@@ -1952,7 +1952,7 @@ router.post(
     );
     if (!payment) return next();
     payment.plan = domain.parsePaymentPlan(payment);
-    const ageDays = Math.floor((Date.now() - new Date(payment.received_at).getTime()) / 86400000);
+    const ageDays = domain.refundAgeDays(payment.received_at);
     const reason = String(req.body.reason || '').trim();
     const eligible = ageDays >= 0 && ageDays <= config.refundWindowDays && payment.state === 'confirmed';
 

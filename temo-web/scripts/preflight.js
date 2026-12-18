@@ -57,7 +57,13 @@ const banned = [
   [/socket\.io|new WebSocket\(/, 'websocket'],
 ];
 const spawn = [];
+// src/public is browser JavaScript served as-is: window.setInterval in
+// landing.js is a page timer, not server work outside a request. Scanning
+// it made preflight FAIL on every clean tree, which trains operators to
+// ignore the one check that must stay believable.
+const publicDir = path.join(ROOT, 'src', 'public') + path.sep;
 for (const file of walk(path.join(ROOT, 'src'))) {
+  if (file.startsWith(publicDir)) continue;
   const text = fs.readFileSync(file, 'utf8');
   for (const [re, label] of banned) {
     if (re.test(text)) spawn.push(`${path.relative(ROOT, file)}: ${label}`);

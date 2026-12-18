@@ -573,9 +573,14 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   -- only by the account-row lock in password-reset.js: the generated
   -- column is the account id while the row is live and NULL once it is
   -- closed, and UNIQUE ignores NULLs on both MySQL and MariaDB.
+  -- VIRTUAL, not STORED: MySQL 8.4 refuses (ERROR 1215) a STORED
+  -- generated column based on a foreign-key column that carries a
+  -- referential action (fk_pwreset_account ON DELETE CASCADE below).
+  -- MariaDB accepts both. Existing MariaDB databases keep their STORED
+  -- column (migrate only adds it when missing) — semantics identical.
   live_account_id INT UNSIGNED GENERATED ALWAYS AS
     (CASE WHEN status IN ('pending','sending','sent','send_failed')
-          THEN account_id ELSE NULL END) STORED,
+          THEN account_id ELSE NULL END) VIRTUAL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_pwreset_live_account (live_account_id),
   KEY ix_pwreset_account (account_id, id),

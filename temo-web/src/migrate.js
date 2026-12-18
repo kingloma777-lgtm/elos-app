@@ -32,10 +32,13 @@ const COLUMNS = [
   ['password_reset_requests', 'claim_token', 'CHAR(64) NULL AFTER status'],
   ['password_reset_requests', 'sending_started_at', 'DATETIME NULL AFTER claim_token'],
   // Live-row uniqueness (see schema.sql): generated columns that are the
-  // account/address while the row is live and NULL once closed. Both
-  // engines support GENERATED ALWAYS AS (CASE …) STORED.
+  // account/address while the row is live and NULL once closed.
+  // live_account_id must be VIRTUAL: MySQL 8.4 refuses (ERROR 1215) a
+  // STORED generated column based on an FK column with a referential
+  // action; MariaDB accepts either and existing MariaDB databases keep
+  // STORED (this only adds the column when missing).
   ['password_reset_requests', 'live_account_id',
-    "INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status IN ('pending','sending','sent','send_failed') THEN account_id ELSE NULL END) STORED"],
+    "INT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status IN ('pending','sending','sent','send_failed') THEN account_id ELSE NULL END) VIRTUAL"],
   ['owner_email_verifications', 'live_pending_email',
     "VARCHAR(254) GENERATED ALWAYS AS (CASE WHEN status IN ('pending','sending','sent','send_failed') THEN pending_email ELSE NULL END) STORED"],
   // Signed update manifest fields (updater): nullable — a release without
