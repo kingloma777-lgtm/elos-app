@@ -38,6 +38,21 @@ function addDays(date, days) {
   return new Date(new Date(date).getTime() + days * DAY);
 }
 
+// Whole days since a payment was received, for the refund window.
+// DATETIME has second precision and the engines disagree on fractional
+// seconds: MariaDB truncates, MySQL 8.4 rounds. A payment recorded "now"
+// with >=500ms therefore reads back up to half a second in the future on
+// MySQL, and a naive floor() makes its age -1 day — refund refused on the
+// day it was paid, intermittently. A sub-two-second future timestamp is
+// that rounding (or trivial clock skew), age 0. Anything further in the
+// future is a genuinely future-dated payment and stays negative, so the
+// eligibility guard still refuses it.
+function refundAgeDays(receivedAt, now = new Date()) {
+  const ageMs = new Date(now).getTime() - new Date(receivedAt).getTime();
+  if (ageMs < 0 && ageMs > -2000) return 0;
+  return Math.floor(ageMs / DAY);
+}
+
 function planDays(plan) {
   const p = Object.prototype.hasOwnProperty.call(config.prices.plans, plan)
     ? config.prices.plans[plan]
@@ -1063,6 +1078,7 @@ module.exports = {
   newLicenceKey,
   newPairingCode,
   addDays,
+  refundAgeDays,
   planDays,
   amountFor,
   addonAmount,

@@ -65,6 +65,20 @@ test('email db: migrate is idempotent and live-row unique indexes exist', async 
   );
   assert.equal(rows.length, 2);
   assert.ok(rows.every((r) => Number(r.NON_UNIQUE) === 0));
+  // Regression (MySQL 8.4, ERROR 1215): live_account_id is a generated
+  // column based on the FK column account_id (ON DELETE CASCADE), so it
+  // must be VIRTUAL on a fresh MySQL database — STORED made the whole
+  // migration fail there while MariaDB accepted it. Either flavour is
+  // fine where it already exists (live MariaDB keeps STORED); what this
+  // pins is that migrate from empty succeeds and the column is generated.
+  const cols = await db.all(
+    `SELECT TABLE_NAME, COLUMN_NAME, EXTRA FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND ((TABLE_NAME = 'password_reset_requests' AND COLUMN_NAME = 'live_account_id')
+          OR (TABLE_NAME = 'owner_email_verifications' AND COLUMN_NAME = 'live_pending_email'))`
+  );
+  assert.equal(cols.length, 2);
+  assert.ok(cols.every((c) => /GENERATED/i.test(String(c.EXTRA))));
 });
 
 test('email db: database enforces one live pending per address and per account', async () => {
