@@ -26,7 +26,13 @@ async function record(conn, entry) {
     store_id,
   ];
   const target = conn || db.pool;
-  await target.query(sql, params);
+  try {
+    await target.query(sql, params);
+  } catch (err) {
+    // Pool queue-limit must surface as 503 OVERLOADED here too, not a 500:
+    // this path bypasses db.q().
+    throw db.mapPoolError ? db.mapPoolError(err) : err;
+  }
 }
 
 // Convenience for code paths that are not already inside a transaction.

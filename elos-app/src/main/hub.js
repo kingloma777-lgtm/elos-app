@@ -115,7 +115,9 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
   /** رفع ملف نسخة محلية مكتملة. الفشل يظهر في الحالة ولا يُخفى. */
   async function uploadBackupFile(file, { label = null } = {}) {
     try {
-      const out = await client().uploadBackup(file, { label });
+      const hub = client();
+      // Snapshot cursor: restoring branch adopts it, pulls only newer.
+      const out = await hub.uploadBackup(file, { label, syncCursor: hub.cursor });
       saveStatus({ lastBackup: { at: new Date().toISOString(), id: out.id, sha256: out.ciphertext_sha256, ok: true }, lastError: null });
       return out;
     } catch (err) {
@@ -148,14 +150,17 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
       const pending = syncEngine.collectPending(db);
       if (pending.dropped && pending.dropped.length) syncEngine.markDropped(db, pending.dropped);
       let pushed = 0;
+      let droppedConsumed = [];
       if (pending.changes.length) {
         hub.enqueueEnvelopes([{ type: 'sync.changes', payload: { branchId: pending.branchId, changes: pending.changes } }]);
         const flush = await hub.flushQueue();
+        droppedConsumed = flush.dropped || [];
         if (flush.error) throw flush.error;
         syncEngine.markSent(db, pending.marks);
         pushed = pending.changes.length;
       } else {
         const flush = await hub.flushQueue();
+        droppedConsumed = flush.dropped || [];
         if (flush.error) throw flush.error;
       }
       let applied = 0;
@@ -184,8 +189,17 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
       try { syncEngine.pruneSent(db, 7); } catch (_e) { /* الدورة التالية */ }
       try { require('../sync/inbox').pruneInbox(db, 30); } catch (_e) { /* الدورة التالية */ }
       try { require('../sync/touch').pruneSyncTouch(db); } catch (_e) { /* الدورة التالية */ }
-      saveStatus({ lastSync: { at: new Date().toISOString(), pushed, applied, skipped, quarantined, ok: true }, lastError: null });
-      return { pushed, applied, skipped, quarantined, queued: hub.queuedCount, cursor: hub.cursor };
+      saveStatus({
+        lastSync: {
+          at: new Date().toISOString(), pushed, applied, skipped, quarantined,
+          dropped_consumed: droppedConsumed.length, acked_cursor: hub.ackedCursor, ok: true,
+        },
+        lastError: null,
+      });
+      return {
+        pushed, applied, skipped, quarantined, droppedConsumed,
+        queued: hub.queuedCount, cursor: hub.cursor, ackedCursor: hub.ackedCursor,
+      };
     } catch (err) {
       saveStatus({ lastSync: { at: new Date().toISOString(), ok: false, error: err.code || err.kind || 'error' }, lastError: err.message });
       throw err;

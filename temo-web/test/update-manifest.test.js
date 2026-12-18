@@ -2,11 +2,12 @@
 // Signed update manifest: only a release with sha512+size on the channel
 // is signable; anything else is an honest 404, never an unsigned answer.
 const h = require('./helpers');
-const { test, before } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
 before(async () => { await h.freshDb(); });
+after(async () => { await h.close(); }); // else the pool keeps the runner alive
 
 test('update manifest: 404 until a signable release, then a verifiable envelope', async () => {
   await h.withServer(async (base) => {

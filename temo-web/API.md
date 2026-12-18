@@ -336,8 +336,25 @@ Full contract: `HUB-API.md` (kept with the hub work). Summary:
   `404`, identical to nonexistent), `POST /api/hub/sync/push` (encrypted
   envelopes, monotonic per-branch `seq`, idempotency keys, exact retries are
   duplicates), `GET /api/hub/sync/pull?since=<cursor>` (other branches of the
-  same account; loop while `has_more`, persist `next_cursor`),
+  same account; loop while `has_more`, persist `next_cursor`; answers also
+  carry `compacted_through`/`history_gap`/`snapshot_required`),
+  `POST /api/hub/sync/ack` (`{cursor}` — this branch applied everything up to
+  `cursor`; monotonic, clamped to the account's max envelope id, replay-safe),
   `POST /api/hub/heartbeat` (branch health metadata only).
+- Envelope lifecycle: an envelope is deleted only after **every other branch
+  of the account has acked past it** and the retention grace
+  (`HUB_SYNC_RETENTION_DAYS`, default 7) has passed; undelivered data for a
+  branch that exists and has not acked is never deleted — it blocks cleanup
+  and eventually quota, with the blocking branches named in the
+  `QUOTA_EXCEEDED` answer (`blocking_branches`). Cleanup runs bounded passes
+  on ack, on quota-pressured push, and in the cron tick, leaves a hash
+  tombstone (`HUB_SYNC_TOMBSTONE_DAYS`, default 90) so a lost-response retry
+  still answers an exact `duplicate:true, consumed:true`, and preserves the
+  per-branch `seq` high-water. A branch whose cursor falls behind the
+  compaction floor gets `history_gap:true` and must restore a snapshot —
+  backups record the uploading branch's `sync_cursor` (header
+  `X-Sync-Cursor`), which the restoring branch adopts before pulling newer
+  envelopes. Consumed envelopes no longer count toward quota once cleaned.
 - Hub answers are plain JSON with the same error shape as above, not signed
   envelopes: they decide nothing about selling, and **a hub error is never a
   lock signal** — the offline rule at the top of this file stands.

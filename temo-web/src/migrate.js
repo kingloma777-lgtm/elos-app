@@ -44,6 +44,9 @@ const COLUMNS = [
   ['releases', 'size', 'BIGINT NULL AFTER sha512'],
   ['releases', 'channel', "VARCHAR(32) NOT NULL DEFAULT 'stable' AFTER size"],
   ['releases', 'file_name', 'VARCHAR(120) NULL AFTER channel'],
+  // Snapshot sync cursor (hub backup): pull cursor applied at backup time,
+  // adopted by a restoring branch so compacted history is never replayed.
+  ['hub_backups', 'sync_cursor', 'BIGINT UNSIGNED NULL AFTER client_created_at'],
 ];
 
 // Indexes added after their table first shipped, same reasoning as COLUMNS:
@@ -58,6 +61,11 @@ const INDEXES = [
     'UNIQUE KEY `uq_pwreset_live_account` (`live_account_id`)'],
   ['owner_email_verifications', 'uq_owner_email_live_pending',
     'UNIQUE KEY `uq_owner_email_live_pending` (`live_pending_email`)'],
+  // Covering index for hub accountUsage(): SUM(size_bytes) per account runs
+  // on every push/backup/list; even with consumed-envelope pruning the
+  // sum must not fetch every envelope row.
+  ['hub_sync_envelopes', 'ix_hub_sync_account_size',
+    'KEY `ix_hub_sync_account_size` (`account_id`, `size_bytes`)'],
 ];
 
 // Tables in reverse dependency order, for test resets only. New tables
@@ -67,6 +75,9 @@ const TABLES = [
   'owner_email_verifications',
   'branch_join_codes',
   'password_reset_requests',
+  'hub_sync_compaction',
+  'hub_sync_tombstones',
+  'hub_sync_branch_state',
   'hub_branch_health',
   'hub_sync_envelopes',
   'hub_backups',

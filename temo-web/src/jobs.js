@@ -6,6 +6,7 @@ const db = require('./db');
 const ratelimit = require('./ratelimit');
 const passwordReset = require('./password-reset');
 const ownerEmail = require('./owner-email');
+const hub = require('./hub');
 
 async function tick(source = 'cron') {
   // DATETIME has no fractional seconds, and MySQL rounds rather than truncates,
@@ -61,7 +62,23 @@ async function tick(source = 'cron') {
   const resetPendingRetried = await passwordReset.retryPending({ limit: 2 });
   const ownerEmailPendingRetried = await ownerEmail.retryPending({ limit: 2 });
 
+  // Sync envelope cleanup: bounded pass deleting only envelopes every
+  // other branch has acked past the retention grace (hub.js). Best
+  // effort — a housekeeping failure must not fail the whole tick; the
+  // next tick (and ack/push-triggered passes) retry.
+  let syncCompacted = { deleted: 0, bytes: 0, tombstones_pruned: 0 };
+  let syncCompactError = null;
+  try {
+    syncCompacted = await hub.pruneConsumedEnvelopes({});
+  } catch (err) {
+    syncCompactError = err.code || err.message || 'cleanup_failed';
+  }
+
   const detail = {
+    sync_envelopes_compacted: syncCompacted.deleted,
+    sync_bytes_compacted: syncCompacted.bytes,
+    sync_tombstones_pruned: syncCompacted.tombstones_pruned,
+    ...(syncCompactError ? { sync_compact_error: syncCompactError } : {}),
     licences_expired: licences.affectedRows || 0,
     addons_expired: addons.affectedRows || 0,
     sessions_deleted: sessions.affectedRows || 0,

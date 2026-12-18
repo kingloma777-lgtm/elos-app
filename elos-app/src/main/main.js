@@ -63,6 +63,7 @@ const { createLanService } = require('../net/service');
 const { isPrivateIpv4 } = require('../net/discover');
 const { registerBridgeIpc: registerLanBridgeIpc } = require('./bridge-ipc');
 const { applyPendingRestore } = require('./restore-pending');
+const { allowedExternalUrl } = require('./external-url');
 
 const SMOKE = process.argv.includes('--smoke');
 const CAPTURE_IDX = process.argv.indexOf('--capture');
@@ -747,7 +748,7 @@ function createWindow(showWindow = true) {
       // مقيس عندنا: لا يعمل أيضًا — لا مع sandbox ولا بدونه (DIAG في
       // PHASE-10-REPORT §1). لذلك نُسقط الجسر في كل إطار من main، انظر
       // `installFrameBridge` أدناه. هذا الخيار يبقى لأنه لا يضرّ.
-      nodeIntegrationInSubFrames: true,
+      nodeIntegrationInSubFrames: false,
       // نافذة الالتقاط مخفية؛ بلا هذا تُخنق إعادة الرسم فتُلتقط لقطة قديمة
       backgroundThrottling: false,
     },
@@ -815,7 +816,8 @@ function createWindow(showWindow = true) {
 
   // منع أي نافذة جديدة أو تنقّل خارج الملفات المحلية
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url);
+    const allowed = allowedExternalUrl(url);
+    if (allowed) shell.openExternal(allowed);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -915,12 +917,9 @@ function registerBridgeIpc() {
   });
   // فتح خارجي مقيد: واتساب وموقع تيمو فقط — لا أي رابط من الريندرر.
   ipcMain.handle('app:open-external', async (_e, payload) => {
-    let url;
-    try { url = new URL(String((payload && payload.url) || '')); } catch (_err) { return { ok: false }; }
-    const allowed = url.protocol === 'https:'
-      && (url.hostname === 'wa.me' || url.hostname === 'inseka.net' || url.hostname.endsWith('.inseka.net'));
+    const allowed = allowedExternalUrl(payload && payload.url);
     if (!allowed) return { ok: false };
-    await shell.openExternal(url.toString());
+    await shell.openExternal(allowed);
     return { ok: true };
   });
 

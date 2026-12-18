@@ -31,7 +31,8 @@ const crypto = require('node:crypto');
 
 const archive = require('./backup-archive');
 const { openDb, closeQuietly } = require('../db/connection');
-const { SCHEMA_VERSION, readVersion } = require('../db/schema-build');
+const { readVersion } = require('../db/schema-build');
+const { LATEST_VERSION } = require('../db/migrations');
 
 const MARKER = 'restore-pending.json';
 const STAGING_RE = /^\.restore-staging-[A-Za-z0-9-]+$/;
@@ -65,7 +66,7 @@ function verifyStagedDb(dbPath, header) {
     const fk = db.prepare('PRAGMA foreign_key_check').all();
     if (fk.length) throw new Error(`فحص المفاتيح الخارجية فشل: ${fk.length} مخالفة`);
     const version = readVersion(db);
-    if (version > SCHEMA_VERSION) {
+    if (version > LATEST_VERSION) {
       throw new Error(`النسخة من إصدار مخطط أحدث (${version}) — حدّث البرنامج أولًا`);
     }
     const expected = new Map((header.tables || []).map((t) => [t.name, t]));
@@ -74,9 +75,7 @@ function verifyStagedDb(dbPath, header) {
       throw new Error(`عدد الجداول لا يطابق الترويسة (${names.length} مقابل ${expected.size})`);
     }
     for (const name of names) {
-      const got = archive.tableDigest(db, name);
-      const want = expected.get(name);
-      if (!want || want.rows !== got.rows || want.digest !== got.digest) {
+      if (!archive.digestMatches(db, name, expected.get(name))) {
         throw new Error(`جدول "${name}" لا يطابق بصمة الترويسة — نسخة تالفة`);
       }
     }
@@ -102,7 +101,7 @@ function stageRestore({ archiveFile, dataDir, actor = null }) {
   if (!header.entries.some((e) => e.name === 'db/elos.db')) {
     throw new Error('الأرشيف لا يحوي قاعدة بيانات');
   }
-  const archiveSha256 = archive.sha256(fs.readFileSync(archiveFile));
+  const archiveSha256 = archive.sha256File(archiveFile); // متدفقة — لا تحميل الأرشيف
 
   fs.mkdirSync(dataDir, { recursive: true });
   // تجهيز سابق لم يُطبَّق: يُستبدل، لا يتراكم.

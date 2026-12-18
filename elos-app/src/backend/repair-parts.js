@@ -605,12 +605,12 @@ class RepairPartBackend {
           // Missing supplier: original proceeds with balance 0 and the
           // ledger insert then fails FK -> 500 (quirk, replicated).
           const balanceBefore = supplier ? (Number(supplier.balance) || 0) : 0;
-          const remaining = effectiveTotal - paidAmount;
+          const remaining = roundMoney(effectiveTotal - paidAmount, this.moneyDp());
           if (remaining > 0) {
-            this.conn.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, supplierId);
+            this.conn.prepare('UPDATE suppliers SET balance = ROUND(balance + ?, ?) WHERE id = ?').run(remaining, this.moneyDp(), supplierId);
             supplierDebt = remaining;
           }
-          const balanceAfter = balanceBefore + remaining;
+          const balanceAfter = roundMoney(balanceBefore + remaining, this.moneyDp());
 
           const stx = this.conn.prepare(`
             INSERT INTO supplier_transactions
@@ -679,10 +679,10 @@ class RepairPartBackend {
         "reference_type = 'repair_parts_movement' AND reference_id = ?", movementId);
 
       if (supplierTx) {
-        const debtAdded = Number(supplierTx.balance_after || 0) - Number(supplierTx.balance_before || 0);
+        const debtAdded = roundMoney(Number(supplierTx.balance_after || 0) - Number(supplierTx.balance_before || 0), this.moneyDp());
         if (debtAdded > 0) {
-          this.conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ?')
-            .run(debtAdded, supplierTx.supplier_id);
+          this.conn.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ?')
+            .run(debtAdded, this.moneyDp(), supplierTx.supplier_id);
         }
         deleteWithTombstones(this.conn, 'supplier_transactions',
           "reference_type = 'repair_parts_purchase' AND reference_id = ?", movementId);

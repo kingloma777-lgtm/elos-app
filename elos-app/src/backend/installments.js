@@ -524,7 +524,7 @@ class InstallmentBackend {
 
       // 3.ب — تقليل دين العميل بالمحصّل من **أصل** الأقساط فقط
       if (payment.sale_id) {
-        this.conn.prepare(`UPDATE sales SET paid_now = paid_now + ? WHERE id = ?`).run(totalPrincipal, payment.sale_id);
+        this.conn.prepare(`UPDATE sales SET paid_now = ROUND(paid_now + ?, ?) WHERE id = ?`).run(totalPrincipal, this._dp(), payment.sale_id);
       }
 
       // 4) التذكير يُقفل عند اكتمال القسط فقط
@@ -995,8 +995,8 @@ class InstallmentBackend {
           walletType, walletId, planId, session.username);
       // تصفير دين العميل: الـ rebate خصم على البيعة والباقي مدفوع نقدًا
       if (plan.sale_id) {
-        this.conn.prepare(`UPDATE sales SET discount = discount + ?, paid_now = paid_now + ? WHERE id = ?`)
-          .run(rebate, settlementCash, plan.sale_id);
+        this.conn.prepare(`UPDATE sales SET discount = ROUND(discount + ?, ?), paid_now = ROUND(paid_now + ?, ?) WHERE id = ?`)
+          .run(rebate, this._dp(), settlementCash, this._dp(), plan.sale_id);
       }
       this.conn.prepare(`UPDATE installment_plans SET status='completed', settled_early=1, settled_at=datetime('now','localtime') WHERE id=?`).run(planId);
     });

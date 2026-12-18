@@ -473,12 +473,12 @@ class PartnerBackend {
 
       if (txType === 'withdrawal' || txType === 'profit_distribution') {
         this.conn.prepare(
-          'UPDATE partners SET total_withdrawals = COALESCE(total_withdrawals, 0) + ? WHERE id = ?'
-        ).run(txAmount, partnerId);
+          'UPDATE partners SET total_withdrawals = ROUND(COALESCE(total_withdrawals, 0) + ?, ?) WHERE id = ?'
+        ).run(txAmount, this._dp(), partnerId);
       } else if (txType === 'investment') {
         this.conn.prepare(
-          'UPDATE partners SET investment_amount = COALESCE(investment_amount, 0) + ? WHERE id = ?'
-        ).run(txAmount, partnerId);
+          'UPDATE partners SET investment_amount = ROUND(COALESCE(investment_amount, 0) + ?, ?) WHERE id = ?'
+        ).run(txAmount, this._dp(), partnerId);
       }
 
       return { ok: true, id: txId };
@@ -668,8 +668,8 @@ class PartnerBackend {
         }
 
         this.conn.prepare(
-          'UPDATE partners SET total_withdrawals = COALESCE(total_withdrawals, 0) + ? WHERE id = ?'
-        ).run(payAmount, dist.partner_id);
+          'UPDATE partners SET total_withdrawals = ROUND(COALESCE(total_withdrawals, 0) + ?, ?) WHERE id = ?'
+        ).run(payAmount, this._dp(), dist.partner_id);
       }
 
       return { ok: true };
@@ -808,8 +808,8 @@ class PartnerBackend {
       );
 
       this.conn.prepare(
-        'UPDATE partners SET total_withdrawals = COALESCE(total_withdrawals, 0) + ? WHERE id = ?'
-      ).run(amount, pid);
+        'UPDATE partners SET total_withdrawals = ROUND(COALESCE(total_withdrawals, 0) + ?, ?) WHERE id = ?'
+      ).run(amount, this._dp(), pid);
 
       this._audit('PARTNER_DRAW_PAID', {
         partner_id: pid, month, amount, wallet_type: walletType,

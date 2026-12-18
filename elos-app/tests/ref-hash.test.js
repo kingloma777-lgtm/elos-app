@@ -8,14 +8,18 @@ const path = require('path');
 const { AppDatabase } = require('../src/db');
 const { createAuth } = require('../src/main/auth');
 const { BASELINE, tempDir, dbPaths, cleanup } = require('./helpers');
+const { OWNED_OVERLAY_OBJECTS } = require('../src/db/status');
 const { DatabaseSync } = require('node:sqlite');
 
 function hashOf(dbPath) {
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
+    // Reference schema only: owned overlay (auth + migration ledger/indexes)
+    // excluded, exactly as status() does — computed independently here.
     const rows = db.prepare(
-      "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name"
-    ).all();
+      `SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
+       AND name NOT IN (${OWNED_OVERLAY_OBJECTS.map(() => '?').join(', ')}) ORDER BY type, name`
+    ).all(...OWNED_OVERLAY_OBJECTS);
     const txt = rows.map((r) => `${r.type}|${r.name}|${r.sql}`).join('\n');
     return { hash: crypto.createHash('sha256').update(txt, 'utf8').digest('hex'), objects: rows.length };
   } finally { db.close(); }
@@ -80,7 +84,7 @@ test('بصمة المحتوى: تغيير نص كائن واحد يكسر الب
   } finally { cleanup(dir); }
 });
 
-test('بصمة المحتوى: طبقة auth المملوكة (964 خامًا) لا تكسر عقد المرجع (959)', () => {
+test('بصمة المحتوى: الطبقة المملوكة (auth + ترحيلات) لا تكسر عقد المرجع (959)', () => {
   // الإقلاع الكامل يُهيّئ auth_* في backend() قبل --smoke، فالخام
   // 964 كائنًا. العقد للمرجع وحده: الحالة يجب أن تطابقه كلها،
   // مع إعلان الطبقة المستبعدة لا إخفائها.
@@ -91,11 +95,16 @@ test('بصمة المحتوى: طبقة auth المملوكة (964 خامًا) �
     app.open();
     createAuth({ app }).provision();
     const status = app.status(BASELINE);
-    assert.strictEqual(status.rawSqlObjects, BASELINE.sqlObjects + 5, 'الخام بعد تهيئة auth');
-    assert.strictEqual(status.ownedOverlay.sqlObjects, 5);
+    assert.strictEqual(status.rawSqlObjects, BASELINE.sqlObjects + 10, 'الخام بعد auth + ترحيلات');
+    assert.strictEqual(status.ownedOverlay.sqlObjects, 10);
     assert.deepStrictEqual(status.ownedOverlay.objects, [
       'auth_roles', 'auth_sessions', 'auth_users',
       'idx_auth_sessions_exp', 'idx_auth_sessions_user',
+      'schema_migrations',
+      'ux_accessories_branch_barcode_active',
+      'ux_held_invoice_items_line',
+      'ux_installment_payments_plan_number',
+      'ux_purchase_order_items_line',
     ]);
     assert.strictEqual(status.tables, BASELINE.tables);
     assert.strictEqual(status.fks, BASELINE.fks);

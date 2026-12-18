@@ -24,9 +24,28 @@ const pool = mysql.createPool({
   dateStrings: false,
 });
 
+// Pool exhaustion is overload, not a server bug: surface it as a retryable
+// 503 with a stable code so routes answer honestly (and do not log a full
+// stack per rejected request, which amplifies the overload it reports).
+function mapPoolError(err) {
+  if (err && /queue limit reached/i.test(String(err.message || ''))) {
+    const overloaded = new Error('الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.');
+    overloaded.status = 503;
+    overloaded.code = 'OVERLOADED';
+    overloaded.retryable = true;
+    overloaded.message_ar = overloaded.message;
+    return overloaded;
+  }
+  return err;
+}
+
 async function q(sql, params = []) {
-  const [rows] = await pool.query(sql, params);
-  return normalise(rows);
+  try {
+    const [rows] = await pool.query(sql, params);
+    return normalise(rows);
+  } catch (err) {
+    throw mapPoolError(err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +92,12 @@ async function all(sql, params = []) {
 
 // A transaction helper: either everything lands or nothing does.
 async function tx(fn) {
-  const conn = await pool.getConnection();
+  let conn;
+  try {
+    conn = await pool.getConnection();
+  } catch (err) {
+    throw mapPoolError(err);
+  }
   try {
     await conn.beginTransaction();
     const result = await fn(conn);
@@ -96,4 +120,4 @@ async function ping() {
   return row && row.ok === 1;
 }
 
-module.exports = { pool, q, one, all, tx, ping };
+module.exports = { pool, q, one, all, tx, ping, mapPoolError };

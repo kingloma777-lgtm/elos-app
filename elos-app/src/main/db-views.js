@@ -5189,7 +5189,8 @@ function createViews({ app }) {
 
   /** تقريب مال لخانات العملة — `roundMoney` عندهم (db/money.js:41). */
   function roundMoneySql(dp, value) {
-    return conn.prepare('SELECT ROUND(@v, @dp) AS v').get({ v: value, dp }).v;
+    // Exact decimal rounding; SQLite ROUND mis-rounds halves (1.005 -> 1.00).
+    return roundMoney(Number(value) || 0, dp);
   }
 
   /**
@@ -5199,9 +5200,7 @@ function createViews({ app }) {
    */
   function supplierDueDevice(dp, row, sell, off, settled) {
     if (!row.buyer_supplier_id) return 0;
-    return conn.prepare(
-      'SELECT MAX(ROUND(@sell - @off + @fees - MAX(@paid, 0), @dp), 0) AS due',
-    ).get({ sell, off, fees: Number(row.extra_fees) || 0, paid: settled, dp }).due;
+    return Math.max(roundMoney(sell - off + (Number(row.extra_fees) || 0) - Math.max(Number(settled) || 0, 0), dp), 0);
   }
 
   /** الآجل على صف إكسسوار/قطعة: الإجمالي − المدفوع، ولا سالب (بلا تقريب). */
@@ -5220,8 +5219,7 @@ function createViews({ app }) {
    */
   function supplierEditAdjust(dp, supplierId, oldDue, newDue, invoiceNumber, refId, user) {
     if (!supplierId) return;
-    const diff = conn.prepare('SELECT ROUND(@new - @old, @dp) AS diff')
-      .get({ new: newDue, old: oldDue, dp }).diff;
+    const diff = roundMoney(newDue - oldDue, dp);
     if (Math.abs(diff) < 0.005) return;
     const amt = roundMoneySql(dp, Math.abs(diff));
     if (!(amt > 0)) return;
@@ -5229,8 +5227,7 @@ function createViews({ app }) {
     if (!sup) throw new Error('supplier_not_found');
     const reverse = diff < 0;
     const before = roundMoneySql(dp, Number(sup.balance) || 0);
-    const after = conn.prepare('SELECT ROUND(@before + @delta, @dp) AS v')
-      .get({ before, delta: reverse ? amt : -amt, dp }).v;
+    const after = roundMoney(before + (reverse ? amt : -amt), dp);
     conn.prepare('UPDATE suppliers SET balance = ? WHERE id = ?').run(after, supplierId);
     conn.prepare(`
       INSERT INTO supplier_transactions (supplier_id, type, amount, balance_before, balance_after,
@@ -5446,13 +5443,12 @@ function createViews({ app }) {
 
         // السعر شامل الضريبة — تُعاد نسبتها المحفوظة من داخل الإجمالي
         // (`vatInsideGross` db.js:486؛ لا نسبة أو لا إجمالي = لا ضريبة).
-        const chk = conn.prepare(`
-          SELECT @sell - @off AS net,
-                 CASE WHEN COALESCE(@rate, 0) > 0 AND (@sell - @off) > 0
-                      THEN ROUND((@sell - @off) - (@sell - @off) / (1 + @rate / 100.0), @dp)
-                      ELSE 0 END AS vat`).get({
-          sell: newSellPrice, off: newDiscount, rate: sale.vat_rate, dp,
-        });
+        const net0 = newSellPrice - newDiscount;
+        const chk = {
+          net: net0,
+          vat: Number(sale.vat_rate) > 0 && net0 > 0
+            ? roundMoney(net0 - net0 / (1 + Number(sale.vat_rate) / 100), dp) : 0,
+        };
         if (newDiscount > newSellPrice) return { __status: 400, error: 'الخصم لا يمكن أن يتجاوز سعر البيع' };
         if (newPaidAmount > chk.net) return { __status: 400, error: 'المدفوع لا يمكن أن يتجاوز الصافي' };
 
@@ -5553,12 +5549,12 @@ function createViews({ app }) {
         // المحفوظة + ضريبة على الصافي (`vatOnNet` db.js:491).
         // كمية الإكسسوار مطلقة القيمة، والقطعة كما هي (db.js:9449/9542).
         const quantity = isAcc ? Math.abs(sale.quantity || 1) : (sale.quantity || 1);
-        const chk = conn.prepare(`
-          SELECT @sell * @qty - @off AS net,
-                 CASE WHEN COALESCE(@rate, 0) > 0 AND (@sell * @qty - @off) > 0
-                      THEN ROUND((@sell * @qty - @off) * @rate / 100.0, @dp)
-                      ELSE 0 END AS vat
-          `).get({ sell: newSellPrice, qty: quantity, off: newDiscount, rate: sale.vat_rate, dp });
+        const net0 = newSellPrice * quantity - newDiscount;
+        const chk = {
+          net: net0,
+          vat: Number(sale.vat_rate) > 0 && net0 > 0
+            ? roundMoney(net0 * Number(sale.vat_rate) / 100, dp) : 0,
+        };
         const keptExtraFees = Number(sale.extra_fees) || 0;
         const totals = conn.prepare(`
           SELECT @net + @fees + @vat AS total,

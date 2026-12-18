@@ -370,6 +370,79 @@ function seqDecision({ existingByKey = null, existingBySeq = null, maxSeq = 0, i
   return { action: 'accept' };
 }
 
+// ---------------------------------------------------------------------------
+// Sync envelope lifecycle: ack -> consumed -> cleanup.
+//
+// An envelope is required data for every OTHER branch of its account until
+// that branch has applied it and acked a cursor at or past its id. Cleanup
+// may delete it only when (a) every other branch has acked past it —
+// vacuously true for a single-branch account, whose only consumer is a
+// future branch and which is covered by (b) — and (b) it is at least
+// config.hub.syncRetentionDays old, the grace window in which a joining or
+// reconnecting branch can still replay history. Past that window the
+// bootstrap path is a snapshot: restore a backup, adopt its sync_cursor,
+// pull only newer envelopes. Pull reports the compaction floor so a
+// branch behind it gets an explicit history_gap instead of silently
+// applying newer changes on a stale base. Undelivered data for a branch
+// that exists and has not acked is NEVER deleted, however old: a
+// long-offline branch blocks cleanup (and eventually quota, with the
+// blocking branches named in the error) rather than losing history.
+// ---------------------------------------------------------------------------
+
+/** Validate an ack body: { cursor } = highest envelope id applied locally. */
+function validateAckInput(input = {}) {
+  const raw = input.cursor !== undefined ? input.cursor : input.acked_cursor;
+  // Missing is invalid, not 0: parseCursor's undefined->0 default is for
+  // pull's `since`, and an ack must state what was applied.
+  const cursor = raw === undefined || raw === null || raw === '' ? null : parseCursor(raw);
+  if (cursor === null) {
+    throw new ApiError(400, 'INVALID_CURSOR', 'مؤشر تأكيد المزامنة مش صالح.', {
+      retryable: false,
+    });
+  }
+  return { cursor };
+}
+
+/**
+ * Ack decision, pure: monotonic (a stale/replayed ack never moves the
+ * cursor backwards) and clamped to the account's current max envelope id
+ * (acking ids that do not exist yet would make future envelopes born
+ * deletable). The clamp is reported, not hidden.
+ */
+function ackDecision({ existingAcked = 0, requestedCursor = 0, accountMaxEnvelopeId = 0 }) {
+  const clampedCursor = Math.min(Number(requestedCursor) || 0, Number(accountMaxEnvelopeId) || 0);
+  const ackedCursor = Math.max(Number(existingAcked) || 0, clampedCursor);
+  return {
+    ackedCursor,
+    advanced: ackedCursor > (Number(existingAcked) || 0),
+    clamped: clampedCursor < (Number(requestedCursor) || 0),
+  };
+}
+
+/**
+ * May this envelope be deleted now? `otherBranchAcks` is the acked_cursor
+ * of every other branch of the account (0 for a branch that never acked).
+ * Pure; the SQL in pruneConsumedEnvelopes encodes the same rule and the
+ * tests pin both against each other.
+ */
+function envelopeConsumed({ envelopeId, createdAt, otherBranchAcks = [], now = new Date(), retentionDays = config.hub.syncRetentionDays }) {
+  const id = Number(envelopeId);
+  if (!otherBranchAcks.every((ack) => Number(ack) >= id)) return false;
+  const ageMs = new Date(now).getTime() - new Date(createdAt).getTime();
+  return ageMs >= Number(retentionDays) * 24 * 60 * 60 * 1000;
+}
+
+/** Branches still owed envelopes: ack behind the account's max envelope id. */
+function syncBlockers({ branches = [], accountMaxEnvelopeId = 0 }) {
+  return branches
+    .filter((b) => Number(b.acked_cursor || 0) < Number(accountMaxEnvelopeId || 0))
+    .map((b) => ({
+      branch_id: Number(b.branch_id),
+      acked_cursor: Number(b.acked_cursor || 0),
+      lag_envelopes: Number(accountMaxEnvelopeId || 0) - Number(b.acked_cursor || 0),
+    }));
+}
+
 /**
  * Auth policy as a pure decision, so it is testable without a database:
  * licence row + device verdict in, allow/refuse (with the exact error) out.
@@ -556,14 +629,17 @@ async function accountUsage(accountId, conn) {
   };
 }
 
-function writeBlob(auth, kind, ciphertext) {
+// Async on purpose: a backup blob is up to maxBlobBytes (200MiB) and a pull
+// page up to ~16MiB — synchronous fs there stalls the single event loop for
+// every other branch sharing the process.
+async function writeBlob(auth, kind, ciphertext) {
   const storageName = crypto.randomUUID() + '.bin';
   const full = blobPath({
     accountId: auth.accountId, branchId: auth.branchId, kind, storageName,
   });
-  fs.mkdirSync(path.dirname(full), { recursive: true, mode: 0o700 });
+  await fs.promises.mkdir(path.dirname(full), { recursive: true, mode: 0o700 });
   // 'wx': a name collision must fail, never overwrite another blob.
-  fs.writeFileSync(full, ciphertext, { mode: 0o600, flag: 'wx' });
+  await fs.promises.writeFile(full, ciphertext, { mode: 0o600, flag: 'wx' });
   return { storageName, fullPath: full };
 }
 
@@ -589,13 +665,26 @@ function publicBackup(row) {
     sha256: row.sha256,
     size_bytes: Number(row.size_bytes),
     client_created_at: row.client_created_at ? new Date(row.client_created_at).toISOString() : null,
+    // Snapshot fallback: cursor to adopt after restoring this backup.
+    sync_cursor: row.sync_cursor === null || row.sync_cursor === undefined
+      ? null : Number(row.sync_cursor),
     created_at: new Date(row.created_at).toISOString(),
   };
 }
 
 async function uploadBackup(auth, {
   ciphertext, enc, iv, tag, sha256, branchLabel, clientCreatedAt, idempotencyKey, ip,
+  syncCursor,
 } = {}) {
+  // Optional snapshot cursor; a malformed one is refused, never guessed,
+  // because a restoring branch will trust it as "history up to here".
+  const snapshotCursor = syncCursor === undefined || syncCursor === null || syncCursor === ''
+    ? null
+    : parseCursor(syncCursor);
+  if (syncCursor !== undefined && syncCursor !== null && syncCursor !== ''
+      && snapshotCursor === null) {
+    throw new ApiError(400, 'INVALID_CURSOR', 'مؤشر مزامنة النسخة مش صالح.', { retryable: false });
+  }
   const blob = validateBlob({ enc, iv, tag, sha256 }, ciphertext, config.hub.maxBlobBytes);
   const idemKey = idempotencyKey === undefined || idempotencyKey === null || idempotencyKey === ''
     ? null
@@ -645,7 +734,7 @@ async function uploadBackup(auth, {
       });
     }
   }
-  const written = writeBlob(auth, 'backup', ciphertext);
+  const written = await writeBlob(auth, 'backup', ciphertext);
   let pruned = [];
   try {
     const result = await db.tx(async (conn) => {
@@ -701,12 +790,12 @@ async function uploadBackup(auth, {
         `INSERT INTO hub_backups
            (account_id, branch_id, licence_id, branch_label, device_fingerprint,
             idempotency_key, enc, iv, tag, sha256, size_bytes, storage_name,
-            client_created_at, created_at, store_id)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            client_created_at, sync_cursor, created_at, store_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           auth.accountId, auth.branchId, auth.licenceId, label, auth.fingerprint, idemKey,
           blob.enc, blob.iv, blob.tag, blob.sha256, blob.sizeBytes,
-          written.storageName, clientDate, now, auth.licence.store_id || null,
+          written.storageName, clientDate, snapshotCursor, now, auth.licence.store_id || null,
         ]
       );
       const backupId = ins.insertId;
@@ -855,6 +944,235 @@ async function deleteBackup(auth, backupId, ip) {
   return { id };
 }
 
+/**
+ * Delete consumed envelopes for one account (or, with no accountId, a
+ * bounded sweep across accounts for the cron tick). The SQL encodes
+ * envelopeConsumed(): every other branch acked past the envelope AND the
+ * retention grace has passed. Rows + tombstones + compaction floor move
+ * in one transaction under the account row lock (the same lock push/ack
+ * take, so cleanup can never race a push into deleting its envelope or an
+ * ack into being read stale); ciphertext files are unlinked after commit.
+ * Bounded by `limit` per account per pass: thousands of consumed
+ * envelopes drain over successive passes, never in one giant delete.
+ */
+async function pruneConsumedEnvelopes({ accountId = null, limit = config.hub.syncCleanupBatch, now = new Date() } = {}) {
+  const batch = Math.max(1, Math.min(Number(limit) || config.hub.syncCleanupBatch, 5000));
+  const cutoff = new Date(now.getTime() - config.hub.syncRetentionDays * 24 * 60 * 60 * 1000);
+  const tombstoneCutoff = new Date(now.getTime() - config.hub.syncTombstoneDays * 24 * 60 * 60 * 1000);
+  let accountIds;
+  if (accountId !== null && accountId !== undefined) {
+    if (!isPositiveInt(Number(accountId))) throw new Error('pruneConsumedEnvelopes: accountId invalid');
+    accountIds = [Number(accountId)];
+  } else {
+    const rows = await db.all(
+      `SELECT DISTINCT account_id FROM hub_sync_envelopes
+        WHERE created_at <= ? ORDER BY account_id ASC LIMIT 50`,
+      [cutoff]
+    );
+    accountIds = rows.map((r) => Number(r.account_id));
+  }
+  const perAccount = [];
+  let deleted = 0;
+  let bytes = 0;
+  let tombstonesPruned = 0;
+  for (const acct of accountIds) {
+    const result = await db.tx(async (conn) => {
+      await conn.query('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [acct]);
+      const [candidates] = await conn.query(
+        `SELECT e.id, e.branch_id, e.seq, e.idempotency_key, e.sha256,
+                e.size_bytes, e.storage_name, e.store_id
+           FROM hub_sync_envelopes e
+          WHERE e.account_id = ? AND e.created_at <= ?
+            AND NOT EXISTS (
+              SELECT 1 FROM branches b
+               WHERE b.account_id = e.account_id AND b.id <> e.branch_id
+                 AND COALESCE((SELECT s.acked_cursor FROM hub_sync_branch_state s
+                                WHERE s.branch_id = b.id), 0) < e.id)
+          ORDER BY e.id ASC LIMIT ? FOR UPDATE`,
+        [acct, cutoff, batch]
+      );
+      let floor = 0;
+      for (const row of candidates) {
+        await conn.query(
+          `INSERT INTO hub_sync_tombstones
+             (account_id, branch_id, envelope_id, seq, idempotency_key,
+              sha256, size_bytes, consumed_at, store_id)
+           VALUES (?,?,?,?,?,?,?,?,?)
+           ON DUPLICATE KEY UPDATE consumed_at = VALUES(consumed_at)`,
+          [acct, row.branch_id, row.id, row.seq, row.idempotency_key,
+            row.sha256, row.size_bytes, now, row.store_id || null]
+        );
+        await conn.query(
+          'DELETE FROM hub_sync_envelopes WHERE id = ? AND account_id = ?',
+          [row.id, acct]
+        );
+        floor = Math.max(floor, Number(row.id));
+      }
+      if (candidates.length > 0) {
+        await conn.query(
+          `INSERT INTO hub_sync_compaction (account_id, compacted_through, updated_at)
+           VALUES (?,?,?)
+           ON DUPLICATE KEY UPDATE
+             compacted_through = GREATEST(compacted_through, VALUES(compacted_through)),
+             updated_at = VALUES(updated_at)`,
+          [acct, floor, now]
+        );
+        const freed = candidates.reduce((sum, r) => sum + Number(r.size_bytes || 0), 0);
+        await audit.record(conn, {
+          actor_type: 'system',
+          actor_id: acct,
+          account_id: acct,
+          action: 'hub.sync.compacted',
+          detail: {
+            deleted: candidates.length, bytes: freed, compacted_through: floor,
+            retention_days: config.hub.syncRetentionDays,
+          },
+        });
+      }
+      const [tomb] = await conn.query(
+        'DELETE FROM hub_sync_tombstones WHERE account_id = ? AND consumed_at < ? LIMIT ?',
+        [acct, tombstoneCutoff, batch]
+      );
+      const [floorRows] = await conn.query(
+        'SELECT compacted_through FROM hub_sync_compaction WHERE account_id = ?',
+        [acct]
+      );
+      return {
+        candidates,
+        tombstonesPruned: tomb.affectedRows || 0,
+        compactedThrough: floorRows[0] ? Number(floorRows[0].compacted_through) : 0,
+      };
+    });
+    for (const row of result.candidates) {
+      removeBlobFile(acct, row.branch_id, 'sync', row.storage_name);
+    }
+    const freed = result.candidates.reduce((sum, r) => sum + Number(r.size_bytes || 0), 0);
+    deleted += result.candidates.length;
+    bytes += freed;
+    tombstonesPruned += result.tombstonesPruned;
+    perAccount.push({
+      account_id: acct,
+      deleted: result.candidates.length,
+      bytes: freed,
+      compacted_through: result.compactedThrough,
+      // A full batch means more may be waiting; caller loops next pass.
+      has_more: result.candidates.length >= batch,
+    });
+  }
+  return { deleted, bytes, tombstones_pruned: tombstonesPruned, accounts: perAccount };
+}
+
+/** Per-branch ack lag for one account: who still blocks cleanup/quota. */
+async function syncLag(accountId) {
+  if (!isPositiveInt(Number(accountId))) throw new Error('syncLag: accountId required');
+  const acct = Number(accountId);
+  const branches = await db.all(
+    `SELECT b.id AS branch_id, COALESCE(s.acked_cursor, 0) AS acked_cursor,
+            COALESCE(s.pushed_max_seq, 0) AS pushed_max_seq, s.acked_at
+       FROM branches b
+       LEFT JOIN hub_sync_branch_state s ON s.branch_id = b.id
+      WHERE b.account_id = ? ORDER BY b.id ASC`,
+    [acct]
+  );
+  const maxRow = await db.one(
+    'SELECT COALESCE(MAX(id), 0) AS max_id FROM hub_sync_envelopes WHERE account_id = ?',
+    [acct]
+  );
+  const floorRow = await db.one(
+    'SELECT compacted_through FROM hub_sync_compaction WHERE account_id = ?',
+    [acct]
+  );
+  const accountMaxEnvelopeId = Math.max(
+    Number(maxRow.max_id || 0),
+    floorRow ? Number(floorRow.compacted_through) : 0
+  );
+  return {
+    account_max_envelope_id: accountMaxEnvelopeId,
+    compacted_through: floorRow ? Number(floorRow.compacted_through) : 0,
+    branches: branches.map((b) => ({
+      branch_id: Number(b.branch_id),
+      acked_cursor: Number(b.acked_cursor || 0),
+      pushed_max_seq: Number(b.pushed_max_seq || 0),
+      acked_at: b.acked_at ? new Date(b.acked_at).toISOString() : null,
+    })),
+    blocking_branches: syncBlockers({ branches, accountMaxEnvelopeId }),
+  };
+}
+
+/**
+ * Record that this branch applied everything up to `cursor`. The client
+ * sends this only after apply + local cursor persist, so an ack is proof
+ * of consumption, not of download. Monotonic and clamped (ackDecision);
+ * replaying the same ack is a no-op success (disconnect/reconnect safe).
+ * A bounded cleanup pass for the account follows; its failure never
+ * un-acks (reported in the answer, retried by push/cron).
+ */
+async function ackEnvelopes(auth, input, ip) {
+  const { cursor } = validateAckInput(input || {});
+  const now = new Date();
+  const result = await db.tx(async (conn) => {
+    await conn.query('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [auth.accountId]);
+    const [maxRows] = await conn.query(
+      'SELECT COALESCE(MAX(id), 0) AS max_id FROM hub_sync_envelopes WHERE account_id = ?',
+      [auth.accountId]
+    );
+    const [floorRows] = await conn.query(
+      'SELECT compacted_through FROM hub_sync_compaction WHERE account_id = ?',
+      [auth.accountId]
+    );
+    const [stateRows] = await conn.query(
+      'SELECT acked_cursor, acked_at FROM hub_sync_branch_state WHERE branch_id = ? FOR UPDATE',
+      [auth.branchId]
+    );
+    const ceiling = Math.max(
+      Number(maxRows[0].max_id || 0),
+      floorRows[0] ? Number(floorRows[0].compacted_through) : 0
+    );
+    const decision = ackDecision({
+      existingAcked: stateRows[0] ? Number(stateRows[0].acked_cursor) : 0,
+      requestedCursor: cursor,
+      accountMaxEnvelopeId: ceiling,
+    });
+    await conn.query(
+      `INSERT INTO hub_sync_branch_state
+         (branch_id, account_id, acked_cursor, pushed_max_seq, acked_at, updated_at, store_id)
+       VALUES (?,?,?,0,?,?,?)
+       ON DUPLICATE KEY UPDATE
+         account_id = VALUES(account_id),
+         acked_cursor = GREATEST(acked_cursor, VALUES(acked_cursor)),
+         acked_at = VALUES(acked_at),
+         updated_at = VALUES(updated_at)`,
+      [auth.branchId, auth.accountId, decision.ackedCursor,
+        decision.advanced ? now : (stateRows[0] ? stateRows[0].acked_at : null), now,
+        auth.licence.store_id || null]
+    );
+    return decision;
+  });
+  let cleanup = null;
+  let cleanupError = null;
+  try {
+    const pruned = await pruneConsumedEnvelopes({ accountId: auth.accountId, now });
+    cleanup = {
+      deleted: pruned.deleted,
+      bytes: pruned.bytes,
+      compacted_through: pruned.accounts[0] ? pruned.accounts[0].compacted_through : 0,
+    };
+  } catch (err) {
+    cleanupError = err.code || err.message || 'cleanup_failed';
+  }
+  const lag = await syncLag(auth.accountId);
+  return {
+    branch_id: Number(auth.branchId),
+    acked_cursor: result.ackedCursor,
+    advanced: result.advanced,
+    clamped: result.clamped,
+    compacted_through: lag.compacted_through,
+    blocking_branches: lag.blocking_branches,
+    cleanup,
+    ...(cleanupError ? { cleanup_error: cleanupError } : {}),
+  };
+}
+
 async function pushEnvelopes(auth, inputs, ip) {
   if (!Array.isArray(inputs) || inputs.length === 0) {
     throw new ApiError(400, 'INVALID_ENVELOPE', 'مفيش مظاريف مزامنة في الطلب.', { retryable: false });
@@ -866,6 +1184,18 @@ async function pushEnvelopes(auth, inputs, ip) {
     });
   }
   const envelopes = inputs.map((input) => validateEnvelopeInput(input));
+  // Quota relief before refusing: if this push would cross quota, first
+  // delete whatever every required branch has already consumed (bounded
+  // pass). Undelivered envelopes are never touched by this — if quota is
+  // held by a branch that has not acked, the push still refuses below and
+  // names the blocking branches instead of silently dropping history.
+  {
+    const incomingBytes = envelopes.reduce((sum, e) => sum + e.sizeBytes, 0);
+    const usage0 = await accountUsage(auth.accountId);
+    if (usage0.usedBytes + incomingBytes > auth.quotaBytes) {
+      await pruneConsumedEnvelopes({ accountId: auth.accountId }).catch(() => null);
+    }
+  }
   const written = [];
   try {
     const result = await db.tx(async (conn) => {
@@ -875,7 +1205,15 @@ async function pushEnvelopes(auth, inputs, ip) {
         'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM hub_sync_envelopes WHERE account_id = ? AND branch_id = ?',
         [auth.accountId, auth.branchId]
       );
-      let maxSeq = Number(maxRows[0].max_seq || 0);
+      // Seq high-water survives cleanup: after every envelope of this
+      // branch is consumed+deleted, MAX(seq) alone would reset to 0 and a
+      // regressed client could reuse old seqs for different bytes.
+      const [stateRows] = await conn.query(
+        'SELECT pushed_max_seq FROM hub_sync_branch_state WHERE branch_id = ? FOR UPDATE',
+        [auth.branchId]
+      );
+      const pushedMaxSeq = stateRows[0] ? Number(stateRows[0].pushed_max_seq || 0) : 0;
+      let maxSeq = Math.max(Number(maxRows[0].max_seq || 0), pushedMaxSeq);
       const accepted = [];
       let newBytes = 0;
       for (const env of envelopes) {
@@ -887,20 +1225,49 @@ async function pushEnvelopes(auth, inputs, ip) {
           'SELECT id, seq, sha256, size_bytes FROM hub_sync_envelopes WHERE account_id = ? AND branch_id = ? AND seq = ?',
           [auth.accountId, auth.branchId, env.seq]
         );
+        // Post-cleanup retry: the envelope is gone but its tombstone can
+        // still prove an exact retry (same key/seq, identical bytes) and
+        // answer duplicate instead of jamming the origin's offline queue.
+        let tombByKey = null;
+        let tombBySeq = null;
+        if (!byKey[0] && !bySeq[0] && env.seq <= pushedMaxSeq) {
+          const [tk] = await conn.query(
+            `SELECT envelope_id AS id, seq, sha256, size_bytes FROM hub_sync_tombstones
+              WHERE account_id = ? AND branch_id = ? AND idempotency_key = ?`,
+            [auth.accountId, auth.branchId, env.idempotencyKey]
+          );
+          const [ts] = await conn.query(
+            `SELECT envelope_id AS id, seq, sha256, size_bytes FROM hub_sync_tombstones
+              WHERE account_id = ? AND branch_id = ? AND seq = ?`,
+            [auth.accountId, auth.branchId, env.seq]
+          );
+          tombByKey = tk[0] || null;
+          tombBySeq = ts[0] || null;
+        }
         const decision = seqDecision({
-          existingByKey: byKey[0] || null,
-          existingBySeq: bySeq[0] || null,
+          existingByKey: byKey[0] || tombByKey,
+          existingBySeq: bySeq[0] || tombBySeq,
           maxSeq,
           incoming: env,
         });
         if (decision.action === 'conflict') {
+          // Old seq, no envelope, no tombstone left: it was consumed and
+          // compacted long ago. Named distinctly so the desktop can drop
+          // exactly that queued envelope (reported) instead of blocking
+          // every newer envelope behind it forever.
+          const reason = decision.reason === 'seq-not-monotonic' && env.seq <= pushedMaxSeq
+            ? 'seq-already-consumed'
+            : decision.reason;
           throw new ApiError(409, 'SYNC_SEQ_CONFLICT', 'تسلسل المزامنة متعارض مع اللي على السيرفر.', {
             retryable: false,
-            extra: { seq: env.seq, reason: decision.reason, server_max_seq: maxSeq },
+            extra: { seq: env.seq, reason, server_max_seq: maxSeq },
           });
         }
         if (decision.action === 'duplicate') {
-          accepted.push({ seq: env.seq, id: Number(decision.existing.id), duplicate: true });
+          accepted.push({
+            seq: env.seq, id: Number(decision.existing.id), duplicate: true,
+            ...((tombByKey || tombBySeq) && !byKey[0] && !bySeq[0] ? { consumed: true } : {}),
+          });
           continue;
         }
         const quota = quotaDecision({
@@ -909,12 +1276,36 @@ async function pushEnvelopes(auth, inputs, ip) {
           quotaBytes: auth.quotaBytes,
         });
         if (!quota.allowed) {
+          // Name who holds the quota: other branches that have not acked
+          // (their undelivered envelopes are never deleted to make room),
+          // so the operator's fix is reconnect/remove that branch or
+          // raise quota — not a mystery refusal.
+          const [branchRows] = await conn.query(
+            `SELECT b.id AS branch_id, COALESCE(s.acked_cursor, 0) AS acked_cursor
+               FROM branches b
+               LEFT JOIN hub_sync_branch_state s ON s.branch_id = b.id
+              WHERE b.account_id = ? AND b.id <> ? ORDER BY b.id ASC`,
+            [auth.accountId, auth.branchId]
+          );
+          const [maxIdRows] = await conn.query(
+            'SELECT COALESCE(MAX(id), 0) AS max_id FROM hub_sync_envelopes WHERE account_id = ?',
+            [auth.accountId]
+          );
           throw new ApiError(413, 'QUOTA_EXCEEDED', 'مساحة المزامنة خلصت.', {
             retryable: false,
-            extra: { quota_bytes: auth.quotaBytes, used_bytes: usage.usedBytes + newBytes, plan: auth.plan },
+            extra: {
+              quota_bytes: auth.quotaBytes,
+              used_bytes: usage.usedBytes + newBytes,
+              sync_bytes: usage.syncBytes,
+              plan: auth.plan,
+              blocking_branches: syncBlockers({
+                branches: branchRows,
+                accountMaxEnvelopeId: Number(maxIdRows[0].max_id || 0),
+              }),
+            },
           });
         }
-        const blob = writeBlob(auth, 'sync', env.ciphertext);
+        const blob = await writeBlob(auth, 'sync', env.ciphertext);
         written.push(blob.storageName);
         const [ins] = await conn.query(
           `INSERT INTO hub_sync_envelopes
@@ -933,6 +1324,19 @@ async function pushEnvelopes(auth, inputs, ip) {
       }
       const fresh = accepted.filter((a) => !a.duplicate);
       if (fresh.length > 0) {
+        // Persist the seq high-water in the same transaction as the
+        // envelopes it describes; cleanup later deletes envelopes, never
+        // this row.
+        await conn.query(
+          `INSERT INTO hub_sync_branch_state
+             (branch_id, account_id, acked_cursor, pushed_max_seq, acked_at, updated_at, store_id)
+           VALUES (?,?,0,?,NULL,?,?)
+           ON DUPLICATE KEY UPDATE
+             account_id = VALUES(account_id),
+             pushed_max_seq = GREATEST(pushed_max_seq, VALUES(pushed_max_seq)),
+             updated_at = VALUES(updated_at)`,
+          [auth.branchId, auth.accountId, maxSeq, new Date(), auth.licence.store_id || null]
+        );
         await audit.record(conn, {
           actor_type: 'merchant',
           actor_id: auth.accountId,
@@ -978,6 +1382,15 @@ async function pullEnvelopes(auth, { since = 0, limit = 100 } = {}, ip) {
     throw new ApiError(400, 'INVALID_CURSOR', 'مؤشر المزامنة مش صالح.', { retryable: false });
   }
   const pageLimit = parseLimit(limit, 100, 500);
+  // Compaction floor: envelopes at or below it were consumed by every
+  // branch that existed then and deleted. A cursor behind the floor has a
+  // history gap — reported explicitly so the client restores a snapshot
+  // (backup sync_cursor) instead of silently missing those changes.
+  const floorRow = await db.one(
+    'SELECT compacted_through FROM hub_sync_compaction WHERE account_id = ?',
+    [auth.accountId]
+  );
+  const compactedThrough = floorRow ? Number(floorRow.compacted_through) : 0;
   const rows = await db.all(
     `SELECT * FROM hub_sync_envelopes
       WHERE account_id = ? AND id > ?
@@ -1007,7 +1420,7 @@ async function pullEnvelopes(auth, { since = 0, limit = 100 } = {}, ip) {
     });
     let ciphertext;
     try {
-      ciphertext = fs.readFileSync(fullPath);
+      ciphertext = await fs.promises.readFile(fullPath);
     } catch (_err) {
       // Skipping silently would leave a hole in the branch's history that
       // looks like success. Fail the pull; the client retries / restores.
@@ -1045,7 +1458,13 @@ async function pullEnvelopes(auth, { since = 0, limit = 100 } = {}, ip) {
       store_id: auth.licence.store_id || null,
     });
   }
-  return { envelopes, nextCursor, hasMore };
+  return {
+    envelopes,
+    nextCursor,
+    hasMore,
+    compactedThrough,
+    historyGap: cursor < compactedThrough,
+  };
 }
 
 async function recordHeartbeat(auth, input, ip) {
@@ -1192,6 +1611,10 @@ module.exports = {
   cleanBranchLabel,
   cleanClientDate,
   seqDecision,
+  validateAckInput,
+  ackDecision,
+  envelopeConsumed,
+  syncBlockers,
   authDecision,
   ownsRow,
   isSafeStorageName,
@@ -1207,6 +1630,9 @@ module.exports = {
   deleteBackup,
   pushEnvelopes,
   pullEnvelopes,
+  ackEnvelopes,
+  pruneConsumedEnvelopes,
+  syncLag,
   recordHeartbeat,
   // operator dashboard
   hubStats,

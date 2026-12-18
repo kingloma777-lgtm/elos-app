@@ -417,6 +417,12 @@ test('t74 — لا نداء إلى مضيف خارجي: elos-db:// أو نسبي
     ['api/lock/release', 'db.js:3639 · لا نداء في renderer — تنسيق أقفال بين أجهزة LAN'],
     ['api/lock/check', 'db.js:3663 · لا نداء في renderer — تنسيق أقفال بين أجهزة LAN'],
     ['api/lock/list', 'db.js:3681 · لا نداء في renderer — قائمة أقفال للمدير/عميل خارجي'],
+    // PR #88 mass-readiness: مسارات عقد 4.3.1 نُفِّذت ومختبرة في
+    // mass-readiness، ولا نداء لها في renderer الشجرتين (grep) — عميل خارجي/LAN:
+    ['check-cash-balance', 'db.js:5164 · كفاية درج محفظة لمبلغ — لا نداء في renderer الشجرتين'],
+    ['drawer-guard-balance', 'db.js:32204 · درج + خزنة نفس المحفظة — لا نداء في renderer الشجرتين'],
+    ['wallet-balance', 'db.js:32224 · صافي دفتر اليوم لمحفظة — الظهور في renderer صنف CSS فقط'],
+    ['summary', 'db.js:4543 · ملخص مخزون/خزنة/إكسسوارات — لا نداء حرفي في renderer الشجرتين'],
   ]);
   // مسارات 4.3.1 بلا مستهلك في الشجرة الحالية — الشاشة نفسها إضافة 4.3.1.
   //

@@ -899,8 +899,8 @@ class PurchaseInvoicesBackend {
         // فاتورة قديمة بلا قيود دفتر: الدين المضاف = الباقي غير المدفوع.
         const remaining = this._r((Number(inv.total_amount) || 0) - (Number(inv.paid_amount) || 0));
         if (remaining > 0) {
-          db.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ? AND branch_id = ?')
-            .run(remaining, inv.supplier_id, branch);
+          db.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ? AND branch_id = ?')
+            .run(remaining, this._dp(), inv.supplier_id, branch);
         }
         deleteWithTombstones(db, 'supplier_transactions',
           "reference_type = 'purchase_invoice' AND reference_id = ?", inv.id);

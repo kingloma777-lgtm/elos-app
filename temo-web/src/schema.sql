@@ -392,6 +392,11 @@ CREATE TABLE IF NOT EXISTS hub_backups (
   size_bytes         BIGINT UNSIGNED NOT NULL,
   storage_name       VARCHAR(80)  NOT NULL,
   client_created_at  DATETIME     NULL,
+  -- Sync pull cursor the uploading branch had applied when this snapshot
+  -- was taken (client-reported, NULL for older clients). A branch that
+  -- restores this backup adopts it as its cursor and pulls only newer
+  -- envelopes — the snapshot fallback for history already compacted.
+  sync_cursor        BIGINT UNSIGNED NULL,
   created_at         DATETIME     NOT NULL,
   store_id           VARCHAR(64)  NULL,
   PRIMARY KEY (id),
@@ -430,6 +435,7 @@ CREATE TABLE IF NOT EXISTS hub_sync_envelopes (
   UNIQUE KEY uq_hub_sync_branch_idem (branch_id, idempotency_key),
   UNIQUE KEY uq_hub_sync_storage (storage_name),
   KEY ix_hub_sync_account_cursor (account_id, id),
+  KEY ix_hub_sync_account_size (account_id, size_bytes),
   KEY ix_hub_sync_store (store_id),
   CONSTRAINT fk_hub_sync_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
   CONSTRAINT fk_hub_sync_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
@@ -458,6 +464,72 @@ CREATE TABLE IF NOT EXISTS hub_branch_health (
   CONSTRAINT fk_hub_health_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
   CONSTRAINT fk_hub_health_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE,
   CONSTRAINT fk_hub_health_licence FOREIGN KEY (licence_id) REFERENCES licences (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Sync lifecycle state, one row per branch (src/hub.js ack/cleanup).
+-- acked_cursor: highest envelope id this branch has APPLIED and persisted
+-- locally (POST /api/hub/sync/ack, monotonic, clamped server-side to the
+-- account's current max envelope id so a branch can never ack envelopes
+-- that do not exist yet). An envelope may be deleted only when every
+-- OTHER branch of the account has acked past it (plus the retention
+-- grace) — undelivered data for a required branch is never deleted.
+-- pushed_max_seq: per-origin seq high-water, kept after the envelopes
+-- themselves are cleaned up so seq monotonicity/idempotency survive
+-- cleanup (a regressed client cannot reuse an old seq for new bytes).
+CREATE TABLE IF NOT EXISTS hub_sync_branch_state (
+  branch_id      INT UNSIGNED NOT NULL,
+  account_id     INT UNSIGNED NOT NULL,
+  acked_cursor   BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  pushed_max_seq BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  acked_at       DATETIME     NULL,
+  updated_at     DATETIME     NOT NULL,
+  store_id       VARCHAR(64)  NULL,
+  PRIMARY KEY (branch_id),
+  KEY ix_hub_sync_state_account (account_id, acked_cursor),
+  KEY ix_hub_sync_state_store (store_id),
+  CONSTRAINT fk_hub_sync_state_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_sync_state_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Post-cleanup tombstones: seq + idempotency key + ciphertext hash of a
+-- deleted envelope, no ciphertext. Lets an origin branch whose push
+-- response was lost retry after cleanup and still get an exact
+-- duplicate:true (verified identical bytes) instead of a seq conflict
+-- that would jam its offline queue forever. Pruned after
+-- HUB_SYNC_TOMBSTONE_DAYS; after that the seq high-water alone answers
+-- SYNC_SEQ_CONFLICT/seq-already-consumed.
+CREATE TABLE IF NOT EXISTS hub_sync_tombstones (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  account_id      INT UNSIGNED NOT NULL,
+  branch_id       INT UNSIGNED NOT NULL,
+  envelope_id     BIGINT UNSIGNED NOT NULL,
+  seq             BIGINT UNSIGNED NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  sha256          CHAR(64)     NOT NULL,
+  size_bytes      BIGINT UNSIGNED NOT NULL,
+  consumed_at     DATETIME     NOT NULL,
+  store_id        VARCHAR(64)  NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_hub_sync_tomb_branch_seq (branch_id, seq),
+  UNIQUE KEY uq_hub_sync_tomb_branch_idem (branch_id, idempotency_key),
+  KEY ix_hub_sync_tomb_account (account_id, consumed_at),
+  KEY ix_hub_sync_tomb_store (store_id),
+  CONSTRAINT fk_hub_sync_tomb_branch FOREIGN KEY (branch_id) REFERENCES branches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_hub_sync_tomb_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Per-account compaction floor: highest envelope id cleanup has deleted.
+-- Pull answers it so a branch whose cursor is behind the floor knows its
+-- history has a gap and must restore a snapshot (backup sync_cursor)
+-- instead of silently applying newer changes on a stale base.
+CREATE TABLE IF NOT EXISTS hub_sync_compaction (
+  account_id        INT UNSIGNED NOT NULL,
+  compacted_through BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  updated_at        DATETIME     NOT NULL,
+  store_id          VARCHAR(64)  NULL,
+  PRIMARY KEY (account_id),
+  KEY ix_hub_sync_compaction_store (store_id),
+  CONSTRAINT fk_hub_sync_compaction_account FOREIGN KEY (account_id) REFERENCES accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------

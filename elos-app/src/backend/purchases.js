@@ -440,7 +440,7 @@ class PurchasesBackend {
         `).run(paidNow, `توريد ${deviceType} ${deviceModel} - ${partyName || 'مورد'}`, paymentMethod, walletType, walletId, purchaseId);
       }
 
-      const remaining = totalCost - paidNow;
+      const remaining = roundMoney(totalCost - paidNow, this._dp());
       let ledgerSupplierId = supplierId || null;
       let ledgerBalanceBefore = 0;
 
@@ -448,7 +448,7 @@ class PurchasesBackend {
         const row = conn.prepare('SELECT balance FROM suppliers WHERE id = ?').get(supplierId);
         ledgerBalanceBefore = Number(row && row.balance) || 0;
         if (remaining !== 0) {
-          conn.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, supplierId);
+          conn.prepare('UPDATE suppliers SET balance = ROUND(balance + ?, ?) WHERE id = ?').run(remaining, this._dp(), supplierId);
           if (remaining > 0) supplierDebt = remaining;
         }
       }
@@ -461,7 +461,7 @@ class PurchasesBackend {
         if (existingSupplier) {
           supplierIdToUse = existingSupplier.id;
           ledgerBalanceBefore = Number(existingSupplier.balance) || 0;
-          conn.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, existingSupplier.id);
+          conn.prepare('UPDATE suppliers SET balance = ROUND(balance + ?, ?) WHERE id = ?').run(remaining, this._dp(), existingSupplier.id);
         } else {
           const newSupplier = conn.prepare(`
             INSERT INTO suppliers(name, phone, balance, notes)
@@ -676,8 +676,8 @@ class PurchasesBackend {
       // 1) الأجهزة اللي اتشالت = حذف التوريد (in_stock مؤكد من الحارس).
       for (const r of removed) {
         if (!purchaseEdit.reverseRefLedger(conn, 'purchase', r.id, dp) && r.pr.supplier_id) {
-          const remaining = (r.pr.total_cost || 0) - (r.pr.paid_now || 0);
-          if (remaining !== 0) conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ?').run(remaining, r.pr.supplier_id);
+          const remaining = roundMoney((r.pr.total_cost || 0) - (r.pr.paid_now || 0), dp);
+          if (remaining !== 0) conn.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ?').run(remaining, dp, r.pr.supplier_id);
         }
         deleteWithTombstones(conn, 'safe_transactions', "reference_type = 'purchase' AND reference_id = ?", r.id);
         deleteWithTombstones(conn, 'purchases', 'id = ?', r.id);
@@ -703,14 +703,14 @@ class PurchasesBackend {
             if (r.input.expected_price !== undefined) { sets.push('expected_price = ?'); args.push(num(r.input.expected_price, 0)); }
             if (r.input.ntra_tax !== undefined) { sets.push('ntra_tax = ?'); args.push(num(r.input.ntra_tax, 0)); }
           }
-          if (Math.abs(delta) >= EPS) { sets.push('purchase_cost = COALESCE(purchase_cost, 0) + ?'); args.push(delta); }
+          if (Math.abs(delta) >= EPS) { sets.push('purchase_cost = ROUND(COALESCE(purchase_cost, 0) + ?, ?)'); args.push(delta, dp); }
           if (supplierChanged && devCols.has('supplier_id') && supplierId) { sets.push('supplier_id = ?'); args.push(supplierId); }
           if (sets.length) {
             if (devCols.has('updated_at')) sets.push("updated_at = datetime('now', 'localtime')");
             conn.prepare(`UPDATE devices SET ${sets.join(', ')} WHERE id = ?`).run(...args, r.dev.id);
           }
           if (r.dev.status === 'sold' && Math.abs(delta) >= EPS) {
-            soldCostFixes += conn.prepare('UPDATE sales SET cost_at_sale = cost_at_sale + ? WHERE device_id = ? AND cost_at_sale IS NOT NULL').run(delta, r.dev.id).changes;
+            soldCostFixes += conn.prepare('UPDATE sales SET cost_at_sale = ROUND(cost_at_sale + ?, ?) WHERE device_id = ? AND cost_at_sale IS NOT NULL').run(delta, dp, r.dev.id).changes;
           }
         }
 
@@ -1225,8 +1225,8 @@ class PurchasesBackend {
             const remaining = this._r((Number(purchase.total_cost) || 0)
               - (Number(purchase.paid_now) || 0));
             if (remaining !== 0) {
-              conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ? AND branch_id = ?')
-                .run(remaining, purchase.supplier_id, branch);
+              conn.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ? AND branch_id = ?')
+                .run(remaining, dp, purchase.supplier_id, branch);
             }
             deleteWithTombstones(conn, 'supplier_transactions',
               "reference_type = 'purchase' AND reference_id = ?", id);
@@ -1298,8 +1298,8 @@ class PurchasesBackend {
         // توريد قديم بلا قيود دفتر: الدين المضاف = الباقي غير المدفوع.
         const remaining = this._r((Number(purchase.total_cost) || 0) - (Number(purchase.paid_now) || 0));
         if (remaining > 0) {
-          conn.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ? AND branch_id = ?')
-            .run(remaining, purchase.supplier_id, branch);
+          conn.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ? AND branch_id = ?')
+            .run(remaining, dp, purchase.supplier_id, branch);
         }
         deleteWithTombstones(conn, 'supplier_transactions',
           "reference_type = 'purchase' AND reference_id = ?", id);

@@ -54,12 +54,73 @@ function moneyScale(dp) {
  * dp **إلزامي**: لا قيمة افتراضية. أي دالة تقريب بسقف افتراضي هي نفس العلّة
  * مؤجّلة إلى المستدعي التالي — فالمستدعي يقول منازله صراحةً أو يفشل هنا.
  */
-function roundMoney(x, dp) {
+function assertDp(dp, fn) {
   if (!Number.isInteger(dp) || dp < 0 || dp > 6) {
-    throw new TypeError(`roundMoney: عدد المنازل مطلوب صراحةً (وصلك ${String(dp)})`);
+    throw new TypeError(`${fn}: عدد المنازل مطلوب صراحةً (وصلك ${String(dp)})`);
   }
-  const f = moneyScale(dp);
-  return Math.round((Number(x) + Number.EPSILON) * f) / f;
+}
+
+/**
+ * Exact decimal -> integer minor units (BigInt), half away from zero.
+ *
+ * Why not Math.round(x * 10^dp)? Binary floats mis-round decimal halves
+ * (10.075 -> 10.07, -1.005 -> -1.00) and SQLite ROUND() disagrees again
+ * (1.005 -> 1.00, 2.675 -> 2.67), so the same invoice computed in JS and
+ * in SQL differed by a cent. Parsing the shortest decimal string of the
+ * number (what the user typed / JS prints: "1.005", "0.30000000000000004")
+ * and rounding that decimal exactly makes every path agree. Storage stays
+ * REAL (sync/parity contract); only arithmetic becomes exact.
+ */
+function toMinor(x, dp) {
+  assertDp(dp, 'toMinor');
+  const n = Number(x);
+  if (!Number.isFinite(n)) throw new TypeError(`toMinor: قيمة غير منتهية (${String(x)})`);
+  let s = n.toString();
+  let exp = 0;
+  const eAt = s.indexOf('e');
+  if (eAt >= 0) { exp = parseInt(s.slice(eAt + 1), 10); s = s.slice(0, eAt); }
+  const neg = s.startsWith('-');
+  if (neg || s.startsWith('+')) s = s.slice(1);
+  const dot = s.indexOf('.');
+  const intPart = dot >= 0 ? s.slice(0, dot) : s;
+  const fracPart = dot >= 0 ? s.slice(dot + 1) : '';
+  // digits with decimal point position (digits before the point), exp applied
+  const digits = (intPart + fracPart).replace(/^0+(?=\d)/, '');
+  const point = intPart.length + exp - (intPart.length + fracPart.length - digits.length);
+  const keep = point + dp; // digits kept after scaling by 10^dp
+  let minor;
+  if (keep <= 0) {
+    minor = (keep === 0 && digits[0] >= '5') ? 1n : 0n;
+  } else if (keep >= digits.length) {
+    minor = BigInt(digits) * 10n ** BigInt(keep - digits.length);
+  } else {
+    minor = BigInt(digits.slice(0, keep));
+    if (digits[keep] >= '5') minor += 1n; // half away from zero
+  }
+  return neg ? -minor : minor;
+}
+
+function fromMinor(minor, dp) {
+  assertDp(dp, 'fromMinor');
+  return Number(minor) / moneyScale(dp);
+}
+
+function roundMoney(x, dp) {
+  return fromMinor(toMinor(x, dp), dp);
+}
+
+/** Exact money arithmetic in minor units: no float drift over any count. */
+function addMoney(a, b, dp) { return fromMinor(toMinor(a, dp) + toMinor(b, dp), dp); }
+function subMoney(a, b, dp) { return fromMinor(toMinor(a, dp) - toMinor(b, dp), dp); }
+function sumMoney(values, dp) {
+  let total = 0n;
+  for (const v of values) total += toMinor(v, dp);
+  return fromMinor(total, dp);
+}
+/** unit price (money) x integer quantity, exact. */
+function mulMoneyQty(unit, qty, dp) {
+  if (!Number.isInteger(qty)) throw new TypeError(`mulMoneyQty: الكمية عدد صحيح (${String(qty)})`);
+  return fromMinor(toMinor(unit, dp) * BigInt(qty), dp);
 }
 
 /**
@@ -165,6 +226,12 @@ module.exports = {
   moneyScale,
   moneyEpsilon,
   roundMoney,
+  toMinor,
+  fromMinor,
+  addMoney,
+  subMoney,
+  sumMoney,
+  mulMoneyQty,
   CURRENCY_DP,
   COUNTRY_CURRENCY,
   DEFAULT_CURRENCY,

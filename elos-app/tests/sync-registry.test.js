@@ -55,7 +55,7 @@ test('t-REG-1 كل جدول في الاسكيما مصنَّف مرة واحدة
   // جدولًا أُضيف أو حُذف، وهو حدث يستحق مراجعة السجل لا مروره صامتًا.
   // windows-fix ledger: كان 112 (4.2.0)؛ +4 جداول ستور 4.3.1 (M206/M207:
   // store_listings/photos/branch_info/requests) مصنَّفة local_only في السجل.
-  assert.strictEqual(v.counts.total, 116, 'عدد الجداول تغيّر — راجع السجل');
+  assert.strictEqual(v.counts.total, 117, 'عدد الجداول تغيّر — راجع السجل'); // +schema_migrations (gates-02 C, local_only)
   assert.strictEqual(
     v.counts.branch_owned + v.counts.tenant_shared + v.counts.local_only + v.counts.excluded_sensitive,
     v.counts.total, 'مجموع الفئات لا يساوي عدد الجداول'

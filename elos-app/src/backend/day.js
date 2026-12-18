@@ -31,7 +31,7 @@
  */
 
 const { CODES, BackendError, ValidationError, NotFoundError } = require('./errors');
-const { moneyDp } = require('./money');
+const { moneyDp, roundMoney } = require('./money');
 const { ensureWalletId, walletTypeFor } = require('./wallets');
 const { withTransaction } = require('./tx');
 const { trackCostChange } = require('./inventory-revaluation');
@@ -65,9 +65,9 @@ class DayBackend {
   /** منازل العملة — تُقرأ من الإعداد عند كل استخدام. */
   moneyDp() { return moneyDp(this.conn); }
 
-  /** `qty × unitCost` في SQL، لا في JS. */
+  /** qty × unitCost — exact decimal rounding (SQLite ROUND mis-rounds halves). */
   _product(a, b) {
-    return Number(this.conn.prepare('SELECT ROUND(? * ?, ?) AS v').get(Number(a), Number(b), this.moneyDp()).v);
+    return roundMoney(Number(a) * Number(b), this.moneyDp());
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -130,8 +130,7 @@ class DayBackend {
              OR (shift_id IS NULL AND datetime(created_at) >= datetime(?)))
     `).get(Number(shift.branch_id) || 1, id, shift.closed_at);
 
-    return Number(this.conn.prepare('SELECT ROUND(? + ?, ?) AS v')
-      .get(Number(shift.expected_cash), Number(row.net), this.moneyDp()).v);
+    return roundMoney(Number(shift.expected_cash) + Number(row.net), this.moneyDp());
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -250,8 +249,7 @@ class DayBackend {
         let newCost = cost;
         if (isAvg) {
           // المتوسط المرجّح: قيمة القديم + قيمة الجديد ÷ الكمية الجديدة.
-          newCost = Number(db.prepare('SELECT ROUND((? * ? + ? * ?) / ?, ?) AS v')
-            .get(before, oldCost, qty, cost, after, this.moneyDp()).v);
+          newCost = roundMoney((before * oldCost + qty * cost) / after, this.moneyDp());
           setQty(after, newCost);
         } else {
           // آخر سعر: قيمة القديم تتغيّر ⇒ إعادة تقييم تُسجَّل.
@@ -323,13 +321,12 @@ class DayBackend {
           if (!supplier) throw new NotFoundError('day', `المورد #${sid}`);
 
           const balanceBefore = Number(supplier.balance) || 0;
-          const remaining = Number(db.prepare('SELECT ROUND(? - ?, ?) AS v').get(total, paid, this.moneyDp()).v);
+          const remaining = roundMoney(total - paid, this.moneyDp());
           if (remaining > 0) {
-            db.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, sid);
+            db.prepare('UPDATE suppliers SET balance = ROUND(balance + ?, ?) WHERE id = ?').run(remaining, this.moneyDp(), sid);
             supplierDebt = remaining;
           }
-          const balanceAfter = Number(db.prepare('SELECT ROUND(? + ?, ?) AS v')
-            .get(balanceBefore, remaining, this.moneyDp()).v);
+          const balanceAfter = roundMoney(balanceBefore + remaining, this.moneyDp());
 
           const stx = db.prepare(`
             INSERT INTO supplier_transactions
@@ -344,7 +341,7 @@ class DayBackend {
               `سداد توريد سريع: ${item.name}`, username || 'system', branch);
           }
         } else {
-          const remaining = Number(db.prepare('SELECT ROUND(? - ?, ?) AS v').get(total, paid, this.moneyDp()).v);
+          const remaining = roundMoney(total - paid, this.moneyDp());
           if (remaining > 0) supplierDebt = remaining;
         }
       }
@@ -485,10 +482,8 @@ class DayBackend {
       // نفس تعريف `expectedCash` — بعد الختم ينطبق نصفه الأول وحده.
       const expected = this.expectedCash(id);
 
-      const diff = Number(this.conn.prepare('SELECT ROUND(? - ?, ?) AS v')
-        .get(actual, expected, this.moneyDp()).v);
-      const toSafe = Number(this.conn.prepare('SELECT ROUND(MAX(0, ? - ?), ?) AS v')
-        .get(actual, Number(shift.expected_cash), this.moneyDp()).v);
+      const diff = roundMoney(actual - expected, this.moneyDp());
+      const toSafe = roundMoney(Math.max(0, actual - Number(shift.expected_cash)), this.moneyDp());
 
       db.prepare(`
         UPDATE shift_closings SET

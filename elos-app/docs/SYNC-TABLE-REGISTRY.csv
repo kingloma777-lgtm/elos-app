@@ -75,6 +75,7 @@ safe_transaction_templates,tenant_shared,1,hq_only,id,0,1,evidence,إدارة م
 safe_transactions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 sales,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 sales_commissions,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
+schema_migrations,local_only,0,none,,0,0,evidence,سجل ترحيلات مخطط هذا الجهاز — كل جهاز يرحّل قاعدته بنفسه
 settings,tenant_shared,1,revision,id,1,1,evidence,إعدادات المتجر — تُدار من الرئيسي، وأسرارها تُنقّى بمفتاحها
 shift_closings,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة
 stocktake_adjustments,branch_owned,1,owner_only,id,1,1,evidence,ملك فرع واحد: يُنشئه ويعدّله هو وحده، والباقي نسخة قراءة

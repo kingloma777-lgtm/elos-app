@@ -13,7 +13,6 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 
 const archive = require('./backup-archive');
 
@@ -22,7 +21,7 @@ const ARCHIVE_NAME = 'archive.temo';
 const MARKER_NAME = 'pending.json';
 
 function sha256File(file) {
-  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  return archive.sha256File(file); // متدفقة بقطع — لا تحميل الأرشيف في الذاكرة
 }
 
 function stageRestore({ file, dataDir }) {

@@ -45,7 +45,7 @@ test('نسخة ثم استرجاع: البيانات كما هي', () => {
     const s = db.status(BASELINE);
     assert.equal(s.tables, BASELINE.tables);
     assert.equal(s.triggers, BASELINE.triggers);
-    assert.equal(s.version, 1);
+    assert.equal(s.version, 2); // numbered migrations applied on open
   } finally {
     db.close();
     cleanup(dir);

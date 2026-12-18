@@ -217,7 +217,7 @@ function reverseRefLedger(db, refType, refId, dp = 2) {
   const per = {};
   for (const r of rows) per[r.supplier_id] = r2((per[r.supplier_id] || 0) + ledgerEffect(r.type, r.amount), dp);
   for (const [sid, eff] of Object.entries(per)) {
-    if (nz(eff)) db.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ?').run(eff, Number(sid));
+    if (nz(eff)) db.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ?').run(eff, dp, Number(sid));
   }
   deleteWithTombstones(db, 'supplier_transactions', 'reference_type = ? AND reference_id = ?', [refType, refId]);
   return rows.length;

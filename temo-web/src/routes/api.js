@@ -47,7 +47,13 @@ function failure(res, err) {
     server_time: new Date().toISOString(),
     ...(err.extra || {}),
   };
-  if (status >= 500) {
+  if (status >= 500 && err.code === 'OVERLOADED') {
+    // Expected under saturation: retryable 503, no per-request log flood
+    // (tens of thousands of lines during a collapse help nobody).
+    body.code = 'OVERLOADED';
+    body.retryable = true;
+    res.set('Retry-After', '5');
+  } else if (status >= 500) {
     console.error('[api]', err);
     body.code = 'INTERNAL';
     body.retryable = true;
