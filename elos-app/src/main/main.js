@@ -968,11 +968,11 @@ function registerBridgeIpc() {
       });
       try {
         backend().app.db.prepare('INSERT INTO audit_log(action, details, user_id) VALUES (?, ?, ?)')
-          .run('BACKUP_RESTORE_STAGED', JSON.stringify({ file: path.basename(out.filePaths[0]), tables: staged.tables }), actor.userId);
+          .run('BACKUP_RESTORE_STAGED', JSON.stringify({ file: path.basename(out.filePaths[0]), tables: staged.tables, sync_cursor: staged.syncCursor }), actor.userId);
       } catch (_err) { /* السجل لا يلغي تجهيزًا ناجحًا */ }
       // الشاشة تعلن «جاري إعادة التشغيل» عند success — نمنحها لحظة ثم نعيد.
       setTimeout(() => { app.relaunch(); app.quit(); }, 800);
-      return { success: true, tables: staged.tables };
+      return { success: true, tables: staged.tables, sync_cursor: staged.syncCursor };
     } catch (err) {
       return { success: false, error: err && err.message ? err.message : 'فشل الاسترجاع' };
     }
@@ -1056,7 +1056,13 @@ app.whenReady().then(() => {
   try {
     const restored = backupRestore.applyPendingRestore({ dataDir: dataDir() });
     if (restored.applied) {
-      process.stderr.write(`[backup] restore applied tables=${restored.tables} protective=${restored.protective}\n`);
+      process.stderr.write(`[backup] restore applied tables=${restored.tables} protective=${restored.protective} sync_cursor=${restored.sync_cursor} adopted=${restored.sync_cursor_adopted}\n`);
+      if (restored.sync_cursor_unknown) {
+        console.error('[backup] restore applied with UNKNOWN sync cursor (old archive): sync state left untouched; a rollback behind the local cursor may need a snapshot restore if history gaps');
+      }
+      if (restored.sync_cursor_error) {
+        console.error('[backup] restore applied but sync cursor adoption FAILED:', restored.sync_cursor_error);
+      }
     } else if (restored.reason === 'failed' || restored.reason === 'bad-marker') {
       console.error('[backup] restore not applied:', restored.error);
     }

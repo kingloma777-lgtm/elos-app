@@ -141,6 +141,22 @@ function digestMatches(db, name, want) {
   return want.rows === got.rows && want.digest === got.digest;
 }
 
+/**
+ * مؤشر مزامنة الهب الحالي من `hub-state.json` — أو `null` إن غاب/تلف.
+ * يُقرأ **قبل** لقطة القاعدة: أي مظروف طُبّق بعد القراءة ودخل اللقطة
+ * سيُعاد سحبه بعد الاسترجاع (التطبيق idempotent)، ولا مظروف بعد
+ * اللقطة يمكن تخطّيه. تلف حالة الهب لا يُفشل النسخة أبدًا.
+ */
+function snapshotCursorFromState(dataDir) {
+  if (!dataDir) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'hub-state.json'), 'utf8'));
+    return Number.isInteger(parsed.cursor) && parsed.cursor >= 0 ? parsed.cursor : null;
+  } catch (_err) {
+    return null;
+  }
+}
+
 function manifestFor(db, extra = {}) {
   const tables = businessTables(db).map((name) => ({ name, ...tableDigest(db, name) }));
   return { format: FORMAT, created_at: new Date().toISOString(), tables, ...extra };
@@ -149,13 +165,23 @@ function manifestFor(db, extra = {}) {
 /**
  * ينشئ الأرشيف.
  *
- * @param {{db: any, destPath: string, dataDir?: string, appVersion?: string, overwrite?: boolean}} args
+ * `syncCursor`: مؤشر snapshot يُضمَّن في الترويسة. غير مُمرَّر = يُقرأ
+ * من حالة الهب قبل اللقطة؛ `null` صريح = غير معروف؛ رقم = قيمة صريحة.
+ *
+ * @param {{db: any, destPath: string, dataDir?: string, appVersion?: string, overwrite?: boolean, syncCursor?: number|null}} args
  */
-function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) {
+function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false, syncCursor = undefined }) {
   if (!destPath) throw new Error('destPath مطلوب');
   if (fs.existsSync(destPath) && !overwrite) {
     throw new Error(`ملف النسخة موجود بالفعل: ${destPath}`);
   }
+  if (syncCursor !== undefined && syncCursor !== null
+    && (!Number.isInteger(syncCursor) || syncCursor < 0)) {
+    throw new Error('sync_cursor غير صالح — عدد صحيح غير سالب أو null');
+  }
+  // قبل اللقطة حصرًا (انظر snapshotCursorFromState): الاتجاه الآمن.
+  const snapshotCursor = syncCursor === undefined
+    ? snapshotCursorFromState(dataDir) : syncCursor;
 
   const dir = path.dirname(destPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -200,6 +226,7 @@ function writeArchive({ db, destPath, dataDir, appVersion, overwrite = false }) 
     try { manifestDb = openDb(snapshot, { readonly: true, fileMustExist: true }); } catch (_e) { manifestDb = null; }
     const manifest = manifestFor(manifestDb || db, {
       app_version: appVersion || null,
+      sync_cursor: snapshotCursor,
       db: { schema_version: info.version || null, tables: info.tables, integrity: info.integrity },
     });
 
@@ -307,6 +334,44 @@ function readExact(fd, start, size) {
 }
 
 /**
+ * ترويسة الأرشيف فقط — بلا فحص حمولة. لقراءة بيانات وصفية رخيصة
+ * (sync_cursor عند الرفع للهب)؛ التحقق الكامل يبقى readArchive.
+ * يرمي إن لم يكن الملف أرشيف Temo أو كانت الترويسة تالفة الشكل.
+ */
+function readHeader(file) {
+  if (!fs.existsSync(file)) throw new Error(`ملف النسخة غير موجود: ${file}`);
+  const size = fs.statSync(file).size;
+  if (size < MAGIC.length + 4) throw new Error('الملف أقصر من رأس الأرشيف — نسخة مقطوعة');
+  const fd = fs.openSync(file, 'r');
+  try {
+    const head = readExact(fd, 0, MAGIC.length + 4);
+    if (!head.subarray(0, MAGIC.length).equals(MAGIC)) {
+      throw new Error('الملف ليس نسخة Temo — السحر لا يطابق');
+    }
+    const headerLen = head.readUInt32BE(MAGIC.length);
+    if (headerLen <= 0 || headerLen > HEADER_MAX || MAGIC.length + 4 + headerLen > size) {
+      throw new Error(`طول الترويسة غير معقول (${headerLen}) — نسخة تالفة`);
+    }
+    let header;
+    try {
+      header = JSON.parse(readExact(fd, MAGIC.length + 4, headerLen).toString('utf8'));
+    } catch (_err) {
+      throw new Error('ترويسة الأرشيف غير قابلة للقراءة — نسخة تالفة');
+    }
+    if (!header || !SUPPORTED_FORMATS.has(header.format)) {
+      throw new Error(`صيغة أرشيف غير مدعومة: ${header && header.format}`);
+    }
+    if (header.sync_cursor !== undefined && header.sync_cursor !== null
+      && (!Number.isInteger(header.sync_cursor) || header.sync_cursor < 0)) {
+      throw new Error('sync_cursor في الترويسة غير صالح — نسخة تالفة');
+    }
+    return header;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/**
  * يتحقق من الأرشيف كاملًا ويُعيد ترويسته ومواضع البنود — متدفقًا:
  * الرأس والترويسة فقط في الذاكرة (≤1MiB)، وبصمة كل بند تُحسب بقطع.
  * يرمي خطأً واضحًا عند أي شك — ولا يكتب شيئًا.
@@ -340,6 +405,10 @@ function readArchive(file) {
 
     if (!header || !SUPPORTED_FORMATS.has(header.format)) {
       throw new Error(`صيغة أرشيف غير مدعومة: ${header && header.format}`);
+    }
+    if (header.sync_cursor !== undefined && header.sync_cursor !== null
+      && (!Number.isInteger(header.sync_cursor) || header.sync_cursor < 0)) {
+      throw new Error('sync_cursor في الترويسة غير صالح — نسخة تالفة');
     }
     if (!Array.isArray(header.entries) || header.entries.length === 0 || header.entries.length > 16) {
       throw new Error('الأرشيف بلا بنود أو بنود زائدة — نسخة تالفة');
@@ -564,6 +633,8 @@ module.exports = {
   MAGIC,
   FORMAT,
   writeArchive,
+  readHeader,
+  snapshotCursorFromState,
   readArchive,
   extractArchive,
   restoreIntoEmptyDir,

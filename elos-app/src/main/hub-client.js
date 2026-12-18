@@ -62,6 +62,73 @@ function computeBackoff(attempt, { baseMs = 1000, maxMs = 60000, random = Math.r
 
 const sleepDefault = (ms) => new Promise((res) => setTimeout(res, ms));
 
+// Snapshot-cursor helpers (backup restore wiring). A snapshot cursor is
+// the hub envelope id up to which the restored DB state is known to
+// include applied sync changes. Adoption is EXACT-SET, never max:
+// restoring an older snapshot must re-pull the envelopes between the
+// snapshot and the pre-restore cursor (apply is idempotent), while
+// keeping the higher cursor would skip them silently forever.
+function validSnapshotCursor(cursor) {
+  return Number.isInteger(cursor) && cursor >= 0;
+}
+
+// Resolve the cursor to adopt from the archive header and/or the hub
+// backup listing. Both known -> the minimum (lower only re-pulls;
+// higher could skip). Neither known -> null (unknown, never invented).
+// A malformed value is refused loudly, never treated as unknown.
+function resolveSnapshotCursor(headerCursor, explicitCursor) {
+  const known = [];
+  for (const cursor of [headerCursor, explicitCursor]) {
+    if (cursor === undefined || cursor === null) continue;
+    if (!validSnapshotCursor(cursor)) {
+      throw new HubError('validation', 'snapshot cursor must be a non-negative integer');
+    }
+    known.push(cursor);
+  }
+  return known.length ? Math.min(...known) : null;
+}
+
+// Read + validate a hub state file without a client (boot-time restore
+// runs before licence/DB exist). Absent file -> fresh state. Corrupt or
+// misshapen file throws: overwriting it would drop the outbound queue.
+function readHubStateFile(statePath) {
+  if (!statePath || !fs.existsSync(statePath)) {
+    return { cursor: 0, ackedCursor: 0, queue: [], nextSeq: 1 };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+  } catch (err) {
+    throw new HubError('validation', `hub state file is corrupt: ${statePath}`, { cause: err });
+  }
+  if (!parsed || !validSnapshotCursor(parsed.cursor) || !Array.isArray(parsed.queue)
+    || (parsed.nextSeq !== undefined && (!Number.isInteger(parsed.nextSeq) || parsed.nextSeq < 1))
+    || (parsed.ackedCursor !== undefined && !validSnapshotCursor(parsed.ackedCursor))) {
+    throw new HubError('validation', `hub state file has unexpected shape: ${statePath}`);
+  }
+  return { nextSeq: 1, ackedCursor: 0, ...parsed };
+}
+
+// Adopt a restored snapshot's cursor into the state file, atomically.
+// ackedCursor drops to at most the snapshot cursor so the branch
+// re-acks after re-pull (a fresh device keeps acked=0, so its snapshot
+// ack reaches the hub and envelope cleanup can proceed). The outbound
+// queue and nextSeq are preserved exactly.
+function adoptSnapshotCursorFile(statePath, cursor) {
+  if (!validSnapshotCursor(cursor)) {
+    throw new HubError('validation', 'snapshot cursor must be a non-negative integer');
+  }
+  if (!statePath) throw new HubError('validation', 'hub state path is required to adopt a snapshot cursor');
+  const state = readHubStateFile(statePath);
+  state.cursor = cursor;
+  state.ackedCursor = Math.min(state.ackedCursor || 0, cursor);
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  const tmp = `${statePath}.tmp-${crypto.randomBytes(6).toString('hex')}`;
+  fs.writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 });
+  fs.renameSync(tmp, statePath);
+  return { cursor: state.cursor, ackedCursor: state.ackedCursor };
+}
+
 class HubClient {
   constructor({
     baseUrl,
@@ -146,17 +213,21 @@ class HubClient {
   }
 
   // Snapshot fallback: after restoring a backup whose sync_cursor is
-  // known, adopt it as the pull cursor (and ack it) so only newer
-  // envelopes are pulled. Explicit caller action only — never inferred,
-  // because adopting a cursor past unapplied history would skip changes.
+  // known, adopt it as the pull cursor so only newer envelopes are
+  // pulled (the next sync acks it). Explicit caller action only, and
+  // only after the restore actually applied — never at download/stage
+  // time. Exact-set (see helpers above): an older snapshot re-pulls
+  // the difference instead of skipping it. ackedCursor drops to at
+  // most the snapshot cursor so the re-pull is re-acked.
   adoptSnapshotCursor(cursor) {
-    if (!Number.isInteger(cursor) || cursor < 0) {
+    if (!validSnapshotCursor(cursor)) {
       throw new HubError('validation', 'snapshot cursor must be a non-negative integer');
     }
     const state = this._loadState();
-    state.cursor = Math.max(state.cursor, cursor);
+    state.cursor = cursor;
+    state.ackedCursor = Math.min(state.ackedCursor || 0, cursor);
     this._saveState();
-    return { cursor: state.cursor };
+    return { cursor: state.cursor, ackedCursor: state.ackedCursor };
   }
 
   get queuedCount() {
@@ -743,4 +814,7 @@ class HubClient {
   }
 }
 
-module.exports = { HubClient, HubError, computeBackoff };
+module.exports = {
+  HubClient, HubError, computeBackoff,
+  validSnapshotCursor, resolveSnapshotCursor, readHubStateFile, adoptSnapshotCursorFile,
+};

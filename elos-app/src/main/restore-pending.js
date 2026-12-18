@@ -15,6 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const archive = require('./backup-archive');
+const { resolveSnapshotCursor, readHubStateFile, adoptSnapshotCursorFile } = require('./hub-client');
 
 const PENDING_DIR = 'pending-restore';
 const ARCHIVE_NAME = 'archive.temo';
@@ -37,6 +38,13 @@ function stageRestore({ file, dataDir }) {
   if (!(header.entries || []).some((e) => e.name === 'db/elos.db')) {
     return { success: false, error: 'الأرشيف لا يحوي قاعدة بيانات' };
   }
+  // مؤشر المزامنة في العلامة فقط؛ التبنّي بعد التطبيق المتحقق.
+  let syncCursor;
+  try {
+    syncCursor = resolveSnapshotCursor(header.sync_cursor, null);
+  } catch (err) {
+    return { success: false, error: `نسخة غير صالحة: ${err.message}` };
+  }
   const dir = path.join(dataDir, PENDING_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const dest = path.join(dir, ARCHIVE_NAME);
@@ -49,6 +57,7 @@ function stageRestore({ file, dataDir }) {
     sha256: sha256File(dest),
     createdAt: header.created_at || null,
     appVersion: header.app_version || null,
+    sync_cursor: syncCursor,
   };
   fs.writeFileSync(path.join(dir, MARKER_NAME), JSON.stringify(marker, null, 2), { mode: 0o600 });
   return { success: true, staged: true, ...marker };
@@ -86,6 +95,21 @@ function applyPendingRestore({ dataDir, log } = {}) {
     return { applied: false, reason: 'extract-failed', error: err.message };
   }
 
+  // مؤشر معروف + حالة هب تالفة = رفض قبل النقل (fail-closed).
+  const syncCursor = marker.sync_cursor === undefined ? null : marker.sync_cursor;
+  if (syncCursor !== null && (!Number.isInteger(syncCursor) || syncCursor < 0)) {
+    say('[restore] sync_cursor في العلامة غير صالح — لم يُطبَّق');
+    return { applied: false, reason: 'bad-sync-cursor' };
+  }
+  if (syncCursor !== null) {
+    try {
+      readHubStateFile(path.join(dataDir, 'hub-state.json'));
+    } catch (err) {
+      say(`[restore] حالة مزامنة الهب تالفة فتعذّر تبنّي المؤشر — لم يُطبَّق: ${err.message}`);
+      return { applied: false, reason: 'hub-state-corrupt', error: err.message };
+    }
+  }
+
   // نقل الحالي جانبًا (لا حذف) ثم المستخرج مكانه.
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupDir = path.join(dataDir, `pre-restore-${stamp}`);
@@ -120,7 +144,25 @@ function applyPendingRestore({ dataDir, log } = {}) {
 
   fs.rmSync(dir, { recursive: true, force: true });
   say(`[restore] طُبّقت النسخة المعلّقة؛ السابق في ${backupDir}`);
-  return { applied: true, backupDir, sourceName: marker.sourceName || null };
+  // التبنّي بعد نجاح النقل فقط؛ فشله يُعلَن ولا يُخفى.
+  let syncCursorAdopted = false;
+  let syncCursorError = null;
+  if (syncCursor !== null) {
+    try {
+      adoptSnapshotCursorFile(path.join(dataDir, 'hub-state.json'), syncCursor);
+      syncCursorAdopted = true;
+    } catch (err) {
+      syncCursorError = err && err.message ? err.message : String(err);
+      say(`[restore] تعذّر تبنّي مؤشر المزامنة ${syncCursor}: ${syncCursorError}`);
+    }
+  }
+  return {
+    applied: true, backupDir, sourceName: marker.sourceName || null,
+    sync_cursor: syncCursor,
+    sync_cursor_adopted: syncCursorAdopted,
+    ...(syncCursor === null ? { sync_cursor_unknown: true } : {}),
+    ...(syncCursorError ? { sync_cursor_error: syncCursorError } : {}),
+  };
 }
 
 module.exports = { stageRestore, applyPendingRestore, PENDING_DIR };
