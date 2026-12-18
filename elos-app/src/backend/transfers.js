@@ -280,7 +280,7 @@ class TransfersBackend {
       const delta = kind === 'in' ? amount : -amount;
       const balanceAfter = withTransaction(db, () => {
         // حارس ذرّي: امنع الرصيد السالب — السحب لا ينجح إلا لو الرصيد كافٍ
-        const upd = db.prepare(`UPDATE transfer_wallets SET balance = balance + ?, updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, walletId, delta);
+        const upd = db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance + ?, ?), updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, moneyDp(db), walletId, delta);
         if (upd.changes === 0) throw new Error(`الرصيد غير كافٍ في «${w.name}» (المتاح ${fmt2(w.balance)})`);
         const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(walletId).balance;
         const defNote = fromSafe ? `شحن من الخزنة «${safeWallet.name}»`
@@ -392,7 +392,7 @@ class TransfersBackend {
         const tid = Number(result.lastInsertRowid);
 
         const moveWallet = (wid, delta, kind, ref, note, label) => {
-          const upd = db.prepare(`UPDATE transfer_wallets SET balance = balance + ?, updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, wid, delta);
+          const upd = db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance + ?, ?), updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, moneyDp(db), wid, delta);
           if (upd.changes === 0) throw new Error(`الرصيد غير كافٍ في «${label || ('محفظة #' + wid)}»`);
           const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(wid).balance;
           db.prepare(`INSERT INTO transfer_wallet_movements (wallet_id, kind, amount, balance_after, ref, note, user_id, username) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -586,7 +586,7 @@ class TransfersBackend {
         .all(`transfer_${id}`, `commission_${id}`);
 
       const reverseMove = (wid, delta, kind, label) => {
-        const upd = db.prepare(`UPDATE transfer_wallets SET balance = balance + ?, updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, wid, delta);
+        const upd = db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance + ?, ?), updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, moneyDp(db), wid, delta);
         if (upd.changes === 0) throw new Error(`الرصيد غير كافٍ في «${label || ('محفظة #' + wid)}» لعكس التحويل`);
         const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(wid).balance;
         db.prepare(`INSERT INTO transfer_wallet_movements (wallet_id, kind, amount, balance_after, ref, note, user_id, username) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -1032,7 +1032,7 @@ class TransfersBackend {
             `من رسالة محفظة (SMS #${id})`, reviewer);
           const tid = Number(result.lastInsertRowid);
           const moveWallet = (wid, delta, kind, ref, note, label) => {
-            const upd = db.prepare(`UPDATE transfer_wallets SET balance = balance + ?, updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, wid, delta);
+            const upd = db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance + ?, ?), updated_at = datetime('now','localtime') WHERE id = ? AND balance + ? >= 0`).run(delta, moneyDp(db), wid, delta);
             if (upd.changes === 0) throw new Error(`الرصيد غير كافٍ في «${label}»`);
             const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(wid).balance;
             db.prepare(`INSERT INTO transfer_wallet_movements (wallet_id, kind, amount, balance_after, ref, note, username) VALUES (?, ?, ?, ?, ?, ?, ?)`)

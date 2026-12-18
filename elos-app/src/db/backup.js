@@ -5,6 +5,7 @@ const path = require('path');
 const { openDb, closeQuietly, looksLikeSqlite } = require('./connection');
 const { DbError, CODES, mapError } = require('./errors');
 const { readVersion } = require('./schema-build');
+const { OWNED_OVERLAY_TABLES } = require('./status');
 
 /** يهرّب مسارًا ليُستخدم داخل نص SQL أحادي التنصيص */
 function sqlPath(p) {
@@ -63,9 +64,11 @@ function verifyBackupFile(file) {
     if (integrity !== 'ok') {
       throw new DbError(CODES.CORRUPT, `فحص السلامة فشل: ${integrity}`, { file, integrity });
     }
+    // Reference-schema tables only (owned overlay excluded, as in status()).
     const tables = db.prepare(
-      "SELECT count(*) c FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-    ).get().c;
+      `SELECT count(*) c FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'
+       AND name NOT IN (${OWNED_OVERLAY_TABLES.map(() => '?').join(', ')})`
+    ).get(...OWNED_OVERLAY_TABLES).c;
     const version = readVersion(db);
     return { integrity, tables, version };
   } finally {

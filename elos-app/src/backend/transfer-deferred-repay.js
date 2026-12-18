@@ -155,7 +155,7 @@ function repay(db, branchId, clientBalanceSQL, p, who) {
         .run(clientId, -amount, desc, who.username || 'system').lastInsertRowid);
 
       // (٢) محفظة التحويلات بتزيد
-      db.prepare(`UPDATE transfer_wallets SET balance = balance + ?, updated_at = datetime('now','localtime') WHERE id = ?`).run(amount, walletId);
+      db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance + ?, ?), updated_at = datetime('now','localtime') WHERE id = ?`).run(amount, moneyDp(db), walletId);
       const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(walletId).balance;
       db.prepare(`INSERT INTO transfer_wallet_movements (wallet_id, kind, amount, balance_after, ref, note, user_id, username) VALUES (?, 'in', ?, ?, ?, ?, ?, ?)`)
         .run(walletId, amount, after, REF + rid, `سداد تحويل آجل — ${client.name}` + (notes ? ` — ${notes}` : ''), who.userId || null, who.username || null);
@@ -201,8 +201,8 @@ function voidRepay(db, branchId, clientBalanceSQL, p, who) {
     }
     const amount = Number(row.moved) || 0;
     const w = db.prepare(`SELECT name FROM transfer_wallets WHERE id = ?`).get(row.wallet_id);
-    const upd = db.prepare(`UPDATE transfer_wallets SET balance = balance - ?, updated_at = datetime('now','localtime') WHERE id = ? AND balance - ? >= -0.000001`)
-      .run(amount, row.wallet_id, amount);
+    const upd = db.prepare(`UPDATE transfer_wallets SET balance = ROUND(balance - ?, ?), updated_at = datetime('now','localtime') WHERE id = ? AND balance - ? >= -0.000001`)
+      .run(amount, moneyDp(db), row.wallet_id, amount);
     if (upd.changes === 0) throw new TcError(`الرصيد غير كافٍ في «${(w && w.name) || ('محفظة #' + row.wallet_id)}» لعكس السداد`);
     const after = db.prepare(`SELECT balance FROM transfer_wallets WHERE id = ?`).get(row.wallet_id).balance;
     db.prepare(`INSERT INTO transfer_wallet_movements (wallet_id, kind, amount, balance_after, ref, note, user_id, username) VALUES (?, 'out', ?, ?, ?, ?, ?, ?)`)

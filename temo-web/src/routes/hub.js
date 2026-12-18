@@ -61,7 +61,13 @@ function failure(res, err) {
     server_time: new Date().toISOString(),
     ...(err.extra || {}),
   };
-  if (status >= 500) {
+  if (status >= 500 && err.code === 'OVERLOADED') {
+    // Expected under saturation: retryable 503, no per-request log flood
+    // (tens of thousands of lines during a collapse help nobody).
+    body.code = 'OVERLOADED';
+    body.retryable = true;
+    res.set('Retry-After', '5');
+  } else if (status >= 500) {
     console.error('[hub]', err);
     body.code = 'INTERNAL';
     body.retryable = true;
@@ -163,6 +169,8 @@ router.post('/backup', async (req, res) => {
           header(req, 'x-temo-branch-label') || header(req, 'x-backup-label')
         ),
         clientCreatedAt: header(req, 'x-temo-client-created-at'),
+        // Snapshot cursor for the restore fallback (see hub.uploadBackup).
+        syncCursor: header(req, 'x-temo-sync-cursor') || header(req, 'x-sync-cursor'),
         idempotencyKey: header(req, 'x-temo-idempotency-key')
           || header(req, 'x-idempotency-key'),
       };
@@ -178,6 +186,7 @@ router.post('/backup', async (req, res) => {
         sha256: body.sha256,
         branchLabel: body.branch_label || body.label,
         clientCreatedAt: body.client_created_at,
+        syncCursor: body.sync_cursor,
         idempotencyKey: body.idempotency_key || header(req, 'x-idempotency-key'),
       };
     }
@@ -323,7 +332,32 @@ router.get('/sync/pull', async (req, res) => {
       envelopes: result.envelopes,
       next_cursor: result.nextCursor,
       has_more: result.hasMore,
+      // Compaction floor + explicit gap signal: history_gap means the
+      // caller's cursor is behind envelopes already consumed by every
+      // then-existing branch and deleted; restore a snapshot (adopt its
+      // sync_cursor) instead of applying on a stale base.
+      compacted_through: result.compactedThrough,
+      history_gap: result.historyGap,
+      snapshot_required: result.historyGap,
     });
+  } catch (err) {
+    failure(res, err);
+  }
+});
+
+// POST /api/hub/sync/ack — this branch applied everything up to `cursor`.
+// Sent by the desktop only after apply + local cursor persist; monotonic
+// and clamped server-side, so replays/reconnects are safe no-ops. Acking
+// is what eventually lets cleanup delete envelopes (after every other
+// branch acked + the retention grace); it never deletes undelivered data.
+router.post('/sync/ack', async (req, res) => {
+  try {
+    if (!(await guard(req, res, 'write'))) return;
+    const auth = await authenticate(req);
+    const body = req.body || {};
+    hub.assertBranchMatches(auth, body.branch_id);
+    const result = await hub.ackEnvelopes(auth, body, clientIp(req));
+    answer(res, 200, { kind: 'hub.sync.ack', ...result });
   } catch (err) {
     failure(res, err);
   }

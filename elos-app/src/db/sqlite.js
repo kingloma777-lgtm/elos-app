@@ -19,6 +19,8 @@ class Statement {
   run(...params) { return this._s.run(...params); }
   get(...params) { return this._s.get(...params); }
   all(...params) { return this._s.all(...params); }
+  /** صفًا صفًا بلا تحميل النتيجة كلها — لبصمات جداول النسخ الكبيرة. */
+  iterate(...params) { return this._s.iterate(...params); }
 }
 
 class Db {

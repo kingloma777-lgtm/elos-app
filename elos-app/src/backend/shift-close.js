@@ -51,7 +51,7 @@ function settleBatch(db, referenceType, referenceId, balanceOf) {
     const bal = Number(balanceOf({ wallet_id: w.wallet_id, wallet_type: w.wallet_type })) || 0;
     if (bal >= -0.005) continue;
     if (policy === 'block') { const e = new Error(BLOCK_MESSAGE); e.code = 'SQLITE_CONSTRAINT_TRIGGER'; throw e; }
-    db.prepare('INSERT INTO safe_negative_events(safe_tx_id, wallet_type, wallet_id, balance_after) VALUES (NULL, ?, ?, ROUND(?, 2))').run(w.wallet_type, w.wallet_id, bal);
+    db.prepare('INSERT INTO safe_negative_events(safe_tx_id, wallet_type, wallet_id, balance_after) VALUES (NULL, ?, ?, ?)').run(w.wallet_type, w.wallet_id, roundMoney(bal, moneyDp(db)));
   }
 }
 

@@ -120,7 +120,10 @@ const config = {
     user: env.DB_USER || 'root',
     password: env.DB_PASSWORD || '',
     database: env.DB_NAME || 'temo',
-    connectionLimit: intIn(env.DB_POOL, 5, 1, 20),
+    // Default 5 suits shared hosting; a dedicated hub host may raise it
+    // (DB_POOL=20..50) — the cap only guards against a typo exhausting
+    // MariaDB's max_connections.
+    connectionLimit: intIn(env.DB_POOL, 5, 1, 50),
   },
   licencePrivateKeyPath: path.resolve(
     ROOT,
@@ -220,6 +223,22 @@ const config = {
     retentionPerBranch: intIn(env.HUB_RETENTION_PER_BRANCH, 14, 1, 365),
     maxEnvelopeBytes: intIn(env.HUB_MAX_ENVELOPE_BYTES, 5 * 1024 * 1024, 1024, 64 * 1024 * 1024),
     maxEnvelopesPerPush: intIn(env.HUB_MAX_ENVELOPES_PER_PUSH, 100, 1, 1000),
+    // Sync envelope lifecycle (src/hub.js ack/cleanup): an envelope is
+    // deleted only after every other branch of the account has acked it
+    // AND it is at least this old. The grace window is what lets a branch
+    // that joins (or reconnects) shortly after the push still replay
+    // history instead of needing a snapshot restore. 0 = delete as soon
+    // as every required branch has acked.
+    syncRetentionDays: intIn(env.HUB_SYNC_RETENTION_DAYS, 7, 0, 3650),
+    // After cleanup, a tiny tombstone (seq + idempotency key + hash, no
+    // ciphertext) is kept this long so an origin branch retrying a push
+    // whose response was lost still gets an exact duplicate answer
+    // instead of a seq conflict that would jam its offline queue.
+    syncTombstoneDays: intIn(env.HUB_SYNC_TOMBSTONE_DAYS, 90, 1, 3650),
+    // Cleanup deletes at most this many envelopes per pass (ack, push
+    // quota relief, or cron tick) so housekeeping stays a small indexed
+    // job even with thousands of consumed envelopes waiting.
+    syncCleanupBatch: intIn(env.HUB_SYNC_CLEANUP_BATCH, 500, 1, 5000),
     // JSON bodies on hub paths only (sync batches, small JSON backups).
     // Large backups use the raw octet-stream body, capped by maxBlobBytes.
     jsonBodyLimitBytes: intIn(env.HUB_JSON_BODY_LIMIT_BYTES, 16 * 1024 * 1024, 64 * 1024, 256 * 1024 * 1024),

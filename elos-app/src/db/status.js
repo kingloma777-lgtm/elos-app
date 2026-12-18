@@ -24,8 +24,15 @@ const OWNED_OVERLAY_OBJECTS = Object.freeze([
   'auth_users',
   'idx_auth_sessions_exp',
   'idx_auth_sessions_user',
+  // Numbered-migration ledger + its unique indexes (src/db/migrations.js).
+  // An index skipped over legacy duplicates is simply absent here.
+  'schema_migrations',
+  'ux_accessories_branch_barcode_active',
+  'ux_installment_payments_plan_number',
+  'ux_held_invoice_items_line',
+  'ux_purchase_order_items_line',
 ]);
-const OWNED_OVERLAY_TABLES = Object.freeze(['auth_roles', 'auth_sessions', 'auth_users']);
+const OWNED_OVERLAY_TABLES = Object.freeze(['auth_roles', 'auth_sessions', 'auth_users', 'schema_migrations']);
 
 /** يقرأ حالة مخطط المرجع الفعلية من sqlite_master — لا أرقام محفوظة */
 function readStatus(db, filePath) {

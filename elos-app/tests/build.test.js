@@ -23,7 +23,7 @@ test('بناء من صفر: النتيجة تطابق baseline.ref', () => {
     assert.equal(s.triggers, BASELINE.triggers, 'عدد التريجرات');
     assert.equal(s.views, BASELINE.views, 'عدد العروض');
     assert.equal(s.integrity, BASELINE.integrity, 'سلامة القاعدة');
-    assert.equal(s.version, 1, 'الإصدار المسجَّل');
+    assert.equal(s.version, 2, 'الإصدار بعد الترحيلات المرقّمة');
 
     // كل صف يجب أن يكون مطابقًا للعقد
     for (const row of s.rows) {

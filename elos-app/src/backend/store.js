@@ -23,6 +23,7 @@ const deviceSku = require('./device-sku');
 const { currentBranchId, readSetting, writeSetting } = require('./settings');
 const { withTransaction } = require('./tx');
 const { ensureStoreSchema } = require('../db/migrations-431');
+const { moneyDp, roundMoney } = require('./money');
 
 function tableExists(db, name) {
   return !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?`).get(name);
@@ -440,12 +441,12 @@ function assertItem(db, kind, rawKey) {
   return String(id);
 }
 
-function parsePrice(v) {
+function parsePrice(v, db) {
   if (v === undefined) return undefined;
   if (v === null || v === '') return null;
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0 || n > 100_000_000) throw new StoreError('سعر العرض غير صحيح — اكتب رقم أكبر من صفر، أو سيبه فاضي عشان ياخد سعر البيع');
-  return Math.round(n * 100) / 100;
+  return roundMoney(n, moneyDp(db));
 }
 
 function getListing(db, kind, key) {
@@ -478,7 +479,7 @@ function setListing(db, p, userId) {
   const key = assertItem(db, kind, p.key);
   const patch = {};
   if (p.published !== undefined) patch.published = toBool(p.published);
-  const price = parsePrice(p.store_price);
+  const price = parsePrice(p.store_price, db);
   if (price !== undefined) patch.store_price = price;
   if (p.description !== undefined) patch.description = cleanText(p.description, MAX_DESC);
   if (!Object.keys(patch).length) throw new StoreError('مفيش حاجة تتعدّل');

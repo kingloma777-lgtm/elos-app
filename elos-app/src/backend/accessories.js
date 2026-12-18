@@ -868,12 +868,12 @@ class AccessoryBackend {
         if (supplierId) {
           const supplier = db.prepare('SELECT * FROM suppliers WHERE id = ?').get(supplierId);
           const balanceBefore = parseFloat(supplier && supplier.balance) || 0;
-          const remaining = totalPrice - paidAmount;
+          const remaining = roundMoney(totalPrice - paidAmount, moneyDp(db));
           if (remaining > 0) {
-            db.prepare('UPDATE suppliers SET balance = balance + ? WHERE id = ?').run(remaining, supplierId);
+            db.prepare('UPDATE suppliers SET balance = ROUND(balance + ?, ?) WHERE id = ?').run(remaining, moneyDp(db), supplierId);
             supplierDebt = remaining;
           }
-          const balanceAfter = balanceBefore + remaining;
+          const balanceAfter = roundMoney(balanceBefore + remaining, moneyDp(db));
           db.prepare(`
             INSERT INTO supplier_transactions(supplier_id, type, amount, balance_before, balance_after, payment_method, reference_type, reference_id, notes, created_by, branch_id)
             VALUES (?, 'purchase', ?, ?, ?, ?, 'quick_purchase', ?, ?, 'system', ?)
@@ -887,7 +887,7 @@ class AccessoryBackend {
               `سداد توريد سريع: ${accessory.name}`, branch);
           }
         } else {
-          const remaining = totalPrice - paidAmount;
+          const remaining = roundMoney(totalPrice - paidAmount, moneyDp(db));
           if (remaining > 0) supplierDebt = remaining;
         }
       }
@@ -963,10 +963,10 @@ class AccessoryBackend {
             WHERE reference_type = 'quick_purchase' AND reference_id = ? AND type = 'purchase'
           `).get(id);
           if (supplierTx) {
-            const debtAdded = (supplierTx.balance_after || 0) - (supplierTx.balance_before || 0);
+            const debtAdded = roundMoney((supplierTx.balance_after || 0) - (supplierTx.balance_before || 0), moneyDp(db));
             if (debtAdded > 0) {
-              db.prepare('UPDATE suppliers SET balance = balance - ? WHERE id = ?')
-                .run(debtAdded, movement.supplier_id);
+              db.prepare('UPDATE suppliers SET balance = ROUND(balance - ?, ?) WHERE id = ?')
+                .run(debtAdded, moneyDp(db), movement.supplier_id);
             }
           }
           deleteWithTombstones(db, 'supplier_transactions',

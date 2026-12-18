@@ -253,6 +253,7 @@ require('./local-ips.test'); // windows-fix: api/network/local-ips
 require('./store-ui.test'); // S5: واجهة المتجر المملوكة
 // الهب: نسخة مشفرة + مزامنة فروع + نبض (عقد temo-web HUB-API)
 require('./hub.test');
+require('./hub-sync-ack.test'); // ack/consumed/cleanup lifecycle على العميل
 require('./brand-scrub.test'); // تطهير هوية الشركة الأم
 require('./ui-guard.test'); // حارس واجهة: stack/تنقّل/حقل مخفي
 require('./password-reset.test'); // استعادة كلمة المرور بكود بريدي (inseka.net)
@@ -274,6 +275,7 @@ require('./section01-reverification.test'); // Section01 reopened: سباق جل
 require('./quality-whole-system.test'); // Quality: adversarial whole-system probes (20)
 require('./live-defects.test'); // عيوب الجولة الحية الشاملة WS-* (9)
 require('./exec-workflows-backup.test'); // Exec: backup restore staged/rollback + 25-workflow journey (7)
+require('./backup-streaming.test'); // Backup: streaming large/growing DB, WAL, legacy format-1 (6)
 require('./exec-store-devices.test'); // D+E+G: متجر محلي/طابعة-ماسح/واتساب (20)
 require('./lan-exec.test'); // exec-lan: مضيف+عميلان/اقتران/منع تكرار/جسر IPC (7)
 require('./dynamic-authz.test'); // exec-lan: مصفوفة 139 مسارًا ديناميكيًّا × أدوار (4)
@@ -288,3 +290,4 @@ require('./sync-inbox.test'); // صندوق وارد المزامنة (كان ي
 require('./parity-repairs-finance.test'); // مطابقة صيانة/مالية D1-D8: واجهات مملوكة/حضور/شفت/حدود/404/400
 
 require('./mass-readiness.test'); // Mass readiness: قبض/صرف/API/حملات/إلغاء (8)
+require('./financial-migrations.test'); // Gates-02 C: دقة مالية + ترحيلات مرقّمة (8)

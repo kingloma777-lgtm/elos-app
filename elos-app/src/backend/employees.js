@@ -1249,24 +1249,28 @@ class EmployeeBackend {
     //    (المبلغ × الجديدة ÷ القديمة) فيبقى أساس العمولة الأصلي لكل تذكرة.
     const newPct = p.repair_commission_pct != null ? Number(p.repair_commission_pct) : null;
     if (newPct != null && newPct > 0 && newPct !== Number(cur.repair_commission_pct || 0)) {
-      this.conn.prepare(`
-        UPDATE technician_commissions
-        SET commission_amount = ROUND(commission_amount * ? / commission_pct, ${this._dp()}),
-            commission_pct = ?
+      // Exact decimal rescale per row (SQLite ROUND mis-rounds halves).
+      for (const r of this.conn.prepare(`
+        SELECT id, commission_amount, commission_pct FROM technician_commissions
         WHERE employee_id = ? AND entry_type = 'commission' AND status = 'pending'
           AND applied_salary_id IS NULL AND commission_pct > 0 AND commission_pct != ?
-      `).run(newPct, newPct, id, newPct);
+      `).all(id, newPct)) {
+        this.conn.prepare('UPDATE technician_commissions SET commission_amount = ?, commission_pct = ? WHERE id = ?')
+          .run(roundMoney(Number(r.commission_amount) * newPct / Number(r.commission_pct), this._dp()), newPct, r.id);
+      }
     }
 
     const newSalesPct = p.sales_commission_pct != null ? Number(p.sales_commission_pct) : null;
     if (newSalesPct != null && newSalesPct > 0 && newSalesPct !== Number(cur.sales_commission_pct || 0)) {
-      this.conn.prepare(`
-        UPDATE sales_commissions
-        SET commission_amount = ROUND(commission_amount * ? / commission_pct, ${this._dp()}),
-            commission_pct = ?
+      // Exact decimal rescale per row (SQLite ROUND mis-rounds halves).
+      for (const r of this.conn.prepare(`
+        SELECT id, commission_amount, commission_pct FROM sales_commissions
         WHERE employee_id = ? AND entry_type = 'commission' AND status = 'pending'
           AND applied_salary_id IS NULL AND commission_pct > 0 AND commission_pct != ?
-      `).run(newSalesPct, newSalesPct, id, newSalesPct);
+      `).all(id, newSalesPct)) {
+        this.conn.prepare('UPDATE sales_commissions SET commission_amount = ?, commission_pct = ? WHERE id = ?')
+          .run(roundMoney(Number(r.commission_amount) * newSalesPct / Number(r.commission_pct), this._dp()), newSalesPct, r.id);
+      }
     }
 
     this._audit('EMPLOYEE_UPDATED', { id }, actor && actor.userId);

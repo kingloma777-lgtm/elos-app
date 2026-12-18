@@ -8,7 +8,9 @@
 //   GET    /api/hub/backup/:id/download    -> ciphertext stream
 //   DELETE /api/hub/backup/:id
 //   POST   /api/hub/sync/push              { envelopes: [...] }
-//   GET    /api/hub/sync/pull?since=<seq>  -> { envelopes: [...], next_cursor }
+//   GET    /api/hub/sync/pull?since=<seq>  -> { envelopes: [...], next_cursor,
+//                                               compacted_through, history_gap }
+//   POST   /api/hub/sync/ack               { cursor } (applied up to cursor)
 //   POST   /api/hub/heartbeat
 //
 // Auth mirrors client/licence-client.js: the licence key is the credential,
@@ -43,6 +45,13 @@ class HubError extends Error {
     this.code = extra.code || null;
     this.retryable = Boolean(extra.retryable);
     this.cause = extra.cause;
+    // Structured hub fields callers act on (seq conflict reason, quota
+    // blockers, compaction floor) — carried, never parsed from messages.
+    this.reason = extra.reason || null;
+    this.seq = extra.seq !== undefined ? extra.seq : null;
+    this.serverMaxSeq = extra.server_max_seq !== undefined ? extra.server_max_seq : null;
+    this.compactedThrough = extra.compacted_through !== undefined ? extra.compacted_through : null;
+    this.blockingBranches = extra.blocking_branches || null;
   }
 }
 
@@ -102,17 +111,19 @@ class HubClient {
 
   _loadState() {
     if (this._state) return this._state;
-    let state = { cursor: 0, queue: [], nextSeq: 1 };
+    let state = { cursor: 0, ackedCursor: 0, queue: [], nextSeq: 1 };
     if (this.statePath && fs.existsSync(this.statePath)) {
       // A corrupt state file must surface, not silently reset the cursor
       // (resetting would re-apply history) or drop queued envelopes.
       const raw = fs.readFileSync(this.statePath, 'utf8');
       const parsed = JSON.parse(raw);
       if (!Number.isInteger(parsed.cursor) || parsed.cursor < 0 || !Array.isArray(parsed.queue)
-        || (parsed.nextSeq !== undefined && (!Number.isInteger(parsed.nextSeq) || parsed.nextSeq < 1))) {
+        || (parsed.nextSeq !== undefined && (!Number.isInteger(parsed.nextSeq) || parsed.nextSeq < 1))
+        || (parsed.ackedCursor !== undefined
+          && (!Number.isInteger(parsed.ackedCursor) || parsed.ackedCursor < 0))) {
         throw new HubError('validation', `hub state file has unexpected shape: ${this.statePath}`);
       }
-      state = { nextSeq: 1, ...parsed };
+      state = { nextSeq: 1, ackedCursor: 0, ...parsed };
     }
     this._state = state;
     return state;
@@ -128,6 +139,24 @@ class HubClient {
 
   get cursor() {
     return this._loadState().cursor;
+  }
+
+  get ackedCursor() {
+    return this._loadState().ackedCursor || 0;
+  }
+
+  // Snapshot fallback: after restoring a backup whose sync_cursor is
+  // known, adopt it as the pull cursor (and ack it) so only newer
+  // envelopes are pulled. Explicit caller action only — never inferred,
+  // because adopting a cursor past unapplied history would skip changes.
+  adoptSnapshotCursor(cursor) {
+    if (!Number.isInteger(cursor) || cursor < 0) {
+      throw new HubError('validation', 'snapshot cursor must be a non-negative integer');
+    }
+    const state = this._loadState();
+    state.cursor = Math.max(state.cursor, cursor);
+    this._saveState();
+    return { cursor: state.cursor };
   }
 
   get queuedCount() {
@@ -184,6 +213,11 @@ class HubClient {
         status: res.status,
         code: (json && json.code) || null,
         retryable: res.status === 429 || res.status >= 500 || Boolean(json && json.retryable),
+        reason: (json && json.reason) || null,
+        seq: json ? json.seq : null,
+        server_max_seq: json ? json.server_max_seq : null,
+        compacted_through: json ? json.compacted_through : null,
+        blocking_branches: (json && json.blocking_branches) || null,
       });
     }
     if (json === null) {
@@ -233,7 +267,7 @@ class HubClient {
   // never a live DB file) to a temp ciphertext, uploads it streamed with its
   // SHA-256 and an idempotency key that is stable across retries of this
   // call, so a retry after a lost response cannot create a duplicate backup.
-  async uploadBackup(srcPath, { label = null, idempotencyKey = null } = {}) {
+  async uploadBackup(srcPath, { label = null, idempotencyKey = null, syncCursor = null } = {}) {
     this._requireDeviceSecret();
     const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'temo-hub-'));
     const cipherPath = path.join(tmpDir, 'backup.tmh');
@@ -253,6 +287,10 @@ class HubClient {
             'content-length': String(enc.ciphertext_size),
             'x-content-sha256': enc.ciphertext_sha256,
             'x-idempotency-key': idem,
+            // Snapshot cursor: a branch restoring this backup adopts it
+            // and pulls only newer envelopes (compaction fallback).
+            ...(Number.isInteger(syncCursor) && syncCursor >= 0
+              ? { 'x-sync-cursor': String(syncCursor) } : {}),
             ...(label ? { 'x-backup-label': encodeURIComponent(label) } : {}),
           },
         });
@@ -506,37 +544,97 @@ class HubClient {
     return this._flushInFlight;
   }
 
+  async _pushRaw(batch) {
+    // Already wrapped at enqueue time; push raw to avoid re-wrapping
+    // (which would mint new client_ids and defeat hub-side dedupe).
+    const json = await this._withRetry(() => this._json('POST', '/api/hub/sync/push', {
+      device_fingerprint: this.deviceFingerprint,
+      envelopes: batch,
+    }));
+    const accepted = json.accepted_count !== undefined ? json.accepted_count : (typeof json.accepted === 'number' ? json.accepted : (Array.isArray(json.accepted) ? json.accepted.length : (Array.isArray(json.results) ? json.results.length : undefined)));
+    if (accepted !== batch.length) {
+      throw new HubError('integrity', `hub accepted ${accepted} of ${batch.length} queued envelopes; keeping the whole batch queued`, { code: 'PARTIAL_ACCEPT' });
+    }
+    return json;
+  }
+
   async _flushQueueInner({ batchSize = 100 } = {}) {
     batchSize = Number(batchSize);
     if (!Number.isInteger(batchSize) || batchSize < 1) batchSize = 100;
     batchSize = Math.min(batchSize, 500);
     const state = this._loadState();
     let sent = 0;
+    const dropped = [];
+    const removeQueued = (item) => {
+      const ix = state.queue.indexOf(item);
+      if (ix >= 0) state.queue.splice(ix, 1);
+    };
     while (state.queue.length > 0) {
       const batch = state.queue.slice(0, batchSize);
       try {
-        // Already wrapped at enqueue time; push raw to avoid re-wrapping
-        // (which would mint new client_ids and defeat hub-side dedupe).
-        const json = await this._withRetry(() => this._json('POST', '/api/hub/sync/push', {
-          device_fingerprint: this.deviceFingerprint,
-          envelopes: batch,
-        }));
-        const accepted = json.accepted_count !== undefined ? json.accepted_count : (typeof json.accepted === 'number' ? json.accepted : (Array.isArray(json.accepted) ? json.accepted.length : (Array.isArray(json.results) ? json.results.length : undefined)));
-        if (accepted !== batch.length) {
-          throw new HubError('integrity', `hub accepted ${accepted} of ${batch.length} queued envelopes; keeping the whole batch queued`, { code: 'PARTIAL_ACCEPT' });
-        }
+        await this._pushRaw(batch);
       } catch (err) {
-        return { sent, remaining: state.queue.length, error: err };
+        // One poisoned envelope must not jam the queue: a seq conflict
+        // splits the batch and retries singly. Only an envelope the hub
+        // proves was already consumed+compacted (seq-already-consumed:
+        // delivered long ago, response lost, tombstone expired) is
+        // dropped — and reported in `dropped`, never silently. Any other
+        // conflict keeps its envelope queued and stops the flush.
+        if (!(err instanceof HubError) || err.code !== 'SYNC_SEQ_CONFLICT') {
+          return { sent, remaining: state.queue.length, dropped, error: err };
+        }
+        let progressed = false;
+        for (const item of batch) {
+          try {
+            await this._pushRaw([item]);
+            removeQueued(item);
+            sent += 1;
+            progressed = true;
+            this._saveState();
+          } catch (singleErr) {
+            if (singleErr instanceof HubError && singleErr.code === 'SYNC_SEQ_CONFLICT'
+                && singleErr.reason === 'seq-already-consumed') {
+              removeQueued(item);
+              dropped.push({ seq: item.seq, reason: singleErr.reason, server_max_seq: singleErr.serverMaxSeq });
+              progressed = true;
+              this._saveState();
+              continue;
+            }
+            return { sent, remaining: state.queue.length, dropped, error: singleErr };
+          }
+        }
+        if (!progressed) return { sent, remaining: state.queue.length, dropped, error: err };
+        continue;
       }
       // Remove exactly the acknowledged objects, wherever they now sit.
-      for (const item of batch) {
-        const ix = state.queue.indexOf(item);
-        if (ix >= 0) state.queue.splice(ix, 1);
-      }
+      for (const item of batch) removeQueued(item);
       sent += batch.length;
       this._saveState();
     }
-    return { sent, remaining: 0, error: null };
+    return { sent, remaining: 0, dropped, error: null };
+  }
+
+  // Ack applied cursor to the hub. Only ever called after apply + local
+  // cursor persist; the hub clamps/monotonic-guards it, so replaying an
+  // ack after a disconnect is a safe no-op. Failure is returned, not
+  // thrown into the apply path: ackedCursor stays behind and the next
+  // sync retries, so cleanup simply waits — never deletes early.
+  async ackSync(cursor = this.cursor) {
+    if (!Number.isInteger(cursor) || cursor < 0) {
+      throw new HubError('validation', 'ack cursor must be a non-negative integer');
+    }
+    const state = this._loadState();
+    if (cursor <= (state.ackedCursor || 0)) {
+      return { acked_cursor: state.ackedCursor, advanced: false, skipped: true };
+    }
+    const json = await this._withRetry(() => this._json('POST', '/api/hub/sync/ack', {
+      device_fingerprint: this.deviceFingerprint,
+      cursor,
+    }));
+    const acked = Number.isInteger(json.acked_cursor) ? json.acked_cursor : cursor;
+    state.ackedCursor = Math.max(state.ackedCursor || 0, acked);
+    this._saveState();
+    return json;
   }
 
   async pullEnvelopes({ since, limit = 500 } = {}) {
@@ -577,6 +675,8 @@ class HubClient {
     return {
       envelopes: good, quarantined, next_cursor: nextCursor, since: from,
       has_more: Boolean(json.has_more) || envelopes.length >= limit,
+      compacted_through: Number.isInteger(json.compacted_through) ? json.compacted_through : 0,
+      history_gap: Boolean(json.history_gap || json.snapshot_required),
     };
   }
 
@@ -593,7 +693,20 @@ class HubClient {
 
   async _pullAndApplyInner(applyFn, { limit = 500 } = {}) {
     if (typeof applyFn !== 'function') throw new HubError('validation', 'pullAndApply requires an apply function');
-    const { envelopes, quarantined, next_cursor, since, has_more } = await this.pullEnvelopes({ limit });
+    const page = await this.pullEnvelopes({ limit });
+    const { envelopes, quarantined, next_cursor, since, has_more } = page;
+    // History gap: envelopes between our cursor and the compaction floor
+    // were consumed by every then-existing branch and deleted. Applying
+    // newer changes on this stale base could resurrect deleted rows, so
+    // refuse loudly: restore a snapshot and adoptSnapshotCursor() its
+    // sync_cursor, then pull again. Cursor does not advance.
+    if (page.history_gap) {
+      throw new HubError(
+        'integrity',
+        `sync history gap: cursor ${since} is behind compacted history through ${page.compacted_through}; restore a snapshot and adopt its sync_cursor before syncing`,
+        { code: 'SYNC_HISTORY_GAP', compacted_through: page.compacted_through }
+      );
+    }
     let skipped = 0;
     for (const env of envelopes) {
       const r = await applyFn(env);
@@ -602,7 +715,24 @@ class HubClient {
     const state = this._loadState();
     state.cursor = next_cursor;
     this._saveState();
-    return { applied: envelopes.length, quarantined: quarantined || [], skipped, has_more: Boolean(has_more), cursor: next_cursor, since };
+    // Ack only after apply + cursor persist (quarantined envelopes are
+    // included: the cursor already advances past them by design, D78).
+    // Ack failure does not un-apply: ackedCursor stays behind and the
+    // next sync re-acks; hub cleanup simply waits.
+    let ack = null;
+    let ackError = null;
+    try {
+      ack = await this.ackSync(next_cursor);
+    } catch (err) {
+      ackError = err;
+    }
+    return {
+      applied: envelopes.length, quarantined: quarantined || [], skipped,
+      has_more: Boolean(has_more), cursor: next_cursor, since,
+      acked_cursor: this.ackedCursor,
+      ...(ackError ? { ack_error: ackError } : {}),
+      ...(ack && ack.blocking_branches ? { blocking_branches: ack.blocking_branches } : {}),
+    };
   }
 
   async syncOnce(applyFn, opts = {}) {

@@ -32,10 +32,10 @@ test('فتح قاعدة مبنية من نسخة قديمة: تُعرَف ولا
     opened.open();
 
     assert.equal(opened.buildResult.built, false, 'لا يجب إعادة البناء على نسخة قديمة');
-    assert.equal(opened.buildResult.version, 1, 'الإصدار يُقرأ من الملف نفسه');
+    assert.equal(opened.buildResult.version, 2, 'الإصدار يُقرأ من الملف نفسه (بعد الترحيلات)');
 
     const s = opened.status(BASELINE);
-    assert.equal(s.version, 1);
+    assert.equal(s.version, 2); // v1 copy upgraded by numbered migrations on open
     assert.equal(s.tables, expected.tables);
     assert.equal(s.fks, expected.fks);
     assert.equal(s.indexes, expected.indexes);

@@ -28,6 +28,7 @@ const { withTransaction } = require('./tx');
 const { getSettings, listItems, SECTIONS } = require('./store');
 const { HeldInvoicesBackend, stamp } = require('./held-invoices');
 const deviceSku = require('./device-sku');
+const { moneyDp, roundMoney } = require('./money');
 
 const KINDS = ['sku', 'device', 'accessory', 'part'];
 const SECTION_KIND = { devices_new: 'sku', devices_used: 'device', accessories: 'accessory', parts: 'part' };
@@ -311,7 +312,7 @@ class StorefrontBackend {
           message: pub.available_qty <= 0 ? 'المنتج نفد' : `المتاح ${pub.available_qty} فقط` });
         continue;
       }
-      const lineTotal = pub.price == null ? null : Math.round(pub.price * line.qty * 100) / 100;
+      const lineTotal = pub.price == null ? null : roundMoney(pub.price * line.qty, moneyDp(this.conn));
       if (lineTotal != null) total += lineTotal;
       out.push({ kind: line.kind, key: line.key, title: pub.title, qty: line.qty,
         unit_price: pub.price, line_total: lineTotal, available_qty: pub.available_qty,
@@ -321,7 +322,7 @@ class StorefrontBackend {
       ok: problems.length === 0,
       hide_prices: !!s.company.hide_prices,
       lines: out, problems,
-      total: s.company.hide_prices ? null : Math.round(total * 100) / 100,
+      total: s.company.hide_prices ? null : roundMoney(total, moneyDp(this.conn)),
     };
   }
 

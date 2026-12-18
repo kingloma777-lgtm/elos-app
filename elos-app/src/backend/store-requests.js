@@ -38,6 +38,7 @@ const { sanitizeNotes } = require('./text');
 const { withTransaction } = require('./tx');
 const { ensureStoreRequestsSchema } = require('../db/migrations-431');
 const { HeldInvoicesBackend, stamp, parseStamp } = require('./held-invoices');
+const { moneyDp, roundMoney } = require('./money');
 const { STORE_DOMAIN } = require('./store');
 
 const KINDS = ['sku', 'device', 'accessory'];
@@ -317,7 +318,7 @@ class StoreRequestsBackend {
     if (p.unit_price != null && p.unit_price !== '') {
       const n = Number(p.unit_price);
       if (!Number.isFinite(n) || n < 0 || n > MAX_PRICE) throw new StoreRequestError('validation', 'السعر غير صحيح', 400);
-      line.unit_price = Math.round(n * 100) / 100;
+      line.unit_price = roundMoney(n, moneyDp(this.conn));
     } else if (Number(r.item_price) > 0 && Number(r.item_price) <= MAX_PRICE) {
       line.unit_price = Number(r.item_price);
     }

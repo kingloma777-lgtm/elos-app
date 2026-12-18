@@ -273,6 +273,16 @@ test('t53 — لا http في كودنا خارج src/net/، وخط Google يُع
     });
   }
   assert.strictEqual(storeHttpsSeen.length, 9, 'أسطر https المعلنة فقط');
+  const { allowedExternalUrl } = require('../src/main/external-url');
+  assert.ok(allowedExternalUrl('https://wa.me/201000000000'));
+  assert.ok(allowedExternalUrl('https://inseka.net/download'));
+  assert.strictEqual(allowedExternalUrl('http://wa.me/201000000000'), null);
+  assert.strictEqual(allowedExternalUrl('https://evil.example/'), null);
+  assert.strictEqual(allowedExternalUrl('https://wa.me.evil.example/'), null);
+  assert.strictEqual(allowedExternalUrl('file:///etc/passwd'), null);
+  const mainSrc = fs.readFileSync(path.join(SRC, 'main', 'main.js'), 'utf8');
+  assert.ok(mainSrc.includes('nodeIntegrationInSubFrames: false'), 'لا Node في الإطارات الفرعية');
+  assert.ok(!mainSrc.includes('nodeIntegrationInSubFrames: true,'));
   assert.deepStrictEqual(problems, [], `شبكة في كودنا:\n${problems.join('\n')}`);
 
   // ولا مجلد آخر يُعفى: الاستثناء مذكور في مكانين فقط، ويجب أن يبقيا متطابقين.
@@ -702,5 +712,7 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٣ (worker-e: إرسال مزدوج/عكس معرّفات مكررة/حقن حارس في كل صفحة) = 1155.
   // + ٢ (worker-d: تجربة محوّلة لا توقف الدائم/عبث حالة التحديث)
   // + ٨ (mass-readiness: قبض/صرف/API/حملات/إلغاء بيعة) = 1165.
-  assert.strictEqual(count, 1165, `عدد الاختبارات تغيّر: ${count}`);
+  // + ٨ (gates-02 C: دقة مالية/ترحيلات مرقّمة) + ٦ (backup-streaming)
+  // + ٦ (hub-sync-ack) = 1185.
+  assert.strictEqual(count, 1185, `عدد الاختبارات تغيّر: ${count}`);
 });

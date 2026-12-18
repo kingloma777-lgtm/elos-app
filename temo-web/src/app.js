@@ -159,6 +159,22 @@ app.use((err, req, res, next) => {
     }
     return res.status(status).render('message', { page: 'error', title: 'طلب مش مظبوط', body: 'راجع البيانات وجرّب تاني.' });
   }
+  if (err && err.code === 'OVERLOADED') {
+    res.set('Retry-After', '5');
+    if (req.path.startsWith('/api/')) {
+      return res.status(503).json({
+        kind: 'error',
+        code: 'OVERLOADED',
+        message_ar: 'الخدمة مشغولة دلوقتي. جرّب تاني بعد شوية.',
+        retryable: true,
+      });
+    }
+    return res.status(503).render('message', {
+      page: 'error',
+      title: 'الخدمة مشغولة',
+      body: 'في ضغط مؤقت عندنا. جرّب تحدّث الصفحة بعد شوية.',
+    });
+  }
   if (req.path.startsWith('/api/')) {
     return res.status(500).json({
       kind: 'error',
