@@ -20,6 +20,8 @@ const path = require('node:path');
 
 const { HubClient, HubError } = require('./hub-client');
 const branchJoin = require('./branch-join');
+const backupArchive = require('./backup-archive');
+const backupRestore = require('./backup-restore');
 const syncEngine = require('../sync/engine');
 
 const SECRET_FILE = 'hub-secret.json';
@@ -112,12 +114,22 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
     });
   }
 
-  /** رفع ملف نسخة محلية مكتملة. الفشل يظهر في الحالة ولا يُخفى. */
+  /**
+   * رفع ملف نسخة محلية مكتملة. الفشل يظهر في الحالة ولا يُخفى.
+   * مؤشر snapshot المُرسَل هو مؤشر الأرشيف نفسه (مُلتقَط قبل لقطته)،
+   * لا المؤشر الحالي وقت الرفع: مظاريف طُبّقت بعد اللقطة وقبل الرفع
+   * كان فرع مسترجع سيخطّاها. أرشيف قديم بلا مؤشر = لا يُرسَل مؤشر
+   * (غير معروف بصدق). ملف غير أرشيف = السلوك القديم (الحالي).
+   */
   async function uploadBackupFile(file, { label = null } = {}) {
     try {
       const hub = client();
-      // Snapshot cursor: restoring branch adopts it, pulls only newer.
-      const out = await hub.uploadBackup(file, { label, syncCursor: hub.cursor });
+      let syncCursor = hub.cursor;
+      try {
+        const header = backupArchive.readHeader(file);
+        syncCursor = Number.isInteger(header.sync_cursor) ? header.sync_cursor : null;
+      } catch (_err) { /* ليس أرشيف .temo: لقطة عامة بالمؤشر الحالي */ }
+      const out = await hub.uploadBackup(file, { label, syncCursor });
       saveStatus({ lastBackup: { at: new Date().toISOString(), id: out.id, sha256: out.ciphertext_sha256, ok: true }, lastError: null });
       return out;
     } catch (err) {
@@ -131,6 +143,55 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
 
   /** استرجاع لملف مرحلي فقط؛ الاستبدال الفعلي قرار المستدعي بعد إغلاق القاعدة. */
   async function downloadBackup(id, destPath, opts) { return client().downloadBackup(id, destPath, opts); }
+
+  /**
+   * استرجاع نسخة من الهب: تنزيل متحقق + تجهيز مرحلي، والتبنّي عند
+   * إقلاع التطبيق بعد تطبيق الاسترجاع (backup-restore). عزل الحساب:
+   * المعرّف لا بد أن يظهر في قائمة نسخ هذا الحساب، والمؤشر يؤخذ من
+   * قائمة السيرفر/ترويسة الأرشيف حصرًا — لا من مستدعٍ أو واجهة.
+   * أي فشل: لا علامة تجهيز، لا مساس بالمؤشر أو القاعدة الحيّة.
+   */
+  async function restoreBackupFromHub(id, { actor = null } = {}) {
+    const hub = client();
+    const backups = await hub.listBackups();
+    const listed = backups.find(
+      (b) => b && String(b.id !== undefined && b.id !== null ? b.id : b.backup_id) === String(id)
+    );
+    if (!listed) {
+      throw new HubError('validation', 'backup not found for this account');
+    }
+    const backupId = listed.id !== undefined && listed.id !== null ? listed.id : listed.backup_id;
+    const dir = path.join(dataDir, 'backups');
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, `.hub-restore-${crypto.randomBytes(6).toString('hex')}.temo`);
+    try {
+      await hub.downloadBackup(backupId, tmp, {
+        expectedCiphertextSha256: listed.sha256 || listed.ciphertext_sha256 || null,
+      });
+      const staged = backupRestore.stageRestore({
+        archiveFile: tmp,
+        dataDir,
+        actor,
+        syncCursor: listed.sync_cursor === undefined ? null : listed.sync_cursor,
+      });
+      saveStatus({
+        lastRestore: { at: new Date().toISOString(), id: backupId, sync_cursor: staged.syncCursor, ok: true },
+        lastError: null,
+      });
+      return staged;
+    } catch (err) {
+      saveStatus({
+        lastRestore: { at: new Date().toISOString(), id: backupId, ok: false, error: err.code || err.kind || 'error' },
+        lastError: err.message,
+      });
+      throw err;
+    } finally {
+      try { fs.unlinkSync(tmp); } catch (_err) { /* المجهَّز نسخة مستخرجة مستقلة */ }
+    }
+  }
+
+  /** إعادة محاولة تبنّي يدوية بعد فشل كتابة المؤشر عند الإقلاع. */
+  function adoptSnapshotCursor(cursor) { return client().adoptSnapshotCursor(cursor); }
 
   /**
    * مزامنة واحدة: ادفع المعلّق من صندوق الصادر، ثم اسحب وطبّق.
@@ -305,7 +366,8 @@ function createHub({ backend, dataDir, safeStorage = null, appVersion = null, fe
   }
 
   return {
-    uploadBackupFile, listBackups, deleteBackup, downloadBackup,
+    uploadBackupFile, listBackups, deleteBackup, downloadBackup, restoreBackupFromHub,
+    adoptSnapshotCursor,
     syncOnce, heartbeat, getStatus, exportRecoverySecret, startTimers,
     createJoinCode, previewJoinCode, redeemJoinCode,
     importRecoverySecret: (secret) => importSecret({ dataDir, safeStorage, secret }),

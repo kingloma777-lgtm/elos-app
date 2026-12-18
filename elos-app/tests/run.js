@@ -276,6 +276,7 @@ require('./quality-whole-system.test'); // Quality: adversarial whole-system pro
 require('./live-defects.test'); // عيوب الجولة الحية الشاملة WS-* (9)
 require('./exec-workflows-backup.test'); // Exec: backup restore staged/rollback + 25-workflow journey (7)
 require('./backup-streaming.test'); // Backup: streaming large/growing DB, WAL, legacy format-1 (6)
+require('./backup-restore-sync-cursor.test'); // Release-cert A: adoptSnapshotCursor wiring (10)
 require('./exec-store-devices.test'); // D+E+G: متجر محلي/طابعة-ماسح/واتساب (20)
 require('./lan-exec.test'); // exec-lan: مضيف+عميلان/اقتران/منع تكرار/جسر IPC (7)
 require('./dynamic-authz.test'); // exec-lan: مصفوفة 139 مسارًا ديناميكيًّا × أدوار (4)

@@ -1099,6 +1099,60 @@ async function syncLag(accountId) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Branch-state row + deadlock safety (release certification, worker B load):
+// concurrent FIRST pushes/acks from different accounts deadlocked with
+// ER_LOCK_DEADLOCK at the branch-state upsert. Cause: SELECT ... FOR UPDATE
+// on a not-yet-existing hub_sync_branch_state row takes a gap lock on the
+// primary-key index; a concurrent transaction holding its own gap lock then
+// blocks the other's INSERT (insert-intention vs gap), and InnoDB kills one
+// (500, retryable, ~0.1-2.1% of pushes in a fleet onboarding/reconnect wave).
+// Same-account traffic never hit it: the account row lock serialises it.
+//
+// Fix, in order: (1) INSERT IGNORE the state row BEFORE the FOR UPDATE
+// select, so the select locks a real row and no gap lock is ever taken on
+// this table; concurrent inserts of different branch ids use compatible
+// insert-intention locks. A rolled-back transaction takes its ignored row
+// with it; a duplicates-only push leaves a harmless 0/0 row (the same values
+// every LEFT JOIN already COALESCEs to). (2) Bounded retry of the whole
+// idempotent operation on the two transient lock errors, as a belt for any
+// remaining lock-ordering surprise: push retries re-check idempotency
+// key/seq inside the new transaction and delete the failed attempt's blob
+// files first, so a retry can neither duplicate an envelope nor orphan a
+// blob. Non-lock errors (conflict, quota, validation) are never retried.
+// ---------------------------------------------------------------------------
+
+function isDeadlockError(err) {
+  return !!err && (
+    err.code === 'ER_LOCK_DEADLOCK' || err.code === 'ER_LOCK_WAIT_TIMEOUT' ||
+    err.errno === 1213 || err.errno === 1205
+  );
+}
+
+async function withDeadlockRetry(fn, { attempts = 3, baseDelayMs = 15 } = {}) {
+  let lastErr;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      lastErr = err;
+      if (!isDeadlockError(err) || attempt === attempts) throw err;
+      const delay = baseDelayMs * 2 ** (attempt - 1) + Math.floor(Math.random() * baseDelayMs);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  throw lastErr;
+}
+
+async function ensureBranchStateRow(conn, auth) {
+  await conn.query(
+    `INSERT IGNORE INTO hub_sync_branch_state
+       (branch_id, account_id, acked_cursor, pushed_max_seq, acked_at, updated_at, store_id)
+     VALUES (?,?,0,0,NULL,?,?)`,
+    [auth.branchId, auth.accountId, new Date(), auth.licence.store_id || null]
+  );
+}
+
 /**
  * Record that this branch applied everything up to `cursor`. The client
  * sends this only after apply + local cursor persist, so an ack is proof
@@ -1110,8 +1164,9 @@ async function syncLag(accountId) {
 async function ackEnvelopes(auth, input, ip) {
   const { cursor } = validateAckInput(input || {});
   const now = new Date();
-  const result = await db.tx(async (conn) => {
+  const result = await withDeadlockRetry(() => db.tx(async (conn) => {
     await conn.query('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [auth.accountId]);
+    await ensureBranchStateRow(conn, auth);
     const [maxRows] = await conn.query(
       'SELECT COALESCE(MAX(id), 0) AS max_id FROM hub_sync_envelopes WHERE account_id = ?',
       [auth.accountId]
@@ -1147,7 +1202,7 @@ async function ackEnvelopes(auth, input, ip) {
         auth.licence.store_id || null]
     );
     return decision;
-  });
+  }));
   let cleanup = null;
   let cleanupError = null;
   try {
@@ -1196,10 +1251,16 @@ async function pushEnvelopes(auth, inputs, ip) {
       await pruneConsumedEnvelopes({ accountId: auth.accountId }).catch(() => null);
     }
   }
+  // Bounded deadlock retry around the whole attempt: `written` is
+  // per-attempt so a deadlocked attempt's blob files are removed before
+  // the retry writes fresh ones (no orphans, no duplicates: the retry
+  // re-runs the idempotency-key/seq checks in its own transaction).
+  return withDeadlockRetry(async () => {
   const written = [];
   try {
     const result = await db.tx(async (conn) => {
       await conn.query('SELECT id FROM accounts WHERE id = ? FOR UPDATE', [auth.accountId]);
+      await ensureBranchStateRow(conn, auth);
       const usage = await accountUsage(auth.accountId, conn);
       const [maxRows] = await conn.query(
         'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM hub_sync_envelopes WHERE account_id = ? AND branch_id = ?',
@@ -1367,6 +1428,7 @@ async function pushEnvelopes(auth, inputs, ip) {
     for (const name of written) removeBlobFile(auth.accountId, auth.branchId, 'sync', name);
     throw err;
   }
+  });
 }
 
 /**
@@ -1615,6 +1677,8 @@ module.exports = {
   ackDecision,
   envelopeConsumed,
   syncBlockers,
+  isDeadlockError,
+  withDeadlockRetry,
   authDecision,
   ownsRow,
   isSafeStorageName,

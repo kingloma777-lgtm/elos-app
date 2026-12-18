@@ -33,6 +33,7 @@ const archive = require('./backup-archive');
 const { openDb, closeQuietly } = require('../db/connection');
 const { readVersion } = require('../db/schema-build');
 const { LATEST_VERSION } = require('../db/migrations');
+const { resolveSnapshotCursor, readHubStateFile, adoptSnapshotCursorFile } = require('./hub-client');
 
 const MARKER = 'restore-pending.json';
 const STAGING_RE = /^\.restore-staging-[A-Za-z0-9-]+$/;
@@ -46,6 +47,7 @@ const PROTECTIVE_FILES = [
   'db/elos.db', 'db/elos.db-wal', 'db/elos.db-shm', 'db/elos.db-journal',
   'db/elos.meta.db', 'db/elos.meta.db-wal', 'db/elos.meta.db-shm', 'db/elos.meta.db-journal',
   'device.json',
+  'hub-state.json',
 ];
 
 function markerPath(dataDir) {
@@ -91,13 +93,18 @@ function removeTree(target) {
 
 /**
  * تجهيز الاسترجاع: تحقق + استخراج + علامة. لا يمسّ الحيّ.
- * @returns {{staging:string, tables:number, version:number, archiveSha256:string}}
+ * مؤشر المزامنة (من ترويسة الأرشيف و/أو قائمة نسخ الهب — الأدنى عند
+ * معرفة الاثنين) يُحفظ في العلامة فقط؛ التبنّي بعد التطبيق المتحقق
+ * عند الإقلاع حصرًا، لا عند التجهيز/التنزيل.
+ * @returns {{staging:string, tables:number, version:number, archiveSha256:string, syncCursor:number|null}}
  */
-function stageRestore({ archiveFile, dataDir, actor = null }) {
+function stageRestore({ archiveFile, dataDir, actor = null, syncCursor = null }) {
   if (!archiveFile || typeof archiveFile !== 'string') throw new Error('ملف النسخة مطلوب');
   if (!dataDir) throw new Error('مجلد البيانات مطلوب');
   // التحقق الكامل قبل أي كتابة (readArchive يفحص بصمة كل بند).
   const { header } = archive.readArchive(archiveFile);
+  // شكل تالف = رفض التجهيز قبل أي كتابة؛ غائب = غير معروف (null).
+  const resolvedSyncCursor = resolveSnapshotCursor(header.sync_cursor, syncCursor);
   if (!header.entries.some((e) => e.name === 'db/elos.db')) {
     throw new Error('الأرشيف لا يحوي قاعدة بيانات');
   }
@@ -121,11 +128,12 @@ function stageRestore({ archiveFile, dataDir, actor = null }) {
       created_at: new Date().toISOString(),
       actor: actor && actor.username ? String(actor.username) : null,
       tables: verified.tables,
+      sync_cursor: resolvedSyncCursor,
     };
     const tmp = `${markerPath(dataDir)}.tmp-${crypto.randomBytes(4).toString('hex')}`;
     fs.writeFileSync(tmp, JSON.stringify(marker, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, markerPath(dataDir));
-    return { staging, ...verified, archiveSha256 };
+    return { staging, ...verified, archiveSha256, syncCursor: resolvedSyncCursor };
   } catch (err) {
     removeTree(staging);
     try { if (fs.existsSync(markerPath(dataDir))) fs.unlinkSync(markerPath(dataDir)); } catch (_e) { /* تجاهل */ }
@@ -171,7 +179,7 @@ function removeLiveSidecars(dataDir) {
 
 /**
  * تطبيق التجهيز المعلّق عند الإقلاع — قبل فتح أي قاعدة.
- * @returns {{applied:boolean, reason?:string, error?:string, protective?:string, tables?:number}}
+ * @returns {{applied:boolean, reason?:string, error?:string, protective?:string, tables?:number, sync_cursor?:number|null, sync_cursor_adopted?:boolean, sync_cursor_unknown?:boolean, sync_cursor_error?:string}}
  */
 function applyPendingRestore({ dataDir }) {
   const markerFile = markerPath(dataDir);
@@ -206,6 +214,22 @@ function applyPendingRestore({ dataDir }) {
     return fail(`النسخة المجهَّزة لم تجتز إعادة التحقق: ${err.message} — بقيت القاعدة الحالية`);
   }
 
+  // مؤشر المزامنة: علامات قديمة بلا الحقل = غير معروف. شكل تالف أو
+  // حالة هب تالفة مع مؤشر معروف = رفض قبل مساس الحيّ (fail-closed):
+  // استبدال القاعدة ثم اكتشاف تعذّر التبنّي يترك مؤشرًا متقدمًا يخطّي
+  // مظاريف بصمت.
+  const syncCursor = marker.sync_cursor === undefined ? null : marker.sync_cursor;
+  if (syncCursor !== null && (!Number.isInteger(syncCursor) || syncCursor < 0)) {
+    return fail('sync_cursor في علامة الاسترجاع غير صالح — أُلغي وبقيت القاعدة الحالية');
+  }
+  if (syncCursor !== null) {
+    try {
+      readHubStateFile(path.join(dataDir, 'hub-state.json'));
+    } catch (err) {
+      return fail(`حالة مزامنة الهب تالفة فتعذّر تبنّي مؤشر النسخة، فأُلغي الاسترجاع: ${err.message} — بقيت القاعدة الحالية`);
+    }
+  }
+
   // نسخة وقائية من الحالي قبل الاستبدال — بلا شبكة أمان لا استبدال.
   const protective = path.join(dataDir, 'backups', `pre-restore-${stampOf()}`);
   try {
@@ -228,9 +252,29 @@ function applyPendingRestore({ dataDir }) {
     }
     removeLiveSidecars(dataDir);
     const verified = verifyStagedDb(path.join(dataDir, 'db', 'elos.db'), header);
+    // التبنّي بعد الاستبدال والتحقق من الحيّة فقط. فشل كتابته لا
+    // يرجع بقاعدة متحقق منها ولا يترك علامة تعيد الاسترجاع فوق
+    // مبيعات لاحقة: يُعلَن في النتيجة والسجل، وإعادة المحاولة يدوية
+    // عبر hub.adoptSnapshotCursor.
+    let syncCursorAdopted = false;
+    let syncCursorError = null;
+    if (syncCursor !== null) {
+      try {
+        adoptSnapshotCursorFile(path.join(dataDir, 'hub-state.json'), syncCursor);
+        syncCursorAdopted = true;
+      } catch (err) {
+        syncCursorError = err && err.message ? err.message : String(err);
+      }
+    }
     removeTree(staging);
     try { if (fs.existsSync(markerFile)) fs.unlinkSync(markerFile); } catch (_e) { /* تجاهل */ }
-    return { applied: true, protective, tables: verified.tables, version: verified.version };
+    return {
+      applied: true, protective, tables: verified.tables, version: verified.version,
+      sync_cursor: syncCursor,
+      sync_cursor_adopted: syncCursorAdopted,
+      ...(syncCursor === null ? { sync_cursor_unknown: true } : {}),
+      ...(syncCursorError ? { sync_cursor_error: syncCursorError } : {}),
+    };
   } catch (err) {
     // رجوع كامل بالوقائية — لا قاعدة نصف مسترجعة.
     try {

@@ -714,5 +714,6 @@ test('t59 — baseline.ref كما هو، وعدد الاختبارات هو ال
   // + ٨ (mass-readiness: قبض/صرف/API/حملات/إلغاء بيعة) = 1165.
   // + ٨ (gates-02 C: دقة مالية/ترحيلات مرقّمة) + ٦ (backup-streaming)
   // + ٦ (hub-sync-ack) = 1185.
-  assert.strictEqual(count, 1185, `عدد الاختبارات تغيّر: ${count}`);
+  // + ١٠ (release-cert A: تبنّي مؤشر snapshot عند الاسترجاع) = 1195.
+  assert.strictEqual(count, 1195, `عدد الاختبارات تغيّر: ${count}`);
 });
